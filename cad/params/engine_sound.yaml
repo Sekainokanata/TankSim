@@ -1,0 +1,104 @@
+# HL 230 排気音モデル(最初の版)のパラメータ
+#
+# 形式は engine.yaml と同じ(value / unit / status / source)。
+# status: confirmed = 一次資料で確定、estimated = 推定(後から差し替える値)。
+# エンジンの形(ボア、ストローク、圧縮比、コンロッド長、点火順序)は engine.yaml から読む。
+# このファイルを変えたら sound/gen_ue_params.py を実行して UE 側のヘッダーを作り直す。
+#
+# 主な出典:
+#   D 656/21 = Tiger E 車体取扱書(1943-03)。弁時期は PDF p.3、排気の導き方は本文 p.75(PDF p.127)
+#   D 655/31c = HL 230 P 30 整備書(1944-05-01)。下死点で排気弁が 4〜4.5 mm 開く(弁の点検)、
+#     アイドル 800 rpm(気化器の調整)。
+#   設計書 = Tiger 131 音響システム設計書(claude.ai artifact GuYS9NNmKgYK8gJNpBeWS3)3章・11章
+# 座標と角度: クランク角は EngineCrankDriver と同じ(0..720 deg、第1気筒の点火上死点が 30 deg)。
+#   気筒ごとの角度 phi は「その気筒の点火上死点から」測る(0 = 点火上死点、180 = 下死点)。
+
+valves:
+  exhaust_open:    {value: 135,  unit: deg, status: confirmed, source: "D 656/21 p.3: 排気弁は下死点前 45° で開く → 点火上死点後 135°"}
+  exhaust_close:   {value: 375,  unit: deg, status: confirmed, source: "D 656/21 p.3: 排気弁は上死点後 15° で閉じる → 点火上死点後 375°"}
+  intake_close:    {value: -130, unit: deg, status: confirmed, source: "D 656/21 p.3: 吸気弁は下死点後 50° で閉じる → 点火上死点前 130°"}
+  exhaust_lift_max: {value: 14.0, unit: mm, status: estimated, source: "設計書 3.2: 弁ばねの長さ(外側 49→35 mm)から読める最大リフト約 14 mm"}
+  lift_profile:    {value: "sin^2", unit: "", status: estimated, source: "曲線形は資料になし。sin^2(開き期間 240°)とすると下死点(開いて 45° 後)で 4.3 mm になり、D 655/31c の点検値 4〜4.5 mm(設計書では 4.2〜4.6)と合う"}
+  exhaust_valve_diameter: {value: 50, unit: mm, status: estimated, source: "資料になし。D 655/31c 本文 p.5「吸気弁の傘は排気弁より大きい」だけ。1気筒2弁、ボア 130 の 0.38 倍と推定"}
+  discharge_coefficient: {value: 0.65, unit: "", status: estimated, source: "弁の流量係数。一般的な排気弁の値 0.6〜0.7"}
+  port_area_limit: {value: 1.65e-3, unit: m2, status: estimated, source: "排気ポートののど部(径 46 mm)で開口面積を頭打ちにする。推定"}
+
+cycle:
+  # 1 領域の熱力学(吸気弁閉〜排気弁開)。全開時の軸出力 700 PS / 3,000 rpm と 600 PS / 2,500 rpm
+  # (設計書 11章、確定)に合うよう heat_release_efficiency を決めた(sound/engine_sound.py --calibrate)。
+  gamma:           {value: 1.32, unit: "", status: estimated, source: "燃焼ガスの比熱比(一定と近似)"}
+  gas_constant:    {value: 287.0, unit: J/kg/K, status: estimated, source: "空気の値で近似"}
+  intake_temperature: {value: 340, unit: K, status: estimated, source: "吸気弁閉時の筒内温度(残留ガスと壁からの受熱込み)"}
+  full_load_intake_pressure: {value: 0.95e5, unit: Pa, status: estimated, source: "全開時の吸気弁閉の圧力(体積効率 0.9 相当)"}
+  air_fuel_ratio:  {value: 12.5, unit: "", status: estimated, source: "ガソリン機関の全開時(やや濃い)"}
+  fuel_lhv:        {value: 43.0e6, unit: J/kg, status: estimated, source: "ガソリンの低位発熱量"}
+  heat_release_efficiency: {value: 0.750, unit: "", status: estimated, source: "燃焼効率 × (1 - 冷却損失)。全開 700 PS / 3,000 rpm に合わせた値。このとき 2,500 rpm は 599.5 PS で史料の 600 PS と合う(--calibrate)"}
+  wiebe_a:         {value: 5.0, unit: "", status: estimated, source: "ウィーベ関数の効率係数(一般的な値)"}
+  wiebe_m:         {value: 2.0, unit: "", status: estimated, source: "ウィーベ関数の形の係数(一般的な値)"}
+  burn_duration_base: {value: 45, unit: deg, status: estimated, source: "燃焼期間 = base + per_1000rpm × rpm/1000"}
+  burn_duration_per_1000rpm: {value: 6, unit: deg, status: estimated, source: "回転が上がると角度で見た燃焼期間が延びる"}
+  ignition_delay:  {value: 6, unit: deg, status: estimated, source: "火花から熱発生開始まで"}
+  advance_max:     {value: 30, unit: deg, status: confirmed, source: "設計書 3.2: 遠心進角で全開回転時に約 30°、停止時は上死点(D 656/21 p.28〜29)"}
+  advance_start_rpm: {value: 400, unit: rpm, status: estimated, source: "進角曲線は資料になし。400 rpm から直線で増えるとした"}
+  advance_full_rpm: {value: 2600, unit: rpm, status: estimated, source: "同上。2,600 rpm で 30° に達するとした"}
+  fmep_a:          {value: 0.97e5, unit: Pa, status: estimated, source: "摩擦平均有効圧 = a + b·N + c·N^2(N = rpm/1000)。Chen-Flynn 形の一般値"}
+  fmep_b:          {value: 0.15e5, unit: Pa, status: estimated, source: "同上"}
+  fmep_c:          {value: 0.05e5, unit: Pa, status: estimated, source: "同上"}
+  exhaust_back_pressure: {value: 1.05e5, unit: Pa, status: estimated, source: "ポンプ損失の計算に使う排気の平均背圧"}
+  noload_intake_floor: {value: 0.08e5, unit: Pa, status: estimated, source: "無負荷(アイドル)の吸気圧を探す範囲の下限"}
+
+variation:
+  heat_sigma_full_load: {value: 0.03, unit: "", status: estimated, source: "サイクルごとの熱発生量のばらつき(標準偏差/平均)。全開時"}
+  heat_sigma_no_load: {value: 0.08, unit: "", status: estimated, source: "同、無負荷時(低回転の「ごろつき」)"}
+  phase_sigma:     {value: 1.5, unit: deg, status: estimated, source: "燃焼開始時期のばらつき"}
+  flow_noise:      {value: 0.04, unit: "", status: estimated, source: "弁を通る噴流の乱れ。流量に比例する広帯域成分の割合"}
+  seed:            {value: 1311943, unit: "", status: estimated, source: "乱数の種(Python と C++ で同じ列を出すため)"}
+
+gas:
+  ambient_pressure: {value: 101325, unit: Pa, status: estimated, source: "標準大気"}
+  ambient_temperature: {value: 288, unit: K, status: estimated, source: "15 ℃"}
+  exhaust_gamma:   {value: 1.34, unit: "", status: estimated, source: "管内の排気の比熱比"}
+  manifold_temperature: {value: 1000, unit: K, status: estimated, source: "設計書 3.3: 排気 600〜800 ℃。集合管は高い側。音速 約 630 m/s"}
+  pipe_temperature: {value: 900, unit: K, status: estimated, source: "後面板を抜ける排気管。音速 約 600 m/s"}
+  muffler_temperature: {value: 750, unit: K, status: estimated, source: "マフラー内(外気で冷える)。音速 約 550 m/s"}
+  wall_loss_scale: {value: 2.0, unit: "", status: estimated, source: "管壁の粘性・熱損失を常温空気の式(Kirchhoff)の何倍にするか。高温ガスは動粘度が大きい"}
+
+exhaust:
+  # 左右バンクで同じ形。気筒 1(7) がはずみ車側(車体前方)、6(12) が後ろ。排気は後ろの端から
+  # 後面板を抜ける(D 656/21 本文 p.75: 二重の球面継手で機関とつながる排気管、車外のマフラー、出口は上)。
+  runner_length:   {value: 0.12, unit: m, status: estimated, source: "気筒の排気弁から集合管までの枝(ポート + 枝管)。シリンダーヘッドの寸法から推定"}
+  runner_diameter: {value: 0.046, unit: m, status: estimated, source: "ポート径。弁径 50 mm から推定"}
+  manifold_diameter: {value: 0.080, unit: m, status: estimated, source: "集合管の内径。排気管(外径 90 mm、tiger1.info、確定)と同じ内径と推定"}
+  manifold_closed_end: {value: 0.08, unit: m, status: estimated, source: "第1(7)気筒の枝から集合管の閉じた前端まで"}
+  cylinder_pitch:  {value: 0.165, unit: m, status: estimated, source: "engine.yaml cylinder_pitch と同じ値"}
+  manifold_tail:   {value: 0.20, unit: m, status: estimated, source: "第6(12)気筒の枝から集合管の出口(球面継手)まで"}
+  pipe_length:     {value: 1.10, unit: m, status: estimated, source: "球面継手から後面板を抜けてマフラー入口まで。機関後端と後面板の距離、マフラーの位置(写真)から推定"}
+  pipe_diameter:   {value: 0.080, unit: m, status: estimated, source: "外径 90 mm(tiger1.info、確定)から肉厚 5 mm を引いた"}
+
+muffler:
+  # 外形は長さ 850 mm、32 kg(tiger1.info、部品表 Heft 60 で確認)、内部にバッフルがあることだけが分かっている。
+  # ここでは「入口 → 下の室 → 仕切り板の穴 → 上の室 → 出口管 → 上向きの開口」の 2 室モデル。
+  length:          {value: 0.85, unit: m, status: confirmed, source: "tiger1.info「Mufflers」(設計書 11章)"}
+  diameter:        {value: 0.27, unit: m, status: estimated, source: "写真から推定。鋼板 3〜4 mm で 32 kg になる大きさ(胴 0.72 m2 + 鏡板 0.11 m2、厚さ 4.5 mm で 29 kg)と矛盾しない"}
+  baffle_position: {value: 0.45, unit: "", status: estimated, source: "仕切り板の高さ(全長に対する割合、入口側から)"}
+  baffle_hole_area: {value: 4.0e-3, unit: m2, status: estimated, source: "仕切り板の穴の合計面積(直径 30 mm の穴 約 6 個)"}
+  baffle_thickness: {value: 0.004, unit: m, status: estimated, source: "仕切り板の厚さ。穴の長さには開口端補正を足す"}
+  baffle_loss:     {value: 0.80, unit: "", status: estimated, source: "仕切り板の穴を通るときの振幅の通過率(穴の流れの抵抗)。動画のスペクトルで調整する値"}
+  outlet_length:   {value: 0.15, unit: m, status: estimated, source: "上の室から開口までの出口管(逆止弁の筒)"}
+  outlet_diameter: {value: 0.090, unit: m, status: estimated, source: "逆止弁の直径 約 90 mm(設計書 3.3)と同じ"}
+
+radiation:
+  end_reflection_at_ka1: {value: 0.45, unit: "", status: estimated, source: "管端の反射率の大きさ(ka = 1 で)。フランジなし管の Levine-Schwinger 解は ka = 1 で約 0.45"}
+  end_correction:  {value: 0.61, unit: "", status: estimated, source: "開口端補正(半径の倍数)。フランジなし管"}
+  outlet_height:   {value: 1.55, unit: m, status: estimated, source: "マフラー出口の高さ(地面から)。写真から"}
+  outlet_offset:   {value: 0.62, unit: m, status: estimated, source: "車体中心線からマフラー出口までの横の距離。写真から"}
+
+listener:
+  distance_behind: {value: 7.0, unit: m, status: estimated, source: "試聴用 WAV の聴取点: 後面板から真後ろへ 7 m"}
+  height:          {value: 1.7, unit: m, status: estimated, source: "耳の高さ"}
+
+output:
+  sample_rate:     {value: 48000, unit: Hz, status: estimated, source: "設計書 10.1"}
+  full_scale_pressure: {value: 2.5, unit: Pa, status: estimated, source: "WAV の 1.0 に当たる音圧(102 dB)。どの WAV も同じ係数で、物理値の大小関係はそのまま(設計書 8.4)"}
+  ue_reference_distance: {value: 1.0, unit: m, status: estimated, source: "UE には出口から 1 m の音圧を渡し、距離減衰は UE の減衰設定に任せる"}
+  ue_full_scale_pressure: {value: 40.0, unit: Pa, status: estimated, source: "UE 出力の 1.0 に当たる音圧(1 m で 126 dB)。超えた分は tanh で丸める"}

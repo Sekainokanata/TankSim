@@ -34,3 +34,6 @@ UE/**/*.sln
 
 # Third-party UE plugin installed by Visual Studio (not part of this project's source)
 UE/TankSim/Plugins/VisualStudioTools/
+
+# Engine sound renders and the standalone C++ check build
+sound/out/
