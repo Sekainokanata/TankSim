@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.pyc
+cad/out/
+
+# External tools (Blender MCP server etc.)
+tools/
+
+# Unreal Engine generated files
+UE/**/Binaries/
+UE/**/Intermediate/
+UE/**/Saved/
+UE/**/DerivedDataCache/
+UE/**/.vs/
+UE/**/*.sln
+UE/**/*.VC.db
+
+# Local Python environments
+.venv/
+
+
+# Local backups and recovered files
+cad/_backup*/
+blender/*_unsaved*
+*.blend1
+
+# Reference material (third-party scanned manuals: copyrighted, not redistributed)
+参考資料/
+
+# Visual Studio / editor-local files
+*.slnx
+UE/**/*.sln
+.claude/settings.local.json
+
+# Third-party UE plugin installed by Visual Studio (not part of this project's source)
+UE/TankSim/Plugins/VisualStudioTools/

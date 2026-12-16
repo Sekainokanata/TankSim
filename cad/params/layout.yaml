@@ -1,0 +1,38 @@
+# Tiger 131 走行装置の配置(左側を基準に記述。右側は車体中心線で鏡映し、アームは後ろ向き)
+#
+# 座標系(単位 mm): X = 前方、Y = 左(左側の履帯では車体の外側)、Z = 上。
+#   原点: X = 第1転輪軸(最前部)、Y = 履帯の 520 mm 部分の中心、Z = 地面。
+# 値の形式は running_gear.yaml と同じ。
+# 主な出典: Byrden = tiger1.info の図面(Suspension-6/7, RoadWheels3, Hull-dims-1)。
+#   図面の記号 S = 起動輪軸、後方が +。転輪軸 S+690+515k、左のアーム軸 S+1060+515k、
+#   右のアーム軸 S+320+515k、誘導輪軸 S+4955(左の最終アーム軸 +290)。
+
+stations:
+  spacing:          {value: 515,  unit: mm, status: confirmed, source: "Byrden RoadWheelSpacing、Spielberger Anlage A。D 656/23 S.6 (PDF p.3): Kettenauflagelänge ohne Eindrückung 3,605 m = 第1〜第8転輪軸の間 7 × 515 と一致"}
+  count:            {value: 8,    unit: "", status: confirmed, source: "Byrden Torsion bars"}
+  arm_direction:    {value: 1,    unit: "", status: confirmed, source: "Byrden 図面: 左側は前向きアーム(転輪がアーム軸より 370 mm 前)、右側は後ろ向き"}
+  arm_direction_right: {value: -1, unit: "", status: confirmed, source: "Byrden 図面: 右のアーム軸 S+320+515k、転輪軸 S+690+515k → 転輪がアーム軸より 370 mm 後ろ(後ろ向きアーム)。左右のトーションバーは前後に食い違って車体を横断する"}
+
+rows:  # 転輪タイヤ中心の横位置(520 mm 部分の中心から。+ が外側)
+  central:          {value: 48,    unit: mm, status: estimated, source: "Byrden 図 RoadWheels3 の画素計測(725 履帯中心基準 -150/-54)。奇数軸の2本タイヤ転輪、案内歯2本の間を走る"}
+  inner:            {value: -178,  unit: mm, status: estimated, source: "同図(-280)。偶数軸"}
+  outer:            {value: 178,   unit: mm, status: estimated, source: "同図(+76)。偶数軸。元の 520 mm 履帯の3列が対称"}
+  outer_mid:        {value: 308.5, unit: mm, status: estimated, source: "同図(+206)。偶数軸、725 mm 化で追加"}
+  outer_far:        {value: 425.5, unit: mm, status: estimated, source: "同図(+323)。奇数軸、725 mm 化で追加。履帯外縁より約 8 mm はみ出す(計測誤差の可能性)"}
+  odd_station_rows: {value: "central2,outer_far", unit: "", status: estimated, source: "Byrden: 第1軸は中央の2本タイヤ転輪、外端に単タイヤ転輪1枚(Double wheel)"}
+  even_station_rows: {value: "inner,outer,outer_mid", unit: "", status: estimated, source: "Byrden RoadWheelSpacing、RoadWheels3"}
+
+suspension:
+  arm_inner_face_y: {value: -343.5, unit: mm, status: estimated, source: "車体下部側面 hull_side_y (-348.5) の 5 mm 外"}
+  wheel_hub_side:   {value: 1,    unit: "", status: estimated, source: "転輪のハブを外側(+Y)に向ける。中央の2本タイヤ転輪の内側の1枚だけ逆向き"}
+  vehicle_centre_y: {value: -1308.5, unit: mm, status: estimated, source: "車体中心線。履帯中心間 2,822(D 656/21 p.72)の半分 1,411 から、725 mm 履帯の中心と 520 mm 部分の中心の差 102.5 を引く。右側はこの線について左側を鏡映(転輪列・案内歯の位置も鏡映)"}
+  hull_side_y:      {value: -348.5, unit: mm, status: estimated, source: "D 656/21 S.37: Kettenspurweite 2822 mm (Geländekette、725 mm 履帯の中心間)。520 mm 部分の中心は 725 履帯中心から内側へ 102.5 → 車体中心から 1308.5。車体下部外幅 1,920 (Byrden Hull-dims-1) の半分 960 との差。Verladekette 2620 mm から求めると -350 で 1.5 mm 差"}
+
+sprocket:
+  x:                {value: 690,  unit: mm, status: confirmed, source: "Byrden 図面: 起動輪軸から第1転輪軸まで 690"}
+  z:                {value: 699,  unit: mm, status: conflict,  source: "running_gear.yaml sprocket.center_height を参照(計算はそちらを使う)"}
+
+idler:
+  z:                {value: 670,  unit: mm, status: estimated, source: "Byrden 図面: トーションバー軸線の 75 mm 上(軸線は地面から約 595)"}
+  x_drawing:        {value: -4265, unit: mm, status: estimated, source: "Byrden 図面: S+4955(左の最終アーム軸 +290、290 は実測で不確か)"}
+  x_initial:        {value: -4265, unit: mm, status: estimated, source: "解の探索の初期値。実際の位置は履帯96枚がぴったり一周する点を計算(誘導輪は張り調整機構)"}

@@ -1,0 +1,68 @@
+# Maybach HL 230 P 45 (Tiger 131) クランク機構の寸法
+#
+# 座標系(単位 mm): X = クランク軸方向(+X = はずみ車から離れる向き、
+#   第1・第7気筒がはずみ車側)、Z = 上、Y = 左バンク側。原点はクランク軸線上、
+#   はずみ車側の端の主軸受ディスクの中心。
+# 値の形式は running_gear.yaml と同じ(value / unit / status / source)。
+# status: confirmed = 一次資料で確定、conflict = 資料間で食い違い、estimated = 推定。
+# 主な出典:
+#   D 656/21 = Tiger E 車体取扱書(1943-03)PDF p.3 諸元表
+#   D 656/23 = Tiger E 操縦手ハンドブック(1944-05-10)PDF p.3
+#   D 655/31c = Panther 用 HL 230 P 30 整備書(1944-05-01)。基本構造は Tiger の
+#     P 45 と共通(同書の目次に P 45 → P 30 の改造手順がある)
+
+engine:
+  cylinders:        {value: 12,    unit: "",  status: confirmed, source: "D 656/21 p.3"}
+  bank_angle:       {value: 60,    unit: deg, status: estimated, source: "D 656/21 p.3 は「V-Form」のみで角度の記載なし。D 655/31c 本文 p.17 の横断面図から約60°と読み取り(二次資料の一般的な値とも一致)"}
+  bore:             {value: 130,   unit: mm,  status: confirmed, source: "D 656/21 p.3"}
+  stroke:           {value: 145,   unit: mm,  status: confirmed, source: "D 656/21 p.3"}
+  compression_ratio: {value: 6.8,  unit: "",  status: confirmed, source: "D 656/21 p.3"}
+  firing_order:     {value: "1-8-5-10-3-7-6-11-2-9-4-12", unit: "", status: confirmed, source: "D 656/21 p.3(D 656/23 と D 655/31c は 12-1-8-… と書くが同じ順序)。左バンク 1〜6、右バンク 7〜12、はずみ車側から"}
+  main_bearings:    {value: 7,     unit: "",  status: confirmed, source: "D 656/23 p.3「siebenfach gelagert」"}
+  rod_type:         {value: "fork_and_blade", unit: "", status: confirmed, source: "D 656/23 p.3「Gabelpleuel, das ein Nebenpleuel … umfaßt」、D 655/31c 本文 p.58〜61"}
+  bank_1_6_side:    {value: "+Y", unit: "", status: estimated, source: "気筒 1〜6 は Ölbehälterseite、7〜12 は Ölkühlerseite(D 655/31c 本文 p.12)。車両の左右との対応は未確認。回転方向はこの割当てと点火順序から決まる(engine.py ROTATION)"}
+  fork_rod_bank:    {value: "right", unit: "", status: confirmed, source: "D 655/31c 本文 p.64(PDF p.34): フォーク側は気筒 7〜12、ブレード(Nebenpleuel)側は 1〜6"}
+  cylinder_pitch:   {value: 165,   unit: mm,  status: estimated, source: "推定(ボア 130 + ライナーと冷却水路)。全長 1,310 mm(Wikipedia、補機込み)と矛盾しない"}
+
+crankshaft:
+  disc_diameter:    {value: 215,   unit: mm,  status: estimated, source: "D 656/21 p.4: 7個のころ軸受がディスク形の軸受面の上を直接転がる(トンネル式ケースに差し込む)。D 655/31c 本文 p.67 の研削寸法 214.92 / 213.93 / 213.42 から約 215。実物はダンパー側へ段々小さくなる(本文 p.68)が、段差の量は不明なので一律とした"}
+  disc_thickness:   {value: 40,    unit: mm,  status: estimated, source: "推定"}
+  crankpin_diameter: {value: 60,   unit: mm,  status: estimated, source: "D 655/31c 本文 p.60: 50〜75 mm 用マイクロメータで測る → 50〜75 の範囲。ピンがディスク(径 215)の内側に収まる条件(72.5 + r < 107.5)から 60 と推定"}
+  end_shaft_diameter: {value: 80,  unit: mm,  status: estimated, source: "推定"}
+  end_shaft_length: {value: 120,   unit: mm,  status: estimated, source: "推定"}
+  counterweight_angle: {value: 120, unit: deg, status: estimated, source: "つり合いおもり付き(D 655/31c)。形は資料になし。ディスクのピン反対側に扇形の重りを付けるとした(開き角)"}
+  counterweight_outer_radius: {value: 100, unit: mm, status: estimated, source: "D 656/21 p.4: つり合いおもりはディスクに付く。ディスク(半径 107.5)の内側に収まる半径と推定"}
+  counterweight_thickness: {value: 20, unit: mm, status: estimated, source: "推定"}
+
+rods:
+  length:           {value: 270,   unit: mm,  status: estimated, source: "資料に数値なし。D 655/31c 本文 p.17 の横断面図をクランク半径 72.5 を物差しに測ると 250〜290(±15%)。その中央値"}
+  fork_shell_od:    {value: 78,    unit: mm,  status: estimated, source: "D 655/31c 本文 p.60: 副コンロッド内径は 75〜100 mm 用で測る → 75〜100 の範囲。D 656/21 p.4: 鋼のシェルに鉛青銅を張り、内外両面が軸受。ピン 60 + 肉厚 9 と推定"}
+  pin_clearance:    {value: 0.13,  unit: mm,  status: confirmed, source: "D 655/31c 本文 p.60: シェル内径はクランクピンより 0.12〜0.14 mm 大きい"}
+  side_clearance:   {value: 0.8,   unit: mm,  status: confirmed, source: "D 655/31c 本文 p.61: 横すきま 0.7〜0.9 mm(主・副とも)"}
+  blade_width:      {value: 50,    unit: mm,  status: estimated, source: "推定"}
+  fork_cheek_width: {value: 30,    unit: mm,  status: estimated, source: "推定(フォークの片側の厚さ)"}
+  big_end_wall:     {value: 16,    unit: mm,  status: estimated, source: "推定(大端部の肉厚)"}
+  small_end_od:     {value: 50,    unit: mm,  status: estimated, source: "ブッシュ外径 34.8 + 肉厚約 7.5 と推定"}
+  shank_width_big:  {value: 46,    unit: mm,  status: estimated, source: "推定(棹部の幅、大端側)"}
+  shank_width_small: {value: 32,   unit: mm,  status: estimated, source: "推定(棹部の幅、小端側)"}
+
+piston:
+  pin_diameter:     {value: 32,    unit: mm,  status: estimated, source: "D 655/31c 本文 p.65: 小端ブッシュ抜き工具が 34.8 / 32 mm の段付き棒 → ピン径 約32、ブッシュ外径 約34.8 と読める(推定)。ピンは浮動式で止め輪留め(D 656/21 p.4)"}
+  pin_bore:         {value: 18,    unit: mm,  status: estimated, source: "推定(中空ピンの内径)"}
+  pin_length:       {value: 108,   unit: mm,  status: estimated, source: "ボア 130 から推定"}
+  height:           {value: 150,   unit: mm,  status: estimated, source: "推定"}
+  compression_height: {value: 82,  unit: mm,  status: estimated, source: "推定(ピン中心から頂面まで)"}
+  crown_thickness:  {value: 18,    unit: mm,  status: estimated, source: "推定"}
+  skirt_wall:       {value: 8,     unit: mm,  status: estimated, source: "推定"}
+
+  rings:            {value: "4 compression + 2 oil", unit: "", status: confirmed, source: "D 656/21 p.4: 4 Dicht- und 2 Ölabstreifringe(Panther P30 は 3 + 段付き1 + 油2)。ピストンは鍛造軽合金"}
+
+notes:
+  crank_gear_diameter: {value: 106.74, unit: mm, status: confirmed, source: "D 655/31c 本文 p.68: Kurbelwellenrad HL 230 = 106.74 mm(HL 210 = 109.24)。歯の中心をピン1・6の中心に合わせる"}
+  damper:           {value: 1,     unit: "",  status: confirmed, source: "D 655/31c 本文 p.69: はずみ車の反対側に振動ダンパー(Schwingungsdämpfer)"}
+  thrust_bearing:   {value: 7,     unit: "",  status: confirmed, source: "D 656/21 p.4: はずみ車側の第7ころ軸受が推力を受ける(Passlager)"}
+  liners:           {value: "wet, grey cast iron", unit: "", status: confirmed, source: "D 656/21 p.4: 鋳鉄の交換式ウェットライナー、HL230 のブロックは鋳鉄"}
+
+materials:
+  steel_density:    {value: 7850,  unit: kg/m3, status: confirmed, source: "一般的な鋼"}
+  aluminium_density: {value: 2750, unit: kg/m3, status: estimated, source: "ピストンは軽合金と推定"}

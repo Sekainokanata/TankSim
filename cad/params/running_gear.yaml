@@ -1,0 +1,76 @@
+# Tiger 131 走行装置の寸法パラメータ
+#
+# 各値は value / unit / status / source を持つ。
+#   status: confirmed (確定) / conflict (差異: 資料間で食い違い) / estimated (推定)
+# 推定値は新しい資料が見つかったら差し替える。形状スクリプトはこのファイルだけを参照する。
+#
+# 主な出典
+#   Hamby   : Tiger I Information Center (alanhamby.com) suspension / transmission
+#   Byrden  : tiger1.info (David Byrden, Tiger 131 実測とドイツ図面の照合)
+#   TTT34   : Tactical and Technical Trends No.34 (1943), 米軍の鹵獲車調査報告
+
+track:
+  pitch:            {value: 130,   unit: mm, status: confirmed, source: "D 656/21 S.37 (PDF p.72): Kettenteilung 130 mm。Kgs 63/725/130 の呼称、Hamby"}
+  width:            {value: 725,   unit: mm, status: confirmed, source: "D 656/21 S.37 (PDF p.72): Kettenbreite 725 mm (Geländekette)。D 656/23 S.6 (PDF p.3): Kettenbreite, Geländekette 725 mm。Byrden Tracks, Hamby"}
+  inner_section_width: {value: 520, unit: mm, status: confirmed, source: "Byrden Tracks: 元の 520 mm リンクを外側だけ延長して 725 mm にした(非対称)。案内歯と歯穴は 520 mm 部分の中心に対して左右対称"}
+  links_per_side:   {value: 96,    unit: "", status: confirmed, source: "D 656/21 S.71 (PDF p.118): Marschkette bestehend aus 96 Gliedern, Breite 725 mm。D 656/23 S.35 (PDF p.17): Die Kette besteht aus 96 Gliedern。Hamby"}
+  top_run_supported_stations: {value: "2-7", unit: "", status: confirmed, source: "D 656/21 S.71 (PDF p.118): Stützrollen sind nicht vorhanden, die Ketten legen sich auf sämtliche Laufrollen auf, ausgenommen die erste und die letzte。D 656/23 S.36 (PDF p.18): daß sie in ihrem oberen Teil leicht durchhängt und am 2. Laufrad anfängt aufzuliegen"}
+  end_wheel_gap:    {value: 100,   unit: mm, status: estimated, source: "D 656/21 S.71 (PDF p.118): Bei richtiger Kettenspannung ist zwischen erster und letzter Laufrolle und der Kette etwa eine Hand breit Spiel。D 656/23 S.36 (PDF p.18): Am 1. Laufrad soll etwa eine Handbreit Abstand zwischen Kette und Laufrad sein。手のひら幅を約 100 mm とした"}
+  link_mass:        {value: 26.76, unit: kg, status: conflict,  source: "史実調査報告書 6章。Hamby は 30.11 kg"}
+  pin_diameter:     {value: 28,    unit: mm, status: confirmed, source: "Hamby (1.1 in)"}
+  guide_teeth_per_link: {value: 2, unit: "", status: confirmed, source: "Byrden Tracks: 各リンクに案内歯2本、転輪が跨ぐ"}
+  guide_tooth_offset: {value: 115, unit: mm, status: estimated, source: "520 mm 部分の中心から案内歯中心まで。中央の2本タイヤ転輪は2本の案内歯の間を走り(Byrden Double wheel)、内外列の転輪は歯の外側を走る。Byrden 図 RoadWheels3 の列位置(中央 ±48、内外 ±178)から算出"}
+  guide_tooth_height:   {value: 95,  unit: mm, status: estimated, source: "写真の比率から推定"}
+  guide_tooth_length:   {value: 66,  unit: mm, status: estimated, source: "写真の比率から推定。隣のリンクのヒンジ耳と干渉しない長さに制限"}
+  guide_tooth_thickness: {value: 30, unit: mm, status: estimated, source: "転輪のタイヤ縁が時々触れる程度の隙間(Byrden Tracks)になるよう設定"}
+  plate_thickness: {value: 22, unit: mm, status: estimated, source: "リンク質量 26.76 kg に合うよう調整。ヒンジ耳(外径 60)は転輪の走行面と面一、板はその下側"}
+  grouser_height:   {value: 16,    unit: mm, status: estimated, source: "写真から推定"}
+  knuckle_count:    {value: 9,     unit: "", status: estimated, source: "ヒンジ耳の数。写真から推定"}
+  sprocket_window_width: {value: 64, unit: mm, status: estimated, source: "起動輪の歯が入る窓の幅"}
+  sprocket_window_offset: {value: 238, unit: mm, status: estimated, source: "520 mm 部分の中心から歯穴中心まで。転輪が通らない元のリンク両端の帯。外側の歯穴の外に延長部が付いた(Byrden Tracks)ことと整合"}
+sprocket:
+  teeth:            {value: 20,    unit: "", status: confirmed, source: "Hamby。各段速度表と整合(設計書11.1節)"}
+  outer_diameter:   {value: 914,   unit: mm, status: confirmed, source: "Hamby (36 in)"}
+  spokes:           {value: 10,    unit: "", status: confirmed, source: "Hamby"}
+  ring_count:       {value: 2,     unit: "", status: confirmed, source: "写真(歯付きリングが2枚)"}
+  ring_spacing: {value: 476, unit: mm, status: estimated, source: "歯穴の間隔(2 × 238)に合わせる"}
+  ring_thickness: {value: 28, unit: mm, status: estimated, source: "転輪の通らない帯(約 35 mm)に収まる厚さ"}
+  bolts_per_ring:   {value: 20,    unit: "", status: confirmed, source: "Byrden: 各歯の下にボルト穴1個"}
+  hub_diameter:     {value: 300,   unit: mm, status: estimated, source: "写真から推定"}
+  center_height: {value: 699, unit: mm, status: conflict, source: "TTT34: 地面から起動輪中心まで 2 ft 3.5 in。Byrden 図面からの読み取り(バー軸線の 202 mm 上 = 797)とは差異。D 656/21 S.71 の上側履帯の支持(第2〜7転輪)で96枚を閉合すると、699 では誘導輪が図面位置と 15 mm 差、最前転輪の上のすき間 92 mm(手のひら幅)で整合。797 では 45 mm 差・137 mm"}
+road_wheel:
+  diameter:         {value: 800,   unit: mm, status: confirmed, source: "Hamby"}
+  tyre_width:       {value: 95,    unit: mm, status: estimated, source: "一般に 800×95 とされるが一次資料未確認"}
+  tyre_thickness:   {value: 45,    unit: mm, status: estimated, source: "写真から推定"}
+  disc_dish_depth:  {value: 60,    unit: mm, status: estimated, source: "写真から推定"}
+  disc_thickness:   {value: 8,     unit: mm, status: estimated, source: "推定"}
+  hub_diameter:     {value: 220,   unit: mm, status: estimated, source: "写真から推定"}
+  hub_bolts:        {value: 8,     unit: "", status: estimated, source: "写真から推定"}
+  wheels_per_side:  {value: 24,    unit: "", status: confirmed, source: "初期型、1軸3輪 × 8軸"}
+
+idler:
+  diameter:         {value: 700,   unit: mm, status: confirmed, source: "Hamby (27 in)"}
+  rim_spacing: {value: 96, unit: mm, status: estimated, source: "中央の2本タイヤ転輪と同じく2本の案内歯の間を走ると仮定"}
+  rim_width: {value: 80, unit: mm, status: estimated, source: "推定"}
+  rim_thickness:    {value: 30,    unit: mm, status: estimated, source: "推定"}
+  hub_diameter:     {value: 260,   unit: mm, status: estimated, source: "写真から推定"}
+  spokes:           {value: 8,     unit: "", status: estimated, source: "写真から推定"}
+
+suspension:
+  stations_per_side: {value: 8,    unit: "", status: confirmed, source: "Byrden Torsion bars"}
+  torsion_bar_diameter:     {value: 55,   unit: mm, status: confirmed, source: "D 656/21 S.67: Stabfedern der mittleren Schwingarme haben 55 mm Durchmesser、Byrden"}
+  torsion_bar_diameter_end: {value: 58,   unit: mm, status: confirmed, source: "D 656/21 S.67: die der Stoßdämpferschwingarme 58 mm(最前と最後のアーム)、Byrden"}
+  torsion_bar_length:       {value: 1890, unit: mm, status: conflict,  source: "Byrden。Hamby は 1,644.6 mm"}
+  spline_hull_end_teeth:    {value: 51,   unit: "", status: conflict,  source: "D 656/21 S.67: Kerbverzahnung 75/80 entsprechend 51 Kerbzähnen, im Flansch in der Wanne gelagert。Byrden は車体側 55 歯としており逆"}
+  spline_hull_end_od:       {value: 80,   unit: mm, status: conflict,  source: "D 656/21 S.67: 75/80(外径 80)。Byrden は 80〜85 で逆"}
+  spline_arm_end_teeth:     {value: 55,   unit: "", status: conflict,  source: "D 656/21 S.67-68: der im Schwingarm gelagert wird, hat eine Kerbverzahnung 80/85 entsprechend 55 Kerbzähnen。Byrden は 51 歯で逆"}
+  spline_arm_end_od:        {value: 85,   unit: mm, status: conflict,  source: "D 656/21 S.67-68: 80/85(外径 85)。Byrden は 75〜80 で逆"}
+  spline_length:            {value: 90,   unit: mm, status: estimated, source: "推定"}
+  arm_length: {value: 388.7, unit: mm, status: estimated, source: "Byrden 図面: アーム軸と転輪軸の前後差 370、アーム軸高さ約 595(車体底 470 + 125)、転輪中心 476(履帯高さ 76 + 400)から √(370²+119²)。車体底 470 は D 656/21 S.37 (PDF p.72) と D 656/23 S.6 (PDF p.3) の Bodenfreiheit 470 mm と一致"}
+  arm_static_angle: {value: 17.8, unit: deg, status: estimated, source: "同上 atan(119/370)"}
+  arm_thickness:            {value: 100,  unit: mm, status: estimated, source: "車体側壁と内側列の転輪の間(約 120 mm)に収まる厚さ"}
+  shock_absorber_stroke:    {value: 160,  unit: mm, status: confirmed, source: "Byrden Shock absorbers (HT90)"}
+
+materials:
+  steel_density:    {value: 7850,  unit: kg/m3, status: confirmed, source: "一般的な鋼"}
+  rubber_density:   {value: 1150,  unit: kg/m3, status: estimated, source: "一般的な天然ゴム配合"}

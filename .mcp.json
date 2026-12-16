@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "unreal": {
+      "type": "http",
+      "url": "http://127.0.0.1:8000/mcp"
+    },
+    "blender-lab": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "--directory",
+        "D:\\TankSim\\tools\\blender_mcp\\mcp",
+        "run",
+        "blender-mcp"
+      ],
+      "env": {}
+    }
+  }
+}
