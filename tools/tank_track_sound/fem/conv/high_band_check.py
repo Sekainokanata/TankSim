@@ -2,7 +2,7 @@ import json, sys, numpy as np
 sys.path.insert(0, "/mnt/project-files/tank_track_sound/fem")
 from conv_compare import band_db, BANDS
 for p in ("wheel", "link"):
-    a = json.load(open(f"/tmp/fem57/modes_{p}.json")); b = json.load(open(f"/tmp/fem57_s08/modes_{p}.json"))
+    a = json.load(open(f"/tmp/fem57/modes_{p}.json", encoding="utf-8")); b = json.load(open(f"/tmp/fem57_s08/modes_{p}.json", encoding="utf-8"))
     fa, fb = np.array(a["f_hz"]), np.array(b["f_hz"])
     n = min(len(fa), len(fb))
     rel = np.abs(fa[:n] / fb[:n] - 1)
@@ -16,6 +16,6 @@ for p in ("wheel", "link"):
         sa = ((fa >= fc/2**.5) & (fa < fc*2**.5)).sum(); sb = ((fb >= fc/2**.5) & (fb < fc*2**.5)).sum()
         print(f"  modes in {fc} band: {sa} / {sb}")
 for p in ("link","wheel","idler","sprocket"):
-    a=json.load(open(f"/tmp/fem57/modes_{p}.json")); o=json.load(open(f"/tmp/fem_old/modes_{p}.json"))
+    a=json.load(open(f"/tmp/fem57/modes_{p}.json", encoding="utf-8")); o=json.load(open(f"/tmp/fem_old/modes_{p}.json", encoding="utf-8"))
     print(p, len(o["f_hz"]), "->", len(a["f_hz"]), "modes, top", o["f_hz"][-1], "->", a["f_hz"][-1], "s", a["seconds"],
       "bands old", np.round(band_db(o),1).tolist(), "new", np.round(band_db(a),1).tolist())

@@ -34,7 +34,7 @@ def read_faces(case):
     return offs, flat
 
 def read_boundary(case):
-    t = (Path(case) / "constant/polyMesh/boundary").read_text(errors="ignore")
+    t = (Path(case) / "constant/polyMesh/boundary").read_text(errors="ignore", encoding="utf-8")
     out = {}
     for m in re.finditer(r"(\w+)\s*\{[^}]*?nFaces\s+(\d+);\s*startFace\s+(\d+);", t):
         out[m.group(1)] = (int(m.group(3)), int(m.group(2)))

@@ -30,6 +30,21 @@ REF = HERE / "tests" / "ref"
 TRACE_REL = 2e-6          # of the trace's range or level (float32 output)
 MIN_TOL = (0.5, 2.0)
 WINDOW = 25.0
+# 2026-12-18 (review v4, fan_stage_switch_2000rpm): Python switches the fan stage at sample
+# round(t * FS), tanksnd at the first 256-sample block that starts at or after t (as UE calls
+# tanksnd_aux_set_fan_stage between blocks), so the C++ switch is up to one block (5.3 ms) late
+# (3.0 s -> +128 samples; 8.0 s falls on a block boundary). For SWITCH_WINDOW s after each switch
+# a trace sample may match the Python trace anywhere within +-SHIFT_MS; elsewhere sample by sample.
+SWITCH_WINDOW = 1.0
+SHIFT_MS = 6
+TRACE_DT = 1e-3            # traces are written every 48 samples
+
+
+def shift_err(got, ref, s):
+    """Distance of each sample of got from the range ref takes within +-s samples."""
+    from numpy.lib.stride_tricks import sliding_window_view as swv
+    w = swv(np.pad(ref, s, mode="edge"), 2 * s + 1)
+    return np.maximum(0.0, np.maximum(w.min(1) - got, got - w.max(1)))
 # Tolerance = SCATTER_K x the largest difference between the Python reference
 # and three other Python seeds.  Three seeds underestimate the spread, and the
 # reference seed itself can be an outlier (all_aux_idle traverse_gearbox at
@@ -76,16 +91,20 @@ def scatter_tol(R, src):
 
 
 def main():
+    global SCN
+    SCN = json.loads((HERE / "data" / "auxiliary.json").read_text(encoding="utf-8")).get("scenes", {})
     exe = sys.argv[1]
     sel = sys.argv[2:]
     bad = 0
     for f in sorted(REF.glob("aux_*.json")):
-        R = json.loads(f.read_text())
+        R = json.loads(f.read_text(encoding="utf-8"))
         name = R["scene"]
         if sel and name not in sel:
             continue
+        switches = [float(t) for t, _ in SCN.get(name, {}).get("stage_switch", [])]
         with tempfile.TemporaryDirectory() as d:
-            r = subprocess.run([exe, "aux", name, "--raw", d, "--data", str(HERE / "data")], capture_output=True, text=True)
+            r = subprocess.run([exe, "aux", name, "--raw", d, "--data", str(HERE / "data")], capture_output=True,
+                               text=True, encoding="utf-8", errors="replace")
             if r.returncode != 0:
                 print(r.stdout, r.stderr); bad += 1; continue
             perf = [l for l in r.stdout.splitlines() if "real time" in l]
@@ -96,12 +115,19 @@ def main():
                 got = np.fromfile(Path(d) / f"trace_{k}.f32", np.float32).astype(float)
                 m = min(len(ref), len(got))
                 rng = max(float(ref.max() - ref.min()), float(np.max(np.abs(ref))) if m else 0.0, 1e-12)
-                err = float(np.max(np.abs(got[:m] - ref[:m]))) if m else 0.0
+                e = np.abs(got[:m] - ref[:m])
+                if switches and m:
+                    near = np.zeros(m, bool)
+                    tt = np.arange(m) * TRACE_DT
+                    for ts in switches:
+                        near |= (tt >= ts) & (tt < ts + SWITCH_WINDOW)
+                    e = np.where(near, shift_err(got[:m], ref[:m], SHIFT_MS), e)
+                err = float(np.max(e)) if m else 0.0
                 ok = len(ref) == len(got) and err <= TRACE_REL * rng + 1e-9
                 bad += not ok
                 if not ok or "-v" in sys.argv:
                     print(f"  trace {k:9s} max err {err:.3g} (range {rng:.3g}) {'ok' if ok else 'FAIL'}")
-            ftxt = (Path(d) / "forces_rms.txt").read_text().splitlines()
+            ftxt = (Path(d) / "forces_rms.txt").read_text(encoding="utf-8").splitlines()
             relay = [int(l.split()[1]) for l in ftxt if l.startswith("#relay")]
             if R["kind"] in ("gen", "all"):
                 ok = relay == R["relay"]

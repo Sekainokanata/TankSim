@@ -58,7 +58,7 @@ def main(only=None):
         st = {k2: sigstats.stats(v) for k2, v in sig.items()}
         if bump:
             st["_max_travel_m"] = sc.stems.get("max_travel_m")
-        (HERE / "tests" / "ref" / f"track_{name}.json").write_text(json.dumps(st))
+        (HERE / "tests" / "ref" / f"track_{name}.json").write_text(json.dumps(st), encoding="utf-8")
         print(name, len(st), "sources", flush=True)
 
 

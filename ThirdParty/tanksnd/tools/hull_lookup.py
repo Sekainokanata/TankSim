@@ -35,7 +35,7 @@ TURRETS = [0, 90, 180, 270]
 
 class Hull:
     def __init__(self, table=None):
-        d = json.loads(Path(table or TABLE).read_text())
+        d = json.loads(Path(table or TABLE).read_text(encoding="utf-8"))
         self.az = np.array(d["az_obs_deg"], float)
         self.el = np.array(d["el_obs_deg"], float)
         self.bands = np.array(d["bands_hz"], float)

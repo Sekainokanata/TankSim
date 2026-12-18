@@ -56,8 +56,8 @@ from skfem.models.elasticity import lame_parameters, linear_elasticity
 ROOT = Path(__file__).resolve().parents[1]
 PARTS = ROOT / "cad" / "out_detail" / "parts"
 OUT = ROOT / "fem" / "out"
-DET = yaml.safe_load((ROOT / "cad" / "params" / "running_gear_detail.yaml").read_text())
-RG = yaml.safe_load((ROOT / "cad" / "params" / "running_gear.yaml").read_text())
+DET = yaml.safe_load((ROOT / "cad" / "params" / "running_gear_detail.yaml").read_text(encoding="utf-8"))
+RG = yaml.safe_load((ROOT / "cad" / "params" / "running_gear.yaml").read_text(encoding="utf-8"))
 
 
 def v(group, key, src=DET):
@@ -349,7 +349,7 @@ def run(name: str, out_dir: Path = OUT, shapes: bool = True) -> dict:
         "seconds": round(time.time() - t0, 1),
     }
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / f"modes_{name}.json").write_text(json.dumps(res, indent=1))
+    (out_dir / f"modes_{name}.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     if shapes:
         np.save(out_dir / f"shapes_{name}.npy", X.astype(np.float32))
     print(f"{name}: {m.nelements} tets, {X.shape[0]} dof, mass {mass:.1f} kg, "

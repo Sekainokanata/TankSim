@@ -53,6 +53,10 @@ TOL = {
 # force points whose level depends on random event amplitudes
 FORCE_LOOSE = ("linkage/", "/valve", "/fork", "/synchro", "/release")
 FORCE_TOL_DB, FORCE_LOOSE_TOL_DB = 1.0, 4.0
+# 2026-12-18 (MSVC): in 04_brake the 1st-gear main mesh only rattles at standstill, so its level
+# is set by a few strikes. With chain parameters scaled by (1 +- 1e-13) it moves -0.03 .. +3.01 dB
+# (C++ g++ build vs Python +0.48 dB). Checked with the loose tolerance there.
+FORCE_RATTLE = {"04_brake": ("gearbox/main_1",)}
 WINDOW_MIN_DB = 0.0       # below 20 uPa the sample-window check is meaningless
 # The Kv limiter (gears.kv_limit) is non-causal in Python (centred running max,
 # zero-phase smoothing); the C++ one is causal, so its slowly varying gain lags
@@ -68,6 +72,33 @@ NEAR_SILENT_TOL = (1.0, 3.0)   # final drive below 20 uPa (idle in neutral): rms
 SILENT_DB = -100.0        # both below: silent source, nothing to compare
 
 
+# 2026-12-18 (本拠の MSVC ビルド): 04_brake fails the sample-by-sample trace check on MSVC
+# (T_dog 10 / 9,200, T_bL 2.2 / 4,080) and passes on g++. The cause is not the brake friction
+# (LuGre, continuous, no stick/slip threshold) but the standstill rattle that follows: with the
+# tank braked and the dog clutch in its backlash, the shafts creep and strike the dog / barrel
+# coupling gaps at times set by that slow creep. Scaling one chain parameter (J_e, M or the brake
+# mu) by (1 + 1e-13) moves those strikes in this build by the same amount (T_dog up to 8.8e-3 of
+# its range, 2-24 samples out of 27,003); every other scenario stays within 1e-6. So a trace
+# that fails sample by sample is checked by its statistics instead: the share of samples outside
+# the sample tolerance, its rms and its mean. Real errors (a parameter off by 1e-4) fail these
+# by far (thousands of samples, rms 1e-5 to 1e-4). See 作業メモ_2026-12-17_cpp.md §13.
+STAT_MAX_BAD_SHARE = 0.01   # samples outside the sample tolerance
+STAT_RMS_TOL = 1e-5         # relative rms difference
+STAT_MEAN_TOL = 1e-5        # mean difference relative to the reference rms
+
+
+def trace_stats_ok(got, ref, tol):
+    nbad = int(np.count_nonzero(np.abs(got - ref) > tol))
+    rr = float(np.sqrt(np.mean(ref ** 2)))
+    if rr < 1e-12:
+        return False, nbad, 0.0, 0.0
+    drms = float(np.sqrt(np.mean(got ** 2))) / rr - 1.0
+    dmean = float(np.mean(got) - np.mean(ref)) / rr
+    ok = (nbad <= STAT_MAX_BAD_SHARE * len(ref) and abs(drms) <= STAT_RMS_TOL
+          and abs(dmean) <= STAT_MEAN_TOL)
+    return ok, nbad, drms, dmean
+
+
 def tr_tol(name, ref):
     scale = max(float(np.max(np.abs(ref))), 1e-9)
     return 1e-6 * scale + 1e-6
@@ -78,13 +109,13 @@ def main():
     sel = sys.argv[2:]
     bad = 0
     for f in sorted(REF.glob("dt_*.json")):
-        R = json.loads(f.read_text())
+        R = json.loads(f.read_text(encoding="utf-8"))
         name = R["scenario"]
         if sel and not any(name.startswith(x) for x in sel):
             continue
         with tempfile.TemporaryDirectory() as d:
             r = subprocess.run([exe, "drivetrain", name, "--raw", d, "--data", str(HERE / "data")],
-                               capture_output=True, text=True)
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
             if r.returncode != 0:
                 print(r.stdout, r.stderr); bad += 1; continue
             perf = [l for l in r.stdout.splitlines() if "real time" in l]
@@ -98,10 +129,17 @@ def main():
                 err = float(np.max(np.abs(got[:m] - ref[:m]))) if m else 0.0
                 scale = max(float(np.max(np.abs(ref))), 1e-9)
                 # float32 storage: 1e-6 relative of the trace's range is the floor
-                ok = err <= 2e-4 * scale + 1e-6
-                worst.append((k, err, scale, ok))
+                tol = 2e-4 * scale + 1e-6
+                ok = err <= tol
+                note = ""
+                if not ok and m:
+                    sok, nbad, drms, dmean = trace_stats_ok(got[:m], ref[:m], tol)
+                    note = (f" (statistics: {nbad} of {m} samples outside, rms {drms:+.1e}, mean {dmean:+.1e}"
+                            + (" -> ok)" if sok else " !!)"))
+                    ok = sok
+                worst.append((k, err, scale, ok, note))
                 bad += 0 if ok else 1
-            txt = ", ".join(f"{k} {e:.2g}/{s:.3g}" + ("" if ok else " !!") for k, e, s, ok in worst)
+            txt = ", ".join(f"{k} {e:.2g}/{s:.3g}" + n + ("" if ok else " !!") for k, e, s, ok, n in worst)
             print("  traces max error / range:", txt)
             for key in ("hyd", "gear"):
                 ref = np.asarray(R[key])
@@ -110,8 +148,8 @@ def main():
                 ok = e < 1e-5
                 bad += 0 if ok else 1
                 print(f"  {key} per block: max error {e:.2g}" + ("" if ok else " !!"))
-            lines = [l.split() for l in (Path(d) / "events.txt").read_text().splitlines() if l and not l.startswith("#")]
-            nr = int((Path(d) / "events.txt").read_text().splitlines()[0].split()[-1])
+            lines = [l.split() for l in (Path(d) / "events.txt").read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
+            nr = int((Path(d) / "events.txt").read_text(encoding="utf-8").splitlines()[0].split()[-1])
             got_ev = [(float(a), b, float(c)) for a, b, c in lines if b != "dog_engage"]
             ref_ev = [(t, n, v) for t, n, v in R["events"] if n != "dog_engage"]
             ev_ok = len(got_ev) == len(ref_ev) and all(
@@ -155,14 +193,15 @@ def main():
                       f"worst band {wb:+.2f} dB @ {wfc:.0f} Hz" + extra + ("" if ok else "   !! outside tolerance")
                       if wfc else f"  {s:14s} rms {dr:+.2f}" + extra)
             # ---- 4. force levels per input point (render.DEBUG)
-            fr = dict(l.split() for l in (Path(d) / "forces_rms.txt").read_text().splitlines())
+            fr = dict(l.split() for l in (Path(d) / "forces_rms.txt").read_text(encoding="utf-8").splitlines())
             fbad = []
             for key, rv in R.get("forces_rms", {}).items():
                 gv = float(fr.get(key, "nan"))
                 if not (rv > 1e-6 or gv > 1e-6):
                     continue
                 dd = 20 * np.log10(max(gv, 1e-30) / max(rv, 1e-30))
-                tol = FORCE_LOOSE_TOL_DB if any(x in key for x in FORCE_LOOSE) else FORCE_TOL_DB
+                tol = FORCE_LOOSE_TOL_DB if (any(x in key for x in FORCE_LOOSE)
+                                             or key in FORCE_RATTLE.get(name, ())) else FORCE_TOL_DB
                 if abs(dd) > tol:
                     fbad.append(f"{key} {dd:+.2f} dB")
             bad += len(fbad)

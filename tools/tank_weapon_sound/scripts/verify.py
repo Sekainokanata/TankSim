@@ -100,7 +100,7 @@ for w in wavs:
         bad.append(w.name)
 check("wav_files", len(wavs) > 0 and not bad, {"n": len(wavs), "bad": bad})
 
-(ROOT / "out" / "verify_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1))
+(ROOT / "out" / "verify_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
 for k, v in rep.items():
     print(("OK  " if v["ok"] else "NG  ") + k, json.dumps(v["detail"], ensure_ascii=False)[:230])
 print("failed:", fails)

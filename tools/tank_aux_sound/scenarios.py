@@ -134,7 +134,7 @@ def main(only=None):
         extra["scenes"][name] = {"description": desc, "info": info, "source_leq_db_at_1m": src_db}
         print(f"{name}: {time.time() - t0:.0f} s", flush=True)
     rep = render.write(mixes, extra)
-    (render.OUT / "render_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1, default=float))
+    (render.OUT / "render_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1, default=float), encoding="utf-8")
     print("done", time.time() - t0)
 
 

@@ -256,7 +256,7 @@ def run(only=None, crew_only=None):
     if crew_only is None and os.environ.get("ISOUND_CREW"):
         crew_only = [c.strip() for c in os.environ["ISOUND_CREW"].split(",") if c.strip()]
     rep_path = OUT / "render_report.json"
-    report = json.loads(rep_path.read_text()) if (only and rep_path.exists()) else {"files": {}, "scenes": {}}
+    report = json.loads(rep_path.read_text(encoding="utf-8")) if (only and rep_path.exists()) else {"files": {}, "scenes": {}}
     report["full_scale_Pa"] = FULL_SCALE_PA
     report["note"] = "WAV は全ファイル共通の倍率(フルスケール = full_scale_Pa)。Leq は 0.3 s 以降の左右平均"
     I_closed = PA.Interior({})
@@ -328,7 +328,7 @@ def run(only=None, crew_only=None):
     report["interior_open"] = {"helmholtz_hz": round(I_open.f_helm, 1),
                                "T60_s": {str(f): round(float(np.interp(f, PA.F, I_open.T60)), 2)
                                          for f in (63, 125, 250, 500, 1000, 2000, 4000)}}
-    rep_path.write_text(json.dumps(report, ensure_ascii=False, indent=1))
+    rep_path.write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
     print("all done", f"{time.time() - t0:.0f} s")
 
 

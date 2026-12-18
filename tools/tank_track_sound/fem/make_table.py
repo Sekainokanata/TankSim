@@ -10,7 +10,7 @@ for part in ["link", "wheel", "sprocket", "idler"]:
     p = OUT / f"modes_{part}.json"
     if not p.exists():
         lines += [f"## {JP[part]}", "", "（未計算）", ""]; continue
-    d = json.load(open(p))
+    d = json.load(open(p, encoding="utf-8"))
     f = np.array(d["f_hz"]); rad = np.array(d["rad"])
     lines += [f"## {JP[part]}", "",
               f"要素 {d['elements']:,}、自由度 {d['dofs']:,}、有限要素モデル質量 {d['fem_mass_kg']} kg、"

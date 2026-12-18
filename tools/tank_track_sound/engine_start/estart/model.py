@@ -41,7 +41,7 @@ def _val(node):
 
 
 PAR = {g: {k: _val(n) for k, n in d.items()}
-       for g, d in yaml.safe_load((ROOT / "params" / "intake_start.yaml").read_text()).items()}
+       for g, d in yaml.safe_load((ROOT / "params" / "intake_start.yaml").read_text(encoding="utf-8")).items()}
 EN, IN, SE, SI = PAR["engine"], PAR["intake"], PAR["starter_electric"], PAR["starter_inertia"]
 
 

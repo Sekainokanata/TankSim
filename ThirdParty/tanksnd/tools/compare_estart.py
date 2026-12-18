@@ -41,7 +41,7 @@ def tol(stem):
 
 
 def run(binary, scene):
-    ref = json.loads((HERE / "tests" / "ref" / f"estart_{scene}.json").read_text())
+    ref = json.loads((HERE / "tests" / "ref" / f"estart_{scene}.json").read_text(encoding="utf-8"))
     with tempfile.TemporaryDirectory() as d:
         cmd = [binary, "estart", scene, "--data", str(HERE / "data"),
                "--uniforms", str(HERE / "tests" / "ref" / f"estart_uniforms_{ref['seed']}.json"),

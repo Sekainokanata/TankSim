@@ -75,7 +75,7 @@ def main():
     a = ap.parse_args()
     if a.single:
         bempp.GLOBAL_PARAMETERS.precision = "single"
-    S = json.load(open(HERE.parent / "out" / "sources.json"))["turret"][str(a.az)]["sources"]
+    S = json.load(open(HERE.parent / "out" / "sources.json", encoding="utf-8"))["turret"][str(a.az)]["sources"]
     names = list(S)
     src = np.array([np.array(S[n]["hull_mm"]) / 1000 for n in names])
     tag = f"az{a.az:03d}_h{int(round(a.h*1000)):03d}"
@@ -119,7 +119,7 @@ def main():
         msg = (f"f={f:7.2f} Hz  assemble {t1-t0:6.1f}s  LU {t2-t1:6.1f}s  rest {t3-t2:6.1f}s  "
                f"lambda/h={C/f/a.h:.1f}")
         print(msg, flush=True); log.append(msg)
-    with open(HERE / "raw" / "run_log.txt", "a") as fh:
+    with open(HERE / "raw" / "run_log.txt", "a", encoding="utf-8") as fh:
         fh.write(f"{time.strftime('%H:%M:%S')} {tag} N={N}\n" + "\n".join(log) + "\n")
 
 if __name__ == "__main__":

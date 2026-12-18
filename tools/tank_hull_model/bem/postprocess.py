@@ -75,7 +75,7 @@ def main():
                            "A_db": {n: np.round(t["A"][i], 2).tolist() for i, n in enumerate(t["names"])},
                            "B_db": {n: np.round(t["B"][i], 2).tolist() for i, n in enumerate(t["names"])},
                            "A_unreliable_cells": int(t["bad"].sum())}
-    (out / "directivity.json").write_text(json.dumps(js, ensure_ascii=False))
+    (out / "directivity.json").write_text(json.dumps(js, ensure_ascii=False), encoding="utf-8")
     # compact summary table: dLw per source and band, turret 0
     bands = js["bands_hz"]; names = js["sources"]
     lines = ["source," + ",".join(f"{b:g}" for b in bands)]
@@ -84,7 +84,7 @@ def main():
         for b in bands:
             t = tables.get((0, b)); row.append(f"{t['dLw'][i]:.1f}" if t else "")
         lines.append(n + "," + ",".join(row))
-    (out / "dLw_turret000.csv").write_text("\n".join(lines) + "\n")
+    (out / "dLw_turret000.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     plot(tables)
 

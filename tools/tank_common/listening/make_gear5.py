@@ -18,7 +18,7 @@ from dtsound.params import FS                              # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "extra"
 OUT.mkdir(exist_ok=True)
-gains = json.loads((DT / "out/render_report.json").read_text())
+gains = json.loads((DT / "out/render_report.json").read_text(encoding="utf-8"))
 sc = DS._cruise(5, 30.0, 10.0, "5 速で全開の走行(試聴の比較用、tank_common/listening/make_gear5.py)")
 pre, note = sc.pop("pre"), sc.pop("note")
 tr, ev = DS.simulate(DS.shifted(pre, **sc))
@@ -40,5 +40,5 @@ for where in ("exterior", "interior"):
     rep["files"][name] = {"peak_pa": round(float(np.abs(x).max()), 4), "peak_dbfs": round(20 * np.log10(peak), 2),
                           "clipped": peak > 1.0, "gain_dbfs_per_pa": gains[f"gain_dbfs_per_pa_{where}"],
                           "leq_db_spl": round(float(10 * np.log10((x ** 2).mean() / 4e-10)), 1)}
-(OUT / "gear5_report.json").write_text(json.dumps(rep, indent=1, ensure_ascii=False))
+(OUT / "gear5_report.json").write_text(json.dumps(rep, indent=1, ensure_ascii=False), encoding="utf-8")
 print(json.dumps(rep["files"], indent=1), rep["per_second"][::3])

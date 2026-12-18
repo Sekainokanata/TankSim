@@ -21,7 +21,7 @@ def main(case):
     case = Path(case)
     d = np.load(case / "samples.npz", allow_pickle=True)
     t = d["t"]; p = d["p"] - P_ATM; meta = json.loads(str(d["meta"]))
-    fl = json.load(open(case / "inflow.json"))
+    fl = json.load(open(case / "inflow.json", encoding="utf-8"))
     out = HERE / "results"; out.mkdir(exist_ok=True)
     res = {}
     for k, (plane, R, th) in enumerate(meta):
@@ -77,13 +77,13 @@ def main(case):
     js = dict(note=__doc__, weapon_yaml=weapon_yaml, case=str(case), tables_by_radius_m={str(k): v for k, v in tables.items()},
               probes=res, force=force, inflow={k: fl[k] for k in ("mdot0", "T_air0", "p_air0", "tau")} |
               {"inlet_scale": fl.get("inlet_scale"), "state": fl["state"]})
-    (out / "blast_directivity.json").write_text(json.dumps(js, indent=1, default=float))
+    (out / "blast_directivity.json").write_text(json.dumps(js, indent=1, default=float), encoding="utf-8")
     lines = ["radius_m,theta_deg,horizontal_db,vertical_db,peak_kpa_h,peak_kpa_v,impulse_h_pa_s,impulse_v_pa_s"]
     for R, tb in tables.items():
         for i, a in enumerate(tb["theta_deg"]):
             lines.append(f"{R},{a},{tb['horizontal_db'][i]},{tb['vertical_db'][i]},{tb['peak_kpa_h'][i]},"
                          f"{tb['peak_kpa_v'][i]},{tb['impulse_pa_s_h'][i]},{tb['impulse_pa_s_v'][i]}")
-    (out / "blast_directivity.csv").write_text("\n".join(lines) + "\n")
+    (out / "blast_directivity.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines)); print(json.dumps(force, indent=1))
     plot(t, p, meta, tables, Fb, Fjet, out)
 

@@ -30,7 +30,7 @@ P94 = 2e-5 * 10 ** (94 / 20)          # 1.00237 Pa
 
 
 def rd(p):
-    return json.loads(Path(p).read_text())
+    return json.loads(Path(p).read_text(encoding="utf-8"))
 
 
 # ----------------------------------------------------------------- WAV sets
@@ -209,7 +209,7 @@ def main():
                     "cal_tone_spl_db": round(94 + (-20 - pk), 1)})
     (HERE / "listening_report.json").write_text(json.dumps(
         {"made": "2026-12-17", "by": "tank_common/listening/make_listening.py", "target_lufs": TARGET,
-         "true_peak_max_dbtp": TP_MAX, "calibration": cal, "files": rows}, ensure_ascii=False, indent=1))
+         "true_peak_max_dbtp": TP_MAX, "calibration": cal, "files": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
 
     M = ["# 校正の表(フォルダごとの 94 dB SPL の dBFS)", "",
          "物理レベルの元の WAV に対する値。校正音 `cal_1kHz_peak-20dBFS.wav` は 1 kHz の正弦波で、ピーク −20 dBFS(16 bit、48 kHz、10 s、左右同じ)。",
@@ -221,7 +221,7 @@ def main():
         M.append(f"| {c['folder']} | {c['group']} | {c['gain_dbfs_per_pa']:+.2f} | {c['94dB_sine_peak_dbfs']:+.2f} | {c['cal_tone_spl_db']} |")
     M += ["", "試聴版(`listen_-23LUFS/`)はファイルごとに倍率が違う。試聴版での 94 dB SPL のピークは `listening_report.json` の "
           "`94dB_sine_peak_dbfs_in_listen` に書いた。"]
-    (HERE / "校正の表.md").write_text("\n".join(M) + "\n")
+    (HERE / "校正の表.md").write_text("\n".join(M) + "\n", encoding="utf-8")
 
     n_ok = sum(r["reached_-23"] for r in rows)
     T = ["# 試聴版の LUFS の表", "",
@@ -235,7 +235,7 @@ def main():
     T += ["", "## 全ファイル", "", "| ファイル | 元の LUFS | 倍率 dB | 試聴版の LUFS | 真のピーク dBTP |", "|---|---|---|---|---|"]
     for r in rows:
         T.append(f"| {r['file']} | {r['orig_lufs']} | {r['gain_db']:+.1f} | {r['listen_lufs']} | {r['listen_true_peak_dbtp']} |")
-    (HERE / "LUFSの表.md").write_text("\n".join(T) + "\n")
+    (HERE / "LUFSの表.md").write_text("\n".join(T) + "\n", encoding="utf-8")
     bad = [r for r in rows if r["peak_check_db"] is not None and abs(r["peak_check_db"]) > 0.5]
     print(f"done: {len(rows)} files, {n_ok} at -23 LUFS; peak-check mismatches > 0.5 dB: {len(bad)}")
     for r in bad:

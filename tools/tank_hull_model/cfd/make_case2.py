@@ -13,7 +13,7 @@ import numpy as np
 import yaml
 
 HERE = Path(__file__).resolve().parent
-P = yaml.safe_load(open(HERE.parent / "cad" / "params" / "hull.yaml"))
+P = yaml.safe_load(open(HERE.parent / "cad" / "params" / "hull.yaml", encoding="utf-8"))
 MB = {k: v["value"] / 1000 if v["unit"] == "mm" else v["value"] for k, v in P["muzzle_brake"].items()}
 GN = {k: v["value"] / 1000 if v["unit"] == "mm" else v["value"] for k, v in P["gun"].items()}
 
@@ -112,7 +112,7 @@ def write(case, dx, t_end, coarse=0.08, write_dt=5e-6, x_lo=-2.0, x_hi=2.5, r_ou
         f"    symY {{ type symmetryPlane; faces (\n{fs(faces['symY'])}\n        ); }}\n"
         f"    symZ {{ type symmetryPlane; faces (\n{fs(faces['symZ'])}\n        ); }}\n"
         f"    far  {{ type patch; faces (\n{fs(faces['far'])}\n        ); }}\n"
-        "    walls { type wall; faces (); }\n);\n\nmergePatchPairs ();\n")
+        "    walls { type wall; faces (); }\n);\n\nmergePatchPairs ();\n", encoding="utf-8")
     # solids
     ro_b, rb = GN["muzzle_od"] / 2, GN["bore"] / 2
     Lb, ro, rh = MB["length"], MB["outer_diameter"] / 2, MB["bore_hole"] / 2
@@ -158,18 +158,18 @@ def write(case, dx, t_end, coarse=0.08, write_dt=5e-6, x_lo=-2.0, x_hi=2.5, r_ou
             st, rest = src.split(";", 1)
             txt += f"    {{ name {name}; type cellSet; action {action}; source {st}; {rest.strip()} }}\n"
     txt += ");\n"
-    (case / "system/topoSetDict").write_text(txt)
+    (case / "system/topoSetDict").write_text(txt, encoding="utf-8")
     (case / "system/topoSetDict.patches").write_text(header("dictionary", "topoSetDict") + "actions\n(\n"
         f"    {{ name inletF; type faceSet; action new; source patchToFace; patch walls; }}\n"
         f"    {{ name inletF; type faceSet; action subset; source boxToFace; box ({X_IN-0.08} -0.01 -0.01) ({X_IN+0.08} {rb+0.005} {rb+0.005}); }}\n"
         f"    {{ name inletF; type faceSet; action subset; source normalToFace; normal (-1 0 0); cos 0.99; }}\n"
         f"    {{ name brakeF; type faceSet; action new; source patchToFace; patch walls; }}\n"
         f"    {{ name brakeF; type faceSet; action subset; source boxToFace; box ({-0.6*dx} -1 -1) ({Lb+dx} 1 1); }}\n"
-        ");\n")
+        ");\n", encoding="utf-8")
     (case / "system/createPatchDict").write_text(header("dictionary", "createPatchDict") +
         "pointSync false;\n\npatches\n(\n"
         "    { name inlet; patchInfo { type patch; } constructFrom set; set inletF; }\n"
-        "    { name brake; patchInfo { type wall; } constructFrom set; set brakeF; }\n);\n")
+        "    { name brake; patchInfo { type wall; } constructFrom set; set brakeF; }\n);\n", encoding="utf-8")
     # inflow tables
     fl = inflow(t_end * 1.05)
     tab = lambda vals: "(\n" + "\n".join(f"            ({t:.6e} {v:.6e})" for t, v in zip(fl["t"], vals)) + "\n        )"
@@ -178,27 +178,27 @@ def write(case, dx, t_end, coarse=0.08, write_dt=5e-6, x_lo=-2.0, x_hi=2.5, r_ou
         f"    far {{ {typ} }}\n    walls {{ {{w}} }}\n    brake {{ {{w}} }}\n    inlet {{ {inlet} }}\n}}\n")
     (case / "0.orig/p").write_text(header("volScalarField", "p", "0") + f"dimensions [1 -1 -2 0 0 0 0];\n\ninternalField uniform {P_ATM};\n\n" +
         bf("type waveTransmissive; field p; phi phi; rho rho; psi thermo:psi; gamma 1.4; fieldInf 1e5; lInf 1; value uniform 1e5;",
-           f"type uniformFixedValue; uniformValue table {tab(fl['p'])}; value uniform {fl['p'][0]:.6e};").replace("{w}", "type zeroGradient;"))
+           f"type uniformFixedValue; uniformValue table {tab(fl['p'])}; value uniform {fl['p'][0]:.6e};").replace("{w}", "type zeroGradient;"), encoding="utf-8")
     (case / "0.orig/T").write_text(header("volScalarField", "T", "0") + f"dimensions [0 0 0 1 0 0 0];\n\ninternalField uniform {T_ATM};\n\n" +
         bf(f"type inletOutlet; inletValue uniform {T_ATM}; value uniform {T_ATM};",
-           f"type uniformFixedValue; uniformValue table {tab(fl['T'])}; value uniform {fl['T'][0]:.6e};").replace("{w}", "type zeroGradient;"))
+           f"type uniformFixedValue; uniformValue table {tab(fl['T'])}; value uniform {fl['T'][0]:.6e};").replace("{w}", "type zeroGradient;"), encoding="utf-8")
     (case / "0.orig/U").write_text(header("volVectorField", "U", "0") + "dimensions [0 1 -1 0 0 0 0];\n\ninternalField uniform (0 0 0);\n\n" +
         bf("type inletOutlet; inletValue uniform (0 0 0); value uniform (0 0 0);",
-           f"type fixedValue; value uniform ({V0} 0 0);").replace("{w}", "type slip;"))
+           f"type fixedValue; value uniform ({V0} 0 0);").replace("{w}", "type slip;"), encoding="utf-8")
     (case / "constant/thermophysicalProperties").write_text(header("dictionary", "thermophysicalProperties", "constant") +
         "thermoType\n{\n    type hePsiThermo; mixture pureMixture; transport const; thermo hConst;\n"
         "    equationOfState perfectGas; specie specie; energy sensibleInternalEnergy;\n}\n\n"
         f"mixture\n{{\n    specie {{ molWeight {8314.47/R_A:.4f}; }}\n    thermodynamics {{ Cp {CP_A}; Hf 0; }}\n"
-        "    transport { mu 0; Pr 1; }\n}\n")
-    (case / "constant/turbulenceProperties").write_text(header("dictionary", "turbulenceProperties", "constant") + "simulationType laminar;\n")
+        "    transport { mu 0; Pr 1; }\n}\n", encoding="utf-8")
+    (case / "constant/turbulenceProperties").write_text(header("dictionary", "turbulenceProperties", "constant") + "simulationType laminar;\n", encoding="utf-8")
     (case / "system/fvSchemes").write_text(header("dictionary", "fvSchemes") +
         "fluxScheme Kurganov;\n\nddtSchemes { default Euler; }\n\ngradSchemes { default Gauss linear; }\n\n"
         "divSchemes\n{\n    default none;\n    div(tauMC) Gauss linear;\n}\n\nlaplacianSchemes { default Gauss linear corrected; }\n\n"
         "interpolationSchemes\n{\n    default linear;\n    reconstruct(rho) vanLeer;\n    reconstruct(U) vanLeerV;\n    reconstruct(T) vanLeer;\n}\n\n"
-        "snGradSchemes { default corrected; }\n")
+        "snGradSchemes { default corrected; }\n", encoding="utf-8")
     (case / "system/fvSolution").write_text(header("dictionary", "fvSolution") +
         "solvers\n{\n    \"(rho|rhoU|rhoE)\" { solver diagonal; }\n    U { solver smoothSolver; smoother GaussSeidel; nSweeps 2; tolerance 1e-9; relTol 0.01; }\n"
-        "    e { $U; tolerance 1e-10; relTol 0; }\n}\n")
+        "    e { $U; tolerance 1e-10; relTol 0; }\n}\n", encoding="utf-8")
     # probes on circles about the brake centre
     xc = Lb / 2; th = np.arange(0, 181, 15)
     pr = []
@@ -208,16 +208,16 @@ def write(case, dx, t_end, coarse=0.08, write_dt=5e-6, x_lo=-2.0, x_hi=2.5, r_ou
             c, s = math.cos(math.radians(t)), math.sin(math.radians(t))
             pr.append((xc + R * c, max(R * s, 0.006), 0.006)); meta.append(("horizontal", R, int(t)))
             pr.append((xc + R * c, 0.006, max(R * s, 0.006))); meta.append(("vertical", R, int(t)))
-    (case / "probes_meta.json").write_text(json.dumps({"x_centre": xc, "points": pr, "meta": meta}, indent=1))
+    (case / "probes_meta.json").write_text(json.dumps({"x_centre": xc, "points": pr, "meta": meta}, indent=1), encoding="utf-8")
     plist = "\n".join(f"            ({x:.4f} {y:.4f} {z:.4f})" for x, y, z in pr)
     (case / "system/controlDict").write_text(header("dictionary", "controlDict") +
         "application rhoCentralFoam;\nstartFrom latestTime;\nstartTime 0;\nstopAt endTime;\n"
         f"endTime {t_end};\ndeltaT 1e-8;\nwriteControl adjustableRunTime;\nwriteInterval {write_dt:.3e};\n"
         "purgeWrite 0;\nwriteFormat binary;\nwritePrecision 8;\nwriteCompression off;\ntimeFormat general;\ntimePrecision 8;\n"
-        "runTimeModifiable false;\nadjustTimeStep yes;\nmaxCo 0.3;\nmaxDeltaT 1e-5;\n")
+        "runTimeModifiable false;\nadjustTimeStep yes;\nmaxCo 0.3;\nmaxDeltaT 1e-5;\n", encoding="utf-8")
     # No function objects: the Ubuntu 24.04 OpenFOAM 1912 package stops on any of them
     # ("error in IOstream sha1"). Fields are written every WRITE_DT and sampled by sample.py.
-    (case / "inflow.json").write_text(json.dumps({k: (v.tolist() if hasattr(v, "tolist") else v) for k, v in fl.items()}, indent=1))
+    (case / "inflow.json").write_text(json.dumps({k: (v.tolist() if hasattr(v, "tolist") else v) for k, v in fl.items()}, indent=1), encoding="utf-8")
     (case / "Allrun").write_text("""#!/bin/bash
 # Mesh and run. Needs OpenFOAM v1912 (or newer ESI version) in the environment.
 cd "$(dirname "$0")"
@@ -235,9 +235,9 @@ if [ "$NP" -gt 1 ]; then
 else
   rhoCentralFoam > log.rhoCentralFoam 2>&1
 fi
-""")
+""", encoding="utf-8")
     (case / "system/decomposeParDict").write_text(header("dictionary", "decomposeParDict") +
-        f"numberOfSubdomains {nproc};\nmethod simple;\nsimpleCoeffs {{ n ({nproc} 1 1); delta 0.001; }}\n")
+        f"numberOfSubdomains {nproc};\nmethod simple;\nsimpleCoeffs {{ n ({nproc} 1 1); delta 0.001; }}\n", encoding="utf-8")
     return fl
 
 if __name__ == "__main__":

@@ -97,5 +97,5 @@ if __name__ == "__main__":
             "sources": {k: {"hull_mm": [round(v, 1) for v in p], "note": note} for k, (p, note) in src.items()},
             "crew_ears": {k: {"hull_mm": [round(v, 1) for v in p]} for k, p in cr.items()},
         }
-    (OUT / "sources.json").write_text(json.dumps(data, indent=1, ensure_ascii=False))
+    (OUT / "sources.json").write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(data["turret"]["0"]["sources"], ensure_ascii=False)[:1500])

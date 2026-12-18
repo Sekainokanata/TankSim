@@ -144,12 +144,12 @@ def core():
 
 def main():
     ref = HERE / "tests" / "ref"
-    (ref / "prop_core.json").write_text(json.dumps(core()))
+    (ref / "prop_core.json").write_text(json.dumps(core()), encoding="utf-8")
     scenes = [run_scene(sc) for sc in SCENES]
     for s in scenes:
         print(f"{s['name']:24s} rms {s['rms_db']:7.2f} dB  segments {len(s['segments'])}")
     (ref / "prop_scenes.json").write_text(json.dumps({"seg": SEG, "tail": TAIL, "bands": BANDS, "latency": 1408,
-                                                       "scenes": scenes}))
+                                                       "scenes": scenes}), encoding="utf-8")
 
 
 if __name__ == "__main__":

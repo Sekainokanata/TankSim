@@ -134,7 +134,7 @@ for name, o in res.items():
     wavfile.write(OUT / "normalized" / f"{name}.wav", FS, np.int16(np.clip(o * gn, -1, 1) * 32767))
     rep["files"][name]["normalized_gain_db_re_common"] = round(20 * np.log10(gn / gain), 1)
 (OUT / ("full_mix_report_quick.json" if quick else "full_mix_report.json")).write_text(
-    json.dumps(rep, indent=1, ensure_ascii=False))
+    json.dumps(rep, indent=1, ensure_ascii=False), encoding="utf-8")
 
 # ---- table
 G = ["engine_exhaust", "engine_intake_bay", "track", "drivetrain", "aux"]

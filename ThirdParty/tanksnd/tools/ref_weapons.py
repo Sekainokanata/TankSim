@@ -98,7 +98,7 @@ def main():
     budget = {am: blast.energy_budget(am) for am in P.raw["ammo"]}
     hand = [[E, blast.handoff_radius(E)] for E in (1e3, 1e4, 1e5, 1e6, 3.466e6, 1e7)]
     json.dump({"fs": FS, "muzzle": MZ.tolist(), "scenes": rec, "directivity": grid, "recoil": recoil,
-               "budget": budget, "handoff": hand}, open(OUT / "scenes.json", "w"), indent=1, default=float)
+               "budget": budget, "handoff": hand}, open(OUT / "scenes.json", "w", encoding="utf-8"), indent=1, default=float)
 
 
 if __name__ == "__main__":

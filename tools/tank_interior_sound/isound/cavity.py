@@ -95,7 +95,7 @@ def modes(g: G.Grid | None = None, verbose=True):
     np.savez_compressed(f_key, f=f, phi=phi)
     (CACHE / (_key(g) + ".json")).write_text(json.dumps(
         {"n_cells": int(len(cells)), "volume_m3": V, "n_modes": int(len(f)), "f_max": float(f.max()),
-         "wall_s": round(time.time() - t0, 1)}, indent=1))
+         "wall_s": round(time.time() - t0, 1)}, indent=1), encoding="utf-8")
     return dict(f=f, phi=phi, cells=cells, idx=idx, grid=g)
 
 

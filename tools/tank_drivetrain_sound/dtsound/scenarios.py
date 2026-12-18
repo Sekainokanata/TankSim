@@ -153,7 +153,7 @@ def run(names=None):
         print(name, "done", report["scenarios"][name]["wall_s"], "s", flush=True)
     rep = RD.write(mixes)
     report.update(rep)
-    (RD.OUT / "render_report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False))
+    (RD.OUT / "render_report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
     return report
 
 

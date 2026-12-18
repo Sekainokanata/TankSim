@@ -165,7 +165,7 @@ def trace(name, r):
                delimiter=",", header=hdr, comments="", fmt="%.5g")
     ev = [{"t_s": round(int(s) / FS, 5), "cylinder": int(c), "fired": bool(f)}
           for s, c, f in zip(r["ev_sample"], r["ev_cyl"], r["ev_fired"])]
-    (OUT / "traces" / f"{name}_events.json").write_text(json.dumps(ev))
+    (OUT / "traces" / f"{name}_events.json").write_text(json.dumps(ev), encoding="utf-8")
 
 
 def main():
@@ -222,7 +222,7 @@ def main():
         for name in names:
             wavfile.write(OUT / f"{name}.wav", FS, (files[name] * gain * 32767).astype(np.int16))
         info[f"common_gain_db_{gname}"] = round(20 * np.log10(gain), 2)
-    (OUT / "report.json").write_text(json.dumps(info, indent=1))
+    (OUT / "report.json").write_text(json.dumps(info, indent=1), encoding="utf-8")
     return info
 
 

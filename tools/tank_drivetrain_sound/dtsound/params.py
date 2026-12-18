@@ -26,7 +26,7 @@ def _val(node):
 
 class Params:
     def __init__(self, path: Path = ROOT / "params" / "drivetrain.yaml"):
-        self.raw = yaml.safe_load(path.read_text())
+        self.raw = yaml.safe_load(path.read_text(encoding="utf-8"))
 
     def __call__(self, *keys):
         node = self.raw
@@ -36,4 +36,4 @@ class Params:
 
 
 P = Params()
-TEETH = yaml.safe_load((ROOT / "params" / "gear_teeth.yaml").read_text())
+TEETH = yaml.safe_load((ROOT / "params" / "gear_teeth.yaml").read_text(encoding="utf-8"))

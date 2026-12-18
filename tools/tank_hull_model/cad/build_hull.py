@@ -59,7 +59,7 @@ def main():
     sp, st, sn = H.sponson_profile()
     info["profiles_mm"] = {"lower_hull": dict(zip(ln, lo)), "sponson": dict(zip(sn, sp))}
     info["muffler_axis_x_mm"] = H.muffler_axis_x()
-    (OUT / "build_report.json").write_text(json.dumps(info, indent=2, ensure_ascii=False))
+    (OUT / "build_report.json").write_text(json.dumps(info, indent=2, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(info, indent=2, ensure_ascii=False))
 
 

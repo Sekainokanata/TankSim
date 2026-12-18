@@ -461,7 +461,7 @@ def weapons(n=None, groups=None, hatch="closed"):
     f = PROJ / "tank_weapon_sound" / "out" / "interior_sources" / "interior_sources.json"
     if not f.exists():
         return []
-    d = json.loads(f.read_text())
+    d = json.loads(f.read_text(encoding="utf-8"))
     assert int(d["fs"]) == FS
     sel = [e for e in d["sources"] if e.get("signal") and (groups is None or e["group"] in groups)]
     sigs = {}

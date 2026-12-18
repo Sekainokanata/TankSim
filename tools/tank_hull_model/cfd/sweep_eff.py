@@ -5,7 +5,7 @@ P_ATM = 101325.0
 P_TOTAL = 10980.0            # N s: projectile 7,885 + gas ~3,090 (free recoil momentum)
 rows = []
 for case in sys.argv[1:]:
-    d = np.load(f"{case}/samples.npz"); fl = json.load(open(f"{case}/inflow.json"))
+    d = np.load(f"{case}/samples.npz"); fl = json.load(open(f"{case}/inflow.json", encoding="utf-8"))
     t = d["t"]; Fb = d["F_brake"][:, 0] * 4
     tin = np.array(fl["t"]); pin = np.array(fl["p"]); Tin = np.array(fl["T"])
     A = fl["state"]["bore_area"]; rho = pin / (287.0 * Tin); u = 773.0

@@ -38,10 +38,10 @@ tests/, tools/                試験(Python との比較)
 
 UE の警告の規則に巻き込まれないように、UE の外で静的ライブラリにしてからリンクするのを勧める。
 
-1. このフォルダを `D:\TankSim\ThirdParty\tanksnd\` に置く(tests/ref と tools は無くても作れる)。
+1. このフォルダを `D:\TankSim\tools\tank_sound_cpp\` に置く(本拠の並び、2026-12-18。前は `D:\TankSim\ThirdParty\tanksnd\`。tests/ref と tools は無くても作れる)。
 2. 「x64 Native Tools Command Prompt for VS 2022」で:
    ```
-   cd D:\TankSim\ThirdParty\tanksnd
+   cd D:\TankSim\tools\tank_sound_cpp
    cmake -S . -B build -G "Visual Studio 17 2022" -A x64
    cmake --build build --config Release
    build\Release\test_core.exe
@@ -61,7 +61,7 @@ UE の警告の規則に巻き込まれないように、UE の外で静的ラ�
 
 1. プラグイン(例 `Plugins/TankSound`)のモジュールの `Build.cs` に:
    ```csharp
-   string Lib = Path.Combine(PluginDirectory, "../../ThirdParty/tanksnd");
+   string Lib = Path.Combine(PluginDirectory, "../../tools/tank_sound_cpp");   // D:\TankSim\tools\tank_sound_cpp
    PublicIncludePaths.Add(Path.Combine(Lib, "include"));
    PublicAdditionalLibraries.Add(Path.Combine(Lib, "build/Release/tanksnd.lib"));
    ```
@@ -170,6 +170,7 @@ v1(PC の D:\TankSim、コミット ad936a4)の中身はクラウドから見え
 - 2026-12-18 v3: 補機の負荷、武装の小数遅延、排煙ファン、車内の乗員の切り替え・別スレッド・無音の飛ばしに合わせて参照を作り直し、
   v1 の負荷の照合 `v1_load_vs_python` を足した。ctest 11 件すべて合格(`作業メモ_2026-12-17_cpp.md` §11)。
 - 2026-12-18 v4: ファンの段の切り替えの照合 `fan_stage_switch`(tools/check_fan_stage.py)を足した。ctest 12 件すべて合格(`作業メモ_2026-12-17_cpp.md` §12)。
+- 2026-12-18 MSVC の指摘: 04_brake は止まった後の歯のすき間の当たりが浮動小数点の差に敏感なので、外れたトレースは統計(外れたサンプル 1 % 以下、実効値と平均 1e-5 以下)で見る。MSVC は `/utf-8`。補機の場面 `fan_stage_switch_2000rpm` を焼き物と照合に足した(`作業メモ_2026-12-17_cpp.md` §13)。
 - 2026-12-17 T6: `test_prop`(伝搬 6 場面、22 件)、`test_hull`(BEM 表の引き方 400 点、4 件)、`test_interior`(車内 4 場面、14 件)、
   `test_weapons`(武装 12 場面、20 件)を追加。どれも Python 版(`tools/ref_*.py` が作る参照)と同じ入力で比べ、
   レベルの差はどれも 0.001 dB 未満(求められた 0.1 dB に十分収まる)。音の処理の呼び出しでメモリ確保 0 回。
@@ -229,7 +230,7 @@ Python の試聴と同じ式で、差は 0.0004 dB 以内。
 
 1. **PC で焼く**(大きいのでクラウドの data/ には入れていない):
    ```
-   cd D:\TankSim\ThirdParty\tanksnd
+   cd D:\TankSim\tools\tank_sound_cpp
    python tools/bake_interior.py                         (乗員 5 人 × 状態 3 つ、約 80 秒 + 書き出し)
    python tools/bake_interior.py --crew driver --states closed open
    ```

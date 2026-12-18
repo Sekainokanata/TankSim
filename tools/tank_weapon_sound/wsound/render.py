@@ -212,7 +212,7 @@ def write_groups(mixes, groups, extra=None):
             rep["files"][k]["headphone"] = hinfo
     if extra:
         rep.update(extra)
-    (OUT / "render_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1))
+    (OUT / "render_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
     return rep
 
 

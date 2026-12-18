@@ -85,9 +85,9 @@ def scene(name):
         "window_start": w0,
         "windows": {k: stems[k][w0:w0 + WIN].tolist() for k in ("carb1", "carb3", "exhaust_standin")},
     }
-    (OUT / f"estart_{name}.json").write_text(json.dumps(out))
+    (OUT / f"estart_{name}.json").write_text(json.dumps(out), encoding="utf-8")
     u = np.random.default_rng(seed).random(5000)
-    (OUT / f"estart_uniforms_{seed}.json").write_text(json.dumps(u.tolist()))
+    (OUT / f"estart_uniforms_{seed}.json").write_text(json.dumps(u.tolist()), encoding="utf-8")
     print(name, "n", n, "first fired", next((s for s, f in zip(r["ev_sample"], r["ev_fired"]) if f), None),
           "peak rpm", round(float(r["rpm"].max())), "r_closed", round(r_closed, 4))
 

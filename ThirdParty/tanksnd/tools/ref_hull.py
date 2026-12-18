@@ -37,10 +37,10 @@ def main():
     # completed tables at turret 90 band 50 (filled) for one source, as a direct check
     pos = {}
     import json as js
-    s = js.loads((Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_hull_model/out/sources.json").read_text())
+    s = js.loads((Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_hull_model/out/sources.json").read_text(encoding="utf-8"))
     for ta in ("0", "90", "180", "270"):
         pos[ta] = {n: [v / 1000 for v in s["turret"][ta]["sources"][n]["hull_mm"]] for n in ("muzzle", "coax_mg", "exhaust_L")}
-    (HERE / "tests" / "ref" / "hull.json").write_text(json.dumps({"f": F, "queries": q, "positions": pos}))
+    (HERE / "tests" / "ref" / "hull.json").write_text(json.dumps({"f": F, "queries": q, "positions": pos}), encoding="utf-8")
     print("wrote tests/ref/hull.json:", len(q), "queries")
 
 

@@ -20,7 +20,7 @@ def load(part):
     for d in [H / "out", *sorted((H / "conv").glob("s*"))]:
         f = d / f"modes_{part}.json"
         if f.exists():
-            j = json.loads(f.read_text())
+            j = json.loads(f.read_text(encoding="utf-8"))
             runs[float(j.get("mesh_scale", 1.0))] = j
     return dict(sorted(runs.items()))
 

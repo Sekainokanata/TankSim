@@ -105,7 +105,7 @@ def _apply_frame(d):
 
 @lru_cache(None)
 def _raw():
-    return _apply_frame(yaml.safe_load((ROOT / "params" / "interior.yaml").read_text()))
+    return _apply_frame(yaml.safe_load((ROOT / "params" / "interior.yaml").read_text(encoding="utf-8")))
 
 
 def P(*keys):

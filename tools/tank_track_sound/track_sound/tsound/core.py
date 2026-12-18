@@ -31,7 +31,7 @@ C_AIR = 343.0
 
 class Params:
     def __init__(self, path: Path = TS / "params" / "track_sound.yaml"):
-        self.raw = yaml.safe_load(path.read_text())
+        self.raw = yaml.safe_load(path.read_text(encoding="utf-8"))
 
     def __call__(self, *keys):
         node = self.raw
@@ -173,7 +173,7 @@ class ModalBody:
 
     @classmethod
     def from_fem(cls, name, path=None, extra_eta=0.0, compact_radius=None):
-        d = json.loads(Path(path or ROOT / "fem" / "out" / f"modes_{name}.json").read_text())
+        d = json.loads(Path(path or ROOT / "fem" / "out" / f"modes_{name}.json").read_text(encoding="utf-8"))
         f = np.asarray(d["f_hz"], float)
         if "rad_surface" in d:
             surf, sig = np.asarray(d["rad_surface"]), np.asarray(d["sigma"])

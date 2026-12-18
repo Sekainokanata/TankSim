@@ -89,7 +89,7 @@ def outlet_db(d, t0, t1):
 
 def fans(exe):
     bad = 0
-    aux = json.loads((HERE / "data" / "auxiliary.json").read_text())
+    aux = json.loads((HERE / "data" / "auxiliary.json").read_text(encoding="utf-8"))
     fan = aux["fan"]
     i_tail = float(fan["i_tail"])
     sys.path.insert(0, str(ROOT / "tank_aux_sound"))

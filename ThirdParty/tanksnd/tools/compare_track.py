@@ -37,7 +37,7 @@ def tol_for(name, scene=""):
 
 
 def main(scene, raw):
-    ref = json.loads((HERE / "tests" / "ref" / f"track_{scene}.json").read_text())
+    ref = json.loads((HERE / "tests" / "ref" / f"track_{scene}.json").read_text(encoding="utf-8"))
     raw = Path(raw)
     rows, bad = [], 0
     merged = {}

@@ -139,7 +139,7 @@ def main():
         },
     }
     p = ROOT / "params" / "gear_teeth.yaml"
-    p.write_text(yaml.safe_dump(out, allow_unicode=True, sort_keys=False, width=200))
+    p.write_text(yaml.safe_dump(out, allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
     print(yaml.safe_dump(out["gearbox"], allow_unicode=True, sort_keys=False, width=200))
 
 

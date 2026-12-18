@@ -78,7 +78,7 @@ def v1_torque():
 
 
 def main():
-    raw = yaml.safe_load((DT / "params" / "drivetrain.yaml").read_text())
+    raw = yaml.safe_load((DT / "params" / "drivetrain.yaml").read_text(encoding="utf-8"))
     names = [n for n in dir(CH) if n.startswith("K_") and isinstance(getattr(CH, n), int)]
     chain = {
         "params_A": L(CH.build_params("A")), "params_B": L(CH.build_params("B")),
@@ -180,7 +180,7 @@ def main():
         "v1_torque": v1_torque(),
     }
     p = HERE / "data" / "drivetrain.json"
-    p.write_text(json.dumps(out, ensure_ascii=False))
+    p.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     print("wrote", p, p.stat().st_size // 1024, "kB;", {k: len(v["f"]) for k, v in banks.items()})
 
 

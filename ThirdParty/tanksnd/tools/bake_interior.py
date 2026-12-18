@@ -278,7 +278,7 @@ def main():
                                      f"source's own position, at {crew[0]} left ear",
                              **errs},
     }
-    (out / "index.json").write_text(json.dumps(idx, ensure_ascii=False, indent=1))
+    (out / "index.json").write_text(json.dumps(idx, ensure_ascii=False, indent=1), encoding="utf-8")
     print("done", f"{time.time() - t0:.0f} s")
 
 

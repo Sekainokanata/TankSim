@@ -100,5 +100,5 @@ rep["hull_screen_right_track_from_left_20m"] = screen.body_attenuation_db(src_r,
 rep["hull_screen_left_track_from_left_20m"] = screen.body_attenuation_db(src_l, L, R.BOXES, fb_, 340.).round(1).tolist()
 
 out_p = ROOT / "out" / "verify_report.json"
-out_p.write_text(json.dumps(rep, indent=1, ensure_ascii=False))
+out_p.write_text(json.dumps(rep, indent=1, ensure_ascii=False), encoding="utf-8")
 print(json.dumps(rep, indent=1, ensure_ascii=False))

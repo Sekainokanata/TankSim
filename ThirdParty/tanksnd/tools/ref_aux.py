@@ -100,7 +100,7 @@ def main():
                 s2, _, _ = run(kind, a, (11 + 1000 * j, 21 + 1000 * j, 31 + 1000 * j, 41 + 1000 * j))
                 out["scatter"].append({k: stats(v) for k, v in s2.items() if np.any(v != 0)})
         p = OUT / f"aux_{name}.json"
-        p.write_text(json.dumps(out))
+        p.write_text(json.dumps(out), encoding="utf-8")
         print(name, "->", p.name, {k: round(v["rms_db"], 1) for k, v in out["sources"].items()}, flush=True)
 
 

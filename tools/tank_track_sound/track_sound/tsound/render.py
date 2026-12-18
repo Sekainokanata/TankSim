@@ -497,7 +497,7 @@ def write_all(quick: bool = False, out_dir: Path | None = None):
             "sources_rms_pa": {k: round(float(np.sqrt((v ** 2).mean())), 5) for k, v in sc.sig.items()},
             **({"max_travel_m": round(sc.stems["max_travel_m"], 4)} if "max_travel_m" in sc.stems else {}),
         }
-    (OUT / "render_report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False))
+    (OUT / "render_report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
     return report
 
 

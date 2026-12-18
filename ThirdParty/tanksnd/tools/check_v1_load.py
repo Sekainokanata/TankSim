@@ -31,7 +31,7 @@ TOL_MEAN = 0.005
 def main():
     exe, sel = sys.argv[1], sys.argv[2:]
     import json
-    scenes = sel or list(json.loads((HERE / "data" / "drivetrain.json").read_text())["scenarios"])
+    scenes = sel or list(json.loads((HERE / "data" / "drivetrain.json").read_text(encoding="utf-8"))["scenarios"])
     bad = 0
     for sc in scenes:
         with tempfile.TemporaryDirectory() as d:

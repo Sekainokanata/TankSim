@@ -70,7 +70,7 @@ def run(name):
     RD.DEBUG = None
     out["clip_samples"] = int(len(p["gearbox_case"]) - k)
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / f"dt_{name}.json").write_text(json.dumps(out))
+    (OUT / f"dt_{name}.json").write_text(json.dumps(out), encoding="utf-8")
     print(name, "rms", {s: round(v["rms_db"], 1) for s, v in out["sources"].items()}, flush=True)
 
 

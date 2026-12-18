@@ -61,4 +61,4 @@ for name, g, D in jobs:
                                     "bands_R": bands(np.sqrt(0.5) * (out[:, 1])).round(1).tolist()}
         print(name, k, res["received"][name][k]["leq"], flush=True)
 (ROOT / "out" / "check").mkdir(parents=True, exist_ok=True)
-(ROOT / "out" / "check" / "exhaust_bands.json").write_text(json.dumps(res, indent=1))
+(ROOT / "out" / "check" / "exhaust_bands.json").write_text(json.dumps(res, indent=1), encoding="utf-8")

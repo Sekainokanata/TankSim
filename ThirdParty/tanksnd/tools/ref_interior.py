@@ -85,7 +85,7 @@ def main():
            "taps": int(PA.NFFT), "crew": ["driver", "commander"], "states": {s: BI.STATES[s] for s in ("closed", "open")},
            "reps": [r.json() for r in reps], "source_to_rep": {r.id: r.id for r in reps}, "files": files,
            "headset": hs}
-    (OUT / "index.json").write_text(json.dumps(idx, ensure_ascii=False, indent=1))
+    (OUT / "index.json").write_text(json.dumps(idx, ensure_ascii=False, indent=1), encoding="utf-8")
     seeds = [11, 12, 13, 14, 15]
     gains = [1.0, 30.0, 3.0, 1.0, 10.0]           # the signals are Pa*m / N / Pa: any scale will do
     sig = {i: gains[i] * lcg_noise(N, seeds[i]) for i in range(len(reps))}
@@ -109,7 +109,7 @@ def main():
             "start_sample": 32768, "length_samples": 14400},
             "crew": {"crew_call_block": 100, "from": "driver", "to": "commander"}, "gaps_rep": 3, "gaps_silent_blocks": [30, 360],
             "scenes": scenes}
-    (OUT / "scenes.json").write_text(json.dumps(meta, indent=1))
+    (OUT / "scenes.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
     print(json.dumps(meta, indent=1))
 
 

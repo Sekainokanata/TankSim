@@ -17,8 +17,8 @@ HM = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_hull_
 
 
 def main():
-    d = json.loads((HM / "bem" / "tables" / "directivity.json").read_text())
-    s = json.loads((HM / "out" / "sources.json").read_text())
+    d = json.loads((HM / "bem" / "tables" / "directivity.json").read_text(encoding="utf-8"))
+    s = json.loads((HM / "out" / "sources.json").read_text(encoding="utf-8"))
     names = d["sources"]
     tables = []
     for key, t in d["data"].items():
@@ -32,7 +32,7 @@ def main():
            "bands_hz": d["bands_hz"], "turret_angles_deg": d["turret_angles_deg"], "sources": names,
            "position_m_turret0": [pos0[n] for n in names], "turns_with_turret": [n in moves for n in names],
            "turret_axis_m": [-1.3, 0.0], "tables": tables}
-    (HERE / "data" / "hull.json").write_text(json.dumps(out))
+    (HERE / "data" / "hull.json").write_text(json.dumps(out), encoding="utf-8")
     print("wrote data/hull.json:", len(tables), "tables,", len(names), "sources; turning:", moves)
 
 

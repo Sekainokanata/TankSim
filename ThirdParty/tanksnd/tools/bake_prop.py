@@ -55,7 +55,7 @@ def main():
         "yaml": P,
     }
     assert R.FS == 48000 and R.HOP == 256 and R.NFFT == 2048 and R.PRE == 128
-    (HERE / "data" / "propagation.json").write_text(json.dumps(out, default=conv, ensure_ascii=False, indent=1))
+    (HERE / "data" / "propagation.json").write_text(json.dumps(out, default=conv, ensure_ascii=False, indent=1), encoding="utf-8")
     print("wrote data/propagation.json")
 
 

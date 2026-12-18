@@ -77,6 +77,11 @@ for st in (1, 2):
     for tag, rpm in (("idle", 800.0), ("high", 2500.0)):
         SCENES[f"fan_stage{st}_{tag}"] = {"kind": "fan", "dur": 6.0, "rpm": [[0.0], [rpm]], "stage": st}
 SCENES["fan_stage1_sweep"] = {"kind": "fan", "dur": 12.0, "rpm": [[0, 1, 6, 8, 12], [800, 800, 2600, 2600, 800]], "stage": 1}
+# 2026-12-18 (review v4): stage switched while running. stage_switch = [[t, stage], ...];
+# tanksnd_render applies each at the first block that starts at or after t (as UE calls
+# tanksnd_aux_set_fan_stage between blocks), Python at sample round(t * FS).
+SCENES["fan_stage_switch_2000rpm"] = {"kind": "fan", "dur": 12.0, "rpm": [[0.0], [2000.0]], "stage": 1,
+                                      "stage_switch": [[3.0, 2], [8.0, 1]]}
 SCENES["fan_clutch_off_on"] = {"kind": "fan", "dur": 10.0, "rpm": [[0.0], [2000.0]], "stage": 1, "clutch_off": [2.0, 6.0]}
 SCENES["traverse_hyd_2000rpm"] = {"kind": "turret", "dur": 16.0, "rpm": [[0.0], [2000.0]], "manual": 0,
                                   "pedal": [[1.0, 5.0, 1.0, 1], [7.0, 9.0, 0.3, 1], [10.5, 12.5, -1.0, 1], [12.5, 13.3, 1.0, 1]]}
@@ -153,7 +158,10 @@ def verify():
         if "clutch" in a:
             assert np.array_equal(clutch, a["clutch"][0]) and np.array_equal(clutch, a["clutch"][1]), name
         if "stage" in a:
-            assert a["stage"] == sc["stage"], name
+            if isinstance(a["stage"], (list, tuple)):     # switch events [(t, stage), ...]
+                assert [[float(t), int(v)] for t, v in a["stage"]] == sc["stage_switch"], name
+            else:
+                assert a["stage"] == sc["stage"], name
         if "switch" in a:
             assert np.array_equal(build_switch(sc), np.asarray(a["switch"], float)), name
         if "manual" in a:
@@ -164,7 +172,7 @@ def verify():
 def main():
     verify()
     # params/auxiliary.yaml (was aux.yaml: "aux" is a reserved device name on Windows)
-    raw = resolve_refs(yaml.safe_load((AX / "params" / "auxiliary.yaml").read_text()))
+    raw = resolve_refs(yaml.safe_load((AX / "params" / "auxiliary.yaml").read_text(encoding="utf-8")))
     B = turret.banks()
     gp_ring = {0: 1.0, 1: 0.25, 2: 0.25, 3: 0.25, 4: 0.10}
     banks = {
@@ -208,7 +216,7 @@ def main():
         "pedal_tau": PEDAL_TAU,
     }
     p = HERE / "data" / "auxiliary.json"
-    p.write_text(json.dumps(out, ensure_ascii=False))
+    p.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     print("wrote", p, p.stat().st_size, "bytes;", {k: len(v["f"]) for k, v in banks.items()})
 
 

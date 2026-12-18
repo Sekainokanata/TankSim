@@ -476,6 +476,10 @@ static int runAux(const Args& a) {
     std::vector<std::vector<float>> trFan(4), trMech(TraverseMechanics::NOUT);
     double cpu = 0;
     auto fsw = fanSwitches(a); size_t fi = 0;
+    if (S.has("stage_switch"))          // scene's own switches (fan_stage_switch_2000rpm, review v4)
+        for (size_t q = 0; q < S["stage_switch"].size(); ++q)
+            fsw.push_back({S["stage_switch"][q][0].num(), int(S["stage_switch"][q][1].num())});
+    std::stable_sort(fsw.begin(), fsw.end(), [](auto& x, auto& y) { return x.first < y.first; });
     for (int b = 0; b < nBlocks; ++b) {
         const long long o = (long long)b * BLOCK;
         while (fi < fsw.size() && fsw[fi].first <= double(o) / FS) snd.setFanStage(fsw[fi++].second);

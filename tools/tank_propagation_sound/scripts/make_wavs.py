@@ -145,5 +145,5 @@ for name, o in res.items():
     gn = min(0.1 / rms, 0.89 / np.max(np.abs(o)))
     wavfile.write(OUT / "normalized" / f"{name}.wav", FS, np.int16(np.clip(o * gn, -1, 1) * 32767))
     rep["files"][name]["normalized_gain_db_re_common"] = round(20 * np.log10(gn / gain), 1)
-(OUT / ("render_report_quick.json" if quick else "render_report.json")).write_text(json.dumps(rep, indent=1, ensure_ascii=False))
+(OUT / ("render_report_quick.json" if quick else "render_report.json")).write_text(json.dumps(rep, indent=1, ensure_ascii=False), encoding="utf-8")
 print("done", f"{time.time() - t_all:.0f} s")

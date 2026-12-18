@@ -15,7 +15,7 @@ P_ATM = 1e5
 def main():
     case = Path(sys.argv[1]); watch = "--watch" in sys.argv
     g = foamio.geometry(case)
-    meta = json.load(open(case / "probes_meta.json"))
+    meta = json.load(open(case / "probes_meta.json", encoding="utf-8"))
     pts = np.array(meta["points"])
     d, cell = cKDTree(g["cc"]).query(pts)
     s, n = g["boundary"]["brake"]; bf = np.arange(s, s + n)

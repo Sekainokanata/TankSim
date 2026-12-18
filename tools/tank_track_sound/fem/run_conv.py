@@ -23,5 +23,5 @@ for part, scales in PLAN:
                "max_rss_gb_so_far": round(rss, 2),
                "line": (r.stdout.strip().splitlines() or [""])[-1], "err": r.stderr[-400:] if r.returncode else ""}
         print(json.dumps(rec, ensure_ascii=False), flush=True)
-        with log.open("a") as f:
+        with log.open("a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")

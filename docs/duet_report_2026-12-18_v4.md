@@ -1,6 +1,6 @@
 # 報告: 本拠のレビュー v4 への対応 2026-12-18
 
-元: tank_fix_2026-12-17/review_2026-12-18_v4.md。上から順に全部済みました。main への push・merge はしていません。
+元: tank_fix_2026-12-17/review_2026-12-18_v4.md と、本拠の MSVC ビルドの指摘 4 点(2026-12-18 12:33 UTC、7 章)。どちらも全部済みました。main への push・merge はしていません。
 旧 → 新の数値と根拠は各フォルダの作業メモにあります。zip は 10 個(フォルダごと)で、D:\TankSim\Duet提案\ に上書きしてください。fem/out/shapes_*.npy と車内の cache/ は作り直せるので入れていません。
 同じ中身を GitHub の duet ブランチ(本拠が作った小文字の duet。tools/tank_*、ThirdParty/tanksnd の並び)にもコミットしました(push の結果は末尾)。
 
@@ -64,8 +64,43 @@
    - この形の直しでよいか、本拠で決めてください。
 (b) **interior.yaml の engine_mount_spacing 0.90 と取付点 ±0.41(間隔 0.82)が合っていない**。0.82 にすると取付の力が +0.8 dB。今は 0.90 のまま。どちらを正とするか決めてください。
 (c) (参考)アイドルの残留ガスを入れると吸気 0.35 bar・最高圧 6.0 bar・排気 +0.5 dB になるが、全開のトルクが 1683 → 1313 N·m に下がって合わせ直しが要るので見送った(v1 の作業メモ 12章)。
+(d) **C++ の置き場所**: INTEGRATION.md は指摘のとおり `D:\TankSim\tools\tank_sound_cpp\` にしましたが、GitHub の duet ブランチでは本拠のコミット ea6a66c の並び(ThirdParty/tanksnd)のまま入れています。リポジトリの並びもそろえるかは本拠で決めてください。
+
+## 7. 本拠の MSVC ビルドの指摘への対応(4 点)
+本拠: Windows、MSVC 14.50、/W4 でエラーなし、ctest 10/11。クラウドの確かめは g++ で、MSVC での確かめは本拠の作業です。詳しくは tank_sound_cpp/作業メモ_2026-12-17_cpp.md 13章と tank_common/作業メモ_2026-12-17_座標.md の末尾。
+
+### 7.1 drivetrain_vs_python の 04_brake → 照合の側を直した(音とモデルの式は変えていない)
+- 原因は付着と滑りの切り替えではありませんでした。ブレーキの摩擦は LuGre で連続なので、切り替えのしきい値がありません。
+- 止まった後に軸がゆっくり戻り、犬歯クラッチと樽形継手のすき間の端に当たります。その当たる時刻が遅い動きで決まるので、計算の 1e-13 の差で 1 ステップずれ、トルクの山が別のサンプルに入ります。g++ で係数を 1 つだけ (1 + 1e-13) 倍すると、MSVC と同じ大きさ(範囲の 1e-3 前後)の誤差が出ました。ほかの 8 場面は同じ揺れで 1e-6 以内です。
+- そのため、ヒステリシスではなく照合を直しました(`tank_sound_cpp/tools/compare_drivetrain.py`)。トレースは今までどおりサンプルごとに比べ、外れたトレースだけを統計で判定します。条件は、許容を超えたサンプルが 1 % 以下、実効値の差が相対 1e-5 以下、平均の差が実効値の 1e-5 以下です。
+- 本当の誤りは今も落ちます。K_BR_MUK を 1e-4 変えると 20 % のサンプルが外れ、K_JE を 1e-6 変えても 2 件落ちます。
+- 力の大きさでは、止まった後のがたつきだけで決まる `gearbox/main_1` の 1 点だけ、許容を 4 dB にしました(1e-13 の揺れで −0.03〜+3.01 dB 動くため)。音の照合(音源ごとの実効値と 1/3 オクターブ)は変えていません。
+- g++ で 9 場面すべて合格、ctest 12/12。
+
+### 7.2 MSVC の C4819 → /utf-8
+`tank_sound_cpp/CMakeLists.txt` の MSVC の設定を `/W4 /permissive-` から `/W4 /permissive- /utf-8` にしました。g++ 側は変えていません。
+
+### 7.3 Python の encoding="utf-8"
+- 全モジュール(tank_* と tank_engine_v1、tank_common)で、テキストの read_text / write_text / open / Path.open のうち encoding が無いものを、構文木で拾って直しました。grep では複数行の呼び出しを見落とすためです。バイナリ("b" のモード)と、wave・tarfile などの別のモジュールの open は対象外です。
+- **66 ファイル 151 か所を直し、残りは 0**(この報告を作る直前にもう一度数えて 0)。最初の check_v1_load.py:34 を含みます。直したファイルの一覧は座標の作業メモの末尾にあります。
+- 数える道具は `tank_common/tools_add_utf8_encoding.py`(引数なしで数えるだけ、`--apply` で直す)。
+- そのままにしたもの: tank_engine_v1/sound/cpp_check/compare.py が build.bat の出力を読む encoding="mbcs"(Windows のコンソール用で正しい)、subprocess の text=True(C++ の出力は ASCII だけ)。
+- 音が変わらないことの確かめ: 補機の場面 52 本と全体ミックス 81 本の WAV が前と同じ、焼いた C++ のデータ 6 個がバイト単位で同じ、武装の照合 18/18、vehicle_frame の式 25/25。
+- 武装の weapons.json は焼き直すと params.interior_layout が無くなります。v4 で weapon.yaml から vehicle_frame へ移したためで、C++ はこの値を読みません。新しいものを入れています。
+
+### 7.4 置き場所の表記 → D:\TankSim\tools\tank_*\
+- tank_interior_sound/INTERFACE.md 3 行目と車内の作業メモ 7 章: `D:\TankSim\sound\interior\` → `D:\TankSim\tools\tank_interior_sound\`
+- tank_drivetrain_sound/WORKLOG.md 7 章: `D:\TankSim\sound\drivetrain\` → `D:\TankSim\tools\tank_drivetrain_sound\`
+- tank_sound_cpp/INTEGRATION.md: `D:\TankSim\ThirdParty\tanksnd\` → `D:\TankSim\tools\tank_sound_cpp\`(cd の 2 か所と Build.cs の例 `../../tools/tank_sound_cpp` も)
+
+### 7.5 あわせて直したもの: bake_aux.py
+v4 で増えた場面 `fan_stage_switch_2000rpm` が bake_aux.py の場面の一覧に無く、焼くときの照合で止まっていました。照合から外さず一覧に足し、C++ の render_offline も場面の段の切り替えを読むようにしました。auxiliary.json を焼き直しています(違いはこの場面と params.fan.stage_default だけ)。C++ は段を次のブロックの頭で替えるので Python より 2.7 ms 遅れます。切り替えから 1 s の間だけ ±6 ms のずれを許して比べ、7 音源とも許容内です(compare_aux.py 13 場面すべて合格)。
 
 ## 本拠でやること
-- C++ のビルドとテスト(C API 版 5)、UE へ段を渡す配線。
+- C++ を MSVC でビルドし直して ctest(今は 12 本。04_brake と /utf-8 の確かめ)、C API 版 5、UE へ段を渡す配線。
+- Python のツールは cp932 の Windows でもそのまま動くはずです(encoding を全部つけた)。落ちる所があれば教えてください。
 - `tank_sound_cpp/tools/bake_interior.py` で data/interior/ を焼き直す(車内の Python の座標を変えたため)。
 - 段・アイドル回転・71.8 Hz・履帯の最終の音量はこれまでどおり本拠で決める。
+
+## push の結果
+(push のあとで書き込みます)

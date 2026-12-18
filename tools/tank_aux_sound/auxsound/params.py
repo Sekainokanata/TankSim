@@ -64,7 +64,7 @@ def _num(x):
 
 class Params:
     def __init__(self, path: Path = ROOT / "params" / "auxiliary.yaml"):
-        self.raw = yaml.safe_load(path.read_text())
+        self.raw = yaml.safe_load(path.read_text(encoding="utf-8"))
 
     def __call__(self, *keys):
         node = self.raw

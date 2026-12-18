@@ -30,7 +30,7 @@ from . import atmos, ground, screen, directivity, ear
 
 ROOT = Path(__file__).resolve().parents[1]
 from .common import resolve as _resolve_common  # noqa: E402
-PAR = _resolve_common(yaml.safe_load((ROOT / "params" / "propagation.yaml").read_text()))   # "@..." = 共通の車両座標
+PAR = _resolve_common(yaml.safe_load((ROOT / "params" / "propagation.yaml").read_text(encoding="utf-8")))   # "@..." = 共通の車両座標
 FS = int(PAR["common"]["fs"]["value"])
 HOP = int(PAR["common"]["block"]["value"])
 NFFT = int(PAR["common"]["fft"]["value"])

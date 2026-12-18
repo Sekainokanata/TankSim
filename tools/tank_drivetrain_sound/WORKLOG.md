@@ -161,7 +161,7 @@ Leq は駆動系だけの、試聴用の混合での値(エンジン・履帯・
 
 ## 7. PC で UE に組み込む手順(案)
 
-1. このフォルダを `D:\TankSim\sound\drivetrain\` へ置く(`out/` の WAV は試聴用なので、リポジトリに入れるかは判断してください)。
+1. このフォルダを `D:\TankSim\tools\tank_drivetrain_sound\` へ置く(2026-12-18 に本拠の並びへ直した。前は `D:\TankSim\sound\drivetrain\`。`out/` の WAV は試聴用なので、リポジトリに入れるかは判断してください)。
 2. Duet ブランチで作業する(`git switch Duet`)。main へは push・merge しない。
 3. `params/*.yaml` を UE が読める形にする(JSON に変換して DataAsset、または起動時に読む)。履帯側と同じ方式にそろえる。
 4. C++ に移す順番: `FModalBank`(履帯側のものを共用)→ `FDrivetrainChain::StepBlock`(`chain.py` をそのまま移植、状態 32、係数 64)

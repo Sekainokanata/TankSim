@@ -56,7 +56,7 @@ def probe_table(case):
 
 
 def efficiency(case):
-    d = np.load(Path(case) / "samples.npz"); fl = json.load(open(Path(case) / "inflow.json"))
+    d = np.load(Path(case) / "samples.npz"); fl = json.load(open(Path(case) / "inflow.json", encoding="utf-8"))
     t = d["t"]; Fb = d["F_brake"][:, 0] * 4
     tin = np.array(fl["t"]); pin = np.array(fl["p"]); Tin = np.array(fl["T"]); A = fl["state"]["bore_area"]
     Fj = np.interp(t, tin, pin / (287.0 * Tin) * 773.0 ** 2 * A + (pin - P_ATM) * A)
@@ -90,13 +90,13 @@ def main():
                        directivity_db_vertical=v.round(1).tolist(), lobe_horizontal=round(lobe, 2), from_radius_m=rs)
     js = dict(note=__doc__, weapon_yaml=weapon_yaml, far_case=a.far, far_tables_by_radius_m={str(k): v for k, v in tf.items()},
               fine_cases=fine, probes_far=resf)
-    (out / "blast_directivity.json").write_text(json.dumps(js, indent=1, default=float, ensure_ascii=False))
+    (out / "blast_directivity.json").write_text(json.dumps(js, indent=1, default=float, ensure_ascii=False), encoding="utf-8")
     lines = ["radius_m,theta_deg,horizontal_db,vertical_db,peak_kpa_h,peak_kpa_v,impulse_h_pa_s,impulse_v_pa_s,arrival_ms_h"]
     for R, tb in tf.items():
         for i, th in enumerate(tb["theta_deg"]):
             lines.append(f"{R},{th},{tb['horizontal_db'][i]},{tb['vertical_db'][i]},{tb['peak_kpa_h'][i]},{tb['peak_kpa_v'][i]},"
                          f"{tb['impulse_pa_s_h'][i]},{tb['impulse_pa_s_v'][i]},{tb['arrival_ms_h'][i]}")
-    (out / "blast_directivity.csv").write_text("\n".join(lines) + "\n")
+    (out / "blast_directivity.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(json.dumps(weapon_yaml)); print(json.dumps({k: v["efficiency"] for k, v in fine.items()}, indent=1))
     for R, tb in tf.items():
         print(R, tb["complete"], tb["horizontal_db"], tb["vertical_db"])

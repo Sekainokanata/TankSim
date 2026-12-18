@@ -29,7 +29,7 @@ def main():
            "check": {a: blast.energy_budget(a) for a in P.raw["ammo"]},
            "bl_event": {"oversample": OS, "fir": [float(v) for v in h], "fir_centre": half,
                         "note": "y[n] = sum_j fir[j] x_os[os*n + centre - j] (resample_poly with up 1)"}}
-    (HERE / "data" / "weapons.json").write_text(json.dumps(out, ensure_ascii=False, default=str))
+    (HERE / "data" / "weapons.json").write_text(json.dumps(out, ensure_ascii=False, default=str), encoding="utf-8")
     print("wrote data/weapons.json", len(h), "taps")
 
 

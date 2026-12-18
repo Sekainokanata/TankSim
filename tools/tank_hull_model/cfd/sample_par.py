@@ -18,7 +18,7 @@ def tdirs(d):
 def main():
     case = Path(sys.argv[1]); watch = "--watch" in sys.argv
     procs = sorted(case.glob("processor*"), key=lambda p: int(p.name[9:]))
-    meta = json.load(open(case / "probes_meta.json")); pts = np.array(meta["points"])
+    meta = json.load(open(case / "probes_meta.json", encoding="utf-8")); pts = np.array(meta["points"])
     G = [foamio.geometry(p) for p in procs]
     best = np.full(len(pts), np.inf); owner = np.zeros(len(pts), int); cell = np.zeros(len(pts), int)
     for k, g in enumerate(G):

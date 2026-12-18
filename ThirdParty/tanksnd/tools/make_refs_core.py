@@ -54,7 +54,7 @@ def main():
     t, ks = C.event_times(s, 0.13, 0.37 * 0.13)
     ref["events"] = {"t": L(t), "k": [int(k) for k in ks]}
     (HERE / "tests" / "ref").mkdir(parents=True, exist_ok=True)
-    (HERE / "tests" / "ref" / "core.json").write_text(json.dumps(ref))
+    (HERE / "tests" / "ref" / "core.json").write_text(json.dumps(ref), encoding="utf-8")
     print("ok")
 
 
