@@ -103,4 +103,7 @@ v4 で増えた場面 `fan_stage_switch_2000rpm` が bake_aux.py の場面の一
 - 段・アイドル回転・71.8 Hz・履帯の最終の音量はこれまでどおり本拠で決める。
 
 ## push の結果
-(push のあとで書き込みます)
+- v4 の本体: duet ブランチにコミット 71c1428「Duet review v4: vehicle_frame inner walls, runtime fan stage」を push 済み(c747796 の次)。
+- 7 章の 4 点: コミット 039a22b「Duet v4: MSVC build feedback (04_brake compare, /utf-8, encoding, paths)」を push 済み(71c1428 の次)。新しいテストの参照 `ThirdParty/tanksnd/tests/ref/aux_fan_stage_switch_2000rpm.json` も LFS で上がった。最初は LFS の接続先 lfs.github.com がクラウドから通らず失敗したが、許可してもらってから同じコミットをそのまま push した。
+- この報告の push の節の書き直しは、そのあとのコミットで入れた。
+- main には push も merge もしていません。tools/tank_engine_v1 の改行(CRLF と LF)だけが違うファイルはリポジトリのままにしました。
