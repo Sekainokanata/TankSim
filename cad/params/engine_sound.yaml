@@ -61,7 +61,7 @@ gas:
   manifold_temperature: {value: 1000, unit: K, status: estimated, source: "設計書 3.3: 排気 600〜800 ℃。集合管は高い側。音速 約 630 m/s"}
   pipe_temperature: {value: 900, unit: K, status: estimated, source: "後面板を抜ける排気管。音速 約 600 m/s"}
   muffler_temperature: {value: 750, unit: K, status: estimated, source: "マフラー内(外気で冷える)。音速 約 550 m/s"}
-  wall_loss_scale: {value: 2.0, unit: "", status: estimated, source: "管壁の粘性・熱損失を常温空気の式(Kirchhoff)の何倍にするか。高温ガスは動粘度が大きい"}
+  wall_loss_scale: {value: 8.0, unit: "", status: estimated, source: "管壁の粘性・熱損失を常温空気の式(Kirchhoff)の何倍にするか。高温ガスは動粘度が大きい"}
 
 exhaust:
   # 左右バンクで同じ形。気筒 1(7) がはずみ車側(車体前方)、6(12) が後ろ。排気は後ろの端から
@@ -90,8 +90,8 @@ muffler:
 radiation:
   end_reflection_at_ka1: {value: 0.45, unit: "", status: estimated, source: "管端の反射率の大きさ(ka = 1 で)。フランジなし管の Levine-Schwinger 解は ka = 1 で約 0.45"}
   end_correction:  {value: 0.61, unit: "", status: estimated, source: "開口端補正(半径の倍数)。フランジなし管"}
-  outlet_height:   {value: 1.55, unit: m, status: estimated, source: "マフラー出口の高さ(地面から)。写真から"}
-  outlet_offset:   {value: 0.62, unit: m, status: estimated, source: "車体中心線からマフラー出口までの横の距離。写真から"}
+  outlet_height:   {value: 1.88, unit: m, status: estimated, source: "マフラー出口の高さ(地面から)。写真から"}
+  outlet_offset:   {value: 0.861, unit: m, status: estimated, source: "車体中心線からマフラー出口までの横の距離。写真から"}
 
 listener:
   distance_behind: {value: 7.0, unit: m, status: estimated, source: "試聴用 WAV の聴取点: 後面板から真後ろへ 7 m"}
@@ -99,6 +99,6 @@ listener:
 
 output:
   sample_rate:     {value: 48000, unit: Hz, status: estimated, source: "設計書 10.1"}
-  full_scale_pressure: {value: 2.5, unit: Pa, status: estimated, source: "WAV の 1.0 に当たる音圧(102 dB)。どの WAV も同じ係数で、物理値の大小関係はそのまま(設計書 8.4)"}
+  full_scale_pressure: {value: 4.0, unit: Pa, status: estimated, source: "WAV の 1.0 に当たる音圧(106 dB)。どの WAV も同じ係数で、物理値の大小関係はそのまま(設計書 8.4)"}
   ue_reference_distance: {value: 1.0, unit: m, status: estimated, source: "UE には出口から 1 m の音圧を渡し、距離減衰は UE の減衰設定に任せる"}
   ue_full_scale_pressure: {value: 40.0, unit: Pa, status: estimated, source: "UE 出力の 1.0 に当たる音圧(1 m で 126 dB)。超えた分は tanh で丸める"}

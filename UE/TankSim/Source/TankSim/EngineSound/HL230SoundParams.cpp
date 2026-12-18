@@ -47,7 +47,7 @@ HL230Sound::FParams HL230Sound::DefaultParams()
 	P.ManifoldTemperature = 1000.0;  // gas.manifold_temperature
 	P.PipeTemperature = 900.0;  // gas.pipe_temperature
 	P.MufflerTemperature = 750.0;  // gas.muffler_temperature
-	P.WallLossScale = 2.0;  // gas.wall_loss_scale
+	P.WallLossScale = 8.0;  // gas.wall_loss_scale
 	P.RunnerLength = 0.12;  // exhaust.runner_length
 	P.RunnerDiameter = 0.046;  // exhaust.runner_diameter
 	P.ManifoldDiameter = 0.08;  // exhaust.manifold_diameter
@@ -66,12 +66,12 @@ HL230Sound::FParams HL230Sound::DefaultParams()
 	P.OutletDiameter = 0.09;  // muffler.outlet_diameter
 	P.EndReflectionAtKa1 = 0.45;  // radiation.end_reflection_at_ka1
 	P.EndCorrection = 0.61;  // radiation.end_correction
-	P.OutletHeight = 1.55;  // radiation.outlet_height
-	P.OutletOffset = 0.62;  // radiation.outlet_offset
+	P.OutletHeight = 1.88;  // radiation.outlet_height
+	P.OutletOffset = 0.861;  // radiation.outlet_offset
 	P.ListenerDistanceBehind = 7.0;  // listener.distance_behind
 	P.ListenerHeight = 1.7;  // listener.height
 	P.SampleRate = 48000.0;  // output.sample_rate
-	P.FullScalePressure = 2.5;  // output.full_scale_pressure
+	P.FullScalePressure = 4.0;  // output.full_scale_pressure
 	P.UeReferenceDistance = 1.0;  // output.ue_reference_distance
 	P.UeFullScalePressure = 40.0;  // output.ue_full_scale_pressure
 	P.FiringOrder[0] = 1;
