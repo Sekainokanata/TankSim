@@ -3,7 +3,8 @@
     python sound/gen_ue_params.py
 
 reads cad/params/engine.yaml and cad/params/engine_sound.yaml and writes
-UE/TankSim/Source/TankSim/EngineSound/HL230SoundParams.cpp (DefaultParams()).
+UE/TankSim/Source/TankSim/EngineSound/HL230SoundParams.cpp (DefaultParams(), and
+DefaultIntakeParams() for the intake model since 2026-12-18).
 Run it after changing a value, then rebuild. Values are written with full
 precision, so the C++ model sees exactly the numbers the Python model uses.
 """
@@ -58,6 +59,24 @@ FIELDS = [
     ("UeFullScalePressure", "output.ue_full_scale_pressure"),
 ]
 
+# FIntakeParams field <- flat YAML key (intake model, sound/intake_sound.py; added 2026-12-18)
+INTAKE_FIELDS = [
+    ("ValveOpen", "intake.valve_open"), ("ValveDiameter", "intake.valve_diameter"),
+    ("LiftMax", "intake.lift_max"), ("DischargeCoefficient", "intake.discharge_coefficient"),
+    ("PortAreaLimit", "intake.port_area_limit"), ("ResidualTemperature", "intake.residual_temperature"),
+    ("AirTemperature", "intake.air_temperature"), ("Gamma", "intake.gamma"),
+    ("RunnerLength", "intake.runner_length"), ("RunnerDiameter", "intake.runner_diameter"),
+    ("PlenumVolume", "intake.plenum_volume"), ("PlenumLength", "intake.plenum_length"),
+    ("CarbArea", "intake.carb_area"), ("CarbLength", "intake.carb_length"), ("ThrottleCd", "intake.throttle_cd"),
+    ("DuctLengthFront", "intake.duct_length_front"), ("DuctLengthRear", "intake.duct_length_rear"),
+    ("DuctDiameter", "intake.duct_diameter"), ("CleanerVolume", "intake.cleaner_volume"),
+    ("CleanerDiameter", "intake.cleaner_diameter"), ("OutletLength", "intake.outlet_length"),
+    ("OutletDiameter", "intake.outlet_diameter"), ("TrimTime", "intake.trim_time"),
+    ("ThroatDiameter", "intake.throat_diameter"), ("ThroatsPerCarb", "intake.throats_per_carb"),
+    ("HissLighthillK", "intake.hiss_lighthill_k"), ("HissStrouhal", "intake.hiss_strouhal"),
+    ("WallLossScale", "intake.wall_loss_scale"), ("FlowNoise", "intake.flow_noise"),
+]
+
 
 def main():
     p = es.load_params()
@@ -67,6 +86,7 @@ def main():
         "// Do not edit: change the YAML and run the script again.",
         "",
         '#include "HL230ExhaustModel.h"',
+        '#include "HL230IntakeModel.h"',
         "",
         "HL230Sound::FParams HL230Sound::DefaultParams()",
         "{",
@@ -78,7 +98,13 @@ def main():
         lines.append(f"\tP.FiringOrder[{k}] = {cyl};")
     lines.append(f"\tP.Seed = {int(p['variation.seed'])}u;  // variation.seed")
     lines += ["\treturn P;", "}", ""]
-    TARGET.write_text("\n".join(lines), encoding="utf-8")
+    lines += ["HL230Sound::FIntakeParams HL230Sound::DefaultIntakeParams()", "{", "\tFIntakeParams I;"]
+    for field, key in INTAKE_FIELDS:
+        lines.append(f"\tI.{field} = {float(p[key])!r};  // {key}")
+    lines.append(f"\tI.HissUpdate = {int(p['intake.hiss_update'])};  // intake.hiss_update")
+    lines.append(f"\tI.Seed = {int(p['intake.seed'])}u;  // intake.seed")
+    lines += ["\treturn I;", "}", ""]
+    TARGET.write_bytes(("\r\n".join(lines)).encode("ascii"))  # CRLF like the other UE sources
     print(f"wrote {TARGET}")
 
 

@@ -623,19 +623,55 @@ def render(p: dict, rpm_of_t, load: float, seconds: float, preroll: float = 0.6)
 
 
 def write_wav(path: Path, samples, fs: int, full_scale: float):
+    """Write a 16-bit mono WAV, 1.0 = full_scale Pa (the same factor for every WAV).
+
+    Returns the peak |x| / full_scale BEFORE clipping, so a value above 1.0 shows
+    that the file clipped (2026-12-17: the old version returned the clipped peak,
+    which read 1.00 and hid how far the ramp went over). Clipped samples are
+    counted and printed as a warning."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    peak = 0
+    peak = 0.0
+    clipped = 0
     with wave.open(str(path), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(fs)
         frames = bytearray()
         for x in samples:
-            v = int(round(max(-1.0, min(1.0, x / full_scale)) * 32767))
-            peak = max(peak, abs(v))
+            y = x / full_scale
+            peak = max(peak, abs(y))
+            if abs(y) > 1.0:
+                clipped += 1
+            v = int(round(max(-1.0, min(1.0, y)) * 32767))
             frames += struct.pack("<h", v)
         w.writeframes(bytes(frames))
-    return peak / 32767.0
+    if clipped:
+        print(f"WARNING {path.name}: {clipped} samples clipped (peak {peak:.2f} of full scale "
+              f"{full_scale} Pa). Raise output.full_scale_pressure for every WAV, not this one.")
+    return peak
+
+
+def dbfs(peak: float) -> float:
+    return 20.0 * math.log10(max(peak, 1e-12))
+
+
+class Tee:
+    """Print and write the same lines to a log file, so the log always matches the run
+    that made the WAVs (2026-12-17: render_log.txt had been edited by hand / left from an
+    older run and named a load 0.6 ramp next to a load 0.4 file)."""
+
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.f = open(path, "w", encoding="utf-8")
+        self.path = path
+
+    def __call__(self, line: str = ""):
+        print(line)
+        self.f.write(line + "\n")
+        self.f.flush()
+
+    def close(self):
+        self.f.close()
 
 
 def spl(samples) -> float:
@@ -676,22 +712,22 @@ def spectrum_png(path: Path, cases, fs: int):
     return True
 
 
-def calibrate(p: dict):
+def calibrate(p: dict, log=print):
     cyc = Cycle(p)
     rows = []
     for rpm, target in ((2500, 600), (3000, 700)):
         kw = cyc.power(rpm, cyc.p_full) / 1000.0
         rows.append((rpm, kw, kw * 1000.0 / PS, target))
-    print("Full-load power (heat_release_efficiency = %.3f):" % cyc.eta)
+    log("Full-load power (heat_release_efficiency = %.3f):" % cyc.eta)
     for rpm, kw, ps, target in rows:
-        print(f"  {rpm} rpm: {kw:.0f} kW = {ps:.0f} PS (sources: {target} PS, {100*(ps/target-1):+.1f} %)")
+        log(f"  {rpm} rpm: {kw:.0f} kW = {ps:.0f} PS (sources: {target} PS, {100*(ps/target-1):+.1f} %)")
     for rpm in (800, 1000, 2000):
         pn = cyc.noload_intake(rpm)
         pe, te, _, imep = cyc.closed_cycle(rpm, pn)
-        print(f"  no load {rpm} rpm: intake {pn/1e5:.2f} bar, EVO {pe/1e5:.2f} bar {te-273:.0f} C, "
+        log(f"  no load {rpm} rpm: intake {pn/1e5:.2f} bar, EVO {pe/1e5:.2f} bar {te-273:.0f} C, "
               f"advance {cyc.advance(rpm):.1f} deg")
     pe, te, _, _ = cyc.closed_cycle(3000, cyc.p_full)
-    print(f"  full load 3000 rpm: EVO {pe/1e5:.2f} bar {te-273:.0f} C")
+    log(f"  full load 3000 rpm: EVO {pe/1e5:.2f} bar {te-273:.0f} C")
     return rows
 
 
@@ -706,26 +742,32 @@ def main(argv=None):
     p = load_params()
     fs = int(p["output.sample_rate"])
     full = p["output.full_scale_pressure"]
-    calibrate(p)
+    log = Tee(OUT / "render_log_python.txt") if args.rpm is None and not args.calibrate else print
+    calibrate(p, log)
     if args.calibrate:
         return 0
     if args.rpm is not None:
-        cases = [(args.out or OUT / f"hl230_{int(args.rpm)}rpm.wav", lambda t: args.rpm, args.load, args.seconds, args.rpm)]
+        cases = [(args.out or OUT / f"hl230_{int(args.rpm)}rpm_load{round(args.load * 100):02d}.wav",
+                  lambda t: args.rpm, args.load, args.seconds, args.rpm)]
     else:
-        cases = [
-            (OUT / "hl230_0800rpm_idle.wav", lambda t: 800.0, 0.0, 5.0, 800.0),
-            (OUT / "hl230_2000rpm_load50.wav", lambda t: 2000.0, 0.5, 5.0, 2000.0),
-        ]
+        cases = []
+        for rpm, load in ((800.0, 0.0), (2000.0, 0.5)):
+            tag = "idle" if load == 0.0 else f"load{round(load * 100):02d}"   # name from the value
+            cases.append((OUT / f"hl230_{int(rpm):04d}rpm_{tag}.wav", lambda t, r=rpm: r, load, 5.0, rpm))
+    log(f"WAV full scale: 1.0 = {full} Pa ({20 * math.log10(full / 20e-6):.1f} dB SPL), the same for every WAV")
     plots = []
     for path, rpm_f, load, secs, rpm in cases:
         x, _, fired, r = render(p, rpm_f, load, secs)
         peak = write_wav(path, x, fs, full)
         rate = len(fired) / secs
-        print(f"{path.name}: {rpm:.0f} rpm, load {load:.2f}, {spl(x):.1f} dB SPL at {r:.1f} m, "
-              f"peak {peak:.2f} of full scale, firings {rate:.1f}/s (expected {rpm/120*12:.1f})")
+        log(f"{path.name}: {rpm:.0f} rpm, load {load:.2f}, {spl(x):.1f} dB SPL at {r:.2f} m, "
+            f"peak {peak:.2f} of full scale ({dbfs(peak):+.1f} dBFS, {peak * full:.2f} Pa), "
+            f"firings {rate:.1f}/s (expected {rpm/120*12:.1f})")
         plots.append((path.stem, x, rpm))
     if spectrum_png(OUT / "spectra.png", plots, fs):
-        print(f"spectra: {OUT / 'spectra.png'}")
+        log(f"spectra: {OUT / 'spectra.png'}")
+    if log is not print:
+        log.close()
     return 0
 
 

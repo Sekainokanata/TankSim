@@ -20,7 +20,7 @@
 - 全開出力: 熱発生効率 0.750 で 3,000 rpm = 700 PS に合わせると、2,500 rpm は 599.5 PS(史料 600 PS)。
 - 弁リフト: sin²(最大 14 mm)で下死点の開き 4.3 mm。D 655/31c の点検値 4〜4.5 mm と合う。
 - 点火周波数: 800 rpm で 80 Hz、2,000 rpm で 200 Hz の線が出る(`out/spectra.png`)。
-- Python と C++(UE が使うのと同じソース)の出力差は 3e-13 Pa 以下。C++ は 1 コアの約 8%。
+- Python と C++(UE が使うのと同じソース)の出力差は 3e-13 Pa 以下。C++ は 1 コアの約 8%。Linux の g++ でも同じ(MSVC 版の出力と 1.5e-12 Pa 以内、2026-12-17)。
 - UE の録音とオフラインの 1 m の音圧レベル: 800 rpm 97.3 / 97.3 dB、2,000 rpm(負荷 0.5)104.2 / 104.3 dB。
 
 ## ファイル
@@ -42,7 +42,10 @@ cad\.venv\Scripts\python sound\cpp_check\compare.py --wav   # C++ との一致�
 cad\.venv\Scripts\python sound\gen_ue_params.py             # yaml を変えた後
 ```
 
-WAV は `sound/out/`(git 管理外)。どの WAV も 1.0 = 2.5 Pa(102 dB)の同じ係数で、車体の真後ろ 7 m の音圧。
+Linux(Duet のクラウド)では `python3 sound/engine_sound.py`、`python3 sound/cpp_check/compare.py --wav`(g++ でビルド。実行ファイルは一時フォルダに置く)。他のフォルダから呼ぶ入口は `../v1entry/`(`../INTERFACE.md`)。
+
+WAV は `sound/out/`(git 管理外)。どの WAV も 1.0 = 4.0 Pa(106.0 dB)の同じ係数で、マフラー出口から車体の真後ろへ 7 m の音圧(2026-12-17: 旧 2.5 Pa では回転上昇の WAV が振り切れたので変えた。回転上昇 800→2,500 rpm・負荷 0.4 のピークが −3.7 dBFS)。
+記録は `out/render_log_python.txt`(engine_sound.py)と `out/render_log_cpp.txt`(cpp_check/compare.py)に、各スクリプトが自分で書く。ファイル名の回転数・負荷は値から作る。
 
 ### UE
 

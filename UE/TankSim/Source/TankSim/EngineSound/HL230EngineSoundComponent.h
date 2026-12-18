@@ -16,6 +16,13 @@
 // Output: the pressure 1 m from the outlets (Pa) / UeFullScalePressure, mono;
 // distance falloff and panning are left to UE (natural-sound falloff from 1 m).
 //
+// Intake (2026-12-18, tank_engine_v1 INTERFACE.md 7): the same generator can also run
+// HL230Sound::FIntakeModel on the same rpm, load and crank angle (the phase lock moves
+// both models together). Part chooses what a component plays: the exhaust (default, as
+// before), the intake, or both summed at one point. The intake radiates from the deck
+// grille (vehicle_frame engine_deck.intake_grille), not from the outlets, so the actor
+// below plays it from a second component placed there.
+//
 // Console:
 //   TankSim.EngineLoad <0..1>        engine load (-1 = use the Load property)
 //   TankSim.EngineSoundCapture <s>   write the next <s> seconds of output to
@@ -31,6 +38,18 @@
 class AEngineCrankDriver;
 class FHL230SoundGenerator;
 
+/** Which part of the engine sound a UHL230EngineSoundComponent plays. */
+UENUM(BlueprintType)
+enum class EHL230SoundPart : uint8
+{
+	/** Exhaust: the two muffler outlets summed (the engine sound v1 output). */
+	Exhaust,
+	/** Intake: the four carburettor intakes summed, 1 m from the deck grille. */
+	Intake,
+	/** Exhaust and intake summed at one point (one source for a distant tank). */
+	ExhaustAndIntake
+};
+
 UCLASS(ClassGroup = (TankSim), meta = (BlueprintSpawnableComponent))
 class TANKSIM_API UHL230EngineSoundComponent : public USynthComponent
 {
@@ -42,6 +61,10 @@ public:
 	/** Crank driver that gives the speed and the firing notifications. Found in the level when empty. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Engine Sound")
 	TObjectPtr<AEngineCrankDriver> CrankDriver;
+
+	/** What this component plays. Read when the sound starts. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Engine Sound")
+	EHL230SoundPart Part = EHL230SoundPart::Exhaust;
 
 	/** Engine load: 0 = no load (idle, free running), 1 = full throttle. Console TankSim.EngineLoad overrides it. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Engine Sound", meta = (ClampMin = "0", ClampMax = "1"))
@@ -84,7 +107,9 @@ private:
 	float CaptureSecondsRequested = 0.f;
 };
 
-/** Actor to place in a level: the engine sound component at the exhaust outlets. */
+/** Actor to place in a level: the engine sound component at the exhaust outlets (the actor's
+ *  origin, midway between the two outlets, X forward as the hull) and the intake component at
+ *  the deck grille. */
 UCLASS()
 class TANKSIM_API AHL230EngineSoundActor : public AActor
 {
@@ -95,4 +120,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Engine Sound")
 	TObjectPtr<UHL230EngineSoundComponent> EngineSound;
+
+	/** The intake, relative to the outlets: vehicle_frame engine_deck.intake_grille (-3.500, 0, 1.850) m
+	 *  minus the outlets' midpoint engine_deck.exhaust_outlets (-4.8427, 0, 1.880) m, in UE cm. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Engine Sound")
+	TObjectPtr<UHL230EngineSoundComponent> IntakeSound;
 };

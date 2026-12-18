@@ -63,7 +63,12 @@ int main(int argc, char** argv)
 	}
 	const auto T2 = std::chrono::steady_clock::now();
 	FILE* F = nullptr;
+#ifdef _MSC_VER
 	if (fopen_s(&F, argv[4], "wb") != 0 || !F)
+#else
+	F = std::fopen(argv[4], "wb");  // Linux / g++ (2026-12-17, cloud check)
+	if (!F)
+#endif
 	{
 		return 1;
 	}

@@ -2,6 +2,7 @@
 // Do not edit: change the YAML and run the script again.
 
 #include "HL230ExhaustModel.h"
+#include "HL230IntakeModel.h"
 
 HL230Sound::FParams HL230Sound::DefaultParams()
 {
@@ -88,4 +89,41 @@ HL230Sound::FParams HL230Sound::DefaultParams()
 	P.FiringOrder[11] = 12;
 	P.Seed = 1311943u;  // variation.seed
 	return P;
+}
+
+HL230Sound::FIntakeParams HL230Sound::DefaultIntakeParams()
+{
+	FIntakeParams I;
+	I.ValveOpen = 350.0;  // intake.valve_open
+	I.ValveDiameter = 0.055;  // intake.valve_diameter
+	I.LiftMax = 0.014;  // intake.lift_max
+	I.DischargeCoefficient = 0.65;  // intake.discharge_coefficient
+	I.PortAreaLimit = 0.002;  // intake.port_area_limit
+	I.ResidualTemperature = 900.0;  // intake.residual_temperature
+	I.AirTemperature = 310.0;  // intake.air_temperature
+	I.Gamma = 1.4;  // intake.gamma
+	I.RunnerLength = 0.25;  // intake.runner_length
+	I.RunnerDiameter = 0.05;  // intake.runner_diameter
+	I.PlenumVolume = 0.004;  // intake.plenum_volume
+	I.PlenumLength = 0.3;  // intake.plenum_length
+	I.CarbArea = 0.0042;  // intake.carb_area
+	I.CarbLength = 0.12;  // intake.carb_length
+	I.ThrottleCd = 0.8;  // intake.throttle_cd
+	I.DuctLengthFront = 0.55;  // intake.duct_length_front
+	I.DuctLengthRear = 0.75;  // intake.duct_length_rear
+	I.DuctDiameter = 0.08;  // intake.duct_diameter
+	I.CleanerVolume = 0.012;  // intake.cleaner_volume
+	I.CleanerDiameter = 0.25;  // intake.cleaner_diameter
+	I.OutletLength = 0.45;  // intake.outlet_length
+	I.OutletDiameter = 0.08;  // intake.outlet_diameter
+	I.TrimTime = 0.1;  // intake.trim_time
+	I.ThroatDiameter = 0.052;  // intake.throat_diameter
+	I.ThroatsPerCarb = 2.0;  // intake.throats_per_carb
+	I.HissLighthillK = 3e-05;  // intake.hiss_lighthill_k
+	I.HissStrouhal = 0.2;  // intake.hiss_strouhal
+	I.WallLossScale = 2.0;  // intake.wall_loss_scale
+	I.FlowNoise = 0.04;  // intake.flow_noise
+	I.HissUpdate = 64;  // intake.hiss_update
+	I.Seed = 2718281u;  // intake.seed
+	return I;
 }

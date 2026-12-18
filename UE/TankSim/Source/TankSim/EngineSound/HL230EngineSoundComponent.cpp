@@ -2,6 +2,7 @@
 
 #include "../EngineCrankDriver.h"
 #include "HL230ExhaustModel.h"
+#include "HL230IntakeModel.h"
 
 #include "Engine/Engine.h"
 #include "EngineUtils.h"
@@ -31,16 +32,24 @@ static TAutoConsoleVariable<float> CVarEngineSoundCapture(
 
 // ------------------------------------------------------------------ generator
 
-/** Runs the exhaust model on the audio render thread. */
+/** Runs the exhaust model and/or the intake model on the audio render thread. */
 class FHL230SoundGenerator : public ISoundGenerator
 {
 public:
-	explicit FHL230SoundGenerator(float SampleRate)
+	FHL230SoundGenerator(float SampleRate, EHL230SoundPart InPart)
+		: Part(InPart)
 	{
 		HL230Sound::FParams P = HL230Sound::DefaultParams();
 		P.SampleRate = SampleRate;
 		OutScale = P.UeReferenceDistance / P.UeFullScalePressure;  // p(1 m) / full scale
+		// The exhaust model always runs: it owns the crank angle, the firing count and the clock.
+		// Its output is only used when the part includes the exhaust.
 		Model = MakeUnique<HL230Sound::FExhaustModel>(P);
+		if (Part != EHL230SoundPart::Exhaust)
+		{
+			Intake = MakeUnique<HL230Sound::FIntakeModel>(P, HL230Sound::DefaultIntakeParams());
+		}
+		bPlayExhaust = Part != EHL230SoundPart::Intake;
 	}
 
 	/** Game thread: speed, load and the crank driver's angle at time Stamp (FPlatformTime). */
@@ -50,6 +59,10 @@ public:
 		{
 			TargetRpm = InRpm;
 			Model->Load = InLoad;
+			if (Intake)
+			{
+				Intake->Load = InLoad;
+			}
 			SyncAngle = DriverAngle;
 			SyncRpm = InRpm;
 			SyncTime = Stamp;
@@ -113,6 +126,10 @@ public:
 			{
 				double Snapped = std::fmod(Predicted, 720.0);
 				M.Theta = Snapped < 0.0 ? Snapped + 720.0 : Snapped;
+				if (Intake)
+				{
+					Intake->Theta = M.Theta;  // both models on the same crank angle
+				}
 				bLocked = true;
 				Snaps.fetch_add(1);
 				Err = 0.0;
@@ -132,7 +149,15 @@ public:
 		for (int32 I = 0; I < NumSamples; ++I)
 		{
 			M.Rpm = Rpm0 + (Rpm1 - Rpm0) * (I + 1) / NumSamples;
-			const double P1m = M.ProcessSample(Extra);
+			const double Exhaust = M.ProcessSample(Extra);
+			double P1m = bPlayExhaust ? Exhaust : 0.0;
+			if (Intake)
+			{
+				// INTERFACE.md 7: the same rpm, load and extra angle as the exhaust, every sample
+				Intake->Rpm = M.Rpm;
+				Intake->Load = M.Load;
+				P1m += Intake->ProcessSample(Extra);
+			}
 			SumSq += P1m * P1m;
 			const double X = P1m * OutScale;
 			const float Y = static_cast<float>(std::tanh(X));  // soft limit above full scale
@@ -161,11 +186,15 @@ public:
 	std::atomic<int32> LastFired{0};
 	std::atomic<int32> Snaps{0};
 	std::atomic<float> PhaseErrorDeg{0.f};
-	std::atomic<float> LevelDb{0.f};  // SPL 1 m from the outlets, last block
+	std::atomic<float> LevelDb{0.f};  // SPL 1 m from this part's source (outlets or grille), last block
 	std::atomic<bool> CaptureReady{false};
+
+	const EHL230SoundPart Part;
 
 private:
 	TUniquePtr<HL230Sound::FExhaustModel> Model;
+	TUniquePtr<HL230Sound::FIntakeModel> Intake;
+	bool bPlayExhaust = true;
 	double OutScale = 1.0;
 	double TargetRpm = 0.0;
 	double SyncAngle = 0.0, SyncRpm = 0.0, SyncTime = 0.0;
@@ -180,6 +209,16 @@ private:
 };
 
 // ------------------------------------------------------------------ component
+
+static const TCHAR* PartLabel(EHL230SoundPart Part)
+{
+	switch (Part)
+	{
+	case EHL230SoundPart::Intake: return TEXT("intake");
+	case EHL230SoundPart::ExhaustAndIntake: return TEXT("exhaust + intake");
+	default: return TEXT("exhaust");
+	}
+}
 
 UHL230EngineSoundComponent::UHL230EngineSoundComponent(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -199,12 +238,12 @@ bool UHL230EngineSoundComponent::Init(int32& SampleRate)
 ISoundGeneratorPtr UHL230EngineSoundComponent::CreateSoundGenerator(const FSoundGeneratorInitParams& InParams)
 {
 	TSharedPtr<FHL230SoundGenerator, ESPMode::ThreadSafe> Gen =
-		MakeShared<FHL230SoundGenerator, ESPMode::ThreadSafe>(InParams.SampleRate);
+		MakeShared<FHL230SoundGenerator, ESPMode::ThreadSafe>(InParams.SampleRate, Part);
 	{
 		FScopeLock Lock(&GeneratorLock);
 		Generator = Gen;
 	}
-	UE_LOG(LogEngineSound, Log, TEXT("%s: exhaust model started at %.0f Hz"), *GetName(), InParams.SampleRate);
+	UE_LOG(LogEngineSound, Log, TEXT("%s: %s model started at %.0f Hz"), *GetName(), PartLabel(Part), InParams.SampleRate);
 	return Gen;
 }
 
@@ -334,8 +373,10 @@ void UHL230EngineSoundComponent::PollCapture()
 			Put16(static_cast<uint16>(static_cast<int16>(FMath::RoundToInt(FMath::Clamp(S, -1.f, 1.f) * 32767.f))));
 		}
 		const int32 RpmNow = CrankDriver ? FMath::RoundToInt(CrankDriver->GetEffectiveRpm()) : 0;
+		const TCHAR* Suffix = Part == EHL230SoundPart::Intake ? TEXT("_intake")
+			: Part == EHL230SoundPart::ExhaustAndIntake ? TEXT("_exhaust_intake") : TEXT("");
 		const FString Path = FPaths::ProjectSavedDir() / TEXT("EngineSound") /
-			FString::Printf(TEXT("ue_capture_%04drpm.wav"), RpmNow);
+			FString::Printf(TEXT("ue_capture_%04drpm%s.wav"), RpmNow, Suffix);
 		const bool bOk = FFileHelper::SaveArrayToFile(Wav, *Path);
 		UE_LOG(LogEngineSound, Log, TEXT("engine sound capture %s: %s"), bOk ? TEXT("written") : TEXT("FAILED"),
 			*FPaths::ConvertRelativePathToFull(Path));
@@ -361,8 +402,8 @@ void UHL230EngineSoundComponent::TickComponent(float DeltaTime, ELevelTick TickT
 		if (bShowDebug && Gen)
 		{
 			UE_LOG(LogEngineSound, Log,
-				TEXT("rpm %.0f load %.2f: notified firings %d/s, audio firings %d/s, last cylinder notified %d / audio %d, phase error %.1f deg, snaps %d, %.1f dB at 1 m"),
-				CrankDriver ? CrankDriver->GetEffectiveRpm() : 0.f, GetEffectiveLoad(), NotifiedPerSecond,
+				TEXT("%s: rpm %.0f load %.2f: notified firings %d/s, audio firings %d/s, last cylinder notified %d / audio %d, phase error %.1f deg, snaps %d, %.1f dB at 1 m"),
+				PartLabel(Part), CrankDriver ? CrankDriver->GetEffectiveRpm() : 0.f, GetEffectiveLoad(), NotifiedPerSecond,
 				AudioFiredPerSecond, LastNotifiedCylinder, Gen->LastFired.load(), Gen->PhaseErrorDeg.load(),
 				Gen->Snaps.load(), Gen->LevelDb.load());
 		}
@@ -370,8 +411,8 @@ void UHL230EngineSoundComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	if (bShowDebug && GEngine && Gen)
 	{
 		GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 0.f, FColor::Cyan,
-			FString::Printf(TEXT("Exhaust sound  load %.2f   audio firings %d/s (notified %d/s)   cyl %d/%d   lock %.1f deg   %.0f dB @1 m"),
-				GetEffectiveLoad(), AudioFiredPerSecond, NotifiedPerSecond, Gen->LastFired.load(), LastNotifiedCylinder,
+			FString::Printf(TEXT("%s sound  load %.2f   audio firings %d/s (notified %d/s)   cyl %d/%d   lock %.1f deg   %.0f dB @1 m"),
+				PartLabel(Part), GetEffectiveLoad(), AudioFiredPerSecond, NotifiedPerSecond, Gen->LastFired.load(), LastNotifiedCylinder,
 				Gen->PhaseErrorDeg.load(), Gen->LevelDb.load()));
 	}
 }
@@ -382,4 +423,10 @@ AHL230EngineSoundActor::AHL230EngineSoundActor()
 {
 	EngineSound = CreateDefaultSubobject<UHL230EngineSoundComponent>(TEXT("EngineSound"));
 	RootComponent = EngineSound;
+
+	IntakeSound = CreateDefaultSubobject<UHL230EngineSoundComponent>(TEXT("IntakeSound"));
+	IntakeSound->SetupAttachment(EngineSound);
+	IntakeSound->Part = EHL230SoundPart::Intake;
+	IntakeSound->SetRelativeLocation(FVector(134.27, 0.0, -3.0));
+	IntakeSound->bShowDebug = false;  // the exhaust component already shows the lock and firings
 }
