@@ -94,16 +94,16 @@ paths:               # 構造の伝わり方(車体の FEM ができたら置き
   engine_mount_zeta: {value: 0.10, unit: "-", status: estimated, source: "ゴム入りの取付の減衰"}
   engine_mount_spacing: {value: 0.90, unit: m, status: estimated, source: "左右の取付の間隔。ロールのトルク / 間隔 = 取付の力"}
   engine_junction:   {value: 0.35, unit: "-", status: estimated, source: "機関室の床と側板から防火壁・戦闘室の床へ渡る力の割合(T 字の継ぎ目で約 -9 dB)"}
-  mount_points_firewall: {value: [[-2.555, 0.411, 0.62], [-2.555, -0.409, 0.62]], unit: m, status: estimated, source: "エンジンの取付から一番近い防火壁の下の角"}
-  mount_points_floor: {value: [[-2.48, 0.411, 0.495], [-2.48, -0.409, 0.495]], unit: m, status: estimated, source: "防火壁のすぐ前の床"}
-  arm_bearing_z:     {value: 0.72, unit: m, status: estimated, source: "サスペンションアームの軸受の高さ(転輪の中心 0.48 m より上)"}
+  mount_points_firewall: {value: [[-2.555, 0.41, 0.62], [-2.555, -0.41, 0.62]], unit: m, status: estimated, source: "エンジンの取付から一番近い防火壁の下の角。2026-12-18 v4: 実行時は vehicle_frame.yaml mounts.engine_firewall から読む(ここは控え)。Y を ±0.41 の左右対称に(旧 0.411 / −0.409)"}
+  mount_points_floor: {value: [[-2.48, 0.41, 0.495], [-2.48, -0.41, 0.495]], unit: m, status: estimated, source: "防火壁のすぐ前の床。2026-12-18 v4: 実行時は vehicle_frame.yaml mounts.engine_floor から(控え)。旧 Y 0.411 / −0.409"}
+  arm_bearing_z:     {value: 0.72, unit: m, status: estimated, source: "サスペンションアームの軸受の高さ(転輪の中心 0.48 m より上)。2026-12-18 v4: 実行時は vehicle_frame.yaml interior.arm_bearing.z から(控え)"}
   arm_normal_share:  {value: 1.0, unit: "-", status: estimated, source: "転輪の上下の力のうち側板を曲げる割合は、履帯の音の hull_side_plate.transmissibility(0.3、2 kHz の 1 次ローパス付き)にもう含まれているので 1.0(初めに 0.3 を掛けて二重になっていたのを直した)"}
   torsion_bar_share: {value: 0.5, unit: "-", status: estimated, source: "トーションバーは車体を横切って反対側の側板の下に固定される。ねじりの反力がそこに入るので、近い側の軸受と同程度(半分)とした"}
-  sprocket_point:    {value: [0.95, null, 0.70], unit: m, status: estimated, source: "起動輪と最終減速機の取付 → 前面下部の板(Y は左右の側板の位置)"}
+  sprocket_point:    {value: [0.95, null, 0.70], unit: m, status: estimated, source: "起動輪と最終減速機の取付 → 前面下部の板(Y は左右の側板の位置)。2026-12-18 v4: 実行時は vehicle_frame.yaml interior.sprocket_mount から(X, Z。Y ±0.80 も同じ項目から sources.py が読む。控え)"}
   hull_path_trim_db: {value: 0.0, unit: dB, status: provisional, source: "2026-12-17 本拠の判断(追補 3-4): 履帯の車外の −7.4 dB(TRIM)は車体を伝わる力には掛けず、この経路に別の係数を持つ。対象は履帯の車体を伝わる力すべて(転輪のアーム軸受・トーションバー・起動輪の取付)。初期値 0 dB、最終値は本拠が車内の動画で決める"}
   sprocket_share:    {value: 0.25, unit: "-", status: estimated, source: "起動輪の噛み合いの力のうち前面板の曲げに入る割合"}
-  gearbox_mount_points: {value: [[0.85, 0.211, 0.55], [0.85, -0.209, 0.55], [0.40, 0.411, 0.50], [0.40, -0.409, 0.50]], unit: m, status: estimated, source: "変速機と操向装置の取付。前面板の下と床(駆動系の mount 力を 4 点に分ける)"}
-  pump_floor_point:  {value: [-1.25, 0.211, 0.50], unit: m, status: estimated, source: "砲塔床のポンプの直下の床(補機の traverse_pump)"}
+  gearbox_mount_points: {value: [[0.85, 0.21, 0.55], [0.85, -0.21, 0.55], [0.40, 0.41, 0.50], [0.40, -0.41, 0.50]], unit: m, status: estimated, source: "変速機と操向装置の取付。前面板の下と床(駆動系の mount 力を 4 点に分ける)。2026-12-18 v4: 実行時は vehicle_frame.yaml mounts.gearbox から(控え)。旧 Y 0.211 / −0.209、0.411 / −0.409"}
+  pump_floor_point:  {value: [-1.30, 0.211, 0.495], unit: m, status: estimated, source: "砲塔床のポンプの直下の床(補機の traverse_pump)。2026-12-18 v4: 実行時は vehicle_frame.yaml interior.pump_floor_point から(控え)。旧 [-1.25, 0.211, 0.50] は X が 0.05 m ずれていた"}
 
 engine_bay:          # 防火壁の後ろの空間(空気伝搬で防火壁を通る音)
   volume:            {value: 6.5, unit: m3, status: estimated, source: "機関室 約 2.5 × 1.8 × 1.3 m からエンジン(約 1.3 m³)を引いた値"}
@@ -123,7 +123,7 @@ openings:            # 開口部。area は全開の面積、l_eff は首の長�
     vision_slits:    {pos: [0.80, 0.55, 1.55], area: 0.0015, thick: 0.10, normal: +x, baffle: 2.0, always: 1.0, tau: 0.3}
   unit: "m, m2"
   status: estimated
-  source: "ハッチの面積は写真から(車長 約 0.55 m 径、装填手 約 0.5 × 0.48 m、操縦手・無線手 約 0.55 × 0.40 m、脱出口 約 0.45 m 径)。砲塔リングのすき間は周 5.8 m × 2 mm。視察スリットは防弾ガラスで塞がっているので、まわりのすき間 1.5 cm² だけ。baffle 2 = 大きな面の上の開口なので外の音圧が 2 倍。tau = 高い音(SEA の帯)の透過率: ハッチ 1、細く深いスリット 0.3、迷路状のリングのすき間 0.2(推定)"
+  source: "2026-12-18 v4: pos と normal は実行時に vehicle_frame.yaml hatches から読む(ここは控え、値は同じ。砲塔の 3 つは砲塔 0°)。ハッチの面積は写真から(車長 約 0.55 m 径、装填手 約 0.5 × 0.48 m、操縦手・無線手 約 0.55 × 0.40 m、脱出口 約 0.45 m 径)。砲塔リングのすき間は周 5.8 m × 2 mm。視察スリットは防弾ガラスで塞がっているので、まわりのすき間 1.5 cm² だけ。baffle 2 = 大きな面の上の開口なので外の音圧が 2 倍。tau = 高い音(SEA の帯)の透過率: ハッチ 1、細く深いスリット 0.3、迷路状のリングのすき間 0.2(推定)"
 
 closed_leak_radius:  # 閉じたハッチのすき間(2026-12-18 本拠レビュー v3 の回答 2: 武装以外の音源にも当てる)
   value:
@@ -140,7 +140,7 @@ modal_zeta_min:      {value: 0.01, unit: "-", status: estimated, source: "空気
 
 head_out:
   interior_leak:     {value: 0.25, unit: "-", status: estimated, source: "頭を出した車長に、開いたハッチから漏れる車内の音の割合(振幅)"}
-  hull_edge_z:       {value: 1.80, unit: m, status: estimated, source: "車体上面の縁。これより低い音源(履帯、最終減速機)は縁を回り込む(Maekawa の式)"}
+  hull_edge_z:       {value: 1.78, unit: m, status: estimated, source: "車体上面の縁。これより低い音源(履帯、最終減速機)は縁を回り込む(Maekawa の式)。2026-12-18 v4: 実行時は vehicle_frame.yaml hull_inner.sponson_outer_top_edge の Z(= hull.deck_z)から(控え)。旧 1.80"}
 
 headset:             # 任意: 当時のヘッドフォン(Kopfhörer)とインターコム。特性はすべて推定
   bands_hz:          {value: [63, 125, 250, 500, 1000, 2000, 4000, 8000], unit: Hz, status: confirmed, source: "オクターブ帯"}

@@ -181,6 +181,8 @@ const char* tanksnd_drivetrain_source_name(int s) {
 }
 void tanksnd_drivetrain_source_position(int s, double xyz[3]) { dt::DrivetrainSound::sourcePosition(s, xyz); }
 void tanksnd_drivetrain_request_gear(tanksnd_drivetrain* t, int g) { t->sim.requestGear(g); }
+void tanksnd_drivetrain_set_fan_stage(tanksnd_drivetrain* t, int stage) { if (t) t->sim.setFanStage(stage); }
+int tanksnd_drivetrain_fan_stage(const tanksnd_drivetrain* t) { return t ? t->sim.fanStage() : 0; }
 void tanksnd_drivetrain_process(tanksnd_drivetrain* t, const tanksnd_driver_input* c, float* const* out) {
     dt::DriverInput in;
     in.throttle = c->throttle; in.pedal = c->clutch_pedal; in.brakeL = c->brake_l; in.brakeR = c->brake_r;
@@ -220,7 +222,8 @@ const char* tanksnd_aux_source_name(int s) {
     return (s >= 0 && s < auxil::AuxSound::COUNT) ? auxil::AuxSound::sourceName(s) : "";
 }
 void tanksnd_aux_source_position(const tanksnd_aux* a, int s, double xyz[3]) { a->a.sourcePosition(s, xyz); }
-void tanksnd_aux_set_fan_stage(tanksnd_aux* a, int stage) { a->a.setFanStage(stage); }
+void tanksnd_aux_set_fan_stage(tanksnd_aux* a, int stage) { if (a) a->a.setFanStage(stage); }
+int tanksnd_aux_fan_stage(const tanksnd_aux* a) { return a ? a->a.fanStage() : 0; }
 void tanksnd_aux_process(tanksnd_aux* a, const tanksnd_aux_input* c, float* const* out) {
     auxil::AuxInput in;
     in.engineRadPerSec = c->engine_rad_per_sec;

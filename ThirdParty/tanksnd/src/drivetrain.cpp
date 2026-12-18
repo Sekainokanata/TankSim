@@ -50,6 +50,15 @@ void DrivetrainParams::load(const Json& j) {
     }
     for (int i = 0; i < NPAR; ++i) { pA[i] = pa[i]; pB[i] = pb[i]; }
     J2[0] = ch["J2_A"].num(); J2[1] = ch["J2_B"].num();
+    if (ch.has("aux_fan_k_by_stage")) {
+        auto kf = ch["aux_fan_k_by_stage"].numArray();
+        if (kf.size() != 2) throw std::runtime_error("drivetrain.json: aux_fan_k_by_stage size");
+        auxFanK[0] = kf[0]; auxFanK[1] = kf[1];
+        auxFanStageDefault = ch.has("aux_fan_stage_default") && int(ch["aux_fan_stage_default"].num()) == 2 ? 2 : 1;
+    } else {                                 // older bake: only the default stage is known
+        auxFanStageDefault = 1;
+        auxFanK[0] = pA[K_AUX_FAN]; auxFanK[1] = pA[K_AUX_FAN] * 3.375;   // (1.5 / 1)^3, fan power ~ n^3
+    }
     tqRpm = ch["torque_curve_rpm"].numArray();
     tqNm = ch["torque_curve_nm"].numArray();
     auto rc = ch["rng_cyl"].numArray();
@@ -161,6 +170,7 @@ void DrivetrainChain::init(const DrivetrainParams& P, double rpm0, int split) {
     P_ = &P;
     split_ = split;
     p = split == 0 ? P.pA : P.pB;
+    fanStage_ = P.auxFanStageDefault;
     std::fill(st, st + NSTATE, 0.0);
     st[S_OM + 0] = rpm0 * 2 * PI / 60;
     st[S_OM + 1] = st[S_OM + 0];
@@ -171,6 +181,12 @@ void DrivetrainChain::setSplit(int split) {
     if (split == split_) return;
     p[K_J2] = P_->J2[split];        // only the inertia changes (as chain.Chain.set_split)
     split_ = split;
+}
+
+void DrivetrainChain::setFanStage(int stage) {
+    stage = stage == 2 ? 2 : 1;
+    p[K_AUX_FAN] = P_->auxFanK[stage - 1];
+    fanStage_ = stage;
 }
 
 void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord& rec) {
@@ -365,6 +381,7 @@ void DrivetrainSim::init(const DrivetrainParams& P, int gear0, double rpm0) {
     qn_ = 0;
     for (double& f : frac_) f = 0;
     feeder_ = 0;
+    pendingFan_.store(0);
     for (auto& f : v1Lp_) { f.set(10.0); f.y = 0; }
     v1LpFirst_ = true;
     steerCmd_ = Steer::None;
@@ -497,6 +514,7 @@ void DrivetrainSim::processBlock(const DriverInput& in, DrivetrainBlock& o) {
     const double dt = BLOCK / 48000.0;
     const double t = b_ * dt;
     o.nEv = 0;
+    if (const int fs = pendingFan_.exchange(0)) ch_.setFanStage(fs);   // fan stage at the block boundary
     olvarUpdate(t, o);
     // steering clutch fill (sequence.Steer)
     if (in.steer != steerCmd_) {

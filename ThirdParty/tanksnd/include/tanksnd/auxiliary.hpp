@@ -23,6 +23,7 @@
 //       generator fan:   bb / rms(bb)  -> divided by sqrt(sum h^2) of the band-pass
 //       fan tone path factors db_at()  -> evaluated at block ends, linear in between
 #pragma once
+#include <atomic>
 #include <string>
 #include <utility>
 #include <vector>
@@ -123,7 +124,11 @@ class CoolingFans {
 public:
     enum Source { Fan1Outlet, Fan2Outlet, Fan3Outlet, Fan4Outlet, FanInletL, FanInletR, FanGearbox, COUNT };
     void init(const AuxParams& P, int stage = 1, uint64_t seed = 11);
-    void setStage(int stage);          // 1 / 2 (the design doc: change it with the engine stopped)
+    // 1 / 2 (D 656/21 p.82: flange 1:1 or 1:1.5). Safe from any thread while running (review v4,
+    // 2026-12-18): the stage is taken at the start of the next process(); the drive ratio steps
+    // there and each side's slip clutch carries the fan speed over (slip power -> slip noise).
+    void setStage(int stage);
+    int stage() const { return stage_; }   // stage in use (audio thread)
     // out[COUNT] (BLOCK samples each, overwritten).
     void process(const AuxInput& in, double* const* out);
     // traces of the last block (fan speed per side [rad/s], clutch slip power [W])
@@ -133,6 +138,7 @@ public:
 private:
     const AuxParams* P_ = nullptr;
     int stage_ = 1;
+    std::atomic<int> pendingStage_{0};     // 0 = no change requested
     Rng rng_;
     // parameters
     int B_ = 8, K_ = 6;
@@ -291,7 +297,8 @@ public:
     };
     enum Part { PartFans = 1, PartTraverse = 2, PartGenerator = 4, PartSmokeFan = 8, PartAll = 15 };
     void init(const AuxParams& P, int parts = PartAll, int fanStage = 1, uint64_t seed = 0);
-    void setFanStage(int stage) { fans_.setStage(stage); }
+    void setFanStage(int stage) { fans_.setStage(stage); }   // any thread, applied at the next block
+    int fanStage() const { return fans_.stage(); }
     // out[COUNT], BLOCK floats each (overwritten; parts that are off give zeros).
     void process(const AuxInput& in, float* const* out);
     static const char* sourceName(int s);

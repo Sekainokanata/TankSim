@@ -97,6 +97,7 @@ turret:
   bottom_z:        {value: 1.790, unit: m, status: derived, source: "deck_z + 隙間 10 mm(B Roof-height、公称 10 mm)"}
   roof_z:          {value: 2.625, unit: m, status: confirmed, source: "B Roof-height(ドイツの図面に直接記載)"}
   cupola_top_z:    {value: 2.885, unit: m, status: estimated, source: "全高 2,885〜3,000(R 2章)の下限"}
+  ring_bearing_od: {value: 2.100, unit: m, status: confirmed, source: "H turret_ring.bearing_od(D 11章 旋回用玉軸受の外径 2,100)"}
   rear_radius:     {value: 1.370, unit: m, status: estimated, source: "H turret.rear_radius(旋回軸中心の曲げ板の外半径)"}
   front_x_offset:  {value: 1.060, unit: m, status: estimated, source: "H turret.front_x_offset(旋回軸から前面板の外面まで)"}
   envelope:        {value: {x: [-2.670, -0.020], y: [-1.370, 1.370], z: [1.790, 2.625]}, unit: m, status: estimated, source: "砲塔 0° のときの外形の箱(防盾まで。キューポラと砲身を除く)。後端 = axis_x - rear_radius、前端 = 同軸機銃の口(S coax_mg X -0.020)"}
@@ -157,3 +158,98 @@ auxiliary:
   traverse_pump:    {value: [-1.300, 0.211, 0.650], unit: m, status: estimated, source: "砲塔バスケットの床、中心の回転継手の脇。X = turret.axis_x、Y は補機の旧値 -1.20 + 1.411"}
   traverse_gearbox: {value: [-0.550, 0.611, 1.550], unit: m, status: estimated, source: "砲手の右手前、リング際の旋回機の箱(補機の旧値 Y -0.80 + 1.411)"}
   handwheel:        {value: [-0.800, 0.461, 1.300], unit: m, status: estimated, source: "手動旋回のハンドル、砲手の右手(砲の左側)(補機の旧値 Y -0.95 + 1.411)"}
+
+# ---------------------------------------------------------------- 装甲の厚さ(2026-12-18 追加、本拠レビュー v4 の 1)
+# 板の厚さ(m)と傾き(度、鉛直から)。値は H = tank_hull_model/cad/params/hull.yaml の写し(その出典は R 3章)。
+# 内壁はこの厚さと上の外形から「式」(expr)で出す。expr は vframe.py が計算して value と合うか確かめる(vframe.check())。
+armor:
+  upper_side:      {value: 0.080, unit: m, status: confirmed, source: "H upper_hull.side_thickness(R 3章 車体上部側面 80 mm 0°)"}
+  lower_side:      {value: 0.060, unit: m, status: confirmed, source: "H lower_hull.side_thickness(R 3章 車体下部側面 60 mm 0°、US は 62)"}
+  belly:           {value: 0.025, unit: m, status: confirmed, source: "H lower_hull.belly_thickness(R 3章 底面 25 mm)"}
+  roof:            {value: 0.025, unit: m, status: confirmed, expr: "hull.roof_thickness", source: "hull.roof_thickness と同じ(R 3章 車体上面 25 mm)"}
+  nose:            {value: 0.100, unit: m, status: confirmed, source: "H lower_hull.nose_thickness(R 3章 上部ノーズ板 100 mm)"}
+  nose_angle_deg:  {value: 25, unit: deg, status: confirmed, source: "H lower_hull.nose_angle(R 3章 24〜25°、Jentz 25°)。鉛直から"}
+  lower_nose:      {value: 0.060, unit: m, status: confirmed, source: "H lower_hull.lower_nose_thickness(US 62 mm)"}
+  lower_nose_angle_deg: {value: 60, unit: deg, status: confirmed, source: "H lower_hull.lower_nose_angle(US 60°)"}
+  glacis:          {value: 0.060, unit: m, status: confirmed, source: "H lower_hull.glacis_thickness(R 3章 60 mm)"}
+  glacis_angle_deg: {value: 80, unit: deg, status: confirmed, source: "H lower_hull.glacis_angle(R 3章 80〜81°)"}
+  upper_front:     {value: 0.100, unit: m, status: confirmed, source: "H upper_hull.front_thickness(R 3章 操縦手前 100 mm)"}
+  upper_front_angle_deg: {value: 10, unit: deg, status: confirmed, source: "H upper_hull.front_angle(R 3章 9〜10°)"}
+  rear:            {value: 0.080, unit: m, status: confirmed, source: "H lower_hull.rear_thickness(R 3章 後面 80 mm 8〜9°)"}
+  sponson_floor:   {value: 0.025, unit: m, status: estimated, source: "H upper_hull.sponson_floor_thickness(天板・底板と同じと仮定)"}
+  firewall:        {value: 0.010, unit: m, status: estimated, source: "H upper_hull.firewall_thickness(装甲ではない鋼板と仮定)"}
+  turret_wall:     {value: 0.080, unit: m, status: confirmed, source: "H turret.wall_thickness(R 3章 砲塔側面・後面 80 mm)"}
+  turret_front:    {value: 0.100, unit: m, status: confirmed, source: "H turret.front_thickness(R 3章)"}
+  turret_roof:     {value: 0.025, unit: m, status: confirmed, source: "H turret.roof_thickness(R 3章 初期 25 mm。Tiger 131 は初期型)"}
+  mantlet:         {value: 0.120, unit: m, status: confirmed, source: "H turret.mantlet_thickness(R 3章 120 mm、場所により 90〜200)"}
+
+# ---------------------------------------------------------------- 車体前部の形(2026-12-18 追加)
+nose:
+  top:             {value: [1.250, 1.230], unit: m, status: estimated, source: "H lower_hull.nose_top(X, Z)。上部ノーズ板の上端 = 車体の前端 hull.front_x"}
+  bottom_z:        {value: 0.780, unit: m, status: estimated, source: "H lower_hull.nose_bottom_z(起動輪軸 Z 0.699 のすぐ上)"}
+  bottom_x:        {value: 1.0402, unit: m, status: derived, expr: "nose.top[0] - (nose.top[1] - nose.bottom_z) * tan(radians(armor.nose_angle_deg))", source: "ノーズ板の下の角の外面(tiger_hull/hull.py lower_profile の x_nb と同じ式)"}
+  inner_offset_x:  {value: 0.1103, unit: m, status: derived, expr: "armor.nose / cos(radians(armor.nose_angle_deg))", source: "ノーズ板の内面は外面から X で この分だけ後ろ(同じ高さで比べて)"}
+  front_plate_base: {value: [0.950, 1.283], unit: m, status: estimated, source: "H upper_hull.front_plate_base(上部前面板の下端、グラシスとの継ぎ目)"}
+
+# ---------------------------------------------------------------- 車体の内壁(2026-12-18 追加、本拠レビュー v4 の 1)
+# 外形(hull.*)− 装甲の厚さ(armor.*)。tiger_hull/hull.py hull_inner() と同じ考え方(各板を厚さの分だけ内へ)。
+hull_inner:
+  upper_half_width: {value: 1.490, unit: m, status: derived, expr: "hull.upper_half_width - armor.upper_side", source: "上部車体(スポンソン)の側板の内面。車内 paths.py の y ±1.49 はこの値と一致(ただし使い方は外の縁。作業メモ参照)"}
+  lower_half_width: {value: 0.900, unit: m, status: derived, expr: "hull.lower_half_width - armor.lower_side", source: "下部車体の側板の内面。車内 sources.py の腕の軸受・トーションバー y ±0.90 はこの値"}
+  floor_z:          {value: 0.495, unit: m, status: derived, expr: "hull.belly_z + armor.belly", source: "床(底板の上面)。車内 interior.yaml の床の取付点 z 0.495 はこの値"}
+  roof_underside_z: {value: 1.755, unit: m, status: derived, expr: "hull.deck_z - armor.roof", source: "車体天板の下面。操縦手・無線手ハッチの z 1.755 はこの値"}
+  firewall_front_x: {value: -2.555, unit: m, status: derived, expr: "hull.firewall_x + armor.firewall / 2", source: "隔壁の前面(hull.firewall_x は板の中心。hull.py の Box(firewall_thickness) の中心)"}
+  sponson_outer_top_edge: {value: [1.570, 1.780], unit: m, status: derived, expr: "[hull.upper_half_width, hull.deck_z]", source: "上部車体の外の縁(Y, Z)。車外の低い音源が車体を回り込むときの縁(車内 head_out.hull_edge_z は 1.80)"}
+
+# ---------------------------------------------------------------- 車内の点(2026-12-18 追加、本拠レビュー v4 の 1)
+# tank_interior_sound の sources.py・paths.py・interior.yaml にあった直書き。値は今のコードの値のまま(変えると音が変わるものは
+# note に書いた。切り替えは車内のスレッド)。attach: turret の点は uvw(砲塔の u 前・v 左・w 高さ)を持ち、value は砲塔 0° の値。
+interior:
+  engine_block:     {value: [-3.700, 0.0, 1.000], unit: m, status: estimated, source: "車内 sources.py の HL230 本体の放射の代表点(機関室の中央)"}
+  arm_bearing:      {value: {y: 0.900, z: 0.720}, unit: m, status: estimated, expr_y: "hull_inner.lower_half_width", source: "腕の軸受の力が入る点(下部側板の内面)。z は interior.yaml paths.arm_bearing_z"}
+  torsion_bar_anchor: {value: {dx: 0.05, y: 0.900, z: 0.620}, unit: m, status: estimated, source: "反対側の側板のトーションバーの止め(車内 sources.py)。y = hull_inner.lower_half_width、dx は腕の軸受からの X のずれ"}
+  track_force_x_range: {value: [-2.555, 0.900], unit: m, status: derived, expr: "[hull_inner.firewall_front_x, 0.900]", source: "車内 sources.py: この X の範囲の転輪の力だけ乗員区画の側板に入れる。後端 = 隔壁の前面(2026-12-18 車内のスレッドが −2.35(砲塔リングの後端)から −2.555 に直した。左の第5アーム軸 −2.430 は隔壁より前なので入る)。前の 0.90 は今の転輪の位置では効いていない"}
+  sprocket_mount:   {value: [0.950, 0.800, 0.700], unit: m, status: estimated, expr_y: "drivetrain.coupling_L[1]", source: "起動輪と最終減速機の取付の力が前面下部の板に入る点。X, Z は interior.yaml paths.sprocket_point、Y ±0.80 は中間軸の継手 drivetrain.coupling_L と同じ"}
+  firewall_center:  {value: [-2.560, 0.0, 1.125], unit: m, status: derived, expr: "[hull.firewall_x, 0.0, (hull_inner.floor_z + hull_inner.roof_underside_z) / 2]", source: "隔壁の中心(機関室の音が隔壁に当たる点)。車内 paths.py は z 1.1(25 mm 違う、影響はごく小さい)"}
+  bow_edge:         {value: [1.0402, 0.780], unit: m, status: derived, expr: "[nose.bottom_x, nose.bottom_z]", source: "車体の下の音源が前へ回り込む縁(X, Z)= ノーズ板の下の角の外面。車内 paths.py は (1.05, 0.90)"}
+  head_out:         {value: [-1.860, 0.560, 3.100], attach: turret, uvw: [-0.560, 0.560, 3.100], unit: m, status: estimated, source: "車長がキューポラから頭を出したときの耳(interior.yaml head_out.ear)"}
+  pump_floor_point: {value: [-1.300, 0.211, 0.495], unit: m, status: derived, expr: "[auxiliary.traverse_pump[0], auxiliary.traverse_pump[1], hull_inner.floor_z]", source: "旋回ポンプ(auxiliary.traverse_pump)の直下の床。interior.yaml の旧値 (−1.25, 0.211, 0.50) は X が 0.05 m ずれていた(本拠レビュー v4)"}
+
+# 取付点(エンジンと変速機の力が車体に入る点)。Y は左右対称に直した(旧 0.411/−0.409・0.211/−0.209 は旧座標 −1.00/−1.82・−1.20/−1.62 に 1.411 を足した丸め)
+mounts:
+  engine_firewall:  {value: [[-2.555, 0.410, 0.620], [-2.555, -0.410, 0.620]], unit: m, status: estimated, expr_x: "hull_inner.firewall_front_x", source: "エンジンの取付から一番近い隔壁の下の角(interior.yaml mount_points_firewall)"}
+  engine_floor:     {value: [[-2.480, 0.410, 0.495], [-2.480, -0.410, 0.495]], unit: m, status: estimated, expr_z: "hull_inner.floor_z", source: "隔壁のすぐ前の床(interior.yaml mount_points_floor)"}
+  gearbox:          {value: [[0.850, 0.210, 0.550], [0.850, -0.210, 0.550], [0.400, 0.410, 0.500], [0.400, -0.410, 0.500]], unit: m, status: estimated, source: "変速機と操向装置の取付。前面板の下と床(interior.yaml gearbox_mount_points)"}
+
+# 開口(ハッチなど)の位置と外向きの法線。面積・板厚・音響の係数は interior.yaml に残す。
+hatches:
+  commander:   {value: [-1.880, 0.561, 2.865], attach: turret, uvw: [-0.580, 0.561, 2.865], normal: [0, 0, 1], unit: m, status: estimated, source: "車長ハッチ(キューポラの上、cupola_top_z 2.885 の 20 mm 下)。interior.yaml apertures"}
+  loader:      {value: [-1.700, -0.540, 2.625], attach: turret, uvw: [-0.400, -0.540, 2.625], uvw_expr: "[-0.400, -0.540, turret.roof_z]", normal: [0, 0, 1], unit: m, status: estimated, source: "装填手ハッチ(砲塔天板の右後)。weapon_interior.loader_hatch と同じ点"}
+  driver:      {value: [0.450, 0.550, 1.755], normal: [0, 0, 1], expr: "[0.450, 0.550, hull_inner.roof_underside_z]", unit: m, status: estimated, source: "操縦手ハッチ(車体天板の下面の高さ)。X, Y は interior.yaml"}
+  radio:       {value: [0.450, -0.550, 1.755], normal: [0, 0, 1], expr: "[0.450, -0.550, hull_inner.roof_underside_z]", unit: m, status: estimated, source: "無線手ハッチ(操縦手の鏡映)"}
+  escape:      {value: [-2.050, -0.839, 2.100], attach: turret, uvw: [-0.750, -0.839, 2.100], normal: [0, -1, 0], unit: m, status: estimated, source: "砲塔右後の脱出ハッチ(砲塔 0° で −y 向き)。interior.yaml"}
+  ring_gap:    {value: [-1.300, 0.0, 1.780], normal: [0, 0, 1], expr: "[turret.axis_x, turret.axis_y, hull.deck_z]", unit: m, status: derived, source: "砲塔リングと車体天板のすき間の代表点(旋回軸の上、デッキ高)"}
+  vision_slits: {value: [0.800, 0.550, 1.550], normal: [1, 0, 0], unit: m, status: estimated, source: "操縦手の視察口(上部前面板)。interior.yaml"}
+
+# ---------------------------------------------------------------- 武装の車内の取付位置(2026-12-18 移設、本拠レビュー v4 の 1)
+# tank_weapon_sound/params/weapon.yaml の interior_layout をそのまま移した(書式も同じ。wsound/layout.py がこの節を読めば
+# weapon.yaml 側は不要になる。切り替えは武装のスレッド)。砲塔・砲の点は砲塔の座標なので、ここの turret・gun の値と一緒に動く。
+weapon_interior:
+  breech_face:   {value: {attach: gun, s_ref: muzzle_tip, ds: -5.328, v: 0.0, w: 0.0}, unit: m, status: derived, source: "閉鎖機の面 = 砲口先端(vehicle_frame の gun.muzzle_tip)− 制退器 0.400 − 砲身 4.928(hull.yaml の bore_length)"}
+  barrel_breech_end: {value: {attach: gun, rel: breech_face, ds: 0.9, v: 0.0, w: 0.0}, unit: m, status: estimated, source: "砲身の後端の放射の代表点(閉鎖機の面の 0.9 m 前、揺架の中)"}
+  cradle:        {value: {attach: gun, ds: -0.6, v: 0.0, w: 0.0}, unit: m, status: estimated, source: "揺架と駐退機・復座機の代表点(砲耳の 0.6 m 後ろ)"}
+  deflector:     {value: {attach: gun, rel: breech_face, ds: -0.55, v: -0.15, w: -0.25}, unit: m, status: estimated, source: "砲尾の後ろの防護板(薬莢受け)。gun.deflector_dist 0.55 m、装填手側へ 0.15、射線の 0.25 m 下"}
+  coax_receiver: {value: {attach: gun, ds: -0.37, v: -0.35, w: 0.0}, unit: m, status: estimated, source: "同軸 MG 34 の機関部。sources.json の coax_mg(砲耳の 0.58 m 前、右 0.35)の 0.95 m 後ろ"}
+  safety_switch: {value: {attach: turret, u: 0.20, v: -0.75, w: 2.35}, unit: m, status: estimated, source: "砲の安全スイッチ(装填手の右前)。旧 gunmech.py の直書き [-1.10, -0.75, 2.35] を砲塔座標にしただけ"}
+  case_floor:    {value: {attach: turret, u: -0.70, v: -0.189, w: 0.65}, unit: m, status: estimated, source: "薬莢が落ちる旋回床(砲尾の後ろ、装填手側)。旧 positions.case_floor [-2.00, -0.189, 0.65] を砲塔座標に"}
+  loader_hatch:  {value: {attach: turret, u: -0.40, v: -0.54, w_ref: roof, w: 0.0}, unit: m, status: estimated, source: "装填手ハッチ(砲塔天板の右後、初期型は丸い蓋)。旧 positions.loader_hatch を砲塔座標に"}
+  turret_fan:    {value: {attach: turret, u: -0.95, v: -0.45, w_ref: roof, w: 0.0}, unit: m, status: estimated, source: "砲塔の換気扇(排煙)。tiger1.info First kind of ventilator fan: 初期の砲塔では天板の右後ろ、12 m³/分、閉鎖機を開けたときの砲の煙を出すため。位置の数字は無く、装填手ハッチより後ろと推定"}
+  ammo_rack:     {value: {attach: hull, xyz: [-1.0, -0.95, 1.05]}, unit: m, status: estimated, source: "装填手が弾を抜く弾薬架(車体側、右の床の弾薬箱)。旧 gunmech.py の直書き [-1.0, -0.95, 1.05]"}
+  hull_mg_receiver: {value: {attach: hull, xyz: [0.40, -0.55, 1.45]}, unit: m, status: estimated, source: "車体機銃の機関部。sources.json の hull_mg(X 0.955)の 0.55 m 後ろ"}
+  # 砲塔の装甲 6 面の中心(turret_armor の pos はここから計算し直す)。normal は砲塔 0°・俯仰 0° の外向き法線
+  armor_mantlet: {value: {attach: gun, ds: 0.50, v: 0.0, w: 0.0, normal: [1, 0, 0]}, unit: m, status: estimated, source: "砲防盾の中心。砲耳の 0.50 m 前(砲塔前面の 0.14 m 前に張り出す推定)、砲の軸の高さ。俯仰で一緒に動く"}
+  armor_front:   {value: {attach: turret, u_ref: front, u: 0.0, v: 0.0, w_ref: mid, w: 0.0, normal: [1, 0, 0]}, unit: m, status: estimated, source: "砲塔前面 100 mm。u = turret.front_x_offset、高さ = 砲塔の底と天板の中"}
+  armor_side_L:  {value: {attach: turret, u: 0.0, v_ref: rear_radius, v: -0.12, w_ref: mid, w: 0.0, normal: [0, 1, 0]}, unit: m, status: estimated, source: "馬蹄形の側面板(80 mm)を平板で近似。外形半径 turret.rear_radius から板厚と傾きの分 0.12 内側"}
+  armor_side_R:  {value: {attach: turret, u: 0.0, v_ref: -rear_radius, v: 0.12, w_ref: mid, w: 0.0, normal: [0, -1, 0]}, unit: m, status: estimated, source: "同上(右)"}
+  armor_rear:    {value: {attach: turret, u_ref: -rear_radius, u: 0.04, v: 0.0, w_ref: mid, w: 0.0, normal: [-1, 0, 0]}, unit: m, status: estimated, source: "後面。u = −turret.rear_radius + 0.04"}
+  armor_roof:    {value: {attach: turret, u: 0.0, v: 0.0, w_ref: roof, w: 0.0, normal: [0, 0, 1]}, unit: m, status: estimated, source: "砲塔天板 25 mm。高さ = turret.roof_z"}

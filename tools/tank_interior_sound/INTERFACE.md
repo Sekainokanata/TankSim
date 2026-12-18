@@ -8,6 +8,7 @@ Python の試作(クラウド)です。PC 側でこのフォルダを `D:\TankSi
 
 - 車両座標(m): `../tank_common/vehicle_frame.yaml`(全フォルダ共通、2026-12-17 から)。X = 前(第 1 転輪の軸が 0)、Y = 左(車体中心線が 0、左履帯 +1.411、右履帯 -1.411)、Z = 上(地面 0)。車体モデル(`../tank_hull_model/`、mm)は ÷1000 するだけ。旧座標(左の履帯の中心が 0、車体中心 -1.411)の値は Y に +1.411 を足す。
 - 乗員の耳の位置は実行時に `../tank_common/vframe.py` から読む(`tank_hull_model/out/sources.json` の crew_ears、砲塔 0°)。`params/interior.yaml` の crew は控え。音源の位置は各フォルダの値(駆動系 `dtsound.render.POS`、補機 `auxsound.render.POS`、履帯は `_emit` の x, z に左右 ±1.411)をそのまま使う。
+- 2026-12-18(v4)から、ハッチの位置と法線、取付点、旋回ポンプの床、起動輪の取付、腕の軸受、頭を出す位置、車体の縁の高さ、車体の内壁の面(板の面と範囲)、遮りの縁は実行時に vehicle_frame から読む(`isound/params.py` の `_apply_frame`、一覧は `FRAME_READ`)。`params/interior.yaml` の同じ値は控え。履帯の力の X の範囲は防火壁の前の面 `hull_inner.firewall_front_x` から `interior.track_force_x_range` の前端まで。車内の値が変わったので、UE で使う伝達関数は `tank_sound_cpp/tools/bake_interior.py` で焼き直す。
 - 音源: 単一の信号 = 自由空間で 1 m の音圧 [Pa·m]。力の音源は板に垂直な力 [N]。
 - 48 kHz。WAV はすべて同じ倍率(フルスケール = 400 Pa = 146 dB)。ファイル間の大きさの比較がそのまま車内での比較になります。
 

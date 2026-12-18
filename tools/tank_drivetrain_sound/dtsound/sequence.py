@@ -49,6 +49,7 @@ class Script:
     brake: list = field(default_factory=lambda: [(0, 0.0)])      # 0..1 both sides
     shifts: list = field(default_factory=list)                   # (time, gear) gear -1 = reverse
     steer: list = field(default_factory=list)                    # (time, None | "LB" | "LC" | "RB" | "RC")
+    fan_stage: list = field(default_factory=list)                # (time, 1 | 2) cooling fan stage switches (review v4)
     gear0: int = 0
     rpm0: float = 800.0
     lift_in_shift: bool = bool(P("shift", "driver_lifts_in_shift"))   # driver model, not the sequencer
@@ -220,6 +221,7 @@ def simulate(script: Script, seed=3):
     steer = Steer(events)
     shifts = sorted(script.shifts)
     steers = sorted(script.steer, key=lambda x: x[0])
+    fans = sorted(script.fan_stage, key=lambda x: x[0])
     c_prev = np.zeros(NCMD)
     first = True
     hyd_log = np.zeros(n_blocks)
@@ -233,6 +235,8 @@ def simulate(script: Script, seed=3):
         t = b * dt
         while shifts and shifts[0][0] <= t:
             ol.request(t, shifts.pop(0)[1])
+        while fans and fans[0][0] <= t:
+            ch.set_fan_stage(fans.pop(0)[1])     # at a block boundary, as tanksnd_drivetrain_set_fan_stage
         cmd = None
         for ts, c in steers:
             if ts <= t:

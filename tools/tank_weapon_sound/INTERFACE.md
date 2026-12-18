@@ -118,8 +118,8 @@
 
 ## 車内の音源の配置と interior_sources.json(2026-12-17、本拠レビュー v2 の T2)
 
-座標はすべて `tank_common/vehicle_frame.yaml` から計算します。`weapon.yaml` の `interior_layout` には基準点からのずれしか書いていません。
-`positions` の閉鎖機・薬莢の床・装填手ハッチ・同軸と車体 MG の機関部、`turret_armor` の 6 面の `pos` は、読み込み時に `wsound/layout.py` が計算し直します(yaml に残る数値は控えで、1 mm 以上違うと警告)。
+座標はすべて `tank_common/vehicle_frame.yaml` から計算します。点の定義は `vehicle_frame.yaml` の `weapon_interior` 節にあり(2026-12-18 に `weapon.yaml` の `interior_layout` から移設)、基準点からのずれしか書いていません。
+`positions` の閉鎖機・薬莢の床・装填手ハッチ・同軸と車体 MG の機関部、`turret_armor` の 6 面の `pos`・`normal` は、`weapon.yaml` には書かず(`value: null`)、読み込み時に `wsound/layout.py` が埋めます。
 
 | attach | 基準 | 書くもの | vehicle 座標への直し方 |
 |---|---|---|---|

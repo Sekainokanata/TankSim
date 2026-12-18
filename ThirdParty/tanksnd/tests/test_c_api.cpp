@@ -82,8 +82,13 @@ int main() {
     double v1min = 1e9, v1max = -1e9;
     long allocs = 0;
     const int NB = 400;   // ~2.1 s
+    const bool fanStart1 = tanksnd_drivetrain_fan_stage(V) == 1 && tanksnd_aux_fan_stage(A) == 1;
     for (int b = 0; b < NB; ++b) {
         const long a0 = g_allocs.load();
+        if (b == 200) {      // API 5: cooling fan stage 1 -> 2 while running, the same in both
+            tanksnd_drivetrain_set_fan_stage(V, 2); tanksnd_aux_set_fan_stage(A, 2);
+            simC->setFanStage(2); auxC->setFanStage(2);
+        }
         tanksnd_track_process(T, speed.data(), nullptr, TANKSND_BLOCK, oT.p.data());
         tanksnd_engine_standin_process(E, thr.data(), st.data(), ign.data(), tgt.data(), TANKSND_BLOCK, fr.get());
         tanksnd_intake_process(I, fr.get(), oI.p.data());
@@ -120,6 +125,8 @@ int main() {
     REPORT("C vs C++: drivetrain max diff %.3g, aux max diff %.3g; gear %d, engine %.0f rpm",
            dV, dA, tanksnd_drivetrain_gear(V), tanksnd_drivetrain_engine_omega(V)[0] * 60 / (2 * 3.141592653589793));
     REPORT("v1 load over the run: %.3f .. %.3f", v1min, v1max);
+    CHECK(fanStart1 && tanksnd_drivetrain_fan_stage(V) == 2 && tanksnd_aux_fan_stage(A) == 2,
+          "fan stage starts at 1 and switches to 2 while running");
     CHECK(fin, "outputs finite");
     CHECK(v1min >= 0 && v1max <= 1 && v1max > 0, "v1 load inside 0..1 and not zero");
     CHECK(eT > 0 && eI > 0 && eV > 0 && eA > 0, "outputs not silent");

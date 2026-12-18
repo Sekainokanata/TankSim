@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import ast
 import json
 import math
 import os
@@ -116,6 +117,130 @@ Frame.drivetrain = _drivetrain
 Frame.drivetrain_positions = _drivetrain_positions
 
 
+# ---- 式(expr)の計算と照合(2026-12-18 追加、本拠レビュー v4)
+# yaml の項目は value と並べて expr(value 全体)、expr_x / expr_y / expr_z(点の 1 成分。点の並びなら各点のその成分)、
+# uvw_expr(uvw 全体)を持てる。式に書けるのは数、+ - * /、[ ]、"節.名前"(その項目の value)、添字 [i]、
+# 関数 sin cos tan radians degrees sqrt。attach: turret の項目は value = 砲塔 0° の turret_to_vehicle(uvw) も確かめる。
+_FUNCS = {"sin": math.sin, "cos": math.cos, "tan": math.tan, "radians": math.radians,
+          "degrees": math.degrees, "sqrt": math.sqrt}
+_AXIS = {"x": 0, "y": 1, "z": 2}
+
+
+def _eval_node(self, n):
+    if isinstance(n, ast.Expression):
+        return _eval_node(self, n.body)
+    if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)):
+        return float(n.value)
+    if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.USub, ast.UAdd)):
+        v = _eval_node(self, n.operand)
+        return -v if isinstance(n.op, ast.USub) else v
+    if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Sub, ast.Mult, ast.Div)):
+        a, b = _eval_node(self, n.left), _eval_node(self, n.right)
+        if isinstance(n.op, ast.Add):
+            return a + b
+        if isinstance(n.op, ast.Sub):
+            return a - b
+        return a * b if isinstance(n.op, ast.Mult) else a / b
+    if isinstance(n, ast.List):
+        return [_eval_node(self, e) for e in n.elts]
+    if isinstance(n, ast.Subscript):
+        base = _eval_node(self, n.value)
+        idx = int(_eval_node(self, n.slice))
+        return base[idx]
+    if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in _FUNCS and not n.keywords:
+        return _FUNCS[n.func.id](*[_eval_node(self, a) for a in n.args])
+    if isinstance(n, ast.Attribute):
+        keys = []
+        m = n
+        while isinstance(m, ast.Attribute):
+            keys.append(m.attr)
+            m = m.value
+        if isinstance(m, ast.Name):
+            keys.append(m.id)
+            v = self.value(*reversed(keys))
+            return [float(x) if not isinstance(x, list) else x for x in v] if isinstance(v, list) else float(v)
+    raise ValueError(f"vehicle_frame の式に使えない書き方: {ast.dump(n)}")
+
+
+def _eval_expr(self, text: str):
+    """vehicle_frame の式を計算する(例: "hull.upper_half_width - armor.upper_side")。"""
+    return _eval_node(self, ast.parse(text, mode="eval"))
+
+
+def _close(a, b, tol):
+    if isinstance(a, list) or isinstance(b, list):
+        return isinstance(a, list) and isinstance(b, list) and len(a) == len(b) and all(_close(x, y, tol) for x, y in zip(a, b))
+    return a is not None and b is not None and abs(float(a) - float(b)) <= tol
+
+
+def _check(self, tol: float = 5e-4) -> list:
+    """式を持つ項目を全部計算して value と比べる。合わないものを (場所, 式の値, value) で返す(空なら全部一致)。
+    tol は 0.5 mm(value は mm か 0.1 mm で丸めて書いている)。"""
+    bad, n = [], 0
+
+    def walk(d, path):
+        nonlocal n
+        if not isinstance(d, dict):
+            return
+        if "value" in d:
+            v = d["value"]
+            for k, ex in d.items():
+                if not (isinstance(k, str) and k.endswith("expr") or k.startswith("expr_")):
+                    continue
+                n += 1
+                got = _eval_expr(self, ex)
+                if k == "expr":
+                    want = v
+                elif k == "uvw_expr":
+                    want = d.get("uvw")
+                else:
+                    ax = k.split("_", 1)[1]
+                    if isinstance(v, dict):
+                        want = v.get(ax)
+                    elif v and isinstance(v[0], list):
+                        want = [p[_AXIS[ax]] for p in v]
+                        got = [got] * len(v)
+                    else:
+                        want = v[_AXIS[ax]]
+                if not _close(got, want, tol):
+                    bad.append((".".join(path) + ":" + k, got, want))
+            if d.get("attach") == "turret" and "uvw" in d:
+                n += 1
+                got = self.turret_to_vehicle(d["uvw"], 0.0)
+                if not _close(got, v, tol):
+                    bad.append((".".join(path) + ":attach turret", got, v))
+            return
+        for k, e in d.items():
+            walk(e, path + [str(k)])
+
+    walk(self.data, [])
+    self._n_checked = n
+    return bad
+
+
+def _point(self, section: str, name: str, az_deg: float = 0.0) -> list[float]:
+    """車内の点・ハッチの位置(共通座標)。attach: turret なら砲塔の旋回 az に付いて回す。"""
+    e = self.entry(section, name)
+    if e.get("attach") == "turret":
+        return self.turret_to_vehicle(e["uvw"], az_deg)
+    return [float(c) for c in e["value"]]
+
+
+def _hatch_normal(self, name: str, az_deg: float = 0.0) -> list[float]:
+    e = self.entry("hatches", name)
+    nx, ny, nz = (float(c) for c in e["normal"])
+    if e.get("attach") == "turret":
+        a = math.radians(az_deg)
+        nx, ny = math.cos(a) * nx - math.sin(a) * ny, math.sin(a) * nx + math.cos(a) * ny
+    return [nx, ny, nz]
+
+
+Frame.eval_expr = _eval_expr
+Frame.check = _check
+Frame.point = _point
+Frame.hatch_normal = _hatch_normal
+
+
 def load(path: str | None = None) -> Frame:
     path = path or os.environ.get("TANK_VEHICLE_FRAME", DEFAULT_PATH)
     with open(path, encoding="utf-8") as f:
@@ -131,3 +256,10 @@ if __name__ == "__main__":
     print("legacy fan", F.from_sound_legacy([-3.2, -0.26, 1.95]), "sources.json", F.source("fan_L_front"))
     print("drivetrain hull_front", F.drivetrain("hull_front"), "sources.json", F.source("transmission_front"))
     print("drivetrain", F.drivetrain_positions())
+    bad = F.check()
+    print(f"expr check: {F._n_checked} 個を照合、合わないもの {len(bad)}")
+    for b in bad:
+        print("  NG", b)
+    print("inner upper/lower", F.value("hull_inner", "upper_half_width"), F.value("hull_inner", "lower_half_width"))
+    print("commander hatch az0/az90", F.point("hatches", "commander"), F.point("hatches", "commander", 90))
+    raise SystemExit(1 if bad else 0)

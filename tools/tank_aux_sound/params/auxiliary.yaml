@@ -19,6 +19,7 @@ fan:
   diameter:         {value: 0.445, unit: m, status: estimated, source: "設計書 11章: 約 445 mm(17.5 in、米軍報告 TTT34)"}
   hub_ratio:        {value: 0.35, unit: "", status: estimated, source: "同時代の 8 枚羽根の軸流ファンの写真(ハブ径 約 150 mm)からの推定"}
   ratio_flange:     {value: [1.0, 1.5], unit: "", status: confirmed, source: "設計書 11章(D 656/21 PDF p.82): エンジン → フランジ 1:1 または 1:1.5"}
+  stage_default:    {value: 1, unit: "", status: provisional, source: "初期の段(本拠レビュー v4: 初期値は段 1、段は実行中に切り替えられる)。最終の段は本拠が決める。drivetrain.yaml aux_load.fan_stage と同じ"}
   ratio_shaft_to_main: {value: 1.12727, unit: "", status: confirmed, source: "同: 自在継手軸 → ファン主軸 110:124(124/110)"}
   ratio_main_to_fan:   {value: 1.06061, unit: "", status: confirmed, source: "同: ファン主軸 → ファン 66:70(70/66)。総合 1.1956 / 1.7934 は設計書の約 1.20 / 約 1.79 と一致"}
   rpm_check:        {value: "3000 rpm で 3,587 / 5,380 rpm", unit: "", status: confirmed, source: "D 656/21 の 3,580 / 5,380 rpm はエンジン 3,000 rpm(最高)の値と読める。D 656/23 の 2,800 / 4,000 rpm はエンジン 約 2,340 / 2,230 rpm に当たり、比は同じで基準の回転数が違うと解釈した(要確認)"}

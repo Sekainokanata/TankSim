@@ -26,7 +26,7 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 4   /* 4 (2026-12-18): aux smoke fan, interior crews / thread */
+#define TANKSND_API_VERSION 5   /* 5 (2026-12-18): cooling fan stage while running; 4: aux smoke fan, interior crews / thread */
 
 int tanksnd_api_version(void);
 
@@ -122,6 +122,12 @@ int tanksnd_drivetrain_source_count(void);
 const char* tanksnd_drivetrain_source_name(int s);
 void tanksnd_drivetrain_source_position(int s, double xyz[3]);
 void tanksnd_drivetrain_request_gear(tanksnd_drivetrain* t, int gear);
+/* API 5: cooling fan stage (1 = flange 1:1, 2 = 1:1.5; D 656/21 p.82) for the auxiliaries'
+ * crank torque (fan load x 3.375 in stage 2). Starts at the baked default (1). Safe from any
+ * thread; taken at the start of the next process(). Call tanksnd_aux_set_fan_stage with the
+ * same stage so the fan sound follows. Other values than 2 mean 1. */
+void tanksnd_drivetrain_set_fan_stage(tanksnd_drivetrain* t, int stage);
+int tanksnd_drivetrain_fan_stage(const tanksnd_drivetrain* t);   /* stage in use (after the last process) */
 /* Runs one block of TANKSND_BLOCK samples. out: source_count arrays. */
 void tanksnd_drivetrain_process(tanksnd_drivetrain* t, const tanksnd_driver_input* in, float* const* out);
 int tanksnd_drivetrain_gear(const tanksnd_drivetrain* t);
@@ -163,7 +169,12 @@ void tanksnd_aux_destroy(tanksnd_aux* a);
 int tanksnd_aux_source_count(void);
 const char* tanksnd_aux_source_name(int s);
 void tanksnd_aux_source_position(const tanksnd_aux* a, int s, double xyz[3]);
+/* Cooling fan stage 1 / 2 while running (API 5; before, only with the engine stopped). Safe from
+ * any thread; taken at the start of the next process(): the drive ratio steps there and each
+ * side's slip clutch carries the fans over (slip noise while it slips). Initial stage = the
+ * fan_stage given to tanksnd_aux_create (1 = the default). Give the drivetrain the same stage. */
 void tanksnd_aux_set_fan_stage(tanksnd_aux* a, int stage);
+int tanksnd_aux_fan_stage(const tanksnd_aux* a);                  /* stage in use (after the last process) */
 /* Runs one block of TANKSND_BLOCK samples. out: source_count arrays
  * (all overwritten; parts that are off give zeros). */
 void tanksnd_aux_process(tanksnd_aux* a, const tanksnd_aux_input* in, float* const* out);

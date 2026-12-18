@@ -87,6 +87,10 @@ def main():
         "J2_A": GS.input_group_inertia("A") + P("main_clutch", "driven_inertia"),
         "J2_B": GS.input_group_inertia("B") + P("main_clutch", "driven_inertia"),
     }
+    # cooling fan stage switched while running (review v4): Kf for stage 1 and 2; params_A/B hold
+    # the yaml default stage (aux_load.fan_stage)
+    chain["aux_fan_k_by_stage"] = [CH.aux_load_coeffs(fan_stage=1)[0], CH.aux_load_coeffs(fan_stage=2)[0]]
+    chain["aux_fan_stage_default"] = int(P("aux_load", "fan_stage"))
     rng = np.random.default_rng(3)
     chain["rng_cyl"] = L(np.concatenate([rng.normal(0, 1, 6), rng.uniform(0, 2 * np.pi, 6)]))
     gearsets = {

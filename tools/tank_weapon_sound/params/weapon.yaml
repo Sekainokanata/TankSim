@@ -143,56 +143,33 @@ shock:
 # ---------------------------------------------------------------- 砲塔の装甲(爆風・後座で振動する面)
 turret_armor:
   # 各面: [幅, 高さ, 厚さ] m、中心位置、法線(外向き)
-  mantlet:   {value: {size: [1.40, 0.75, 0.12], pos: [-0.10, 0.0, 2.195], normal: [1, 0, 0]}, unit: m, status: estimated, source: "砲防盾 120 mm(史実調査報告書 表、場所により 90〜200 mm)。中心は砲の軸の高さ 2.195(Hamby、tank_common)、x は砲塔前端 −0.24(旋回軸 −1.300 + 前方 1.060、tank_common)の 0.14 m 前に張り出す推定"}
-  front:     {value: {size: [1.80, 0.80, 0.10], pos: [-0.24, 0.0, 2.2075], normal: [1, 0, 0]}, unit: m, status: estimated, source: "砲塔前面 100 mm。x = 旋回軸 −1.300 + 1.060(tank_common の turret.front_x_offset)、z = 砲塔の底 1.790 と天板 2.625 の中"}
-  side_L:    {value: {size: [2.30, 0.82, 0.08], pos: [-1.30, 1.25, 2.2075], normal: [0, 1, 0]}, unit: m, status: estimated, source: "側面・後面 80 mm の馬蹄形の 1 枚板を、左・右・後の 3 枚の平板で近似。y = 外形半径 1.370 から板厚と傾きの分 0.12 内側"}
-  side_R:    {value: {size: [2.30, 0.82, 0.08], pos: [-1.30, -1.25, 2.2075], normal: [0, -1, 0]}, unit: m, status: estimated, source: "同上"}
-  rear:      {value: {size: [1.60, 0.82, 0.08], pos: [-2.63, 0.0, 2.2075], normal: [-1, 0, 0]}, unit: m, status: estimated, source: "同上。x = 旋回軸 −1.300 − 1.370 + 0.04"}
-  roof:      {value: {size: [2.20, 1.80, 0.025], pos: [-1.30, 0.0, 2.625], normal: [0, 0, 1]}, unit: m, status: estimated, source: "砲塔天板 25 mm(1944 年 3 月まで。Tiger 131 は初期型)。z = tank_common の turret.roof_z"}
+  mantlet:   {value: {size: [1.40, 0.75, 0.12]}, unit: m, status: estimated, source: "砲防盾 120 mm(史実調査報告書 表、場所により 90〜200 mm)。中心は砲の軸の高さ 2.195(Hamby、tank_common)、x は砲塔前端 −0.24(旋回軸 −1.300 + 前方 1.060、tank_common)の 0.14 m 前に張り出す推定"}
+  front:     {value: {size: [1.80, 0.80, 0.10]}, unit: m, status: estimated, source: "砲塔前面 100 mm。x = 旋回軸 −1.300 + 1.060(tank_common の turret.front_x_offset)、z = 砲塔の底 1.790 と天板 2.625 の中"}
+  side_L:    {value: {size: [2.30, 0.82, 0.08]}, unit: m, status: estimated, source: "側面・後面 80 mm の馬蹄形の 1 枚板を、左・右・後の 3 枚の平板で近似。y = 外形半径 1.370 から板厚と傾きの分 0.12 内側"}
+  side_R:    {value: {size: [2.30, 0.82, 0.08]}, unit: m, status: estimated, source: "同上"}
+  rear:      {value: {size: [1.60, 0.82, 0.08]}, unit: m, status: estimated, source: "同上。x = 旋回軸 −1.300 − 1.370 + 0.04"}
+  roof:      {value: {size: [2.20, 1.80, 0.025]}, unit: m, status: estimated, source: "砲塔天板 25 mm(1944 年 3 月まで。Tiger 131 は初期型)。z = tank_common の turret.roof_z"}
   eta:       {value: 0.004, unit: "", status: estimated, source: "溶接構造の厚板の損失係数(内装・乗員・弾薬で 0.002〜0.01)"}
   eta_roof:  {value: 0.01, unit: "", status: estimated, source: "天板 25 mm はハッチ・換気扇・視察装置が付き、厚板より減衰が大きいとして 0.01"}
   trunnion:  {value: [-0.600, 0.0, 2.195], ref: {vframe: [gun, trunnion]}, unit: m, status: estimated, source: "砲耳。tank_common/vehicle_frame.yaml の gun.trunnion(旋回軸 −1.300 の 0.700 m 前、hull.yaml)。旧値 −0.25 は砲口 3.65 からの推定で廃止"}
 
-# ---------------------------------------------------------------- 位置
-# ---------------------------------------------------------------- 車内の音源の取り付け位置(2026-12-17、本拠レビュー v2 の T2)
-# 座標そのものは書かず、共通座標(tank_common/vehicle_frame.yaml)の基準点からのずれだけを書く。
-# wsound/layout.py がここと vehicle_frame.yaml から vehicle 座標(m)を計算し、砲塔の旋回(az)と砲の俯仰(el)にも付いて動く。
-#   attach: gun    = 砲(揺架)に付く。s = 砲の軸に沿って砲耳から前へ、v = 左、w = 砲の軸から上(俯仰と旋回で回る)
-#                    rel: に別の点の名前があれば、その点からのずれ
-#   attach: turret = 砲塔に付く。u = 旋回軸から前へ、v = 左、w = 地面からの高さ(旋回で回る)。w_ref: roof なら天板からのずれ
-#   attach: hull   = 車体に付く。xyz = vehicle 座標そのもの(旋回しない)
-interior_layout:
-  breech_face:   {value: {attach: gun, s_ref: muzzle_tip, ds: -5.328, v: 0.0, w: 0.0}, unit: m, status: derived, source: "閉鎖機の面 = 砲口先端(vehicle_frame の gun.muzzle_tip)− 制退器 0.400 − 砲身 4.928(hull.yaml の bore_length)"}
-  barrel_breech_end: {value: {attach: gun, rel: breech_face, ds: 0.9, v: 0.0, w: 0.0}, unit: m, status: estimated, source: "砲身の後端の放射の代表点(閉鎖機の面の 0.9 m 前、揺架の中)"}
-  cradle:        {value: {attach: gun, ds: -0.6, v: 0.0, w: 0.0}, unit: m, status: estimated, source: "揺架と駐退機・復座機の代表点(砲耳の 0.6 m 後ろ)"}
-  deflector:     {value: {attach: gun, rel: breech_face, ds: -0.55, v: -0.15, w: -0.25}, unit: m, status: estimated, source: "砲尾の後ろの防護板(薬莢受け)。gun.deflector_dist 0.55 m、装填手側へ 0.15、射線の 0.25 m 下"}
-  coax_receiver: {value: {attach: gun, ds: -0.37, v: -0.35, w: 0.0}, unit: m, status: estimated, source: "同軸 MG 34 の機関部。sources.json の coax_mg(砲耳の 0.58 m 前、右 0.35)の 0.95 m 後ろ"}
-  safety_switch: {value: {attach: turret, u: 0.20, v: -0.75, w: 2.35}, unit: m, status: estimated, source: "砲の安全スイッチ(装填手の右前)。旧 gunmech.py の直書き [-1.10, -0.75, 2.35] を砲塔座標にしただけ"}
-  case_floor:    {value: {attach: turret, u: -0.70, v: -0.189, w: 0.65}, unit: m, status: estimated, source: "薬莢が落ちる旋回床(砲尾の後ろ、装填手側)。旧 positions.case_floor [-2.00, -0.189, 0.65] を砲塔座標に"}
-  loader_hatch:  {value: {attach: turret, u: -0.40, v: -0.54, w_ref: roof, w: 0.0}, unit: m, status: estimated, source: "装填手ハッチ(砲塔天板の右後、初期型は丸い蓋)。旧 positions.loader_hatch を砲塔座標に"}
-  turret_fan:    {value: {attach: turret, u: -0.95, v: -0.45, w_ref: roof, w: 0.0}, unit: m, status: estimated, source: "砲塔の換気扇(排煙)。tiger1.info First kind of ventilator fan: 初期の砲塔では天板の右後ろ、12 m³/分、閉鎖機を開けたときの砲の煙を出すため。位置の数字は無く、装填手ハッチより後ろと推定"}
-  ammo_rack:     {value: {attach: hull, xyz: [-1.0, -0.95, 1.05]}, unit: m, status: estimated, source: "装填手が弾を抜く弾薬架(車体側、右の床の弾薬箱)。旧 gunmech.py の直書き [-1.0, -0.95, 1.05]"}
-  hull_mg_receiver: {value: {attach: hull, xyz: [0.40, -0.55, 1.45]}, unit: m, status: estimated, source: "車体機銃の機関部。sources.json の hull_mg(X 0.955)の 0.55 m 後ろ"}
-  # 砲塔の装甲 6 面の中心(turret_armor の pos はここから計算し直す)。normal は砲塔 0°・俯仰 0° の外向き法線
-  armor_mantlet: {value: {attach: gun, ds: 0.50, v: 0.0, w: 0.0, normal: [1, 0, 0]}, unit: m, status: estimated, source: "砲防盾の中心。砲耳の 0.50 m 前(砲塔前面の 0.14 m 前に張り出す推定)、砲の軸の高さ。俯仰で一緒に動く"}
-  armor_front:   {value: {attach: turret, u_ref: front, u: 0.0, v: 0.0, w_ref: mid, w: 0.0, normal: [1, 0, 0]}, unit: m, status: estimated, source: "砲塔前面 100 mm。u = turret.front_x_offset、高さ = 砲塔の底と天板の中"}
-  armor_side_L:  {value: {attach: turret, u: 0.0, v_ref: rear_radius, v: -0.12, w_ref: mid, w: 0.0, normal: [0, 1, 0]}, unit: m, status: estimated, source: "馬蹄形の側面板(80 mm)を平板で近似。外形半径 turret.rear_radius から板厚と傾きの分 0.12 内側"}
-  armor_side_R:  {value: {attach: turret, u: 0.0, v_ref: -rear_radius, v: 0.12, w_ref: mid, w: 0.0, normal: [0, -1, 0]}, unit: m, status: estimated, source: "同上(右)"}
-  armor_rear:    {value: {attach: turret, u_ref: -rear_radius, u: 0.04, v: 0.0, w_ref: mid, w: 0.0, normal: [-1, 0, 0]}, unit: m, status: estimated, source: "後面。u = −turret.rear_radius + 0.04"}
-  armor_roof:    {value: {attach: turret, u: 0.0, v: 0.0, w_ref: roof, w: 0.0, normal: [0, 0, 1]}, unit: m, status: estimated, source: "砲塔天板 25 mm。高さ = turret.roof_z"}
+# ---------------------------------------------------------------- 車内の取付位置
+# 2026-12-18 に tank_common/vehicle_frame.yaml の weapon_interior 節へ移した(本拠レビュー v4)。ここには書かない。
+# 読むのは wsound/layout.py。下の positions の ref: {layout: ...} と turret_armor の pos・normal はそこから埋まる。
 
+# ---------------------------------------------------------------- 位置
 positions:
   muzzle:        {value: [3.196, 0.0, 2.195], ref: {source: muzzle}, unit: m, status: confirmed, source: "砲口制退器の中央(側面の開口の高さ)。tank_hull_model/out/sources.json の muzzle(= tank_common の gun.muzzle_brake_center)。射線高 2.195 m は Hamby で確定、x は砲耳 −0.600 + 3.796。旧値 [3.65, -1.411, 2.25] は「全長 8.45 m・車体後端 = 誘導輪軸 + 0.35 m」からの推定で廃止"}
-  breech:        {value: [-1.932, 0.0, 2.195], ref: {layout: breech_face}, unit: m, status: derived, source: "閉鎖機の面 = 砲口先端 3.396(tank_common の gun.muzzle_tip)− 制退器 0.400 − 砲身 4.928(hull.yaml の bore_length)"}
-  case_floor:    {value: [-2.00, -0.189, 0.65], ref: {layout: case_floor}, unit: m, status: estimated, source: "薬莢が落ちる旋回床(砲尾の後ろ、装填手側)。旧座標の Y を +1.411 しただけ"}
+  breech:        {value: null, ref: {layout: breech_face}, unit: m, status: derived, source: "閉鎖機の面 = 砲口先端 3.396(tank_common の gun.muzzle_tip)− 制退器 0.400 − 砲身 4.928(hull.yaml の bore_length)"}
+  case_floor:    {value: null, ref: {layout: case_floor}, unit: m, status: estimated, source: "薬莢が落ちる旋回床(砲尾の後ろ、装填手側)。旧座標の Y を +1.411 しただけ"}
   loader_ear:    {value: [-1.50, -0.65, 2.25], ref: {source: loader}, unit: m, status: estimated, source: "装填手(砲塔右側)の頭。sources.json の crew_ears.loader"}
   gunner_ear:    {value: [-0.85, 0.52, 2.05], ref: {source: gunner}, unit: m, status: estimated, source: "砲手(砲塔左前)の頭。sources.json の crew_ears.gunner"}
   radio_ear:     {value: [0.56, -0.55, 1.45], ref: {source: radio_operator}, unit: m, status: estimated, source: "無線手兼前方機銃手(車体右前)の頭。sources.json の crew_ears.radio_operator"}
-  loader_hatch:  {value: [-1.70, -0.54, 2.625], ref: {layout: loader_hatch}, unit: m, status: estimated, source: "装填手ハッチ(砲塔天板の右後)。初期型は丸い蓋。旧座標の Y を +1.411、z を天板 2.625(tank_common の turret.roof_z)に"}
+  loader_hatch:  {value: null, ref: {layout: loader_hatch}, unit: m, status: estimated, source: "装填手ハッチ(砲塔天板の右後)。初期型は丸い蓋。旧座標の Y を +1.411、z を天板 2.625(tank_common の turret.roof_z)に"}
   coax_muzzle:   {value: [-0.02, -0.35, 2.195], ref: {source: coax_mg}, unit: m, status: estimated, source: "同軸 MG 34 の口(防盾の右)。sources.json の coax_mg"}
-  coax_receiver: {value: [-0.97, -0.35, 2.195], ref: {layout: coax_receiver}, unit: m, status: estimated, source: "同軸機銃の機関部(砲塔内、装填手の前)。銃口の 0.95 m 後ろ(MG 34 全長 1.219 m、銃身 0.627 m から)"}
+  coax_receiver: {value: null, ref: {layout: coax_receiver}, unit: m, status: estimated, source: "同軸機銃の機関部(砲塔内、装填手の前)。銃口の 0.95 m 後ろ(MG 34 全長 1.219 m、銃身 0.627 m から)"}
   hull_mg_muzzle: {value: [0.955, -0.55, 1.50], ref: {source: hull_mg}, unit: m, status: estimated, source: "車体前面右の球形銃架(Kugelblende)の 60 mm 前。sources.json の hull_mg"}
-  hull_mg_receiver: {value: [0.40, -0.55, 1.45], ref: {layout: hull_mg_receiver}, unit: m, status: estimated, source: "同、車内の機関部。銃口の 0.55 m 後ろ"}
+  hull_mg_receiver: {value: null, ref: {layout: hull_mg_receiver}, unit: m, status: estimated, source: "同、車内の機関部。銃口の 0.55 m 後ろ"}
 
 # ---------------------------------------------------------------- ヘッドホン再生(聴感上の大きさへの置き換え、2026-12-17)
 # 物理の音圧(Pa)はそのまま残し、再生のときだけ「物理のピーク音圧 → 再生のピーク dBFS」の表で縮める。

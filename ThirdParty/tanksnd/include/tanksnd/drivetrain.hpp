@@ -22,6 +22,7 @@
 //
 // No allocation in DrivetrainSim::processBlock or DrivetrainSound::process.
 #pragma once
+#include <atomic>
 #include <array>
 #include <string>
 #include <vector>
@@ -69,6 +70,10 @@ enum S { S_TH = 0, S_OM = 9, S_ZMC = 18, S_ZST = 19, S_ZBL = 23, S_ZBR = 24,
 struct DrivetrainParams {
     std::array<double, NPAR> pA{}, pB{};       // build_params("A"/"B")
     double J2[2] = {0, 0};                     // input group inertia for split A / B
+    // cooling fan crank torque coefficient K_AUX_FAN for fan stage 1 / 2 (chain.aux_load_coeffs);
+    // pA/pB hold the default stage's (review v4: the stage can be switched while running)
+    double auxFanK[2] = {0, 0};
+    int auxFanStageDefault = 1;
     std::vector<double> tqRpm, tqNm;
     std::array<double, 12> rngCyl{};
     double ratio[10] = {};                     // gear -1..8 -> ratio[g + 1]
@@ -98,6 +103,8 @@ class DrivetrainChain {
 public:
     void init(const DrivetrainParams& P, double rpm0, int split);
     void setSplit(int split);                  // chain.Chain.set_split
+    void setFanStage(int stage);               // chain.Chain.set_fan_stage (K_AUX_FAN only)
+    int fanStage() const { return fanStage_; }
     void run(const double* c0, const double* c1, int n, ChainRecord& rec);
     double w(int i) const { return st[S_OM + i]; }
     bool dogOn() const { return st[S_DOGON] > 0.5; }
@@ -107,6 +114,7 @@ public:
 private:
     const DrivetrainParams* P_ = nullptr;
     int split_ = 0;
+    int fanStage_ = 1;
 };
 
 // ---- events -----------------------------------------------------------------
@@ -152,6 +160,10 @@ public:
     void init(const DrivetrainParams& P, int gear0 = 0, double rpm0 = 800.0);
     void requestGear(int gear);              // -1 reverse, 0 neutral, 1..8 (queued like Olvar.request)
     void processBlock(const DriverInput& in, DrivetrainBlock& out);
+    // Cooling fan stage 1 / 2 for the auxiliaries' crank torque. Any thread; taken at the start of
+    // the next processBlock (review v4). Give AuxSound::setFanStage the same stage.
+    void setFanStage(int stage) { pendingFan_.store(stage == 2 ? 2 : 1); }
+    int fanStage() const { return ch_.fanStage(); }
     const DrivetrainChain& chain() const { return ch_; }
     DrivetrainChain& chain() { return ch_; }
     int blockIndex() const { return b_; }
@@ -164,6 +176,7 @@ private:
     void emit(DrivetrainBlock& o, int sample, Ev e, double v);
     const DrivetrainParams* P_ = nullptr;
     DrivetrainChain ch_;
+    std::atomic<int> pendingFan_{0};
     St state_ = St::Idle;
     double tState_ = 0, hyd_ = 1, sync_ = 0, dogReq_ = 0, dogRel_ = 0;
     int gear_ = 0, target_ = 0;

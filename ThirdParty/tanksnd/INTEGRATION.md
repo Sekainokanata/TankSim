@@ -121,15 +121,24 @@ v1(PC の D:\TankSim、コミット ad936a4)の中身はクラウドから見え
   補機と履帯の入力にそのまま使える。
 - 変速の手順のイベント(レバー、弁、ドグ、シンクロなど)は `tanksnd_drivetrain_event` で取れる
   (画面の表示や振動に使える)。
+- 2026-12-18(API 5、本拠レビュー v4 の 4): 冷却ファンの段を走行中に替えられる。`tanksnd_drivetrain_set_fan_stage(t, 1|2)` で
+  補機のクランクトルク(ファン 4 基の分)の係数が段 1 の 0.001026 から段 2 の 0.003463 N·m·s²(1.5³ = 3.375 倍)になる。
+  初期値は段 1(`drivetrain.yaml` aux_load.fan_stage を焼いた値)。どのスレッドから呼んでもよく、次の `tanksnd_drivetrain_process` の頭で効く。
+  今の段は `tanksnd_drivetrain_fan_stage`。**補機の `tanksnd_aux_set_fan_stage` にも同じ段を渡す**(音と負荷が別々の部品なので)。
 
 ### 補機
 - 入力: エンジン角速度 [rad/s](毎標本、必須)、左右のファンのクラッチ(0〜1、無ければつながった状態)、
-  ファンの段 1/2(`tanksnd_aux_set_fan_stage`)、砲手のペダル −1〜1(0.05 秒の一次遅れでならしてから渡す)、
+  ファンの段 1/2(`tanksnd_aux_set_fan_stage`、2026-12-18 から走行中も可。下の API 5)、砲手のペダル −1〜1(0.05 秒の一次遅れでならしてから渡す)、
   手動旋回の切り替え、手回しハンドルの角度、砲塔のロックピンの出し入れ(ブロック内の標本番号と種類)。
 - `parts` でファン・旋回・発電機を個別に切れる(遠い戦車ではファンだけ、など)。
 - 2026-12-18(API 4): 砲塔の排煙ファン(`TANKSND_AUX_SMOKE_FAN`、音源 `smoke_fan_inlet` / `smoke_fan_outlet`)。入力は
   `smoke_fan`(スイッチ 0/1、毎標本)と `turret_azimuth`(砲塔の向き [rad]、+ が左。音源の位置を回す)。`tanksnd_aux_input` は `{0}` で初期化する
   (古い呼び出しは切れた状態・0° になる)。止まって 400 ブロック(約 2 s)たつと計算しない。計算量は鳴っている間 1.8 %。
+- 2026-12-18(API 5、本拠レビュー v4 の 4): `tanksnd_aux_set_fan_stage(a, 1|2)` は走行中に呼んでよい(以前はエンジンを止めてから)。
+  どのスレッドからでもよく、次の `tanksnd_aux_process` の頭で段が替わる。そのブロックの境でフランジの比が 1 ↔ 1.5 に一度に変わり、
+  左右のすべりクラッチが滑ってファンを新しい速さへ運ぶ(2500 rpm で 1 → 2 は約 0.25 s、2 → 1 は約 0.13 s。滑っている間はクラッチのすべりの音)。
+  初期値は `tanksnd_aux_create` の fan_stage(1 を渡す)。今の段は `tanksnd_aux_fan_stage`。駆動系の `tanksnd_drivetrain_set_fan_stage` にも同じ段を渡す。
+  UE からは、例えば部品のプロパティ「ファンの段」が変わったら両方を呼ぶ。
 
 ## 5. 計算量(Xeon 2.3 GHz の 1 コア、実時間に対する割合、戦車 1 両)
 
@@ -160,6 +169,7 @@ v1(PC の D:\TankSim、コミット ad936a4)の中身はクラウドから見え
 - 2026-12-17 v2: 剛性変動の力の係数(stiffness_force_scale 0.12、案 a)は `tools/bake_drivetrain.py` が TE の `var` に掛けて焼く。参照を作り直し 6 件すべて合格(`作業メモ_2026-12-17_cpp.md` §9)。
 - 2026-12-18 v3: 補機の負荷、武装の小数遅延、排煙ファン、車内の乗員の切り替え・別スレッド・無音の飛ばしに合わせて参照を作り直し、
   v1 の負荷の照合 `v1_load_vs_python` を足した。ctest 11 件すべて合格(`作業メモ_2026-12-17_cpp.md` §11)。
+- 2026-12-18 v4: ファンの段の切り替えの照合 `fan_stage_switch`(tools/check_fan_stage.py)を足した。ctest 12 件すべて合格(`作業メモ_2026-12-17_cpp.md` §12)。
 - 2026-12-17 T6: `test_prop`(伝搬 6 場面、22 件)、`test_hull`(BEM 表の引き方 400 点、4 件)、`test_interior`(車内 4 場面、14 件)、
   `test_weapons`(武装 12 場面、20 件)を追加。どれも Python 版(`tools/ref_*.py` が作る参照)と同じ入力で比べ、
   レベルの差はどれも 0.001 dB 未満(求められた 0.1 dB に十分収まる)。音の処理の呼び出しでメモリ確保 0 回。
@@ -254,6 +264,8 @@ Python の試聴と同じ式で、差は 0.0004 dB 以内。
    - **無音の音源を飛ばす**: ブロックの最大が 1e-9 Pa 以下の音源は、尾が消えたら計算しない(add_input を呼ばなくてもよい)。
    - 測った計算量(クラウド 1 コア、乗員 1 人): 104 音源すべて 66.5 %、1.07 s ごとに乗員を替え続けて 86.6 %、52 音源 29.9 %、26 音源 15.1 %。
 9. 吸気: v1 の吸気(§4)は rep `intake` に入れる。焼いた伝達関数の吸気の点は `engine_deck.intake_grille` のまま。
+10. 2026-12-18(本拠レビュー v4): 車内の Python がハッチ・取付点・内壁・縁を `tank_common/vehicle_frame.yaml` から読むようになったので、
+    `data/interior/` は焼き直す(1 の手順。tank_common も最新を置く)。C++ のコードは変わらない(座標は焼いた伝達関数の中にある)。
 
 ## 11. 武装(`tanksnd_weapons_*`)
 
@@ -295,3 +307,14 @@ tank_weapon_sound の blast.py・shock.py・dsp.bl_event・gunmech.recoil_sim �
 - 駆動系: エンジントルクに補機の負荷が入り、v1 の負荷が上がった(4速 8.4 km/h 0.143 → 0.196、7速 27 km/h 0.452 → 0.502)。8速は全開近くになり 40 → 38 km/h。
 - 武装: 到着時刻の小数部を残すようになった(旧は ±10.4 μs の丸め)。
 - 車内: §10 の 8。
+
+### 2026-12-18(本拠レビュー v4)
+
+- `TANKSND_API_VERSION` 4 → 5。足した関数: `tanksnd_drivetrain_set_fan_stage`、`tanksnd_drivetrain_fan_stage`、`tanksnd_aux_fan_stage`。
+  `tanksnd_aux_set_fan_stage` は走行中に使えるようになった(§4 駆動系・補機)。段を替えるときは駆動系と補機の両方に同じ段を渡す。
+- `data/drivetrain.json` に `chain.aux_fan_k_by_stage`(段 1・2 の係数)と `chain.aux_fan_stage_default` が増えた(焼き直し済み。古い json でも動くが、段 2 の係数は 3.375 倍で出す)。
+- 車内: 車内の Python(tank_interior_sound)が残りの座標を `tank_common/vehicle_frame.yaml` から読むようになった(tank_interior_sound の作業メモ_2026-12-17_修正.md §12)。
+  C++ の車内は `tools/bake_interior.py` が Python を通して焼いた伝達関数を使うので、C++ のコードに車内の座標は無い。
+  **`data/interior/` を焼き直す必要がある(本拠で `python tools/bake_interior.py`)**。古い焼き物のままだと、
+  ハッチを開けたときの履帯などの車外の音(高い開口: 車長・装填手・脱出ハッチ)が旧い縁の扱いのままになる。
+

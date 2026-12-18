@@ -133,7 +133,7 @@ def _bodies(seed=0):
 
 _ZG = P("positions", "muzzle")[2]          # 射線高(2026-12-17 から共通座標の 2.195 m。旧 2.25 の直書きをやめた)
 
-# 車内の点は weapon.yaml の interior_layout と共通座標から(wsound/layout.py、2026-12-17。座標の直書きをやめた)
+# 車内の点は vehicle_frame.yaml の weapon_interior から(wsound/layout.py、2026-12-17。座標の直書きをやめた)
 POSITIONS = {
     "breech": layout.point("breech_face"),
     "cradle": layout.point("cradle"),
@@ -145,7 +145,7 @@ POSITIONS = {
     "switch": layout.point("safety_switch"),
     "breech_gas": layout.point("breech_face"),
 }
-# gunmech の音源名 -> interior_layout の点の名前(interior_sources.json 用)
+# gunmech の音源名 -> weapon_interior の点の名前(interior_sources.json 用)
 SOURCE_POINT = {"breech": "breech_face", "cradle": "cradle", "barrel": "barrel_breech_end", "floor": "case_floor",
                 "deflector": "deflector", "case": "case_floor", "rack": "ammo_rack", "switch": "safety_switch",
                 "breech_gas": "breech_face"}

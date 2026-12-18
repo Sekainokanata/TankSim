@@ -14,6 +14,7 @@
 //       data/drivetrain.json): the chain runs from t = 0, the sound layer starts at
 //       pre - lead (as scenarios.cut), the clip is written from pre on.
 //   tanksnd_render aux fan_stage1_idle|...|smoke_fan_on_off|all_aux_idle [--raw dir] [--wav out.wav]
+//   (drivetrain and aux) --fan-switch t stage [t stage ...]: cooling fan stage 1/2 at time t (s)
 //       auxiliary units, the scenes of tank_aux_sound/scenarios.py (baked into
 //       data/auxiliary.json, inputs rebuilt here exactly as scene_list() does)
 //   (more modules: see --help)
@@ -53,6 +54,17 @@ static Args parse(int argc, char** argv) {
         else if (!key.empty()) a.kv[key].push_back(argv[i]);
     }
     return a;
+}
+
+// --fan-switch t1 stage1 [t2 stage2 ...]: cooling fan stage switches (s, 1|2), applied at the
+// first block that starts at or after t (as tanksnd_*_set_fan_stage between blocks; review v4)
+static std::vector<std::pair<double, int>> fanSwitches(const Args& a) {
+    std::vector<std::pair<double, int>> v;
+    if (a.has("fan-switch"))
+        for (size_t i = 0; i + 1 < a.kv.at("fan-switch").size(); i += 2)
+            v.push_back({a.d("fan-switch", 0, int(i)), int(a.d("fan-switch", 1, int(i + 1)))});
+    std::stable_sort(v.begin(), v.end(), [](auto& x, auto& y) { return x.first < y.first; });
+    return v;
 }
 
 static std::string dataDir(const Args& a) {
@@ -279,6 +291,7 @@ static int runDrivetrain(const Args& a) {
     }
     std::stable_sort(shifts.begin(), shifts.end(), [](auto& x, auto& y) { return x < y; });
     size_t si = 0;
+    auto fsw = fanSwitches(a); size_t fi = 0;
     const long long nClip = n - kClip;
     std::vector<std::vector<float>> raw(DrivetrainSound::COUNT, std::vector<float>(size_t(std::max(0LL, nClip))));
     // traces every 48 samples (1 ms) for the test
@@ -298,6 +311,7 @@ static int runDrivetrain(const Args& a) {
     for (int b = 0; b < nBlocks; ++b) {
         double t = b * dtB;
         while (si < shifts.size() && shifts[si].first <= t) sim.requestGear(shifts[si++].second);
+        while (fi < fsw.size() && fsw[fi].first <= t) sim.setFanStage(fsw[fi++].second);
         DriverInput in;
         for (auto& st : steers) if (st.first <= t) in.steer = st.second;
         in.throttle = pw(S["throttle"], t + dtB);
@@ -461,8 +475,10 @@ static int runAux(const Args& a) {
     for (int s = 0; s < AuxSound::COUNT; ++s) outp[s] = ob[s].data();
     std::vector<std::vector<float>> trFan(4), trMech(TraverseMechanics::NOUT);
     double cpu = 0;
+    auto fsw = fanSwitches(a); size_t fi = 0;
     for (int b = 0; b < nBlocks; ++b) {
         const long long o = (long long)b * BLOCK;
+        while (fi < fsw.size() && fsw[fi].first <= double(o) / FS) snd.setFanStage(fsw[fi++].second);
         AuxInput in;
         in.engineRadPerSec = &we[size_t(o)];
         if (S.has("clutch_off")) in.fanClutch[0] = in.fanClutch[1] = &clutch[size_t(o)];

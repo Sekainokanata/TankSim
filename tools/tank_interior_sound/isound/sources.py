@@ -269,7 +269,8 @@ def engine(tr, seed=3):
     L = Lref + 30 * math.log10(max(rpm_m, 300) / 2500) + 10 * math.log10(0.5 + 0.5 * lev)
     target = 2e-5 * 10 ** (L / 20)
     rms = float(np.sqrt(np.mean(d[FS // 2:] ** 2)) + 1e-12)
-    out.append(Src("engine_block", "bay_ac", d * target / rms, (-3.70, YC, 1.0), group="engine",
+    eb = _vframe().value("interior", "engine_block")       # 2026-12-18 v4: was (-3.70, YC, 1.0), same value
+    out.append(Src("engine_block", "bay_ac", d * target / rms, (float(eb[0]), YC + float(eb[1]), float(eb[2])), group="engine",
                    meta={"level_db_1m": round(L, 1), "rpm_mean": round(rpm_m), "throttle_mean": round(thr, 2),
                          "level_from": "v1 load" if load_v1 is not None else "stand-in throttle"}))
     info = {**ex_info, "engine_rpm_mean": round(rpm_m), "engine_rpm_chain_mean": round(float(rpm.mean())),
@@ -374,21 +375,34 @@ def track(speed, ground="soil", seed=1):
     zb = P("paths", "arm_bearing_z")
     a_sh, t_sh = P("paths", "arm_normal_share"), P("paths", "torsion_bar_share")
     tr_side = tr_side * 10 ** (P("paths", "hull_path_trim_db") / 20)   # 本拠 追補 3-4 (not the exterior TRIM)
+    # 2026-12-18 本拠レビュー v4: positions from the common frame (interior.arm_bearing,
+    # torsion_bar_anchor, sprocket_mount; the inner wall hull_inner.lower_half_width 0.900).
+    # The stations taken into the crew compartment: from the firewall's front face
+    # (hull_inner.firewall_front_x -2.555, was -2.35 = the turret ring's rear end) to the front
+    # end of interior.track_force_x_range (0.90). See 作業メモ_2026-12-17_修正.md §12.
+    F = _vframe()
+    ya = float(F.value("interior", "arm_bearing")["y"])
+    tb = F.value("interior", "torsion_bar_anchor")
+    x_lo = float(F.value("hull_inner", "firewall_front_x"))
+    x_hi = float(F.value("interior", "track_force_x_range")[1])
+    y_spr = float(F.value("interior", "sprocket_mount")[1])
     for side in ("L", "R"):
         st, spr = _track_forces(TR, TC, scene, side, n)
-        y_near = YC + 0.90 if side == "L" else YC - 0.90
-        y_far = YC - 0.90 if side == "L" else YC + 0.90
+        sgn = 1.0 if side == "L" else -1.0
+        y_near = YC + sgn * ya
+        y_far = YC - sgn * float(tb["y"])
         pn, pf = ("side_low_L", "side_low_R") if side == "L" else ("side_low_R", "side_low_L")
         for i, (x, f) in enumerate(st):
-            if not (-2.35 < x < 0.90):
+            if not (x_lo < x < x_hi):
                 continue                               # stations behind the firewall: engine-bay hull, skipped
             fh = TC.lowpass1(f, 2000.0) * tr_side
             out.append(Src(f"arm{i + 1}_{side}", "force", a_sh * fh, (x, y_near, zb), pn, group="track"))
-            out.append(Src(f"tbar{i + 1}_{side}", "force", t_sh * fh, (x + 0.05, y_far, 0.62), pf, group="track"))
+            out.append(Src(f"tbar{i + 1}_{side}", "force", t_sh * fh, (x + float(tb["dx"]), y_far, float(tb["z"])),
+                           pf, group="track"))
         sp = P("paths", "sprocket_point")
         out.append(Src(f"sprocket_mount_{side}", "force",
                        P("paths", "sprocket_share") * TC.lowpass1(spr, 3000.0) * tr_side,
-                       (sp[0], YC + (0.80 if side == "L" else -0.80), sp[2]), "front", group="track"))
+                       (sp[0], YC + sgn * y_spr, sp[2]), "front", group="track"))
     return out
 
 

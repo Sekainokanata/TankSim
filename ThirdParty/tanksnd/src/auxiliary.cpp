@@ -245,16 +245,18 @@ void CoolingFans::init(const AuxParams& P, int stage, uint64_t seed) {
     for (double& x : pe_) x = rng_.uniform(0, 6.28);
     bankInit(gbBank_, P.bank("fan_gearbox"), {"mesh1", "mesh2"}, P.rhoC * 0.5);
     fs_[0].name = "fan_gearbox/mesh1"; fs_[1].name = "fan_gearbox/mesh2";
-    setStage(stage);
+    stage_ = stage == 2 ? 2 : 1;
+    pendingStage_.store(0);
 }
 
-void CoolingFans::setStage(int stage) { stage_ = stage == 2 ? 2 : 1; }
+void CoolingFans::setStage(int stage) { pendingStage_.store(stage == 2 ? 2 : 1); }
 
 void CoolingFans::process(const AuxInput& in, double* const* out) {
     ScopedNoDenormals ftz_;
     const int n = BLOCK;
     const double* we = in.engineRadPerSec;
     for (int s = 0; s < COUNT; ++s) std::fill(out[s], out[s] + n, 0.0);
+    if (const int ps = pendingStage_.exchange(0)) stage_ = ps;   // stage switch at the block boundary
     const double iFan = flange_[stage_ - 1] * iTail_;
     const double dt = 1.0 / 48000.0;
 

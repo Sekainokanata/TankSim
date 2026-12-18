@@ -497,6 +497,15 @@ class Chain:
         self.split = split
         return J_old
 
+    def set_fan_stage(self, stage):
+        """Cooling fan stage (1 = 1:1, 2 = 1:1.5; D 656/21 p.82) switched while running
+        (review v4, 2026-12-18): only the fans' crank torque coefficient changes. The fans'
+        own slip clutches (tank_aux_sound fan.py) carry the speed change; their slip is not
+        a crank load here (aux_load uses the steady fan power, as before)."""
+        stage = 2 if int(stage) == 2 else 1
+        self.p[K_AUX_FAN] = aux_load_coeffs(fan_stage=stage)[0]
+        self.fan_stage = stage
+
     def run(self, c0, c1, rec, i0, n):
         step_block(self.st, self.p, c0, c1, n, rec, i0, TQ_RPM, TQ_NM, self.rng_cyl)
 

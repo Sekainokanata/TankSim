@@ -121,6 +121,7 @@ Steam Audio の遮蔽ではなく「車体の遮音」として、`render.mix` �
 2. エンジンの慣性 3.0 kg·m²(`engine_standin.inertia`)は `../tank_track_sound/engine_start` と同じ値。v1 の値に合わせる。
 3. 代用エンジンのアイドル回転 800 rpm と調速機 2600 rpm(実際の釣り合いは約 2750 rpm)は v1 の値に置き換える。
 4. 2026-12-18 から、クランク(DOF 0)に補機の負荷 T_aux(冷却ファン 4 基 Kf·ω² と発電機、params の `aux_load`、式は ../tank_aux_sound/auxsound/load.py)を掛けている。
+   2026-12-18(v4)から、段は走行中に替えられる: `Chain.set_fan_stage(1|2)`、または `Script.fan_stage=[(t, 段)]`。C++ は `tanksnd_drivetrain_set_fan_stage`(同じ段を補機の `tanksnd_aux_set_fan_stage` にも渡す)。
    記録の `T_eng` はエンジンが出すトルク(補機の分も含む。クランクにはそこから T_aux を引いた分がかかる)で、v1 の負荷(load_from_torque)はこの値から作る。v1 が自分でクランクを持つときは、v1 の側で T_aux を引く(二重に引かない)。
 
 ## 6. 履帯の音との接続

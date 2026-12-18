@@ -11,6 +11,9 @@ be imported alone:
     P_W = AL.shaft_power(engine_rpm, stage=1)          # scalar or array
     T_Nm = AL.crank_torque(engine_rpm, stage=1)
     parts = AL.shaft_power(engine_rpm, stage=1, parts=True)   # dict
+    # stage may change while running (review v4, 2026-12-18): one value per sample
+    st = AL.stage_series([(0.0, 1), (3.0, 2), (8.0, 1)], n=len(engine_rpm))
+    T_Nm = AL.crank_torque(engine_rpm, stage=st)
 
 Model (values in params/auxiliary.yaml, fan.* and generator.*):
   fan, per fan:  P = shaft_power_ref * (n_fan / ref_fan_rpm)^3
@@ -32,7 +35,7 @@ import math
 
 import numpy as np
 
-from .params import P
+from .params import FS, P
 
 N_FANS = int(P("fan", "count"))
 I_TAIL = P("fan", "ratio_shaft_to_main") * P("fan", "ratio_main_to_fan")
@@ -42,8 +45,44 @@ assert abs(P_REF - P("fan", "shaft_power_ref")) < 1.0, "fan.shaft_power_ref out 
 ETA_DRIVE = P("fan", "drive_efficiency")
 
 
+STAGE_DEFAULT = int(P("fan", "stage_default"))
+RATIO_FLANGE = np.asarray(P("fan", "ratio_flange"), float)
+
+
+def stage_series(stage=None, n=None, fs=None):
+    """Cooling fan stage as an int array (1 or 2) of n samples. stage is
+    None (= fan.stage_default, 1), an int, an array/list of one value per
+    sample, or a list of (time_s, stage) switch events from time 0 (the stage
+    before the first event is the default). Values other than 2 mean 1, as
+    in the C API (tanksnd_aux_set_fan_stage)."""
+    if stage is None:
+        stage = STAGE_DEFAULT
+    if isinstance(stage, (list, tuple)) and stage and isinstance(stage[0], (list, tuple)):
+        if n is None:
+            raise ValueError("stage events need n")
+        fs = FS if fs is None else fs
+        out = np.full(n, STAGE_DEFAULT, int)
+        for t, st in sorted(stage):
+            out[int(round(float(t) * fs)):] = 2 if int(st) == 2 else 1
+        return out
+    a = np.asarray(stage)
+    if a.ndim == 0:
+        st = 2 if int(a) == 2 else 1
+        return st if n is None else np.full(n, st, int)
+    a = np.where(a.astype(int) == 2, 2, 1)
+    if n is not None and len(a) != n:
+        raise ValueError(f"stage has {len(a)} samples, expected {n}")
+    return a
+
+
+def flange_ratio(stage=None):
+    """Engine -> flange ratio for a stage (int or per-sample array)."""
+    st = stage_series(stage)
+    return RATIO_FLANGE[np.asarray(st) - 1] if np.ndim(st) else float(RATIO_FLANGE[st - 1])
+
+
 def fan_rpm(engine_rpm, stage=1):
-    return np.asarray(engine_rpm, float) * P("fan", "ratio_flange")[stage - 1] * I_TAIL
+    return np.asarray(engine_rpm, float) * (flange_ratio(stage) * I_TAIL)
 
 
 def generator_on(engine_rpm):
@@ -62,7 +101,9 @@ def generator_on(engine_rpm):
 
 
 def shaft_power(engine_rpm, stage=1, clutch=(1.0, 1.0), gen_on=None, parts=False):
-    """Power (W) the engine supplies to the auxiliaries, at the crank."""
+    """Power (W) the engine supplies to the auxiliaries, at the crank. stage:
+    int or one value per sample (see stage_series); steady state per sample
+    (right after a switch the side clutches slip for a moment, fan.render)."""
     rpm = np.asarray(engine_rpm, float)
     nf = fan_rpm(rpm, stage)
     per_fan = P_REF * (np.maximum(nf, 0.0) / REF_RPM) ** 3

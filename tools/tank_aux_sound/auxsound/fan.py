@@ -23,6 +23,7 @@ import numpy as np
 from numba import njit
 
 from . import dsp
+from .load import flange_ratio, stage_series
 from .modal import Bank
 from .params import BLOCK, C_AIR, FS, P, RHO_C
 
@@ -41,7 +42,8 @@ POS_GB = tuple(P("fan", "gearbox_position"))
 
 
 def fan_ratio(stage):
-    return P("fan", "ratio_flange")[stage - 1] * I_TAIL
+    """Engine -> fan ratio; stage int or per-sample array (load.stage_series)."""
+    return flange_ratio(stage) * I_TAIL
 
 
 @njit(cache=True)
@@ -84,12 +86,18 @@ def _block_mean(x):
     return pad.reshape(nb, BLOCK).mean(axis=1)
 
 
-def render(w_engine, stage=1, clutch_cmd=(None, None), seed=11):
-    """w_engine: engine speed (rad/s) per sample. clutch_cmd: per side an
-    array (0/1) per sample or None (= engaged). Returns (sources, info)."""
+def render(w_engine, stage=None, clutch_cmd=(None, None), seed=11):
+    """w_engine: engine speed (rad/s) per sample. stage: cooling fan stage,
+    None (= fan.stage_default, 1), 1 / 2, one value per sample, or a list of
+    (time_s, stage) switch events (review v4, 2026-12-18: switchable while
+    running; UE passes it per block). A switch steps the drive ratio at the
+    flange; each side's slip clutch then carries the fans to the new speed
+    (slip noise while it slips), as in C++ CoolingFans. clutch_cmd: per side
+    an array (0/1) per sample or None (= engaged). Returns (sources, info)."""
     n = len(w_engine)
     rng = np.random.default_rng(seed)
-    i_fan = fan_ratio(stage)
+    st = stage_series(stage, n)
+    i_fan = fan_ratio(st)
     w_drive = np.asarray(w_engine, float) * i_fan
     J = 2 * P("fan", "inertia") + 0.01
     ramp = P("fan", "clutch_ramp")
@@ -103,7 +111,10 @@ def render(w_engine, stage=1, clutch_cmd=(None, None), seed=11):
         side_w.append(w)
         side_slip.append(sp)
 
-    src, info = {}, {"fan_ratio": i_fan}
+    const = bool(np.all(st == st[0]))
+    src, info = {}, {"fan_ratio": float(i_fan[0]) if const else [float(x) for x in np.unique(i_fan)],
+                     "fan_stage": int(st[0]) if const else
+                     [(round(float(i) / FS, 4), int(st[i])) for i in np.r_[0, np.flatnonzero(np.diff(st)) + 1]]}
     sh_out = dsp.band_db_shelf(0.3, P("fan", "grille_il_hf"))
     sh_in = dsp.band_db_shelf(P("fan", "radiator_il_lf"), P("fan", "radiator_il_hf"))
     turb = np.where((dsp.THIRD_OCT > 100) & (dsp.THIRD_OCT < 1000),
@@ -165,7 +176,7 @@ def render(w_engine, stage=1, clutch_cmd=(None, None), seed=11):
     gb_bank = Bank.box("fan_gearbox", (0.30, 0.22, 0.20), 0.008, 0.02, seed=31, f_max=8000)
     zs = P("fan", "gear_teeth_shaft")
     zf = P("fan", "gear_teeth_fan")
-    w_sh = np.asarray(w_engine, float) * P("fan", "ratio_flange")[stage - 1]
+    w_sh = np.asarray(w_engine, float) * flange_ratio(st)
     ph_sh = np.cumsum(w_sh) / FS / (2 * math.pi)        # turns
     ph_main = ph_sh * P("fan", "ratio_shaft_to_main")
     w_mean = 0.5 * (side_w[0] + side_w[1])

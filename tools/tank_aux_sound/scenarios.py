@@ -50,6 +50,10 @@ def scene_list():
     t = t_axis(12)
     S["fan_stage1_sweep"] = ("fan", dict(rpm=np.interp(t, [0, 1, 6, 8, 12], [800, 800, 2600, 2600, 800]), stage=1),
                              "冷却ファン 1段、エンジン 800 → 2600 → 800 rpm")
+    t = t_axis(12)
+    S["fan_stage_switch_2000rpm"] = ("fan", dict(rpm=np.full(len(t), 2000.0), stage=[(3.0, 2), (8.0, 1)]),
+                                     "エンジン 2000 rpm、冷却ファン 1段で始め 3 s で 2段、8 s で 1段に戻す(実行中の切り替え、本拠レビュー v4。"
+                                     "フランジの比が段で変わり、片側ごとの滑り継手が滑りながらファンを新しい回転へ運ぶ)")
     t = t_axis(10)
     c = np.where((t > 2.0) & (t < 6.0), 0.0, 1.0)
     S["fan_clutch_off_on"] = ("fan", dict(rpm=np.full(len(t), 2000.0), stage=1, clutch=(c, c)),

@@ -80,3 +80,8 @@ C++ / UE: yaml の値を読むか、`muzzle_position` と同じ式(砲耳を中�
 | `listening/LUFSの表.md` | 試聴版の LUFS と真のピーク、−23 LUFS に届かなかったもの |
 | `listening/cal_1kHz_peak-20dBFS.wav` | 校正音(1 kHz、ピーク −20 dBFS) |
 | `listening/make_gear5.py`, `listening/extra/` | 5 速の定常の WAV(比べるため) |
+
+## 2026-12-18 追加(本拠レビュー v4)
+- 新しい節: armor(板厚)、nose、hull_inner(内壁 = 外形 − 板厚)、interior(車内の点)、mounts、hatches、weapon_interior(武装の車内の取付位置)。
+- 値から出せるものは `expr`(または `expr_x/y/z`、`uvw_expr`)に式を書き、`value` と並べている。`F.check()` が全部を照合する(`python3 vframe.py` で確認、合わなければ終了コード 1)。値を変えたら式の側も確かめること。
+- 砲塔に付く点は `attach: turret` と `uvw` を持つ。`F.point("hatches", "commander", az)` で旋回後の位置、`F.hatch_normal(name, az)` で法線。

@@ -30,6 +30,7 @@ import numpy as np
 from . import cavity as CV
 from . import geometry as GE
 from .params import C_AIR, FS, P, RHO, RHOC
+from .params import frame as _frame
 
 NFFT = 65536
 F = np.fft.rfftfreq(NFFT, 1 / FS)
@@ -344,7 +345,8 @@ class Interior:
         pn = self.panels["firewall"]
         Vb, Sb, ab = P("engine_bay", "volume"), P("engine_bay", "surface"), P("engine_bay", "alpha")
         Rb = Sb * ab / (1 - ab)
-        c_fw = np.array([pn.plane, YC, 1.1])
+        fc_ = _frame().value("interior", "firewall_center")       # 2026-12-18 v4: z 1.1 -> 1.125
+        c_fw = np.array([pn.plane, YC + float(fc_[1]), float(fc_[2])])
         r = max(float(np.linalg.norm(c_fw - np.asarray(ps))), 0.3)
         g_bay = math.sqrt(1 / r ** 2 + 16 * np.pi / Rb)                  # p at the firewall per Pa*m
         delay = np.exp(-1j * K * r)
@@ -506,16 +508,26 @@ def _tau_wall(h, eta):
 
 def barrier(ps, po):
     """Maekawa loss over the hull edge for a source below the edge and a receiver above it.
-    Returns the amplitude factor on the frequency grid."""
+    Returns the amplitude factor on the frequency grid.
+
+    2026-12-18 本拠レビュー v4: the edges from the common frame. Old code took y +-1.49 (the
+    sponson's inner face) as the outer edge and as the test for "under the hull", so every
+    track source (|y| 1.411) went round the bow at (1.05, z 0.90). Now: a source inside the
+    lower hull's outer width (hull.lower_half_width 0.96, between the tracks) and behind the bow
+    goes round the bow edge (interior.bow_edge: nose plate's lower corner, x 1.0402, z 0.78);
+    any other source goes over the sponson's outer top edge
+    (hull_inner.sponson_outer_top_edge: y +-1.57, z 1.78 = head_out.hull_edge_z)."""
     ze = P("head_out", "hull_edge_z")
     ps, po = np.asarray(ps, float), np.asarray(po, float)
     if ps[2] >= ze or po[2] <= ze:
         return np.ones(len(F))
+    Fr = _frame()
     side = 1.0 if ps[1] > YC else -1.0
-    y_edge = YC + side * 1.49
-    if abs(ps[1] - YC) < 1.49 and ps[0] < 1.05:
-        # under the hull (between the tracks): the edge is the bow or the sponson, take the bow
-        e = np.array([1.05, ps[1], 0.90])
+    y_edge = YC + side * float(Fr.value("hull_inner", "sponson_outer_top_edge")[0])
+    bx, bz = (float(v) for v in Fr.value("interior", "bow_edge"))
+    if abs(ps[1] - YC) < float(Fr.value("hull", "lower_half_width")) and ps[0] < bx:
+        # under the hull (between the tracks): round the bow
+        e = np.array([bx, ps[1], bz])
     else:
         e = np.array([0.5 * (ps[0] + po[0]), y_edge, ze])
     d = np.linalg.norm(ps - e) + np.linalg.norm(e - po) - np.linalg.norm(ps - po)

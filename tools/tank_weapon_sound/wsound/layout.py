@@ -1,6 +1,7 @@
 """車内の音源の位置(共通座標 vehicle、m)。2026-12-17。
 
-weapon.yaml の interior_layout には座標を書かず、vehicle_frame.yaml の基準点
+点の定義は tank_common/vehicle_frame.yaml の weapon_interior 節(2026-12-18 に weapon.yaml の interior_layout から移設)。
+書くのは vehicle_frame.yaml の基準点
 (砲耳 gun.trunnion、砲口先端 gun.muzzle_tip、旋回軸 turret.axis_x/axis_y、天板 turret.roof_z)
 からのずれだけを書く。ここで vehicle 座標に直し、砲塔の旋回 az と砲の俯仰 el にも付いて動かす。
 
@@ -13,27 +14,17 @@ from __future__ import annotations
 
 import math
 
-from .params import P, _load_vframe
+from .params import P, _load_vframe, _num
 
 _F = _load_vframe()
 
-# vehicle_frame.yaml が読めないときの控え(2026-12-17 の値)
-_FALLBACK = {
-    ("gun", "trunnion"): [-0.600, 0.0, 2.195],
-    ("gun", "muzzle_tip"): [3.396, 0.0, 2.195],
-    ("turret", "axis_x"): -1.300,
-    ("turret", "axis_y"): 0.0,
-    ("turret", "roof_z"): 2.625,
-    ("turret", "bottom_z"): 1.790,
-    ("turret", "front_x_offset"): 1.060,
-    ("turret", "rear_radius"): 1.370,
-}
+if _F is None:
+    raise ImportError("tank_common/vehicle_frame.yaml が読めない。車内の点(weapon_interior)はそこにしか無い。"
+                      "TANK_COMMON で tank_common の場所を指定する")
 
 
 def _v(*keys):
-    if _F is not None:
-        return _F.value(*keys)
-    return _FALLBACK[keys]
+    return _F.value(*keys)
 
 
 def _ref(name):
@@ -54,7 +45,7 @@ def _ref(name):
 
 
 def _spec(name):
-    return P("interior_layout", name)
+    return _num(_F.value("weapon_interior", name))
 
 
 def attach(name) -> str:
@@ -115,10 +106,10 @@ def vehicle_to_turret_uvw(p):
 
 
 def names():
-    return list(P.raw["interior_layout"].keys())
+    return list(_F.entry("weapon_interior").keys())
 
 
-# positions: のうち interior_layout から計算する点(yaml の value: は控え)
+# positions: のうち weapon_interior から計算する点(yaml の value: は控え)
 _POSITIONS_FROM_LAYOUT = {
     "breech": "breech_face",
     "case_floor": "case_floor",
@@ -132,7 +123,7 @@ _ARMOR = ["mantlet", "front", "side_L", "side_R", "rear", "roof"]
 
 
 def normal(name, az=0.0, el=0.0):
-    """面の外向き法線(vehicle 座標)。interior_layout の normal は砲塔 0°・俯仰 0° の値。"""
+    """面の外向き法線(vehicle 座標)。weapon_interior の normal は砲塔 0°・俯仰 0° の値。"""
     n = [float(c) for c in _spec(name).get("normal", [0, 0, 0])]
     if _spec(name)["attach"] == "gun":
         e = math.radians(el)
@@ -144,22 +135,17 @@ def normal(name, az=0.0, el=0.0):
 
 
 def sync_positions():
-    """weapon.yaml の positions: の該当する点を interior_layout(砲塔 0°、俯仰 0°)の値で置き換える。
-    控えと 1 mm 以上違えば警告する。params.py の読み込みの最後に呼ばれる。"""
-    import warnings
+    """weapon.yaml の positions: のうち weapon_interior から決まる点と、turret_armor の pos・normal を
+    vehicle_frame.yaml の weapon_interior(砲塔 0°、俯仰 0°)から埋める。weapon.yaml には座標を書かない
+    (2026-12-18 から value: null、pos・normal なし)。params.py の読み込みの最後に呼ばれる。"""
     pos = P.raw["positions"]
     for key, name in _POSITIONS_FROM_LAYOUT.items():
         v = point(name)
-        old = [float(c) for c in pos[key]["value"]]
-        if max(abs(a - b) for a, b in zip(v, old)) > 1e-3:
-            warnings.warn(f"positions.{key}: 控え {old} と interior_layout の {v} が違う。interior_layout を使う")
-        P.resolved[f"positions.{key}"] = (old, v)
+        P.resolved[f"positions.{key}"] = (pos[key].get("value"), v)
         pos[key]["value"] = v
     arm = P.raw["turret_armor"]
     for face in _ARMOR:
-        v = point(f"armor_{face}")
-        old = [float(c) for c in arm[face]["value"]["pos"]]
-        if max(abs(a - b) for a, b in zip(v, old)) > 1e-3:
-            warnings.warn(f"turret_armor.{face}: 控え {old} と interior_layout の {v} が違う。interior_layout を使う")
-        P.resolved[f"turret_armor.{face}.pos"] = (old, v)
-        arm[face]["value"]["pos"] = v
+        name = f"armor_{face}"
+        arm[face]["value"]["pos"] = point(name)
+        arm[face]["value"]["normal"] = [float(c) for c in _spec(name)["normal"]]
+        P.resolved[f"turret_armor.{face}.pos"] = (None, arm[face]["value"]["pos"])

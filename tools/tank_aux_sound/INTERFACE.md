@@ -123,6 +123,25 @@ P_aux = AL.shaft_power(rpm, stage=1, parts=True)    # {"fan", "generator", "tota
 
 (`python3 -m auxsound.load` で同じ表が出る。ファンの段は本拠が決める。上の値は全部推定)
 
+## 5.2 冷却ファンの段を実行中に切り替える(2026-12-18、本拠レビュー v4)
+
+初期値は 1 段目(`params/auxiliary.yaml` の `fan.stage_default` = 1、provisional)。段はエンジンが回っている間も切り替えられる。
+
+```python
+from auxsound import fan, load as AL
+st = AL.stage_series([(3.0, 2), (8.0, 1)], n=len(w_engine))   # 3 s で 2 段、8 s で 1 段に戻す(1 サンプルに 1 つの値)
+src, info = fan.render(w_engine, stage=st)                    # stage は None(= 1)/ 1 / 2 / 配列 / [(時刻 s, 段), ...]
+T_aux = AL.crank_torque(rpm, stage=st)                         # エンジン負荷(定常の値をサンプルごと)
+```
+
+- 段の値は 1 か 2。2 以外は 1(C API と同じ)。
+- 切り替えた瞬間にフランジの比(1:1 ↔ 1:1.5)が変わり、ファンは片側ごとの滑り継手(容量 140 N·m)が滑りながら新しい回転まで運ぶ。2,000 rpm で 1 → 2 段は 0.16 s(2,391 → 3,587 ファン rpm、滑りの仕事 1.4 kJ/片側)、2 → 1 段は 0.11 s(0.96 kJ)。滑っている間は継手の滑り音が出る。
+- `crank_torque` は定常のファン動力をサンプルごとに出す。切り替え直後の 0.1〜0.2 s に継手が取る大きいトルク(約 2 × 140 N·m をフランジ側へ)は入れていない(駆動系の `set_fan_stage` も同じ扱い)。
+- 段を固定したときの音は前と 1 サンプルも変わらない(新旧のコードで 1 段・2 段とも一致を確かめた。out/ の WAV 25 本も音のデータが同じ)。
+- 試聴: `out/fan_stage_switch_2000rpm_exterior_rear.wav`、`_interior.wav`(エンジン 2,000 rpm、3 s で 2 段、8 s で 1 段)。
+
+UE からは、段が変わったときに C API の 2 つを同じ段で呼ぶ(API 5。駆動系スレッドが追加済み): `tanksnd_aux_set_fan_stage(aux, stage)`(ファンの音)と `tanksnd_drivetrain_set_fan_stage(dt, stage)`(エンジン負荷)。どちらも次の process() の頭(ブロックの境目)で切り替わる。初期の段は `tanksnd_aux_create` の fan_stage(1)。
+
 ## 6. まだ作っていないもの
 
 - ハッチ・レバー・弾薬ラック: 部品の 3D モデルから FEM でモードを求めてから作ります(設計書 4.2 と同じ方法)。今は仮のモデルも作っていません。

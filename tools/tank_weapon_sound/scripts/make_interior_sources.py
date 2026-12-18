@@ -4,7 +4,7 @@
   out/interior_sources/*.wav                   各音源の信号(float32 モノ、48 kHz、単位は JSON に書く)
 
 座標はすべて tank_common/vehicle_frame.yaml から wsound/layout.py で計算する
-(weapon.yaml の interior_layout には基準点からのずれだけを書いている)。
+(点の定義は vehicle_frame.yaml の weapon_interior。基準点からのずれだけが書いてある)。
 信号は乾いた点音源(車内の残響・遮蔽を入れていない)。車内の伝達は車内スレッドの側で掛ける。
 
     python3 scripts/make_interior_sources.py      (tank_weapon_sound/ で)
@@ -62,7 +62,7 @@ def where(name, el=0.0):
         d["turret_uvw"] = r6(layout.turret_uvw(name, el))
     if att == "gun":
         d["gun_svw"] = r6(layout.gun_svw(name))
-    sp = P("interior_layout", name)
+    sp = layout._spec(name)
     if "normal" in sp:
         d["normal_vehicle_by_az"] = {str(a): r6(layout.normal(name, a, el)) for a in AZ}
     return d

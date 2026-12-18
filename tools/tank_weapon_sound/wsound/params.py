@@ -58,7 +58,7 @@ class Params:
                 if frame is None:
                     return
                 ref = ent["ref"]
-                if "layout" in ref:           # interior_layout から(layout.sync_positions が読み直す)
+                if "layout" in ref:           # vehicle_frame の weapon_interior から(layout.sync_positions が読み直す)
                     continue
                 if "source" in ref:
                     v = frame.source(ref["source"], int(ref.get("turret", 0)))
@@ -93,6 +93,6 @@ YC = P("common", "vehicle_centre_y")
 TEMP_C = P("common", "temp_c")
 RH = P("common", "rh")
 
-# 車内の点(positions: の一部)を interior_layout と共通座標から計算し直す(2026-12-17)
+# 車内の点(positions: の一部と turret_armor の pos)を vehicle_frame の weapon_interior から計算し直す(2026-12-17、2026-12-18 移設)
 from . import layout as _layout   # noqa: E402  (P を定義した後に読む)
 _layout.sync_positions()
