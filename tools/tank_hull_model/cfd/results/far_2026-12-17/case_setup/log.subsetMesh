@@ -1,0 +1,40 @@
+/*---------------------------------------------------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:                                        |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+Build  : OPENFOAM=1912 patch=200626
+Arch   : "LSB;label=32;scalar=64"
+Exec   : subsetMesh fluid -patch walls -overwrite
+Date   : Dec 17 2026
+Time   : 10:15:18
+Host   : vm
+PID    : 3133
+I/O    : uncollated
+Case   : /home/user/far40
+nProcs : 1
+trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 10)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Create time
+
+Create mesh for time = 0
+
+Adding exposed internal faces to existing patch "walls"
+
+Using cellSet fluid
+
+Subset 1984094 of 1985299 cells
+
+Reading cellSet: ch0 ch1 solid
+Subsetting cellSet ch0
+Subsetting cellSet ch1
+Subsetting cellSet solid
+Writing subsetted mesh and fields to time 0
+
+End
+

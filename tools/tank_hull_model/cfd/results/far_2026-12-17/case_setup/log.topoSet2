@@ -1,0 +1,55 @@
+/*---------------------------------------------------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:                                        |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+Build  : OPENFOAM=1912 patch=200626
+Arch   : "LSB;label=32;scalar=64"
+Exec   : topoSet -dict system/topoSetDict.patches
+Date   : Dec 17 2026
+Time   : 10:15:19
+Host   : vm
+PID    : 3134
+I/O    : uncollated
+Case   : /home/user/far40
+nProcs : 1
+trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 10)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Create time
+
+Create polyMesh for time = 0
+
+Reading topoSetDict
+
+Time = 0
+    mesh not changed.
+Created faceSet inletF
+    Applying source patchToFace
+    Adding all faces of patches 1(walls) ...
+    Found matching patch walls with 1242 faces.
+    faceSet inletF now size 1242
+Read set faceSet inletF with size 1242
+    Applying source boxToFace
+    Adding faces with centre within boxes 1((-0.38 -0.01 -0.01) (-0.22 0.049 0.049))
+    faceSet inletF now size 20
+Read set faceSet inletF with size 20
+    Applying source normalToFace
+    Adding faces according to normal being aligned with (-1 0 0) (to within 0.99) ...
+    faceSet inletF now size 4
+Created faceSet brakeF
+    Applying source patchToFace
+    Adding all faces of patches 1(walls) ...
+    Found matching patch walls with 1242 faces.
+    faceSet brakeF now size 1242
+Read set faceSet brakeF with size 1242
+    Applying source boxToFace
+    Adding faces with centre within boxes 1((-0.012 -1 -1) (0.42 1 1))
+    faceSet brakeF now size 430
+
+End
+

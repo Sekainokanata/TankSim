@@ -1,0 +1,312 @@
+/*
+ * tanksnd C interface (for a UE plugin or any other host).
+ *
+ * Everything runs at TANKSND_SAMPLE_RATE in blocks of TANKSND_BLOCK samples.
+ * Every source writes mono pressure at 1 m from its emitter [Pa*m] as float.
+ * The host places each source at its emitter position (hull coordinates:
+ * x forward, y left, z up, metres; see the *_source_position functions),
+ * applies distance, air absorption, ground, Doppler and so on, and mixes.
+ *
+ * Threads: *_create / *_destroy allocate and may throw internally (errors
+ * are returned as NULL plus a message); call them off the audio thread.
+ * *_process never allocates, locks or does I/O and is safe on the audio
+ * thread. One handle must only be used by one thread at a time.
+ *
+ * Inputs that are "per sample" are arrays of TANKSND_BLOCK doubles for the
+ * current block. A NULL optional input means its default.
+ */
+#ifndef TANKSND_C_H
+#define TANKSND_C_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define TANKSND_SAMPLE_RATE 48000
+#define TANKSND_BLOCK 256
+#define TANKSND_API_VERSION 4   /* 4 (2026-12-18): aux smoke fan, interior crews / thread */
+
+int tanksnd_api_version(void);
+
+/* ---- data: all baked parameter files (the JSON files in data/) ----------- */
+typedef struct tanksnd_data tanksnd_data;
+/* data_dir holds track.json, engine_start.json, drivetrain.json and
+ * auxiliary.json (required) and propagation.json, hull.json (optional: the
+ * matching *_create returns NULL without them). The interior bank
+ * (data/interior/, large) and the weapons (data/weapons.json) have their own
+ * loaders below.
+ * Returns NULL on error and writes a message to err. */
+tanksnd_data* tanksnd_data_load(const char* data_dir, char* err, int err_len);
+void tanksnd_data_free(tanksnd_data* d);
+
+/* ---- tracks and running gear (one handle per side) ----------------------- */
+typedef struct tanksnd_track tanksnd_track;
+enum { TANKSND_GROUND_CONCRETE = 0, TANKSND_GROUND_GRAVEL = 1, TANKSND_GROUND_SOIL = 2, TANKSND_GROUND_MUD = 3 };
+tanksnd_track* tanksnd_track_create(const tanksnd_data* d, int side /* 0 left, 1 right */, uint64_t seed);
+void tanksnd_track_destroy(tanksnd_track* t);
+int tanksnd_track_source_count(void);
+const char* tanksnd_track_source_name(int s);
+void tanksnd_track_source_position(const tanksnd_track* t, int s, double xyz[3]);
+/* the output is delayed by this many samples (central look-ahead of impacts) */
+int tanksnd_track_latency(void);
+void tanksnd_track_set_ground(tanksnd_track* t, int ground);
+/* grouped: wheel and top-run contacts summed into 3 emitters, ~2.5x cheaper */
+void tanksnd_track_set_grouped(tanksnd_track* t, int on);
+/* speed: track speed relative to the hull [m/s] per sample (required).
+ * road: NULL, or 8 arrays (some may be NULL) of ground height under road
+ * wheel station 1..8 [m] per sample. out: source_count arrays of n floats
+ * (an entry may be NULL to drop that source). n <= TANKSND_BLOCK. */
+void tanksnd_track_process(tanksnd_track* t, const double* speed, const double* const* road, int n,
+                           float* const* out);
+
+/* ---- engine values for the intake / starter sound ------------------------ */
+/* One block of engine values. Fill it from the host's engine model, or let
+ * tanksnd_engine_standin_process fill it. */
+typedef struct tanksnd_engine_frame {
+    int n;                                     /* samples in this block (<= TANKSND_BLOCK) */
+    double rpm[TANKSND_BLOCK];                 /* crank speed */
+    double throttle[TANKSND_BLOCK];            /* 0..1 */
+    double starter_rpm[TANKSND_BLOCK];         /* starter motor / inertia flywheel speed */
+    double starter_torque[TANKSND_BLOCK];      /* N*m on the ring gear */
+    double slip_rpm[TANKSND_BLOCK];            /* starter clutch slip */
+    int starter_cmd[TANKSND_BLOCK];            /* TANKSND_STARTER_* */
+    double mdot_throttle[4][TANKSND_BLOCK];    /* air mass flow per carburettor [kg/s] */
+    double p_plenum[4][TANKSND_BLOCK];         /* manifold pressure behind each carburettor [Pa] */
+    double mdot_exhaust_bank[2][TANKSND_BLOCK];/* stand-in exhaust only */
+    int n_ev;                                  /* intake valve closings in this block */
+    int ev_sample[64], ev_cyl[64] /* 1..12 */, ev_fired[64];
+} tanksnd_engine_frame;
+
+enum { TANKSND_STARTER_OFF = 0, TANKSND_STARTER_ELECTRIC = 1, TANKSND_STARTER_INERTIA_SPIN = 2,
+       TANKSND_STARTER_INERTIA_ENGAGE = 3 };
+
+/* Stand-in engine (crank, starter, idle governor) of the Python prototype.
+ * Use it until the host engine gives the values above. */
+typedef struct tanksnd_engine_standin tanksnd_engine_standin;
+tanksnd_engine_standin* tanksnd_engine_standin_create(const tanksnd_data* d, uint64_t seed, double rpm0, double warm);
+void tanksnd_engine_standin_destroy(tanksnd_engine_standin* e);
+/* throttle < 0 = idle governor towards rpm_target. All arrays n long. */
+void tanksnd_engine_standin_process(tanksnd_engine_standin* e, const double* throttle, const int* starter_cmd,
+                                    const int* ignition, const double* rpm_target, int n,
+                                    tanksnd_engine_frame* out);
+double tanksnd_engine_standin_rpm(const tanksnd_engine_standin* e);
+
+/* ---- intake (4 carburettor grilles), air hiss, starter ------------------- */
+typedef struct tanksnd_intake tanksnd_intake;
+enum { TANKSND_STARTER_KIND_ELECTRIC = 0, TANKSND_STARTER_KIND_INERTIA = 1 };
+tanksnd_intake* tanksnd_intake_create(const tanksnd_data* d, int starter_kind, uint64_t seed);
+void tanksnd_intake_destroy(tanksnd_intake* s);
+int tanksnd_intake_source_count(void);
+const char* tanksnd_intake_source_name(int s);
+void tanksnd_intake_source_position(int s, double xyz[3]);
+/* out: source_count arrays of f->n floats (NULL drops). 1 sample latency. */
+void tanksnd_intake_process(tanksnd_intake* s, const tanksnd_engine_frame* f, float* const* out);
+
+/* ---- drivetrain (clutch, gearbox, steering, brakes, final drives) -------- */
+typedef struct tanksnd_drivetrain tanksnd_drivetrain;
+enum { TANKSND_STEER_NONE = 0, TANKSND_STEER_RB = 1, TANKSND_STEER_LB = 2, TANKSND_STEER_RC = 3, TANKSND_STEER_LC = 4 };
+typedef struct tanksnd_driver_input {
+    double throttle;        /* 0..1, value at the end of this block */
+    double clutch_pedal;    /* 1 = fully down */
+    double brake_l, brake_r;/* 0..1 */
+    int steer;              /* TANKSND_STEER_*: B = small radius, C = large radius */
+} tanksnd_driver_input;
+/* gear0: -1 reverse, 0 neutral, 1..8. The chain keeps a stand-in crank
+ * (DOF 0) with the v1 full-load torque curve; the v1 engine sound is driven
+ * from engine_omega and v1_load below. See INTEGRATION.md. */
+tanksnd_drivetrain* tanksnd_drivetrain_create(const tanksnd_data* d, int gear0, double rpm0, uint64_t seed);
+void tanksnd_drivetrain_destroy(tanksnd_drivetrain* t);
+int tanksnd_drivetrain_source_count(void);
+const char* tanksnd_drivetrain_source_name(int s);
+void tanksnd_drivetrain_source_position(int s, double xyz[3]);
+void tanksnd_drivetrain_request_gear(tanksnd_drivetrain* t, int gear);
+/* Runs one block of TANKSND_BLOCK samples. out: source_count arrays. */
+void tanksnd_drivetrain_process(tanksnd_drivetrain* t, const tanksnd_driver_input* in, float* const* out);
+int tanksnd_drivetrain_gear(const tanksnd_drivetrain* t);
+/* per-sample values of the last block (TANKSND_BLOCK doubles each) */
+const double* tanksnd_drivetrain_engine_omega(const tanksnd_drivetrain* t);   /* rad/s */
+const double* tanksnd_drivetrain_vehicle_speed(const tanksnd_drivetrain* t);  /* m/s */
+const double* tanksnd_drivetrain_yaw_rate(const tanksnd_drivetrain* t);       /* rad/s */
+/* Load 0..1 for the v1 engine (UE HL230 'Load'): the v1 torque table inverted
+ * at max(rpm, 0) for the 10 Hz low-passed engine torque, as the Python
+ * interior does. Feed it with rpm = engine_omega * 60 / 2 pi. */
+const double* tanksnd_drivetrain_v1_load(const tanksnd_drivetrain* t);
+/* propeller-shaft torque, engine side (N m): the load torque on the crank */
+const double* tanksnd_drivetrain_propshaft_torque(const tanksnd_drivetrain* t);
+/* events of the last block (lever, valve, clutch, dogs, synchro ...) */
+int tanksnd_drivetrain_event_count(const tanksnd_drivetrain* t);
+void tanksnd_drivetrain_event(const tanksnd_drivetrain* t, int i, int* sample, const char** name, double* value);
+
+/* ---- auxiliaries (cooling fans, turret traverse, generator, smoke fan) ---- */
+typedef struct tanksnd_aux tanksnd_aux;
+enum { TANKSND_AUX_FANS = 1, TANKSND_AUX_TRAVERSE = 2, TANKSND_AUX_GENERATOR = 4, TANKSND_AUX_SMOKE_FAN = 8,
+       TANKSND_AUX_ALL = 15 };   /* 2026-12-18: smoke fan added (ALL was 7) */
+enum { TANKSND_PIN_RELEASE = 0, TANKSND_PIN_SNAP = 1 };
+typedef struct tanksnd_aux_input {
+    const double* engine_rad_per_sec;   /* required: crank speed */
+    const double* fan_clutch[2];        /* 0..1 per side, NULL = engaged */
+    const double* pedal;                /* gunner's traverse pedal -1..1, smoothed (~0.05 s); NULL = 0 */
+    const double* manual;               /* 1 = manual traverse; NULL = 0 */
+    const double* hand_angle;           /* handwheel angle of the hand [rad]; NULL = 0 */
+    int n_pin;                          /* turret lock pin events in this block (<= 4) */
+    int pin_sample[4];
+    int pin_kind[4];                    /* TANKSND_PIN_* */
+    /* 2026-12-18 (API 4): turret smoke extractor. Zero-initialise the struct ({0}) so
+     * older callers get "off" and 0 deg. */
+    const double* smoke_fan;            /* its switch 0/1 per sample; NULL = off */
+    double turret_azimuth;              /* turret azimuth [rad, + = left] for the smoke fan positions */
+} tanksnd_aux_input;
+tanksnd_aux* tanksnd_aux_create(const tanksnd_data* d, int parts, int fan_stage /* 1 or 2 */, uint64_t seed);
+void tanksnd_aux_destroy(tanksnd_aux* a);
+int tanksnd_aux_source_count(void);
+const char* tanksnd_aux_source_name(int s);
+void tanksnd_aux_source_position(const tanksnd_aux* a, int s, double xyz[3]);
+void tanksnd_aux_set_fan_stage(tanksnd_aux* a, int stage);
+/* Runs one block of TANKSND_BLOCK samples. out: source_count arrays
+ * (all overwritten; parts that are off give zeros). */
+void tanksnd_aux_process(tanksnd_aux* a, const tanksnd_aux_input* in, float* const* out);
+
+/* ---- outdoor propagation of one emitter to one listener ------------------ */
+/* Port of tank_propagation_sound (tprop.render, head centre): retarded-time
+ * delay with Doppler, 1/R, ISO 9613-1 air absorption, ground reflection
+ * (spherical-wave Q), screening by the hull / turret boxes and by thin walls,
+ * pipe / piston / omni directivity. One handle per emitter (and per listener).
+ *
+ * Frame: the tanksnd world frame is right-handed, metres, z up (the vehicle
+ * frame of tank_common/vehicle_frame.yaml placed at (x, y) with heading yaw,
+ * rad from world +x towards +y). From UE (left-handed, cm): x = X/100,
+ * y = -Y/100, z = Z/100, yaw = -Yaw * pi/180 (INTEGRATION.md 8).
+ * The output is delayed by tanksnd_prop_latency() samples on top of the
+ * acoustic delay; it replaces UE / Steam Audio distance attenuation, air
+ * absorption and Doppler for this emitter. */
+typedef struct tanksnd_prop tanksnd_prop;
+enum { TANKSND_PROP_GROUND_CONCRETE = 0, TANKSND_PROP_GROUND_GRAVEL = 1, TANKSND_PROP_GROUND_SOIL = 2,
+       TANKSND_PROP_GROUND_MUD = 3, TANKSND_PROP_GROUND_GRASS = 4, TANKSND_PROP_GROUND_SNOW = 5 };
+enum { TANKSND_PROP_OMNI = 0, TANKSND_PROP_EXHAUST = 1, TANKSND_PROP_GRILLE = 2 };
+#define TANKSND_PROP_MAX_WALLS 8
+typedef struct tanksnd_prop_env {
+    double temp_c, rh, p_kpa;           /* 15, 70, 101.325 by default */
+    int ground;                         /* TANKSND_PROP_GROUND_* */
+    int body_screen, reflection;        /* 1 / 1 by default */
+    int n_walls;                        /* thin terrain walls (<= TANKSND_PROP_MAX_WALLS) */
+    double walls[TANKSND_PROP_MAX_WALLS][5];   /* x1, y1, x2, y2 (world, m), top height (m) */
+} tanksnd_prop_env;
+void tanksnd_prop_env_default(tanksnd_prop_env* e);
+/* pos: emitter position in the vehicle frame (the *_source_position values).
+ * max_delay_s: longest acoustic delay kept (distance / c), e.g. 3 s = 1 km. */
+tanksnd_prop* tanksnd_prop_create(const tanksnd_data* d, const double pos[3], int kind, double max_delay_s);
+void tanksnd_prop_destroy(tanksnd_prop* p);
+int tanksnd_prop_latency(void);
+/* Not on the audio thread while process runs on another one; takes effect from the next frame. */
+void tanksnd_prop_set_env(tanksnd_prop* p, const tanksnd_prop_env* e);
+/* Starts the stream. pose: x, y, yaw of the vehicle; listener: x, y, z (world). */
+void tanksnd_prop_reset(tanksnd_prop* p, const double pose[3], const double listener[3]);
+/* dry: n samples (Pa*m at 1 m) of the emitter; pose and listener at the END of
+ * this block. out: n samples of pressure at the listener's head centre (Pa).
+ * Any n <= 4096. */
+void tanksnd_prop_process(tanksnd_prop* p, const float* dry, int n, const double pose_end[3],
+                          const double listener_end[3], float* out);
+double tanksnd_prop_distance(const tanksnd_prop* p);       /* m, last frame */
+double tanksnd_prop_delay(const tanksnd_prop* p);          /* s, last frame */
+
+/* ---- hull BEM directivity (tank_hull_model tables, 25 .. 250 Hz) --------- */
+/* Sources by name (exhaust_L, intake, fan_L_front, sprocket_L, muzzle, ... see
+ * data/hull.json). turret_deg: turret angle relative to the hull, 90 = left. */
+int tanksnd_hull_source_index(const tanksnd_data* d, const char* name);   /* -1 if unknown / no hull.json */
+void tanksnd_hull_source_position(const tanksnd_data* d, int source, double turret_deg, double xyz[3]);
+int tanksnd_hull_band_count(const tanksnd_data* d);
+double tanksnd_hull_band_hz(const tanksnd_data* d, int band);
+/* band gains (dB) of the source towards a listener at L (vehicle frame, m) */
+void tanksnd_hull_band_db(const tanksnd_data* d, int source, const double L[3], double turret_deg, double* out);
+/* Puts the hull gain of one source into a propagation path (direct and ground-reflected
+ * parts). Below cross_lo_hz the table replaces the box screening, above cross_hi_hz the box
+ * screening takes over (0 / 0 = 250 / 500 Hz). source < 0 switches it off. */
+void tanksnd_prop_set_hull(tanksnd_prop* p, const tanksnd_data* d, int source, double cross_lo_hz, double cross_hi_hz);
+void tanksnd_prop_set_turret(tanksnd_prop* p, double turret_deg);
+
+/* ---- interior: the ear signals at one crew position (tank_interior_sound) -
+ * The bank is baked by tools/bake_interior.py into data/interior/ (index.json and
+ * ir_<crew>_<state>.f32). crew: commander, gunner, loader, driver, radio_operator.
+ * states: names to load (closed, commander_open, open), NULL / 0 = all baked ones.
+ * Memory: about 1 MiB per point, ear and state (104 points x 2 x 3 = 330 MiB).
+ * Inputs: every source signal (the same Pa*m blocks the host sends to Steam Audio for
+ * the exterior listener) goes to its point: tanksnd_interior_rep_for_source(name).
+ * Ears: 0 = left (+y), 1 = right. Output in Pa at the ear. No added latency. */
+typedef struct tanksnd_interior_bank tanksnd_interior_bank;
+tanksnd_interior_bank* tanksnd_interior_bank_load(const char* dir, const char* crew, const char* const* states,
+                                                  int n_states, char* err, int err_len);
+void tanksnd_interior_bank_free(tanksnd_interior_bank* b);
+int tanksnd_interior_rep_count(const tanksnd_interior_bank* b);
+const char* tanksnd_interior_rep_id(const tanksnd_interior_bank* b, int rep);
+int tanksnd_interior_rep_for_source(const tanksnd_interior_bank* b, const char* source);   /* -1 unknown */
+int tanksnd_interior_state_index(const tanksnd_interior_bank* b, const char* state);       /* -1 not loaded */
+
+typedef struct tanksnd_interior tanksnd_interior;
+tanksnd_interior* tanksnd_interior_create(const tanksnd_interior_bank* b, int state);
+/* 2026-12-18 (本拠レビュー v3): several crew positions, only the current one is computed (the
+ * others are stopped: no CPU). banks: 1-8 banks of the same index.json (same points, states,
+ * taps), e.g. the five crew; they must outlive the listener. crew: index into banks.
+ * flags TANKSND_INTERIOR_THREAD: the convolution runs on its own worker thread, one block
+ * (256 samples, 5.3 ms) of latency; the audio-thread calls never block or allocate; if the
+ * worker is late the block is silent and counted (tanksnd_interior_overruns).
+ * Source blocks at or below 1e-9 Pa peak are skipped (no CPU once their tail has run out).
+ * All calls on one listener from one thread (the audio thread). */
+#define TANKSND_INTERIOR_THREAD 1
+tanksnd_interior* tanksnd_interior_create_crews(const tanksnd_interior_bank* const* banks, int n_banks, int crew,
+                                                int state, int flags);
+void tanksnd_interior_destroy(tanksnd_interior* L);
+void tanksnd_interior_reset(tanksnd_interior* L);      /* not with TANKSND_INTERIOR_THREAD */
+/* player moves to another crew position: fades like a hatch state change */
+void tanksnd_interior_set_crew(tanksnd_interior* L, int crew, double fade_s);
+int tanksnd_interior_crew(const tanksnd_interior* L);
+int tanksnd_interior_latency_blocks(const tanksnd_interior* L);   /* 0, or 1 with the thread */
+long tanksnd_interior_overruns(const tanksnd_interior* L);
+/* hatch state change: fades over fade_s (0.3 s) from 85 to 171 ms after the call */
+void tanksnd_interior_set_state(tanksnd_interior* L, int state, double fade_s);
+int tanksnd_interior_fading(const tanksnd_interior* L);
+/* headset: isound.render.headset filter and, with hiss, the intercom noise */
+void tanksnd_interior_set_headset(tanksnd_interior* L, int on, uint64_t seed, int hiss);
+/* per block: add every source (a point may get several, gain multiplies), then render */
+void tanksnd_interior_add_input(tanksnd_interior* L, int rep, const float* x, float gain);
+void tanksnd_interior_render(tanksnd_interior* L, float* left, float* right);
+
+/* ---- weapons: the main gun shot heard at one point (tank_weapon_sound) -------
+ * data/weapons.json (tools/bake_weapons.py). One object per listener: it owns the
+ * scratch buffers. tanksnd_weapons_shot computes the shot (blast, precursor and
+ * projectile shock towards listener L; about 0.7 ms, runs the trajectory) and
+ * keeps it; tanksnd_weapons_render draws it (band-limited, about 2-3 ms) into a
+ * buffer whose sample 0 is t_begin seconds after time 0 of the shot clock (the same
+ * clock as t_shot). Output: dry pressure at L in Pa, direct path only. Positions
+ * are the vehicle frame in metres (tank_common/vehicle_frame.yaml). No allocation
+ * in shot / render. Not thread-safe per object. */
+typedef struct tanksnd_weapons tanksnd_weapons;
+typedef struct {
+    int events;                 /* 2 (blast, precursor) or 3 (with the shock wave) */
+    double r_m;                 /* muzzle to listener */
+    double t_blast_s;           /* blast arrival (s on the shot clock) */
+    double blast_peak_pa, blast_T_s, blast_dir_db, r_handoff_m;
+    int has_shock;
+    double t_shock_s, shock_dp_pa, shock_T_s, shock_mach, shock_b_m;
+    double t_end_s;             /* last event start + its drawn length */
+} tanksnd_shot_info;
+tanksnd_weapons* tanksnd_weapons_load(const char* weapons_json, char* err, int err_len);
+void tanksnd_weapons_free(tanksnd_weapons* w);
+int tanksnd_weapons_ammo_index(const tanksnd_weapons* w, const char* name);     /* Pzgr39, Pzgr40, Sprgr, Gr39HL; -1 */
+void tanksnd_weapons_muzzle(const tanksnd_weapons* w, double xyz[3]);           /* turret 0 */
+int tanksnd_weapons_shot(tanksnd_weapons* w, int ammo, const double muzzle[3], const double bore[3],
+                         const double listener[3], double t_shot, tanksnd_shot_info* info);   /* 0 on error */
+/* event i of the last shot: kind 0 blast, 1 precursor, 2 shock; start (s) and path length (m) */
+int tanksnd_weapons_event(const tanksnd_weapons* w, int i, int* kind, double* t_start, double* r_m);
+/* draw the last shot (or one event, event >= 0) into out[0..n), added */
+void tanksnd_weapons_render(tanksnd_weapons* w, int event, float* out, int n, double t_begin, float gain);
+typedef struct {
+    double v_recoil, max_x_m, t_recoil_end_s, t_battery_s, v_battery;   /* t_battery_s < 0: not back in battery */
+} tanksnd_recoil_info;
+void tanksnd_weapons_recoil(const tanksnd_weapons* w, int ammo, tanksnd_recoil_info* out);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

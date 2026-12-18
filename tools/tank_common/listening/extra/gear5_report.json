@@ -1,0 +1,82 @@
+{
+ "note": "5 速で全開の走行(試聴の比較用、tank_common/listening/make_gear5.py)",
+ "gain_source": "tank_drivetrain_sound/out/render_report.json",
+ "files": {
+  "10_5th_cruise_exterior": {
+   "peak_pa": 0.2725,
+   "peak_dbfs": -16.0,
+   "clipped": false,
+   "gain_dbfs_per_pa": -4.71,
+   "leq_db_spl": 69.2
+  },
+  "10_5th_cruise_interior": {
+   "peak_pa": 5.0125,
+   "peak_dbfs": -24.44,
+   "clipped": false,
+   "gain_dbfs_per_pa": -38.44,
+   "leq_db_spl": 96.2
+  }
+ },
+ "per_second": [
+  {
+   "t": 0,
+   "engine_rpm": 2730,
+   "speed_kmh": 12.72,
+   "gear": 5
+  },
+  {
+   "t": 1,
+   "engine_rpm": 2730,
+   "speed_kmh": 12.72,
+   "gear": 5
+  },
+  {
+   "t": 2,
+   "engine_rpm": 2730,
+   "speed_kmh": 12.72,
+   "gear": 5
+  },
+  {
+   "t": 3,
+   "engine_rpm": 2729,
+   "speed_kmh": 12.72,
+   "gear": 5
+  },
+  {
+   "t": 4,
+   "engine_rpm": 2730,
+   "speed_kmh": 12.72,
+   "gear": 5
+  },
+  {
+   "t": 5,
+   "engine_rpm": 2731,
+   "speed_kmh": 12.72,
+   "gear": 5
+  },
+  {
+   "t": 6,
+   "engine_rpm": 2730,
+   "speed_kmh": 12.72,
+   "gear": 5
+  },
+  {
+   "t": 7,
+   "engine_rpm": 2729,
+   "speed_kmh": 12.72,
+   "gear": 5
+  },
+  {
+   "t": 8,
+   "engine_rpm": 2730,
+   "speed_kmh": 12.72,
+   "gear": 5
+  },
+  {
+   "t": 9,
+   "engine_rpm": 2731,
+   "speed_kmh": 12.72,
+   "gear": 5
+  }
+ ]
+}

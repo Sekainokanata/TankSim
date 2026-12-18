@@ -1,0 +1,701 @@
+{
+ "note": "Blast directivity of the muzzle brake from samples.npz (sample.py).\n\nFor each probe (plane, radius R, angle theta from the bore axis, 0 = forward):\narrival time, peak overpressure, positive impulse, and the energy proxy\nE = integral of dp^2 dt over a window from 0.05 ms before arrival to WIN after\nit (ends before the wave reflected at the outer boundary comes back).\nDirectivity in dB, normalised so the energy averaged over the sphere is 0 dB,\nwith the 3-D pattern between the two planes interpolated as\nE(theta, phi) = E_h cos^2 phi + E_v sin^2 phi  (phi = 0 in the plane of the ports).\nAlso the axial force on the brake versus the thrust of the free jet.\nWrites results/blast_directivity.json, .csv and plots.",
+ "weapon_yaml": {
+  "directivity_theta": [
+   0,
+   15,
+   30,
+   45,
+   60,
+   75,
+   90,
+   105,
+   120,
+   135,
+   150,
+   165,
+   180
+  ],
+  "directivity_db": [
+   4.2,
+   3.8,
+   -2.0,
+   -0.3,
+   4.6,
+   3.7,
+   4.8,
+   3.8,
+   0.3,
+   -3.4,
+   -7.4,
+   -10.4,
+   -10.9
+  ],
+  "directivity_db_vertical": [
+   4.2,
+   4.0,
+   -2.0,
+   -7.0,
+   -6.0,
+   -6.1,
+   -6.7,
+   -7.5,
+   -8.2,
+   -8.7,
+   -9.6,
+   -10.4,
+   -10.9
+  ],
+  "lobe_horizontal": 0.68,
+  "from_radius_m": 1.0
+ },
+ "case": "/home/user/cfd_mb",
+ "tables_by_radius_m": {
+  "1.0": {
+   "theta_deg": [
+    0,
+    15,
+    30,
+    45,
+    60,
+    75,
+    90,
+    105,
+    120,
+    135,
+    150,
+    165,
+    180
+   ],
+   "horizontal_db": [
+    4.17,
+    3.79,
+    -1.99,
+    -0.32,
+    4.58,
+    3.66,
+    4.82,
+    3.78,
+    0.33,
+    -3.38,
+    -7.41,
+    -10.39,
+    -10.89
+   ],
+   "vertical_db": [
+    4.17,
+    3.99,
+    -1.98,
+    -7.01,
+    -5.99,
+    -6.07,
+    -6.73,
+    -7.52,
+    -8.21,
+    -8.73,
+    -9.63,
+    -10.41,
+    -10.89
+   ],
+   "peak_kpa_h": [
+    176.8,
+    208.9,
+    123.8,
+    130.9,
+    190.4,
+    178.0,
+    226.3,
+    161.4,
+    124.0,
+    84.5,
+    50.1,
+    30.4,
+    29.5
+   ],
+   "peak_kpa_v": [
+    176.8,
+    190.4,
+    135.2,
+    54.2,
+    56.4,
+    60.1,
+    54.8,
+    49.4,
+    45.7,
+    42.0,
+    36.2,
+    32.1,
+    29.5
+   ],
+   "impulse_pa_s_h": [
+    146.1,
+    69.2,
+    45.0,
+    57.3,
+    92.0,
+    133.2,
+    146.1,
+    124.5,
+    62.0,
+    41.6,
+    25.8,
+    21.8,
+    21.4
+   ],
+   "impulse_pa_s_v": [
+    146.1,
+    75.3,
+    34.3,
+    35.3,
+    32.7,
+    29.4,
+    26.8,
+    25.3,
+    24.2,
+    23.1,
+    22.3,
+    21.7,
+    21.4
+   ],
+   "arrival_ms_h": [
+    1.085,
+    1.18,
+    1.36,
+    1.525,
+    1.485,
+    1.405,
+    1.32,
+    1.38,
+    1.52,
+    1.66,
+    1.815,
+    1.97,
+    2.095
+   ],
+   "complete": true
+  },
+  "1.5": {
+   "theta_deg": [
+    0,
+    15,
+    30,
+    45,
+    60,
+    75,
+    90,
+    105,
+    120,
+    135,
+    150,
+    165,
+    180
+   ],
+   "horizontal_db": [
+    3.17,
+    4.69,
+    0.34,
+    1.17,
+    3.38,
+    3.91,
+    5.04,
+    3.2,
+    2.04,
+    -2.27,
+    -7.91,
+    -16.35,
+    -28.86
+   ],
+   "vertical_db": [
+    3.17,
+    4.51,
+    -1.23,
+    -6.04,
+    -6.83,
+    -10.82,
+    -9.67,
+    -16.89,
+    -17.96,
+    -23.7,
+    -31.37,
+    -28.12,
+    -28.86
+   ],
+   "peak_kpa_h": [
+    89.7,
+    137.5,
+    64.3,
+    78.3,
+    108.2,
+    104.8,
+    117.3,
+    90.7,
+    82.9,
+    55.4,
+    31.9,
+    20.6,
+    8.3
+   ],
+   "peak_kpa_v": [
+    89.7,
+    106.6,
+    73.9,
+    36.5,
+    39.4,
+    35.1,
+    33.8,
+    24.4,
+    24.1,
+    17.1,
+    7.8,
+    9.1,
+    8.3
+   ],
+   "impulse_pa_s_h": [
+    87.6,
+    73.5,
+    50.6,
+    50.7,
+    65.5,
+    82.3,
+    101.2,
+    74.3,
+    57.2,
+    31.1,
+    13.4,
+    3.6,
+    0.6
+   ],
+   "impulse_pa_s_v": [
+    87.6,
+    76.8,
+    36.9,
+    21.2,
+    14.3,
+    7.2,
+    9.1,
+    2.9,
+    2.3,
+    0.9,
+    0.4,
+    0.6,
+    0.6
+   ],
+   "arrival_ms_h": [
+    1.915,
+    2.01,
+    2.27,
+    2.505,
+    2.42,
+    2.25,
+    2.05,
+    2.285,
+    2.475,
+    2.69,
+    2.905,
+    3.13,
+    3.29
+   ],
+   "complete": false
+  }
+ },
+ "probes": {
+  "horizontal": {
+   "1.0": {
+    "0": {
+     "arrival_ms": 1.085,
+     "peak_kpa": 176.8408636241807,
+     "impulse_pa_s": 146.11729036309788,
+     "energy_pa2s": 13007727.52333037,
+     "complete": true
+    },
+    "15": {
+     "arrival_ms": 1.1800000000000002,
+     "peak_kpa": 208.91599470201425,
+     "impulse_pa_s": 69.23105875624529,
+     "energy_pa2s": 11918482.337531779,
+     "complete": true
+    },
+    "30": {
+     "arrival_ms": 1.36,
+     "peak_kpa": 123.79952249055953,
+     "impulse_pa_s": 45.00138279923909,
+     "energy_pa2s": 3149957.326437243,
+     "complete": true
+    },
+    "45": {
+     "arrival_ms": 1.5250000000000001,
+     "peak_kpa": 130.89363155477392,
+     "impulse_pa_s": 57.330260936995735,
+     "energy_pa2s": 4632893.753946938,
+     "complete": true
+    },
+    "60": {
+     "arrival_ms": 1.485,
+     "peak_kpa": 190.44722265048028,
+     "impulse_pa_s": 91.99295250732342,
+     "energy_pa2s": 14300590.517089793,
+     "complete": true
+    },
+    "75": {
+     "arrival_ms": 1.405,
+     "peak_kpa": 178.02308022290492,
+     "impulse_pa_s": 133.2341945481649,
+     "energy_pa2s": 11568691.526114548,
+     "complete": true
+    },
+    "90": {
+     "arrival_ms": 1.32,
+     "peak_kpa": 226.2912256625365,
+     "impulse_pa_s": 146.112489366521,
+     "energy_pa2s": 15110803.63415827,
+     "complete": true
+    },
+    "105": {
+     "arrival_ms": 1.38,
+     "peak_kpa": 161.3948333614934,
+     "impulse_pa_s": 124.54777983643744,
+     "energy_pa2s": 11893138.502249505,
+     "complete": true
+    },
+    "120": {
+     "arrival_ms": 1.52,
+     "peak_kpa": 123.99991269819998,
+     "impulse_pa_s": 62.04104946344816,
+     "energy_pa2s": 5377166.784032701,
+     "complete": true
+    },
+    "135": {
+     "arrival_ms": 1.66,
+     "peak_kpa": 84.47965697045717,
+     "impulse_pa_s": 41.61828538629158,
+     "energy_pa2s": 2289038.485665237,
+     "complete": true
+    },
+    "150": {
+     "arrival_ms": 1.815,
+     "peak_kpa": 50.143069382978254,
+     "impulse_pa_s": 25.83693161818773,
+     "energy_pa2s": 905832.1401420897,
+     "complete": true
+    },
+    "165": {
+     "arrival_ms": 1.97,
+     "peak_kpa": 30.361736893026826,
+     "impulse_pa_s": 21.834427775450845,
+     "energy_pa2s": 455418.92269573384,
+     "complete": true
+    },
+    "180": {
+     "arrival_ms": 2.095,
+     "peak_kpa": 29.52401040533463,
+     "impulse_pa_s": 21.444325748510668,
+     "energy_pa2s": 406499.4757803803,
+     "complete": true
+    }
+   },
+   "1.5": {
+    "0": {
+     "arrival_ms": 1.915,
+     "peak_kpa": 89.74147746158661,
+     "impulse_pa_s": 87.58285084915369,
+     "energy_pa2s": 4726689.94745791,
+     "complete": true
+    },
+    "15": {
+     "arrival_ms": 2.0100000000000002,
+     "peak_kpa": 137.50057048381277,
+     "impulse_pa_s": 73.49672312524696,
+     "energy_pa2s": 6710976.996636234,
+     "complete": true
+    },
+    "30": {
+     "arrival_ms": 2.27,
+     "peak_kpa": 64.32630266939282,
+     "impulse_pa_s": 50.57389711331862,
+     "energy_pa2s": 2463514.356453616,
+     "complete": true
+    },
+    "45": {
+     "arrival_ms": 2.505,
+     "peak_kpa": 78.31154254783661,
+     "impulse_pa_s": 50.69936425520173,
+     "energy_pa2s": 2980694.062811629,
+     "complete": false
+    },
+    "60": {
+     "arrival_ms": 2.42,
+     "peak_kpa": 108.1539505455487,
+     "impulse_pa_s": 65.47154146710692,
+     "energy_pa2s": 4958608.249968522,
+     "complete": true
+    },
+    "75": {
+     "arrival_ms": 2.25,
+     "peak_kpa": 104.8025113036471,
+     "impulse_pa_s": 82.30858470838481,
+     "energy_pa2s": 5605079.966201011,
+     "complete": true
+    },
+    "90": {
+     "arrival_ms": 2.0500000000000003,
+     "peak_kpa": 117.32588007637722,
+     "impulse_pa_s": 101.18369435143867,
+     "energy_pa2s": 7269107.490317376,
+     "complete": true
+    },
+    "105": {
+     "arrival_ms": 2.285,
+     "peak_kpa": 90.74398554531031,
+     "impulse_pa_s": 74.26925988551335,
+     "energy_pa2s": 4763743.235273225,
+     "complete": true
+    },
+    "120": {
+     "arrival_ms": 2.475,
+     "peak_kpa": 82.86740322978582,
+     "impulse_pa_s": 57.18541300992193,
+     "energy_pa2s": 3642579.106850245,
+     "complete": true
+    },
+    "135": {
+     "arrival_ms": 2.69,
+     "peak_kpa": 55.37049725994654,
+     "impulse_pa_s": 31.14680670969729,
+     "energy_pa2s": 1350245.2390955219,
+     "complete": false
+    },
+    "150": {
+     "arrival_ms": 2.9050000000000002,
+     "peak_kpa": 31.913918554702075,
+     "impulse_pa_s": 13.398297927964885,
+     "energy_pa2s": 369016.26714425173,
+     "complete": false
+    },
+    "165": {
+     "arrival_ms": 3.13,
+     "peak_kpa": 20.55881595705598,
+     "impulse_pa_s": 3.6342185194793406,
+     "energy_pa2s": 52753.63289364803,
+     "complete": false
+    },
+    "180": {
+     "arrival_ms": 3.29,
+     "peak_kpa": 8.255372048689344,
+     "impulse_pa_s": 0.6104280503602907,
+     "energy_pa2s": 2960.064035923062,
+     "complete": false
+    }
+   }
+  },
+  "vertical": {
+   "1.0": {
+    "0": {
+     "arrival_ms": 1.085,
+     "peak_kpa": 176.8408636241807,
+     "impulse_pa_s": 146.11729036309788,
+     "energy_pa2s": 13007727.52333037,
+     "complete": true
+    },
+    "15": {
+     "arrival_ms": 1.185,
+     "peak_kpa": 190.35651163339045,
+     "impulse_pa_s": 75.25654971403529,
+     "energy_pa2s": 12499235.579076894,
+     "complete": true
+    },
+    "30": {
+     "arrival_ms": 1.365,
+     "peak_kpa": 135.16838085192435,
+     "impulse_pa_s": 34.30043205545344,
+     "energy_pa2s": 3161089.8662728597,
+     "complete": true
+    },
+    "45": {
+     "arrival_ms": 1.565,
+     "peak_kpa": 54.176855616018145,
+     "impulse_pa_s": 35.27092814838646,
+     "energy_pa2s": 992795.9503801751,
+     "complete": true
+    },
+    "60": {
+     "arrival_ms": 1.84,
+     "peak_kpa": 56.3779139619646,
+     "impulse_pa_s": 32.7466395783586,
+     "energy_pa2s": 1253744.1894937882,
+     "complete": true
+    },
+    "75": {
+     "arrival_ms": 2.0300000000000002,
+     "peak_kpa": 60.129313158330596,
+     "impulse_pa_s": 29.387403600223827,
+     "energy_pa2s": 1233172.7167428045,
+     "complete": true
+    },
+    "90": {
+     "arrival_ms": 2.09,
+     "peak_kpa": 54.81079501126631,
+     "impulse_pa_s": 26.77072571073342,
+     "energy_pa2s": 1057619.6968284873,
+     "complete": true
+    },
+    "105": {
+     "arrival_ms": 2.11,
+     "peak_kpa": 49.379992011985564,
+     "impulse_pa_s": 25.33705423301498,
+     "energy_pa2s": 882617.8920674522,
+     "complete": true
+    },
+    "120": {
+     "arrival_ms": 2.14,
+     "peak_kpa": 45.723157607804865,
+     "impulse_pa_s": 24.184847544171284,
+     "energy_pa2s": 752358.3570954993,
+     "complete": true
+    },
+    "135": {
+     "arrival_ms": 2.175,
+     "peak_kpa": 41.98395232148759,
+     "impulse_pa_s": 23.084459981126198,
+     "energy_pa2s": 667777.1948042376,
+     "complete": true
+    },
+    "150": {
+     "arrival_ms": 2.175,
+     "peak_kpa": 36.17157862545285,
+     "impulse_pa_s": 22.285778126291504,
+     "energy_pa2s": 542448.607825585,
+     "complete": true
+    },
+    "165": {
+     "arrival_ms": 2.13,
+     "peak_kpa": 32.14493597891435,
+     "impulse_pa_s": 21.68542343261701,
+     "energy_pa2s": 453871.54058642115,
+     "complete": true
+    },
+    "180": {
+     "arrival_ms": 2.095,
+     "peak_kpa": 29.52401040533463,
+     "impulse_pa_s": 21.444325748510668,
+     "energy_pa2s": 406499.4757803803,
+     "complete": true
+    }
+   },
+   "1.5": {
+    "0": {
+     "arrival_ms": 1.915,
+     "peak_kpa": 89.74147746158661,
+     "impulse_pa_s": 87.58285084915369,
+     "energy_pa2s": 4726689.94745791,
+     "complete": true
+    },
+    "15": {
+     "arrival_ms": 2.0149999999999997,
+     "peak_kpa": 106.57589416106097,
+     "impulse_pa_s": 76.76044569600535,
+     "energy_pa2s": 6435824.215654803,
+     "complete": true
+    },
+    "30": {
+     "arrival_ms": 2.27,
+     "peak_kpa": 73.86453340422415,
+     "impulse_pa_s": 36.94519172881341,
+     "energy_pa2s": 1718126.904819975,
+     "complete": true
+    },
+    "45": {
+     "arrival_ms": 2.565,
+     "peak_kpa": 36.4606198900016,
+     "impulse_pa_s": 21.197065430469912,
+     "energy_pa2s": 566957.5651092567,
+     "complete": false
+    },
+    "60": {
+     "arrival_ms": 2.92,
+     "peak_kpa": 39.384581041388444,
+     "impulse_pa_s": 14.257584662487297,
+     "energy_pa2s": 472606.3401133434,
+     "complete": false
+    },
+    "75": {
+     "arrival_ms": 3.1,
+     "peak_kpa": 35.09909680444401,
+     "impulse_pa_s": 7.246087896422872,
+     "energy_pa2s": 188540.66208363976,
+     "complete": false
+    },
+    "90": {
+     "arrival_ms": 3.0300000000000002,
+     "peak_kpa": 33.795118693560276,
+     "impulse_pa_s": 9.13249117224328,
+     "energy_pa2s": 245803.4239972909,
+     "complete": false
+    },
+    "105": {
+     "arrival_ms": 3.205,
+     "peak_kpa": 24.3500667120774,
+     "impulse_pa_s": 2.9441042242959803,
+     "energy_pa2s": 46660.50227056346,
+     "complete": false
+    },
+    "120": {
+     "arrival_ms": 3.265,
+     "peak_kpa": 24.13110891269693,
+     "impulse_pa_s": 2.322568559592731,
+     "energy_pa2s": 36414.51370466059,
+     "complete": false
+    },
+    "135": {
+     "arrival_ms": 3.35,
+     "peak_kpa": 17.056090536967822,
+     "impulse_pa_s": 0.9371419080543444,
+     "energy_pa2s": 9725.774108570069,
+     "complete": false
+    },
+    "150": {
+     "arrival_ms": 3.3649999999999998,
+     "peak_kpa": 7.76561811044153,
+     "impulse_pa_s": 0.36831174226068225,
+     "energy_pa2s": 1661.5397305008455,
+     "complete": false
+    },
+    "165": {
+     "arrival_ms": 3.3,
+     "peak_kpa": 9.14495284780566,
+     "impulse_pa_s": 0.6482295988589728,
+     "energy_pa2s": 3511.5411170613443,
+     "complete": false
+    },
+    "180": {
+     "arrival_ms": 3.29,
+     "peak_kpa": 8.255372048689344,
+     "impulse_pa_s": 0.6104280503602907,
+     "energy_pa2s": 2960.064035923062,
+     "complete": false
+    }
+   }
+  }
+ },
+ "force": {
+  "t_end_ms": 3.5,
+  "brake_impulse_ns": 936.1988320752838,
+  "jet_impulse_ns": 1294.3299950465957,
+  "brake_share_of_jet": 0.7233076847929965,
+  "peak_brake_force_kn": 326.262305787166
+ },
+ "inflow": {
+  "mdot0": 301.5880916461141,
+  "T_air0": 2032.6688319230138,
+  "p_air0": 37422086.154730015,
+  "tau": 0.00663156157487417,
+  "inlet_scale": 1.2164246754699675,
+  "state": {
+   "bore_area": 0.006082123377349839,
+   "volume": 0.03897270400358001,
+   "e_int": 4083631.683333335,
+   "p": 26195460.30831101,
+   "rho": 64.14746073996692,
+   "T": 1237.464146464647
+  }
+ }
+}

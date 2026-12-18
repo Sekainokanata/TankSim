@@ -1,0 +1,36 @@
+14:29:29 az000_h400 N=5396
+f=  50.00 Hz  assemble  193.0s  LU    1.6s  rest    7.8s  lambda/h=17.1
+15:27:12 az000_h400 N=5396
+f=  31.50 Hz  assemble  230.9s  LU    4.1s  rest    3.7s  lambda/h=27.2
+f=  40.00 Hz  assemble  207.7s  LU    4.7s  rest    4.5s  lambda/h=21.4
+f=  50.00 Hz  assemble  234.2s  LU    3.9s  rest    3.8s  lambda/h=17.1
+f=  63.00 Hz  assemble  210.1s  LU    3.5s  rest    3.2s  lambda/h=13.6
+f=  80.00 Hz  assemble  202.7s  LU    3.7s  rest    3.2s  lambda/h=10.7
+f= 100.00 Hz  assemble  202.9s  LU    3.6s  rest    3.2s  lambda/h=8.6
+f= 125.00 Hz  assemble  204.3s  LU    3.9s  rest    3.3s  lambda/h=6.9
+16:03:32 az000_h400 N=5396
+f=  25.00 Hz  assemble  403.2s  LU    6.4s  rest    4.3s  lambda/h=34.3
+16:08:35 az000_h200 N=9528
+f= 160.00 Hz  assemble  723.0s  LU   14.9s  rest    5.7s  lambda/h=10.7
+f= 200.00 Hz  assemble  682.6s  LU    8.3s  rest    5.5s  lambda/h=8.6
+f= 250.00 Hz  assemble 1008.5s  LU   15.0s  rest    6.2s  lambda/h=6.9
+16:15:51 az270_h400 N=5411
+f=  31.50 Hz  assemble  412.6s  LU    6.0s  rest    3.7s  lambda/h=27.2
+f=  63.00 Hz  assemble  426.2s  LU    4.1s  rest    4.3s  lambda/h=13.6
+f= 125.00 Hz  assemble  434.9s  LU    3.7s  rest    3.8s  lambda/h=6.9
+16:30:19 az000_h400 N=5396
+f=  28.00 Hz  assemble  397.9s  LU    4.5s  rest    3.3s  lambda/h=30.6
+f=  34.00 Hz  assemble  377.8s  LU    4.7s  rest    3.5s  lambda/h=25.2
+16:36:00 az180_h400 N=5415
+f=  25.00 Hz  assemble  218.0s  LU    3.7s  rest    3.4s  lambda/h=34.3
+f=  31.50 Hz  assemble  189.8s  LU    4.5s  rest    3.8s  lambda/h=27.2
+f=  40.00 Hz  assemble  189.6s  LU    3.5s  rest    3.2s  lambda/h=21.4
+f=  50.00 Hz  assemble  195.3s  LU    3.5s  rest    3.0s  lambda/h=17.1
+f=  63.00 Hz  assemble  191.0s  LU    3.9s  rest    3.4s  lambda/h=13.6
+f=  80.00 Hz  assemble  197.2s  LU    3.5s  rest    3.3s  lambda/h=10.7
+f= 100.00 Hz  assemble  197.8s  LU    1.6s  rest    3.7s  lambda/h=8.6
+f= 125.00 Hz  assemble  198.3s  LU    1.7s  rest    3.0s  lambda/h=6.9
+16:46:22 az090_h400 N=5410
+f=  31.50 Hz  assemble  208.6s  LU    1.7s  rest    3.1s  lambda/h=27.2
+f=  63.00 Hz  assemble  193.7s  LU    1.5s  rest    2.9s  lambda/h=13.6
+f= 125.00 Hz  assemble  193.6s  LU    1.5s  rest    2.7s  lambda/h=6.9

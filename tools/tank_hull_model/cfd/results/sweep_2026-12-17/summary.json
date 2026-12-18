@@ -1,0 +1,53 @@
+{
+ "note": "バッフル角の比較(1.25 cm 格子、領域 x -1.0..1.6 m・半径 1.2 m、孔 96/100 mm、Courant 0.3)。ratio = 制退器の軸方向の力積 / 自由噴流の推力の力積。energy_share は ratio_last_1ms × 3,090 N·s(ガスの後効果の運動量)を全運動量 10,975 N·s に対して 1-((P-I)/P)^2",
+ "cases": {
+  "alpha_0": {
+   "t_end_ms": 2.5,
+   "brake_impulse_ns": 706,
+   "jet_impulse_ns": 979,
+   "ratio_whole_window": 0.721,
+   "ratio_last_1ms": 0.868,
+   "brake_impulse_full_ns": 2682,
+   "momentum_share": 0.244,
+   "energy_share": 0.429,
+   "peak_brake_force_kn": 337,
+   "note": ""
+  },
+  "alpha_25": {
+   "t_end_ms": 1.7,
+   "brake_impulse_ns": 467,
+   "jet_impulse_ns": 698,
+   "ratio_whole_window": 0.67,
+   "ratio_last_1ms": 0.844,
+   "brake_impulse_full_ns": 2607,
+   "momentum_share": 0.238,
+   "energy_share": 0.419,
+   "peak_brake_force_kn": 337,
+   "note": "1.7 ms で打ち切り(0° とほぼ同じだったので計算機を遠方の計算へ回した)"
+  },
+  "alpha_40": {
+   "t_end_ms": 2.5,
+   "brake_impulse_ns": 735,
+   "jet_impulse_ns": 979,
+   "ratio_whole_window": 0.751,
+   "ratio_last_1ms": 0.919,
+   "brake_impulse_full_ns": 2841,
+   "momentum_share": 0.259,
+   "energy_share": 0.451,
+   "peak_brake_force_kn": 349,
+   "note": ""
+  },
+  "alpha_55": {
+   "t_end_ms": 1.46,
+   "brake_impulse_ns": 362,
+   "jet_impulse_ns": 608,
+   "ratio_whole_window": 0.595,
+   "ratio_last_1ms": 0.764,
+   "brake_impulse_full_ns": 2362,
+   "momentum_share": 0.215,
+   "energy_share": 0.384,
+   "peak_brake_force_kn": 327,
+   "note": "Courant 0.15 で 1.46 ms まで(遠方の計算に計算機を回すため打ち切り)(0.3 では 0.24 ms で発散)。同じ時刻の 40° より小さい"
+  }
+ }
+}

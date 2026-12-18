@@ -1,0 +1,182 @@
+# Tiger 131 補機の音(設計書 6章)のパラメータ。2026-12-16 クラウド側スレッド作成。
+# status: confirmed = 一次資料で確定 / conflict = 資料が食い違う / estimated = 計算・写真・類例からの推定 /
+#         provisional = 根拠が弱く、試聴で決める仮の値
+# 座標(m): 2026-12-17 から共通の車両座標 ../tank_common/vehicle_frame.yaml(X = 前方・原点は第1転輪軸、
+#          Y = 左・原点は車体中心線、Z = 上・地面)。"@group.key" は共通ファイルの値を読む(auxsound/params.py)。
+#          旧座標(左履帯の中心 Y = 0)からは Y = 旧 Y + 1.411。
+
+common:
+  fs:               {value: 48000, unit: Hz, status: confirmed, source: "設計書 12章(48 kHz、256 サンプルのブロック)"}
+  block:            {value: 256, unit: sample, status: confirmed, source: "同上"}
+  rho_air:          {value: 1.20, unit: kg/m3, status: estimated, source: "20 °C"}
+  c_air:            {value: 343.0, unit: m/s, status: estimated, source: "20 °C"}
+  vehicle_centre_y: {value: "@frame.origin.y", unit: m, status: confirmed, source: "共通座標では車体中心線が原点(0)。旧座標では -1.411(履帯中心間 2,822 mm の半分)"}
+
+# ---------------------------------------------------------------- 冷却ファン
+fan:
+  count:            {value: 4, unit: "", status: confirmed, source: "設計書 6章・11章(D 656/21)。左右の冷却室に 2 基ずつ"}
+  blades:           {value: 8, unit: "", status: confirmed, source: "設計書 11章(D 656/21、米軍報告 TTT34)"}
+  diameter:         {value: 0.445, unit: m, status: estimated, source: "設計書 11章: 約 445 mm(17.5 in、米軍報告 TTT34)"}
+  hub_ratio:        {value: 0.35, unit: "", status: estimated, source: "同時代の 8 枚羽根の軸流ファンの写真(ハブ径 約 150 mm)からの推定"}
+  ratio_flange:     {value: [1.0, 1.5], unit: "", status: confirmed, source: "設計書 11章(D 656/21 PDF p.82): エンジン → フランジ 1:1 または 1:1.5"}
+  ratio_shaft_to_main: {value: 1.12727, unit: "", status: confirmed, source: "同: 自在継手軸 → ファン主軸 110:124(124/110)"}
+  ratio_main_to_fan:   {value: 1.06061, unit: "", status: confirmed, source: "同: ファン主軸 → ファン 66:70(70/66)。総合 1.1956 / 1.7934 は設計書の約 1.20 / 約 1.79 と一致"}
+  rpm_check:        {value: "3000 rpm で 3,587 / 5,380 rpm", unit: "", status: confirmed, source: "D 656/21 の 3,580 / 5,380 rpm はエンジン 3,000 rpm(最高)の値と読める。D 656/23 の 2,800 / 4,000 rpm はエンジン 約 2,340 / 2,230 rpm に当たり、比は同じで基準の回転数が違うと解釈した(要確認)"}
+  gear_teeth_shaft: {value: [62, 55], unit: "", status: estimated, source: "110:124 を約分した 55:62 を歯数と仮定(駆動 62、被動 55)。歯数そのものは資料に無い"}
+  gear_teeth_fan:   {value: [35, 33], unit: "", status: estimated, source: "66:70 を約分した 33:35 を歯数と仮定。駆動系スレッドの傘歯車 33:35 と同じ比"}
+  # 作動点(ファン 3,580 rpm のとき)。相似則で Q ∝ n、Δp ∝ n²
+  ref_fan_rpm:      {value: 3587.0, unit: rpm, status: estimated, source: "1 段目でエンジン 3,000 rpm"}
+  ref_flow:         {value: 3.5, unit: m3/s, status: estimated, source: "放熱 約 540 kW(冷却水 480 kW + 油 60 kW、700 PS のガソリン機関で放熱 ≈ 軸出力と仮定)を 4 基、空気の温度上昇 32 K で割った値。estimate/fan_operating_point.py"}
+  ref_dp:           {value: 1200.0, unit: Pa, status: estimated, source: "ラジエーター・格子・導風路の圧損。流量係数 0.31、圧力係数(ρU² 基準)0.14 で普通の軸流ファンの範囲。同スクリプト"}
+  efficiency:       {value: 0.55, unit: "", status: estimated, source: "1940 年代の板金羽根の軸流ファン。軸動力 1 基 7.6 kW(1 段目、3,000 rpm)"}
+  # 広帯域音(ファンの相似則、VDI 2081 / VDI 3731 の比音響パワー)
+  Lws:              {value: 38.0, unit: dB, status: provisional, source: "比音響パワーレベル Lw = Lws + 10log(Q/1 m³/s) + 20log(Δp/1 Pa)。軸流ファンの代表値 35〜40 dB の中ほど。最適点を外れると上がる"}
+  broadband_peak_ratio: {value: 0.6, unit: "× BPF", status: provisional, source: "広帯域の山の位置。軸流ファンの 1/1 オクターブの相対スペクトル(VDI 3731)の形を対数の放物線で近似"}
+  broadband_curvature:  {value: 1.5, unit: dB/oct², status: provisional, source: "同。山から 2 オクターブで −6 dB"}
+  # 純音(羽根通過音)。羽根がラジエーター直後の不均一な流れを切る非定常揚力(Lowson の式の軸上の近似)
+  distortion:       {value: [0.015, 0.006, 0.003, 0.0015, 0.0008, 0.0004], unit: "推力比", status: provisional, source: "羽根通過音の k 次 = k·B·Ω·T·σ_k / (4π c)。σ_k は流入のゆがみ(ラジエーター・支柱)。BPF の 1/3 オクターブで広帯域より 6〜10 dB 高く、高調波ほど下がる値に置いた(1 段目 3,000 rpm の 1 m で 1 次 96 dB、2 次 94 dB、3 次 91 dB)"}
+  tone_jitter_depth: {value: 0.25, unit: "", status: provisional, source: "乱れによる羽根通過音の振幅のゆらぎ(8 Hz の低域雑音)"}
+  tone_phase_jitter: {value: 0.15, unit: rad, status: provisional, source: "同、位相のゆらぎ"}
+  inertia:          {value: 0.07, unit: kg m2, status: estimated, source: "鋼板羽根 8 枚 + ハブ + 軸の一部、約 5 kg、回転半径 0.12 m"}
+  # 経路(ファンの出口 = 丸い格子、入口 = ラジエーター + 吸気格子)
+  split_outlet:     {value: 0.5, unit: "", status: estimated, source: "軸流ファンの音響パワーは上流と下流へほぼ半分ずつ"}
+  radiator_il_lf:   {value: 2.0, unit: dB, status: estimated, source: "ラジエーターのコア(フィンの束)の低い音での挿入損失"}
+  radiator_il_hf:   {value: 9.0, unit: dB, status: estimated, source: "同、4 kHz 以上。細い流路の粘性で高い音ほど減る"}
+  radiator_turb_db: {value: 3.0, unit: dB, status: provisional, source: "ラジエーターの後流の乱れを吸い込むことで増える広帯域音(100〜1,000 Hz)"}
+  grille_il_hf:     {value: 2.0, unit: dB, status: estimated, source: "出口の格子(金網・格子板)の高い音の損失"}
+  grille_open_area: {value: 0.18, unit: m2, status: estimated, source: "丸い格子 φ 約 0.55 m の開口率 75 %"}
+  grille_bar:       {value: 0.006, unit: m, status: estimated, source: "格子の線・板の厚さ"}
+  grille_K:         {value: -12.0, unit: dB, status: provisional, source: "格子の自己騒音 Lw = 10log(A) + 60log(V) + K(双極子、V⁶)"}
+  clutch_capacity:  {value: 140.0, unit: N m, status: estimated, source: "片側 2 基の滑りクラッチ。2 段目 3,000 rpm の空力トルク 2 × 45 N·m の 1.5 倍"}
+  clutch_ramp:      {value: 0.35, unit: s, status: estimated, source: "戦闘室からの入り切り(機械式のレバー)で押し付け力が変わる時間"}
+  clutch_noise:     {value: 1.0e-8, unit: "-", status: provisional, source: "滑り中の摩擦音: 音響パワー = 係数 × 滑りの仕事率(乾式摩擦の音響効率を 1e-8 と仮定。35 kW の滑りで 1 m 約 74 dB)"}
+  positions:        {value: "@engine_deck.fan_outlets", unit: m, status: estimated, source: "共通ファイル(= tank_hull_model/out/sources.json の fan_L_front, fan_L_rear, fan_R_front, fan_R_rear)。後部デッキの左右の冷却室、前後に 2 基、車体中心から ±1.151 m、高さはデッキ 1.78 m の 60 mm 上の 1.84 m。旧値は Z 1.95(デッキ高の推定 1.95 m、本拠レビュー #29 で 1.78 に訂正)。写真で要確認"}
+  intake_positions: {value: "@auxiliary.fan_inlets", unit: m, status: estimated, source: "共通ファイル auxiliary.fan_inlets(冷却室の前寄りの吸気格子、左右 ±1.151、Z 1.84)。2026-12-17 から位置は共通ファイルだけで定義。写真で要確認"}
+  gearbox_position: {value: "@auxiliary.fan_gearbox", unit: m, status: estimated, source: "共通ファイル auxiliary.fan_gearbox(エンジン後端のファン駆動の変速機)"}
+  gear_te:          {value: 1.5, unit: um, status: provisional, source: "ファン駆動の傘歯車の無負荷の伝達誤差(1 次)。力の下限 = 剛性 × TE × 0.05(軸・軸受のたわみで大半が逃げる)"}
+  gear_dyn_fraction: {value: 0.05, unit: "", status: provisional, source: "噛み合いの動的な力 = 静的な歯の荷重の 5 %(良好なかさ歯車の動荷重分)。初版の 剛性 × TE は 1 m で 114 dB、10 % でも 90 dB でファン本体より大きく不自然だった"}
+  gear_stiffness:   {value: 3.0e+8, unit: N/m, status: estimated, source: "14 N/(μm·mm) × 歯幅 約 25 mm × 0.85"}
+  # エンジンの負荷(2026-12-18、本拠レビュー v3: 駆動系スレッドが v1 の負荷に足す)。読み方は auxsound/load.py
+  shaft_power_ref:  {value: 7636.0, unit: W, status: estimated, source: "1 基の空力の軸動力 = ref_flow × ref_dp / efficiency(ファン ref_fan_rpm = 3,587 rpm、1 段目・エンジン 3,000 rpm)。相似則でファン回転の 3 乗。値そのものは fan.py の K_AERO と同じ式から出る(ここは確認用の写し、load.py は ref_flow などから計算し直して一致を確かめる)"}
+  drive_efficiency: {value: 0.96, unit: "", status: estimated, source: "フランジ → ファンの 2 段の歯車(傘歯車 + 平歯車、各 0.98)。エンジンが出す動力 = ファンの軸動力 / この値"}
+
+# ---------------------------------------------------------------- 砲塔旋回(油圧)
+turret:
+  max_rate:         {value: 6.0, unit: deg/s, status: confirmed, source: "設計書 11章(D 656/22 PDF p.7、p.19): 最高 6°/s、1 回転 60 秒"}
+  rate_ref_engine_rpm: {value: 2000.0, unit: rpm, status: estimated, source: "6°/s を出すエンジン回転。ポンプはエンジン駆動なので旋回速度は回転に比例する。基準の回転は資料に無い(要確認)"}
+  max_eccentricity: {value: 0.006, unit: m, status: confirmed, source: "設計書 6章・11章: 偏心量 最大 6 mm"}
+  inertia:          {value: 13000.0, unit: kg m2, status: estimated, source: "砲塔 約 11 t、回転半径 約 1.09 m(砲身を含む)"}
+  mass:             {value: 11000.0, unit: kg, status: estimated, source: "砲塔(砲・装備を含む)"}
+  bearing_mu:       {value: 0.005, unit: "", status: estimated, source: "大径の玉軸受の転がり抵抗(グリースとシール込み)"}
+  extra_friction:   {value: 250.0, unit: N m, status: estimated, source: "シール、電線の摺動など"}
+  ring_teeth:       {value: 240, unit: "", status: conflict, source: "D 656/22 は内歯 240、米軍報告・tiger1.info は 204。240 を使い、204 の場合は pinion_teeth を 12 のまま比が 17 になる"}
+  ring_teeth_alt:   {value: 204, unit: "", status: conflict, source: "同上"}
+  ring_module:      {value: 0.008, unit: m, status: estimated, source: "ピッチ円 1.92 m(玉軸受 外径 2,100 mm の内側)÷ 240"}
+  pinion_teeth:     {value: 12, unit: "", status: estimated, source: "旋回ピニオン"}
+  wheel_teeth:      {value: 32, unit: "", status: estimated, source: "ウォームホイール(1 条ウォーム)。手回し 0.5°/回転と合うように選んだ(下の chain)"}
+  motor_spur:       {value: [17, 51], unit: "", status: estimated, source: "油圧モーター → ウォーム軸の平歯車 1:3"}
+  worm_lead_tan:    {value: 0.10, unit: "", status: estimated, source: "1 条ウォーム、直径係数 q = 10(進み角 5.7°)"}
+  worm_mu:          {value: [0.05, 0.12, 0.3], unit: "[高速, 低速, 速度 m/s]", status: estimated, source: "鋼 × 青銅、グリース。μ = 0.05 + 0.07·exp(−v/0.3)。低速では自己ロック気味"}
+  worm_radius:      {value: 0.025, unit: m, status: estimated, source: "ウォームのピッチ円半径"}
+  worm_inertia:     {value: 0.006, unit: kg m2, status: estimated, source: "ウォーム軸 + モーターの回転子 × 3²"}
+  mesh_stiffness:   {value: 5.0e+7, unit: "N m/rad(砲塔の角度)", status: estimated, source: "ウォーム・ホイール・ピニオン・リングと軸のねじりの直列。砲塔で 約 10 Hz、駆動側と合わせて 約 25 Hz"}
+  mesh_ripple:      {value: 0.12, unit: "", status: estimated, source: "1 枚かみ合い・2 枚かみ合いの剛性の変動(ピニオンとリング)"}
+  backlash:         {value: 2.0e-4, unit: "rad(片側)", status: estimated, source: "リングのピッチ円で 0.2 mm + ウォーム 0.1 mm"}
+  mesh_damping_ratio: {value: 0.08, unit: "", status: estimated, source: "歯の接触の減衰"}
+  # 油圧(Boehringer-Sturm の可変容量ポンプ + 定容量モーター、形式は要確認)
+  pump_ratio:       {value: 1.0, unit: "", status: estimated, source: "プロペラ軸からの取り出し。エンジンと同じ回転と仮定"}
+  pump_vanes:       {value: 9, unit: "", status: estimated, source: "ベーン枚数は資料に無い(設計書 11章)。同時代の可変容量ベーンポンプの 7〜12 枚の中、奇数"}
+  motor_vanes:      {value: 9, unit: "", status: estimated, source: "モーターも同型と仮定"}
+  pump_vmax:        {value: 1.0e-5, unit: m3/rev, status: estimated, source: "6°/s の流量 + 漏れ。モーター 10 cm³ で砲塔 6°/s のときモーター 1,920 rpm"}
+  motor_v:          {value: 1.0e-5, unit: m3/rev, status: estimated, source: "同上"}
+  bulk_modulus:     {value: 1.2e+9, unit: Pa, status: estimated, source: "鉱物油 + ホースの膨らみ"}
+  line_volume:      {value: 4.0e-4, unit: m3, status: estimated, source: "ポンプ・回転継手・モーターの間の油 0.4 L(片側)"}
+  leak:             {value: 1.3e-11, unit: m3/(s Pa), status: estimated, source: "2 MPa で容積効率 92 %"}
+  relief_pressure:  {value: 4.0e+6, unit: Pa, status: estimated, source: "安全弁の設定。急停止でだけ開く値に置いた"}
+  relief_gain:      {value: 8.0e-10, unit: m3/(s Pa), status: estimated, source: "設定より 10 % 上がると最大流量を逃がす"}
+  motor_eff:        {value: 0.85, unit: "", status: estimated, source: "モーターのトルク効率"}
+  pedal_tau:        {value: 0.12, unit: s, status: estimated, source: "足踏みの操作 → 偏心量のサーボの遅れ"}
+  stroke_rate:      {value: 0.04, unit: m/s, status: estimated, source: "偏心量の最大変化速度(0 → 6 mm 0.15 s)"}
+  oil_density:      {value: 870.0, unit: kg/m3, status: estimated, source: "鉱物油"}
+  oil_c:            {value: 1100.0, unit: m/s, status: estimated, source: "ホース中の音速"}
+  pipe_d:           {value: 0.012, unit: m, status: estimated, source: "管の内径"}
+  hose_factor:      {value: 0.35, unit: "", status: provisional, source: "ゴムホースと配管の柔らかさで実効の音響インピーダンスが鋼管の値より下がる分。鋼管の値のままだとモーターの圧力脈動が平均圧の 7 % になり、1 m で 88 dB と大きすぎた"}
+  ripple_kin:       {value: 0.015, unit: "", status: provisional, source: "ベーン通過の流量の脈動(平均流量に対する比、1 次)"}
+  ripple_port_area: {value: 2.0e-3, unit: m2, status: estimated, source: "脈動圧が筐体を押す面積(カムリング・ポート)"}
+  vane_contact:     {value: 4.0, unit: N, status: provisional, source: "偏心 0 でも回るときのベーン先端の当たり(ベーン 1 枚の通過ごと)"}
+  poppet_hz:        {value: 620.0, unit: Hz, status: estimated, source: "安全弁のポペットとばねの共振(ばね 30 N/mm、可動部 2 g)。開いている間の「笛」"}
+  relief_noise:     {value: 0.6, unit: "", status: provisional, source: "安全弁の流れの音の係数(流量 × 差圧に比例する広帯域)"}
+  spur_te:          {value: 1.5, unit: um, status: provisional, source: "モーター段の平歯車の伝達誤差"}
+  spur_stiffness:   {value: 2.5e+8, unit: N/m, status: estimated, source: "歯幅 20 mm"}
+  bearing_balls:    {value: 113, unit: "", status: confirmed, source: "設計書 11章(D 656/22): 40 mm 球 113 個、外径 2,100 mm"}
+  ball_d:           {value: 0.040, unit: m, status: confirmed, source: "同上"}
+  race_radius:      {value: 1.025, unit: m, status: estimated, source: "球の中心の半径(外径 2,100 mm から)"}
+  grit_per_m:       {value: 15.0, unit: "1/m(球 1 個の走行あたり)", status: provisional, source: "軌道の砂・汚れの粒に乗り上げる頻度。屋外の戦車なので多め"}
+  grit_force:       {value: [40.0, 400.0], unit: N, status: provisional, source: "粒の乗り上げの衝撃力の範囲(対数一様)"}
+  roll_force_rms:   {value: 25.0, unit: "N(最高速で)", status: provisional, source: "軌道のうねりと粗さによる転がりの力。速度に比例"}
+  centre:           {value: "@turret.ring_mesh_point", unit: m, status: estimated, source: "旋回リング歯車のかみ合いと玉軸受の音源点 = 共通ファイル turret.ring_mesh_point(旋回軸 (-1.300, 0)、リングの高さ 1.79 m)。2026-12-17 本拠レビュー v2 T3 で砲塔外殻の放射(shell_position)と分けた"}
+  shell_position:   {value: "@turret.shell_radiation_point", unit: m, status: derived, source: "砲塔外殻(側板・天板のモード)の放射の代表点 = 共通ファイル turret.shell_radiation_point(外殻の重心付近、Z 2.208)。2026-12-17 本拠レビュー v2 T3"}
+  pump_position:    {value: "@auxiliary.traverse_pump", unit: m, status: estimated, source: "共通ファイル auxiliary.traverse_pump(砲塔バスケットの床、回転継手の脇)"}
+  gearbox_position: {value: "@auxiliary.traverse_gearbox", unit: m, status: estimated, source: "共通ファイル auxiliary.traverse_gearbox(砲手の右手前、リング際の旋回機の箱)"}
+
+manual:
+  deg_per_turn:     {value: 0.5, unit: deg, status: confirmed, source: "設計書 11章(D 656/22): ハンドル 1 回転で 0.5°"}
+  chain_teeth:      {value: [16, 18], unit: "", status: estimated, source: "ハンドル側 16、ウォーム軸側 18。0.5°/回転 = 720 回転/1 周 = 1.125 × 32 × 20 から"}
+  chain_pitch:      {value: 0.0127, unit: m, status: estimated, source: "1/2 インチのローラーチェーン"}
+  lock_holes:       {value: 40, unit: "", status: confirmed, source: "設計書 6章: ロックピン 40 穴"}
+  lock_interpretation: {value: "ハンドルの割出し板", unit: "", status: provisional, source: "40 穴を「ハンドルの割出し板にばね付きピンが落ちる」と解釈した。回している間はピンが板の上を擦って穴ごとに軽く鳴り、止めると穴に落ちて大きく鳴る。砲塔リングの固定具の穴とも読めるので要確認"}
+  arm_stiffness:    {value: 300.0, unit: N m/rad, status: estimated, source: "砲手の腕(ハンドル軸で)"}
+  max_torque:       {value: 30.0, unit: N m, status: estimated, source: "片手で回せるトルク(ハンドル半径 0.12 m で 250 N)"}
+  chain_impact:     {value: 6.0, unit: N, status: provisional, source: "ローラーがスプロケットの歯に当たる力(ハンドル 1 回転/秒で)"}
+  tick_force:       {value: 8.0, unit: N, status: provisional, source: "回している間の割出し板の擦れの音"}
+  snap_force:       {value: 250.0, unit: N, status: provisional, source: "ピンが穴に落ちる打撃"}
+  position:         {value: "@auxiliary.handwheel", unit: m, status: estimated, source: "共通ファイル auxiliary.handwheel(砲手の右手)"}
+
+generator:
+  model:            {value: "不明(直流発電機、700 W 級と仮定)", unit: "", status: estimated, source: "設計書 6章: 型式と増速比は未確認"}
+  ratio:            {value: 1.5, unit: "", status: provisional, source: "エンジン → 発電機。アイドル 800 rpm で 1,200 rpm"}
+  commutator_segments: {value: 30, unit: "", status: estimated, source: "小形直流発電機の典型"}
+  slots:            {value: 15, unit: "", status: estimated, source: "電機子の溝"}
+  fan_blades:       {value: 11, unit: "", status: estimated, source: "発電機の冷却ファン(奇数で羽根通過音を弱める設計が多い)"}
+  fan_diameter:     {value: 0.15, unit: m, status: estimated, source: "発電機の冷却ファン"}
+  cut_in_engine_rpm: {value: 950.0, unit: rpm, status: estimated, source: "調整器の逆流遮断継電器が閉じる回転(発電機 約 1,400 rpm)"}
+  slot_force:       {value: 6.0, unit: N, status: provisional, source: "溝の磁気力の脈動(負荷時)"}
+  brush_force:      {value: 1.5, unit: N, status: provisional, source: "ブラシと整流子片の段差の打撃"}
+  relay_force:      {value: 60.0, unit: N, status: provisional, source: "継電器の接点の打撃"}
+  position:         {value: "@auxiliary.generator", unit: m, status: estimated, source: "共通ファイル auxiliary.generator(エンジンの前上部)"}
+  # エンジンの負荷(2026-12-18、本拠レビュー v3)。読み方は auxsound/load.py
+  electrical_power: {value: 700.0, unit: W, status: estimated, source: "model の「700 W 級」をそのまま出力に。継電器が閉じている間(エンジン cut_in_engine_rpm 以上、開くのは 0.9 倍)は充電と電装で全出力と仮定"}
+  efficiency:       {value: 0.60, unit: "", status: estimated, source: "1940 年代の小形直流発電機(界磁・電機子の銅損、整流子・ブラシ、自分の冷却ファン込み)。軸動力 = 700 / 0.60 = 約 1.17 kW"}
+  no_load_power:    {value: 60.0, unit: W, status: provisional, source: "継電器が開いている間の軸動力(軸受・ブラシの摩擦、鉄損、冷却ファン)。エンジン 2,000 rpm での値で、回転に比例とした"}
+
+# ---------------------------------------------------------------- 砲塔の排煙装置(電動の換気扇)
+# 2026-12-18 本拠レビュー v3 で追加。位置は武装スレッドの ../tank_weapon_sound/out/interior_sources/interior_sources.json
+# の turret_fan(砲塔の座標 u, v と天板の高さ)。砲塔といっしょに回る。エンジンとは別に電池・発電機の 24 V で回る。
+smoke_fan:
+  flow:             {value: 0.20, unit: m3/s, status: confirmed, source: "tiger1.info「First kind of ventilator fan」の 12 m³/min(武装スレッドの interior_sources.json の turret_fan に記載)"}
+  supply_voltage:   {value: 24.0, unit: V, status: estimated, source: "Tiger I の電装 24 V(発電機・電池)。資料での直接の確認はしていない"}
+  motor_rpm:        {value: 2800.0, unit: rpm, status: estimated, source: "24 V の小形直流電動機で羽根を直結した換気扇の定格回転。資料なし、同時代の小形換気扇の典型"}
+  blades:           {value: 6, unit: "", status: estimated, source: "小形の軸流換気扇の典型。資料なし"}
+  diameter:         {value: 0.20, unit: m, status: estimated, source: "風量 0.2 m³/s を羽根の環の軸流速度 約 9 m/s で通す径(ハブ比 0.35)。天板の上の蓋(座金 6 個で浮かせた 15 mm の板)より小さい"}
+  dp:               {value: 150.0, unit: Pa, status: estimated, source: "短い筒と上の蓋のすき間を通す圧損。普通の小形換気扇の範囲"}
+  efficiency:       {value: 0.40, unit: "", status: estimated, source: "小形の板金羽根。軸動力 = 0.2 × 150 / 0.4 = 75 W、電動機の効率 0.6 で電気 約 125 W(24 V で 5 A)"}
+  Lws:              {value: 40.0, unit: dB, status: provisional, source: "比音響パワーレベル(冷却ファンと同じ式)。小形で作りが粗いので冷却ファンの 38 dB より少し高め。Lw = 40 + 10log(0.2) + 20log(150) = 76.5 dB"}
+  broadband_peak_ratio: {value: 0.6, unit: "× BPF", status: provisional, source: "冷却ファンと同じ形"}
+  broadband_curvature:  {value: 1.5, unit: dB/oct², status: provisional, source: "同"}
+  distortion:       {value: [0.03, 0.012, 0.005], unit: "推力比", status: provisional, source: "羽根通過音(冷却ファンと同じ Lowson の近似)。筒の中の支柱と蓋のすぐ下で流れが乱れるので冷却ファンの 2 倍に置いた"}
+  tone_jitter_depth: {value: 0.2, unit: "", status: provisional, source: "羽根通過音の振幅のゆらぎ"}
+  split_inlet:      {value: 0.5, unit: "", status: estimated, source: "音響パワーの半分が吸い込み側(砲塔の中)、半分が吹き出し側(天板の上、蓋の下)"}
+  cover_il_hf:      {value: 4.0, unit: dB, status: estimated, source: "吹き出し側の蓋(すき間から横へ出る)の高い音の損失(4 kHz 以上、300 Hz で 0)"}
+  commutator_segments: {value: 12, unit: "", status: estimated, source: "小形直流電動機の典型"}
+  poles:            {value: 2, unit: "", status: estimated, source: "同"}
+  brush_force:      {value: 0.4, unit: N, status: provisional, source: "ブラシと整流子片の段差の打撃(発電機の 1.5 N より小さい電動機)"}
+  ripple_force:     {value: 0.8, unit: N, status: provisional, source: "トルクの脈動(整流子片の数 × 回転)で筐体を揺する力"}
+  housing:          {value: [0.22, 0.22, 0.12], unit: m, status: estimated, source: "電動機と筒の筐体の寸法(箱のモードで近似)"}
+  housing_thickness: {value: 0.002, unit: m, status: estimated, source: "板金"}
+  spin_up:          {value: 0.6, unit: s, status: estimated, source: "電源を入れてから定格の 63 % までの時間(羽根と電動機の慣性、直流電動機の始動トルク)"}
+  coast_down:       {value: 3.0, unit: s, status: estimated, source: "電源を切ってから半分の回転まで落ちる時間(空力のトルク ∝ 回転²、軸受の摩擦)"}
+  switch_force:     {value: 25.0, unit: N, status: provisional, source: "砲塔の壁のスイッチの切り替えの打撃"}
+  position:         {value: "weapon:turret_fan", unit: m, status: estimated, source: "../tank_weapon_sound/out/interior_sources/interior_sources.json の turret_fan(turret_uvw = (-0.95, -0.45, 天板 2.625))。読めないときは同じ値をここの控えで使う"}
+  position_fallback_uvw: {value: [-0.95, -0.45, 2.625], unit: m, status: estimated, source: "上の控え(砲塔の座標 u 前、v 左、w = Z)。2026-12-18 の値"}
+  inlet_drop:       {value: 0.10, unit: m, status: estimated, source: "吸い込み側の音源は天板の 0.10 m 下(砲塔の中)、吹き出し側は天板の 0.05 m 上(蓋の下)"}
+

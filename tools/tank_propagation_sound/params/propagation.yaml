@@ -1,0 +1,78 @@
+# 伝搬の部品(設計書 8章)のパラメータ。2026-12-16 クラウド側スレッド作成。
+# status: confirmed = 規格・一次資料の値 / estimated = 推定 / assumed = 試聴用の仮定(実験条件)
+# 座標は 2026-12-17 から共通の車両座標(../tank_common/vehicle_frame.yaml): X 前向き(第 1 転輪の軸が 0)、
+# Y 左向き(車体中心線が 0、左履帯の中心 +1.411、右 -1.411)、Z 上向き(地面 0)、m。
+# 値に "@group.key"(例 "@hull.deck_z"、"@engine_deck.exhaust_outlets[0]"、"@engine_deck.grille_z+0.06")と書くと
+# 共通ファイルの値になる(tprop/common.py)。旧座標(左履帯の中心が Y 0)の値は Y に 1.411 を足すと共通座標。
+# 世界座標は X, Y 水平、Z 上、地面 Z = 0。
+
+common:
+  fs:     {value: 48000, unit: Hz, status: confirmed, source: "設計書 10.1 / 12章(既存の音のフォルダと同じ)"}
+  block:  {value: 256,   unit: samples, status: confirmed, source: "設計書 10.1。伝搬の幾何(距離・角度・遮蔽)はこのブロックごとに更新"}
+  fft:    {value: 2048,  unit: samples, status: assumed, source: "試聴用 Python 版の周波数領域フィルタの長さ(43 ms)。反射の遅れの差は近距離でも 5 ms 以下なので足りる"}
+
+atmosphere:
+  temperature_c: {value: 15.0,    unit: degC, status: assumed, source: "試聴の基準条件。ISO 9613-1 の式に入る。英国 Bovington の年平均に近い値"}
+  humidity_rh:   {value: 70.0,    unit: "%",  status: assumed, source: "同上。ISO 9613-2 表 2 の代表条件の一つ"}
+  pressure_kpa:  {value: 101.325, unit: kPa,  status: assumed, source: "標準大気圧"}
+  sound_speed:   {value: formula, status: confirmed, source: "c = 331.3·sqrt(1 + T/273.15) m/s(乾燥空気。湿度の効果 0.3 % 以下は無視)"}
+
+# 地面: 有効流れ抵抗 sigma [kPa·s/m²](= cgs rayl)。Miki (1990) の式で表面インピーダンス、
+# 球面波の反射係数 Q = Rp + (1 - Rp) F(w)(Attenborough, Li, Horoshenkov 2007, 2.4 節)。
+grounds:
+  concrete: {sigma: 20000, layer_m: null, status: estimated, source: "Nord2000 の地面クラス G(硬い: 密なアスファルト、コンクリート、水)= 20,000。Embleton (1996) の舗装 2万〜3万"}
+  gravel:   {sigma: 2000,  layer_m: null, status: estimated, source: "クラス F(締まった砂利道、駐車場)= 2,000"}
+  soil:     {sigma: 300,   layer_m: null, status: estimated, source: "履帯で踏まれた乾いた土。Embleton (1996) の路肩の土・小石 300〜800 の下限。クラス D(200)と E(500)の間"}
+  mud:      {sigma: 5000,  layer_m: null, status: estimated, source: "水を含んだ泥は孔が水で埋まり音響的には硬い面に近い。F(2,000)と G(20,000)の間の値を仮置き。根拠の弱い値"}
+  grass:    {sigma: 200,   layer_m: null, status: estimated, source: "クラス D(牧草地・通常の締まっていない地面)= 200。Embleton (1996) の芝 150〜300"}
+  snow:     {sigma: 20,    layer_m: 0.10, status: estimated, source: "新雪 10〜30(Embleton 1996、Nord2000 クラス A = 12.5)。凍った地面の上の 10 cm の層(硬い裏打ちの層の式 Zs = i·Zc·cot(kc·d))"}
+
+# 車体による遮蔽(設計書 8.2 の境界要素法の表ができるまでの代用)。凸な箱 2 つで車体を近似し、
+# 箱を回り込む経路(上・左右)の行路差から ISO 9613-2 の回折の式で減衰を出す。
+hull_screen:
+  hull_box:   {x: ["@hull.rear_plate_x", "@hull.front_x"], y: ["-@track.outer_edge_y", "@track.outer_edge_y"], z: [0.0, "@hull.deck_z"], status: estimated,
+               source: "2026-12-17 共通ファイルから: 後端 = 後面板 -4.740(マフラーは箱の外)、前端 = 車体前端 1.250、幅 = 履帯の外側 ±1.7735、上面 = 車体高・デッキ高 1.78 m(本拠レビュー #29 で 1.95 を訂正)。旧: x [-4.70, 1.45]、y [-3.183, 0.363](旧座標)= 共通で ±1.772、z 上面 1.95。履帯と転輪の列も車体と一緒の箱にした(転輪は千鳥配置でほぼ隙間がない)"}
+  turret_box: {x: ["@turret.envelope.x[0]", "@turret.envelope.x[1]"], y: ["@turret.envelope.y[0]", "@turret.envelope.y[1]"], z: ["@turret.envelope.z[0]", "@turret.envelope.z[1]"], status: estimated,
+               source: "2026-12-17 共通ファイルの turret.envelope(砲塔 0° の外形の箱: x [-2.670, -0.020]、y ±1.370、z [1.790, 2.625])。旧: x [-2.55, 0.05]、y ±1.10、z [1.95, 2.85]。砲身とキューポラは含めない。旋回は未対応(0° のまま)"}
+  max_attenuation_db: {value: 25, status: confirmed, source: "ISO 9613-2 の二重回折の上限 25 dB"}
+  method: {value: "ISO 9613-2 Dz = 10 lg(3 + 20 C3 z/λ)(遮られた経路)、見通しがある縁の近くは Kurze–Anderson の負の Fresnel 数の式", status: confirmed}
+
+# 音源の指向性(設計書 3.5 と 8.2。境界要素法の表ができるまでの代用)
+directivity:
+  exhaust:  {kind: pipe, radius_m: 0.045, axis: [0, 0, 1], floor_db: -20, status: estimated,
+             source: "設計書 3.3/3.5: 後面の縦型マフラー、上向きの出口。出口径は逆止弁の直径 約 90 mm から。管端の放射を前半球は円形ピストン 2J1(ka sinθ)/(ka sinθ)、後半球は真横の値から真後ろで (ka)² の割合だけ下限に近づける直線の補間(低い周波数ほど無指向。Levine–Schwinger の解の傾向を真似た近似で、数値は根拠なし)"}
+  grille:   {kind: piston, radius_m: 0.25, axis: [0, 0, 1], floor_db: -15, status: estimated,
+             source: "デッキの吸気・ファン吹出しグリルを上向きの面音源(設計書 3.5)。直径 445 mm のファンに対してグリルの開口を半径 0.25 m の円と仮定。デッキの端の回折と鎧戸の向きで真横でも深くは落ちないとして -15 dB で止める"}
+  omni:     {kind: omni, status: estimated, source: "履帯・転輪・歯車箱など。車体の陰は hull_screen で扱う"}
+
+# 車内・機関室の中の音源を車外で聞くときの漏れ(既存の 3 フォルダの試聴用の値をそのまま使う)
+leaks:
+  cabin:       {gain_db: -35, lowpass_hz: 700,  position: [-1.0, 0.0, "@hull.deck_z"], status: estimated, source: "駆動系・補機の render.py の試聴用の値(車体と開いたハッチから)。位置は車体上面の中央。2026-12-17: Z 1.95 → 1.78(デッキ高の訂正)、Y は共通座標で 0"}
+  engine_bay:  {gain_db: -15, lowpass_hz: 2500, position: [-3.6, 0.0, "@engine_deck.grille_z"], status: estimated, source: "補機の render.py(デッキのグリル越し)。2026-12-17: Z 1.95 → グリルの音源点 1.84(デッキ 1.78 + 60 mm、hull sources.json と同じ)"}
+  main_clutch: {gain_db: -18, lowpass_hz: 3000, position: [-3.7, 0.0, "@engine_deck.grille_z"], status: estimated, source: "駆動系の render.py(デッキのグリル越し)。2026-12-17: Z 1.95 → 1.84"}
+
+# エンジン v1 はクラウドに無いので、tank_track_sound/engine_start の代用モデル(気筒の流量 → 1.6 m 管 → 低域)を使う。
+# v1 を繋ぐ入口: tprop/sources.py の engine_from_outlets()、または scripts/make_wavs.py --engine-npz <file>
+# (exhaust_L / exhaust_R / intake [/ valvetrain] を Pa·m・48 kHz で入れる。INTERFACE.md の「エンジン v1 の入口」)。
+engine_positions:
+  exhaust_L: {pos: "@engine_deck.exhaust_outlets[0]", status: estimated, source: "2026-12-17 共通ファイル(hull sources.json の exhaust_L: [-4.8427, 0.861, 1.880])。旧: [-4.80, -0.55, 1.75](旧座標 = 共通 Y +0.861)。左バンクを左のマフラーとする仮定は変えない"}
+  exhaust_R: {pos: "@engine_deck.exhaust_outlets[1]", status: estimated, source: "同上 [-4.8427, -0.861, 1.880]。旧: [-4.80, -2.27, 1.75]"}
+  intake:    {pos: "@engine_deck.intake_grille", status: estimated, source: "共通ファイルの engine_deck.intake_grille = [-3.500, 0, 1.850](2026-12-17: 天板の吸気スリット、天板 1.78 + 風よけフード約 0.07。一時 1.840)。旧: [-3.50, -1.411, 1.95]"}
+  valvetrain: {pos: [-3.60, 0.0, "@engine_deck.grille_z"], status: estimated, source: "機関室デッキ(弁の打音の代用、エンジン室の漏れと同じ位置)。2026-12-17: Z 1.95 → 1.84"}
+
+# 聴取者(試聴用の簡易な頭。UE では Steam Audio の HRTF に置き換え、移植しない)
+listener:
+  height_m:     {value: 1.6,    status: assumed, source: "立った人の耳の高さ"}
+  head_radius:  {value: 0.0875, status: confirmed, source: "Woodworth の時間差の式、Brown & Duda (1998) の頭の影のフィルタの標準値"}
+  alpha_min:    {value: 0.1,    status: confirmed, source: "Brown & Duda (1998)"}
+  theta_min_deg: {value: 150,   status: confirmed, source: "Brown & Duda (1998)"}
+
+# 地形の遮蔽(土手・塀を薄い壁で近似。試聴の 1 本で使う)
+terrain_screen_example:
+  wall: {p1: [-100.0, 6.0], p2: [100.0, 6.0], top_m: 2.5, status: assumed, source: "試聴用の仮定: 走路と聴取者の間、走路から 6 m の高さ 2.5 m の土手"}
+
+scenarios:
+  passby_speed_kmh: {value: 15,   status: assumed, source: "6 速・2,000 rpm で約 15 km/h(2,600 rpm で 20 km/h の比)。エンジンの代用モデルを 2,000 rpm に保つ"}
+  passby_offset_m:  {value: 15,   status: assumed, source: "走路の中心線から聴取者まで"}
+  passby_half_length_m: {value: 60, status: assumed}
+  distances_m:      {value: [10, 50, 200, 500], status: assumed, source: "スレッドの依頼"}

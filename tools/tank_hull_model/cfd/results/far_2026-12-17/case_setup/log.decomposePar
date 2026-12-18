@@ -1,0 +1,89 @@
+/*---------------------------------------------------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:                                        |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+Build  : OPENFOAM=1912 patch=200626
+Arch   : "LSB;label=32;scalar=64"
+Exec   : decomposePar -force
+Date   : Dec 17 2026
+Time   : 10:19:55
+Host   : vm
+PID    : 3326
+I/O    : uncollated
+Case   : /home/user/far40
+nProcs : 1
+trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 10)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Create time
+
+
+
+Decomposing mesh region0
+
+Create mesh
+
+Calculating distribution of cells
+Selecting decompositionMethod simple [4]
+
+Finished decomposition in 1 s
+
+Calculating original mesh data
+
+Distributing cells to processors
+
+Distributing faces to processors
+
+Distributing points to processors
+
+Constructing processor meshes
+
+Processor 0
+    Number of cells = 496024
+    Number of faces shared with processor 1 = 9513
+    Number of processor patches = 1
+    Number of processor faces = 9513
+    Number of boundary faces = 29847
+
+Processor 1
+    Number of cells = 496024
+    Number of faces shared with processor 0 = 9513
+    Number of faces shared with processor 2 = 9569
+    Number of processor patches = 2
+    Number of processor faces = 19082
+    Number of boundary faces = 20808
+
+Processor 2
+    Number of cells = 496023
+    Number of faces shared with processor 1 = 9569
+    Number of faces shared with processor 3 = 9539
+    Number of processor patches = 2
+    Number of processor faces = 19108
+    Number of boundary faces = 20650
+
+Processor 3
+    Number of cells = 496023
+    Number of faces shared with processor 2 = 9539
+    Number of processor patches = 1
+    Number of processor faces = 9539
+    Number of boundary faces = 29843
+
+Number of processor faces = 28621
+Max number of cells = 496024 (0.00010080168% above average 496023.5)
+Max number of processor patches = 2 (33.333333% above average 1.5)
+Max number of faces between processors = 19108 (33.524335% above average 14310.5)
+
+Time = 0
+
+Processor 0: field transfer
+Processor 1: field transfer
+Processor 2: field transfer
+Processor 3: field transfer
+
+End
+

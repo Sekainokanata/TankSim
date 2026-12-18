@@ -1,0 +1,67 @@
+# 吸気音と始動〜アイドルの音(設計書 3章・6章の吸気側と始動機)のパラメータ。
+# 形式は cad/params と同じ(value / unit / status / source)。
+# provisional = PC のエンジン音 v1 の値が分かったら置き換える仮の値。
+# 2026-12-16 クラウド側スレッドで作成。
+
+engine:
+  cylinders:        {value: 12, unit: "", status: confirmed, source: "HL 230 P 45、V12(D 655/31c)"}
+  bore:             {value: 0.130, unit: m, status: confirmed, source: "D 655/31c: Bohrung 130 mm"}
+  stroke:           {value: 0.145, unit: m, status: confirmed, source: "D 655/31c: Hub 145 mm"}
+  compression_ratio: {value: 6.8, unit: "", status: confirmed, source: "D 655/31c: Verdichtungsverhältnis 6,8"}
+  conrod_length:    {value: 0.290, unit: m, status: estimated, source: "行程の 2 倍(この時代の V 型エンジンの一般的な比 λ ≈ 0.25)"}
+  firing_order:     {value: "1-8-5-10-3-7-6-11-2-9-4-12", unit: "", status: confirmed, source: "D 655/31c。UE の EngineCrankDriver.h と同じ並び(12-1-8-… と同じ巡回)"}
+  cyl1_firing_deg:  {value: 30, unit: deg, status: confirmed, source: "cad/out/engine/anim_engine.json firing_deg(EngineCrankDriver.h の説明)"}
+  ivo_btdc:         {value: 10, unit: deg, status: confirmed, source: "D 655/31c 弁開閉時期: Einlaß öffnet 10° vor OT"}
+  ivc_abdc:         {value: 50, unit: deg, status: confirmed, source: "D 655/31c: Einlaß schließt 50° nach UT"}
+  evo_bbdc:         {value: 45, unit: deg, status: confirmed, source: "D 655/31c: Auslaß öffnet 45° vor UT"}
+  evc_atdc:         {value: 15, unit: deg, status: confirmed, source: "D 655/31c: Auslaß schließt 15° nach OT"}
+  intake_valve_diameter: {value: 0.052, unit: m, status: estimated, source: "ボア 130 mm の 0.4 倍(2弁式の一般値)"}
+  exhaust_valve_diameter: {value: 0.046, unit: m, status: estimated, source: "吸気弁の約 0.88 倍"}
+  valve_lift:       {value: 0.012, unit: m, status: estimated, source: "弁径の約 0.23 倍"}
+  valve_cd:         {value: 0.6, unit: "", status: estimated, source: "弁のカーテン面積に対する流量係数の代表値"}
+  idle_rpm:         {value: 800, unit: rpm, status: conflict, source: "D 655/31c: Leerlauf 800 U/min。D 656/21 は 1,000"}
+  inertia:          {value: 3.0, unit: kg m2, status: estimated, source: "クランク軸・フライホイール・クラッチ・ファン駆動の一部。23 L の V12 で 2〜4 kg m² の範囲の中央"}
+  friction_torque_cold: {value: 260, unit: N m, status: estimated, source: "冷えた油でのクランキング時の摩擦。FMEP 1.4 bar × 排気量 23.1 L ÷ 4π"}
+  friction_torque_warm: {value: 180, unit: N m, status: estimated, source: "暖機後のアイドルの FMEP 約 1.0 bar"}
+  friction_speed_coeff: {value: 0.06, unit: N m/rpm, status: estimated, source: "回転に比例する分。2,500 rpm で +150 N m"}
+  spark_btdc:       {value: 8, unit: deg, status: estimated, source: "始動・アイドル時の点火時期(遅め)。D 655/31c の点火時期は全開時の値なので低速では遅らせる"}
+  wiebe_duration:   {value: 55, unit: deg, status: estimated, source: "低速・濃い混合気の燃焼期間"}
+  wiebe_a:          {value: 5.0, unit: "", status: estimated, source: "Wiebe 関数の標準値"}
+  wiebe_m:          {value: 2.0, unit: "", status: estimated, source: "Wiebe 関数の標準値"}
+  fuel_lhv:         {value: 43.0e6, unit: J/kg, status: confirmed, source: "ガソリンの低位発熱量"}
+  afr_start:        {value: 9.0, unit: "", status: estimated, source: "始動時の濃い混合気(チョーク/始動装置)"}
+  afr_idle:         {value: 12.5, unit: "", status: estimated, source: "アイドルのやや濃い混合気"}
+  combustion_efficiency: {value: 0.5, unit: "", status: provisional, source: "濃い混合気の未燃分(×0.85)と、このモデルに入れていない壁への熱損失(×約 0.6)をまとめた係数。v1 の燃焼モデルに置き換える"}
+
+intake:
+  carburettors:     {value: 4, unit: "", status: confirmed, source: "Solex 52 JFF II D の双胴キャブレター 4 基(史実調査報告書 3章)"}
+  cylinders_per_carb: {value: 3, unit: "", status: estimated, source: "4 基で 12 気筒 → 1 基あたり 3 気筒(片バンク 6 気筒を 2 基で)"}
+  plenum_volume:    {value: 0.004, unit: m3, status: estimated, source: "1 基あたりの吸気マニホールド容積。行程容積 1.92 L × 3 気筒の約 0.7 倍"}
+  throttle_area_max: {value: 0.0042, unit: m2, status: estimated, source: "双胴 52 mm の喉 2 本の面積の約 0.95 倍"}
+  throttle_idle:    {value: 0.0105, unit: "", status: estimated, source: "アイドルでの開度(最大面積に対する比)。800 rpm でつり合うよう調整した値"}
+  idle_gov_p:       {value: 0.02, unit: "1/(回転比)", status: provisional, source: "アイドル保持の比例ゲイン(絞り開度 / (誤差 rpm ÷ 800))。2026-12-17 に 0.004 → 0.02(空ぶかし後の落ち込み対策、積分の巻き込み止めと組み)。キャブレターのアイドル調整と運転手の足の代わり。ゲームでは運転手の入力に置き換える"}
+  idle_gov_i:       {value: 0.01, unit: "1/s", status: provisional, source: "同 積分ゲイン"}
+  throttle_start:   {value: 0.012, unit: "", status: estimated, source: "始動時に運転手が少し踏む開度"}
+  second_stage_rpm: {value: 1800, unit: rpm, status: confirmed, source: "Solex レジスター式: 1,800 rpm で 2 段目が自動で開く(史実調査報告書)"}
+  duct_length:      {value: 0.65, unit: m, status: estimated, source: "キャブレター口からエアクリーナーまでの導管"}
+  cleaner_volume:   {value: 0.012, unit: m3, status: estimated, source: "油浴式エアクリーナー 1 個の空間"}
+  outlet_length:    {value: 0.45, unit: m, status: estimated, source: "エアクリーナーから機関室の吸気口まで(2026-12-17: 出口は天板の吸気スリット、grille_height 参照。長さは据え置き)"}
+  duct_diameter:    {value: 0.080, unit: m, status: estimated, source: "推定"}
+  grille_height:    {value: 1.85, unit: m, status: estimated, source: "2026-12-17 本拠の回答 1-4: 吸気の出口は機関室の上の天板の吸気スリット(D 656/21 PDF p.163、後面の防塵フィルターを通った空気がスリットから入り、上に細長い風よけフード Windhutze)。高さ = 天板 1.78 m + フード 約 0.07 m(推定)= 約 1.85 m。X, Y は共通座標 tank_common/vehicle_frame.yaml の engine_deck.intake_grille(X −3.50、Y 0)。初版は 1.95 m"}
+  hiss_gain:        {value: 1.0, unit: "", status: provisional, source: "絞り弁の流れの雑音(ヒス)の相対量。資料なし"}
+
+starter_electric:
+  power:            {value: 4400, unit: W, status: confirmed, source: "Bosch BPD 6/24: 6 PS、24 V(D 655/31c)"}
+  free_speed:       {value: 4000, unit: rpm, status: estimated, source: "直巻電動機のトルク T = Ts(1-ω/ωf)² で最大出力 4.4 kW が ωf/3 に来るとし、エンジン 100 rpm 前後でクランキングできる値に合わせた(同級の始動電動機の実用無負荷回転 3,000〜5,000 rpm)"}
+  pinion_ratio:     {value: 13.0, unit: "", status: estimated, source: "リングギア約 145 歯 / ピニオン 11 歯"}
+  pinion_teeth:     {value: 11, unit: "", status: estimated, source: "推定"}
+  commutator_segments: {value: 27, unit: "", status: estimated, source: "推定"}
+
+starter_inertia:
+  crank_rpm:        {value: 70, unit: rpm, status: estimated, source: "史実調査報告書: 手回し 約 70 rpm"}
+  step_up_ratio:    {value: 143, unit: "", status: estimated, source: "史実調査報告書: クランク 約 70 rpm → はずみ車 約 10,000 rpm(遊星歯車、約 1:143)"}
+  flywheel_inertia: {value: 0.028, unit: kg m2, status: estimated, source: "10,000 rpm で約 15 kJ を蓄え、150 rpm 前後で 3 秒ほど回せる量"}
+  engage_ratio:     {value: 55, unit: "", status: estimated, source: "はずみ車からリングギアまでの減速比。はずみ車 10,000 rpm でエンジン約 180 rpm"}
+  clutch_torque:    {value: 650, unit: N m, status: estimated, source: "多板クラッチの滑りトルク(クランク軸換算)"}
+  spin_up_time:     {value: 12.0, unit: s, status: estimated, source: "二人で回して約 10〜15 秒(写真・回想からの推定)"}
+  gear_teeth:       {value: "17,23,41", unit: "", status: provisional, source: "増速歯車列の歯数(音の高さを決める)。資料なし"}

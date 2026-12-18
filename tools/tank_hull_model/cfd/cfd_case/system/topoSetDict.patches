@@ -1,0 +1,16 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      topoSetDict;
+}
+
+actions
+(
+    { name inletF; type faceSet; action new; source patchToFace; patch walls; }
+    { name inletF; type faceSet; action subset; source boxToFace; box (-0.38 -0.01 -0.01) (-0.21999999999999997 0.048999999999999995 0.048999999999999995); }
+    { name inletF; type faceSet; action subset; source normalToFace; normal (-1 0 0); cos 0.99; }
+    { name brakeF; type faceSet; action new; source patchToFace; patch walls; }
+    { name brakeF; type faceSet; action subset; source boxToFace; box (-0.0075 -1 -1) (0.41250000000000003 1 1); }
+);

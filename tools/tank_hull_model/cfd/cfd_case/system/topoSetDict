@@ -1,0 +1,20 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      topoSetDict;
+}
+
+actions
+(
+    { name solid; type cellSet; action new; source cylinderToCell; p1 (-3.0 0 0); p2 (-0.3 0 0); radius 0.075; }
+    { name solid; type cellSet; action add; source cylinderAnnulusToCell; p1 (-0.31 0 0); p2 (0 0 0); outerRadius 0.075; innerRadius 0.044; }
+    { name solid; type cellSet; action add; source cylinderAnnulusToCell; p1 (0 0 0); p2 (0.4 0 0); outerRadius 0.115; innerRadius 0.048; }
+    { name solid; type cellSet; action subtract; source cylinderToCell; p1 (0.06000000000000001 0 0); p2 (0.19 0 0); radius 0.097; }
+    { name solid; type cellSet; action subtract; source boxToCell; box (0.06000000000000001 -1 -0.075) (0.19 1 0.075); }
+    { name solid; type cellSet; action subtract; source cylinderToCell; p1 (0.23000000000000004 0 0); p2 (0.36000000000000004 0 0); radius 0.097; }
+    { name solid; type cellSet; action subtract; source boxToCell; box (0.23000000000000004 -1 -0.075) (0.36000000000000004 1 0.075); }
+    { name fluid; type cellSet; action new; source cellToCell; set solid; }
+    { name fluid; type cellSet; action invert; }
+);

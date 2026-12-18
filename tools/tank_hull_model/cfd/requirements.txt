@@ -1,0 +1,5 @@
+numpy>=2
+scipy>=1.11
+PyYAML>=6
+matplotlib>=3.8
+# plus OpenFOAM (ESI) v1912 or newer: blockMesh, topoSet, subsetMesh, createPatch, rhoCentralFoam

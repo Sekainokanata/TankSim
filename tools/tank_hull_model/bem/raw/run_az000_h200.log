@@ -1,0 +1,11 @@
+
+az000_h200: 19048 triangles, 9528 dofs
+f=160.0 start
+  W 484.5s
+f= 160.00 Hz  assemble  723.0s  LU   14.9s  rest    5.7s  lambda/h=10.7
+f=200.0 start
+  W 450.8s
+f= 200.00 Hz  assemble  682.6s  LU    8.3s  rest    5.5s  lambda/h=8.6
+f=250.0 start
+  W 774.9s
+f= 250.00 Hz  assemble 1008.5s  LU   15.0s  rest    6.2s  lambda/h=6.9

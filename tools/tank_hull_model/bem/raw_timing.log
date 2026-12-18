@@ -1,0 +1,5 @@
+
+az000_h400: 10784 triangles, 5396 dofs
+f=50.0 start
+  W 142.7s
+f=  50.00 Hz  assemble  193.0s  LU    1.6s  rest    7.8s  lambda/h=17.1

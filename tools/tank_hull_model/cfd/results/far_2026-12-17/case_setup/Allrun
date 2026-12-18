@@ -1,0 +1,17 @@
+#!/bin/bash
+# Mesh and run. Needs OpenFOAM v1912 (or newer ESI version) in the environment.
+cd "$(dirname "$0")"
+NP=${NP:-4}
+blockMesh > log.blockMesh 2>&1 || exit 1
+topoSet > log.topoSet 2>&1 || exit 1
+subsetMesh fluid -patch walls -overwrite > log.subsetMesh 2>&1 || exit 1
+topoSet -dict system/topoSetDict.patches > log.topoSet2 2>&1 || exit 1
+createPatch -overwrite > log.createPatch 2>&1 || exit 1
+rm -rf 0 && cp -r 0.orig 0
+checkMesh > log.checkMesh 2>&1
+if [ "$NP" -gt 1 ]; then
+  decomposePar -force > log.decomposePar 2>&1 || exit 1
+  mpirun --allow-run-as-root --oversubscribe -np $NP rhoCentralFoam -parallel > log.rhoCentralFoam 2>&1
+else
+  rhoCentralFoam > log.rhoCentralFoam 2>&1
+fi

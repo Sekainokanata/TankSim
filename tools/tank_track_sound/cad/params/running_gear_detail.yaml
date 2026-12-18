@@ -1,0 +1,51 @@
+# Tiger 131 走行装置の詳細形状パラメータ(音響・固有値解析用の本格モデル)
+#
+# running_gear.yaml の値(ピッチ、幅、直径など)はそのまま使い、ここには
+# 詳細形状で新しく必要になった寸法だけを置く。形式は running_gear.yaml と同じ。
+#   status: confirmed (確定) / conflict (差異) / estimated (推定)
+# 2026-12-16 クラウド側スレッドで作成。どの値も公開写真・図からの推定が中心で、
+# 根拠は source に書いた。差し替えは向こうのプロジェクトで判断する。
+
+track_link:
+  horn_wall:        {value: 9,    unit: mm, status: estimated, source: "案内歯は中空の鋳物(Tiger I の履帯写真で歯の裏側が開いている)。肉厚は同時代の鋳鋼履帯の一般的な値 8〜10 mm から"}
+  horn_tip_radius:  {value: 10,   unit: mm, status: estimated, source: "写真で案内歯の先端が丸い。転輪のタイヤを傷めない丸み"}
+  knuckle_chamfer:  {value: 4,    unit: mm, status: estimated, source: "鋳物の角の面取り。形状をなめらかにするための値で、音への影響は小さい"}
+  grouser_top_width: {value: 12,  unit: mm, status: estimated, source: "グローサー(滑り止め)の断面を台形とした。根元 running_gear.yaml の 18 mm、先端 12 mm"}
+  pocket_depth:     {value: 8,    unit: mm, status: estimated, source: "板の上面、ヒンジ耳の間の肉抜き。鋳物の肉抜きを想定。質量合わせには板厚を使う"}
+  target_mass:      {value: 26.76, unit: kg, status: conflict, source: "running_gear.yaml track.link_mass と同じ(Hamby は 30.11 kg)。板厚を自動で調整してこの質量に合わせる"}
+
+track_pin:
+  length:           {value: 735,  unit: mm, status: estimated, source: "履帯幅 725 mm に頭と止め具の分を足した。ピン径 28 mm は running_gear.yaml(Hamby)"}
+  head_diameter:    {value: 40,   unit: mm, status: estimated, source: "写真で内側に頭、外側に止め輪がある形。頭の径は推定"}
+  head_length:      {value: 10,   unit: mm, status: estimated, source: "推定"}
+
+road_wheel:
+  rim_flange_height: {value: 12,  unit: mm, status: estimated, source: "ゴムタイヤを横から押さえるリムのつば。写真から推定"}
+  rim_band_thickness: {value: 8,  unit: mm, status: estimated, source: "リム帯の厚さ。円盤(8 mm、推定)と同じとした"}
+  disc_ribs:        {value: 0,    unit: "", status: estimated, source: "初期型のゴムタイヤ転輪はプレスの皿形円盤で、補強リブは写真で見えない"}
+  hub_flange_thickness: {value: 18, unit: mm, status: estimated, source: "ハブとアーム軸のフランジ。8本のボルト(running_gear.yaml hub_bolts)を通す"}
+  hub_bore:         {value: 96,   unit: mm, status: estimated, source: "軸受の外径。アーム軸の径 90 mm(既存のアームモデル)に軸受の肉厚を足した"}
+  hub_cap_diameter: {value: 150,  unit: mm, status: estimated, source: "写真から推定"}
+  tyre_shore_a:     {value: 75,   unit: "", status: estimated, source: "戦車転輪用の硬いゴム。一般的に Shore A 70〜80"}
+  tyre_youngs_modulus: {value: 8.0, unit: MPa, status: estimated, source: "Shore A 75 のゴムの静的ヤング率(Gent の式で約 7〜9 MPa)"}
+  tyre_loss_factor: {value: 0.15, unit: "", status: estimated, source: "充填ゴムの損失係数の一般的な範囲 0.1〜0.2"}
+
+sprocket:
+  tooth_tip_radius: {value: 14,   unit: mm, status: estimated, source: "歯先の丸み。写真から推定"}
+  seat_radius:      {value: 36,   unit: mm, status: estimated, source: "既存モデル(running_gear.py)と同じ。リンクの中央の棒が歯底に座る半径"}
+  tooth_flank_clearance: {value: 6, unit: mm, status: estimated, source: "歯の側面とリンクの窓のすき間。噛合いの衝撃速度を計算するときにも使う"}
+  carrier_thickness: {value: 18,  unit: mm, status: estimated, source: "歯付きリングを受ける鋳鋼の円盤。既存モデルは 18 mm(±9)"}
+  flange_bolts:     {value: 12,   unit: "", status: estimated, source: "最終減速機の出力フランジに留めるボルト。写真から推定"}
+  hub_bore:         {value: 200,  unit: mm, status: estimated, source: "最終減速機の出力フランジの差込み径。推定"}
+
+idler:
+  disc_thickness:   {value: 12,   unit: mm, status: estimated, source: "鋳鋼の円盤。既存モデル(12 mm、±6)と同じ"}
+  hub_bore:         {value: 120,  unit: mm, status: estimated, source: "張り調整のクランク軸に乗る軸受の外径。推定"}
+  dish_offset:      {value: 40,   unit: mm, status: estimated, source: "円盤をハブ側に寄せる皿の深さ。写真から推定"}
+
+materials:
+  steel_youngs_modulus: {value: 210, unit: GPa, status: confirmed, source: "一般的な鋼(設計書 11章)"}
+  steel_poisson:    {value: 0.29, unit: "", status: confirmed, source: "一般的な鋼"}
+  cast_steel_loss_factor: {value: 0.001, unit: "", status: estimated, source: "鋳鋼部品そのものの内部減衰(10^-4〜10^-3)。組立部品は接合部の摩擦で 0.002〜0.01 まで上がる"}
+  joint_loss_factor_link: {value: 0.02, unit: "", status: estimated, source: "履帯リンクはピンで隣とつながり、ガタと摩擦で強く減衰する。リンク列の打撃音が短く聞こえる(公開動画の印象)ことと合わせた仮の値"}
+  joint_loss_factor_wheel: {value: 0.004, unit: "", status: estimated, source: "ボルト結合の転輪・起動輪・誘導輪。ボルト結合構造の一般的な値"}

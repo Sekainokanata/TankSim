@@ -1,0 +1,22 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       volVectorField;
+    location    "0";
+    object      U;
+}
+
+dimensions [0 1 -1 0 0 0 0];
+
+internalField uniform (0 0 0);
+
+boundaryField
+{
+    symY { type symmetryPlane; }
+    symZ { type symmetryPlane; }
+    far { type inletOutlet; inletValue uniform (0 0 0); value uniform (0 0 0); }
+    walls { type slip; }
+    brake { type slip; }
+    inlet { type fixedValue; value uniform (773.0 0 0); }
+}

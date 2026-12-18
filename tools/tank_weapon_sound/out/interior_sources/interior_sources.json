@@ -1,0 +1,1585 @@
+{
+ "made": "2026-12-18",
+ "by": "tank_weapon_sound/scripts/make_interior_sources.py",
+ "frame": {
+  "file": "tank_common/vehicle_frame.yaml",
+  "read": true,
+  "axes": "X 前(0 = 第 1 転輪の軸)、Y 左(0 = 中心線)、Z 上(0 = 地面)、m",
+  "turret_axis": [
+   -1.3,
+   0.0
+  ],
+  "trunnion": [
+   -0.6,
+   0.0,
+   2.195
+  ]
+ },
+ "fs": 48000,
+ "how_to_use": [
+  "unit が Pa*m の信号は 1 m 換算の点音源(自由音場)。距離 r [m] の耳では信号 / r、遅れ r / 343 s。",
+  "信号は乾いている(車内の残響、遮蔽、装甲の内張りの吸音は入れていない)。render_all.py では残響 0.2 s を足していた。",
+  "attach = hull は車体に固定。turret は砲塔と一緒に旋回軸のまわりで az 回る。gun は砲耳のまわりで俯仰 el にも付いて動く。",
+  "pos_vehicle_by_az は俯仰 0° の値。他の角度は wsound.layout.point(layout, az, el) で計算する(式は INTERFACE.md)。",
+  "turret_uvw は砲塔座標(旋回軸から前 u、左 v、高さ w = 地面から)。gun_svw は砲の軸の座標(砲耳から前 s、左 v、上 w)。",
+  "主砲の信号は Pzgr. 39 の 1 発、t = 0 が発射。閉鎖機が開く・薬莢が落ちる・次弾の装填・閉鎖まで 6 s。",
+  "loader_hatch_aperture の信号は点音源ではなく、ハッチの外側の音圧(Pa)。開口(縁の回折)のモデルに入れて使う。"
+ ],
+ "events_s": {
+  "shot": 0.0,
+  "battery": 1.3118,
+  "breech_open": 0.9794,
+  "eject": 0.9914,
+  "deflector": 1.1289,
+  "floor": 1.5067,
+  "rack": 2.2,
+  "push": 4.0,
+  "rim_seat": 4.3,
+  "breech_close": 4.325,
+  "safety_switch": 4.775
+ },
+ "sources": [
+  {
+   "id": "gun_breech",
+   "group": "main_gun_mechanism",
+   "name_ja": "閉鎖機(垂直鎖栓式の鎖栓と閉鎖機の箱)",
+   "what": "開く・閉じる時の鎖栓の当たり、抽筒子の跳ね、装填時の薬莢縁の着座",
+   "layout": "breech_face",
+   "attach": "gun",
+   "pos_vehicle_by_az": {
+    "0": [
+     -1.932,
+     0.0,
+     2.195
+    ],
+    "90": [
+     -1.3,
+     -0.632,
+     2.195
+    ],
+    "180": [
+     -0.668,
+     -0.0,
+     2.195
+    ],
+    "270": [
+     -1.3,
+     0.632,
+     2.195
+    ]
+   },
+   "turret_uvw": [
+    -0.632,
+    0.0,
+    2.195
+   ],
+   "gun_svw": [
+    -1.332,
+    0.0,
+    0.0
+   ],
+   "signal": "gun_breech_Pzgr39.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 118.3,
+   "first_sound_s": 0.002,
+   "generator": "wsound.gunmech.sequence -> src['breech']",
+   "status": "estimated"
+  },
+  {
+   "id": "gun_cradle",
+   "group": "main_gun_mechanism",
+   "name_ja": "揺架と駐退復座機",
+   "what": "後座・復座の止まり、閉鎖機の楔の当たりが揺架に伝わる振動",
+   "layout": "cradle",
+   "attach": "gun",
+   "pos_vehicle_by_az": {
+    "0": [
+     -1.2,
+     0.0,
+     2.195
+    ],
+    "90": [
+     -1.3,
+     0.1,
+     2.195
+    ],
+    "180": [
+     -1.4,
+     0.0,
+     2.195
+    ],
+    "270": [
+     -1.3,
+     -0.1,
+     2.195
+    ]
+   },
+   "turret_uvw": [
+    0.1,
+    0.0,
+    2.195
+   ],
+   "gun_svw": [
+    -0.6,
+    0.0,
+    0.0
+   ],
+   "signal": "gun_cradle_Pzgr39.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 129.5,
+   "first_sound_s": 0.0021,
+   "generator": "wsound.gunmech.sequence -> src['cradle']",
+   "status": "estimated"
+  },
+  {
+   "id": "gun_barrel",
+   "group": "main_gun_mechanism",
+   "name_ja": "砲身の砲尾側",
+   "what": "発射と後座で砲身が鳴る振動(砲尾側の端で代表)",
+   "layout": "barrel_breech_end",
+   "attach": "gun",
+   "pos_vehicle_by_az": {
+    "0": [
+     -1.032,
+     0.0,
+     2.195
+    ],
+    "90": [
+     -1.3,
+     0.268,
+     2.195
+    ],
+    "180": [
+     -1.568,
+     0.0,
+     2.195
+    ],
+    "270": [
+     -1.3,
+     -0.268,
+     2.195
+    ]
+   },
+   "turret_uvw": [
+    0.268,
+    0.0,
+    2.195
+   ],
+   "gun_svw": [
+    -0.432,
+    0.0,
+    0.0
+   ],
+   "signal": "gun_barrel_Pzgr39.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 127.4,
+   "first_sound_s": 0.009,
+   "generator": "wsound.gunmech.sequence -> src['barrel']",
+   "status": "estimated"
+  },
+  {
+   "id": "gun_floor",
+   "group": "main_gun_mechanism",
+   "name_ja": "旋回床",
+   "what": "空薬莢が床に落ちて当たる振動",
+   "layout": "case_floor",
+   "attach": "turret",
+   "pos_vehicle_by_az": {
+    "0": [
+     -2.0,
+     -0.189,
+     0.65
+    ],
+    "90": [
+     -1.111,
+     -0.7,
+     0.65
+    ],
+    "180": [
+     -0.6,
+     0.189,
+     0.65
+    ],
+    "270": [
+     -1.489,
+     0.7,
+     0.65
+    ]
+   },
+   "turret_uvw": [
+    -0.7,
+    -0.189,
+    0.65
+   ],
+   "signal": "gun_floor_Pzgr39.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 134.0,
+   "first_sound_s": 1.5067,
+   "generator": "wsound.gunmech.sequence -> src['floor']",
+   "status": "estimated"
+  },
+  {
+   "id": "gun_deflector",
+   "group": "main_gun_mechanism",
+   "name_ja": "薬莢受けの板",
+   "what": "抽出された空薬莢が当たって落ちる板",
+   "layout": "deflector",
+   "attach": "gun",
+   "pos_vehicle_by_az": {
+    "0": [
+     -2.482,
+     -0.15,
+     1.945
+    ],
+    "90": [
+     -1.15,
+     -1.182,
+     1.945
+    ],
+    "180": [
+     -0.118,
+     0.15,
+     1.945
+    ],
+    "270": [
+     -1.45,
+     1.182,
+     1.945
+    ]
+   },
+   "turret_uvw": [
+    -1.182,
+    -0.15,
+    1.945
+   ],
+   "gun_svw": [
+    -1.882,
+    -0.15,
+    -0.25
+   ],
+   "signal": "gun_deflector_Pzgr39.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 124.5,
+   "first_sound_s": 1.1289,
+   "generator": "wsound.gunmech.sequence -> src['deflector']",
+   "status": "estimated"
+  },
+  {
+   "id": "gun_case",
+   "group": "main_gun_mechanism",
+   "name_ja": "空薬莢",
+   "what": "空薬莢そのものの鳴り(床に落ちて跳ねる)",
+   "layout": "case_floor",
+   "attach": "turret",
+   "pos_vehicle_by_az": {
+    "0": [
+     -2.0,
+     -0.189,
+     0.65
+    ],
+    "90": [
+     -1.111,
+     -0.7,
+     0.65
+    ],
+    "180": [
+     -0.6,
+     0.189,
+     0.65
+    ],
+    "270": [
+     -1.489,
+     0.7,
+     0.65
+    ]
+   },
+   "turret_uvw": [
+    -0.7,
+    -0.189,
+    0.65
+   ],
+   "signal": "gun_case_Pzgr39.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 134.2,
+   "first_sound_s": 0.9914,
+   "generator": "wsound.gunmech.sequence -> src['case']",
+   "status": "estimated"
+  },
+  {
+   "id": "gun_rack",
+   "group": "main_gun_mechanism",
+   "name_ja": "弾薬架",
+   "what": "装填手が次弾を引き出す時の弾と架の当たり",
+   "layout": "ammo_rack",
+   "attach": "hull",
+   "pos_vehicle_by_az": {
+    "0": [
+     -1.0,
+     -0.95,
+     1.05
+    ],
+    "90": [
+     -1.0,
+     -0.95,
+     1.05
+    ],
+    "180": [
+     -1.0,
+     -0.95,
+     1.05
+    ],
+    "270": [
+     -1.0,
+     -0.95,
+     1.05
+    ]
+   },
+   "signal": "gun_rack_Pzgr39.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 105.2,
+   "first_sound_s": 2.2,
+   "generator": "wsound.gunmech.sequence -> src['rack']",
+   "status": "estimated"
+  },
+  {
+   "id": "gun_switch",
+   "group": "main_gun_mechanism",
+   "name_ja": "安全装置(射撃回路のスイッチ)",
+   "what": "閉鎖後に装填手が安全装置を戻す音",
+   "layout": "safety_switch",
+   "attach": "turret",
+   "pos_vehicle_by_az": {
+    "0": [
+     -1.1,
+     -0.75,
+     2.35
+    ],
+    "90": [
+     -0.55,
+     0.2,
+     2.35
+    ],
+    "180": [
+     -1.5,
+     0.75,
+     2.35
+    ],
+    "270": [
+     -2.05,
+     -0.2,
+     2.35
+    ]
+   },
+   "turret_uvw": [
+    0.2,
+    -0.75,
+    2.35
+   ],
+   "signal": "gun_switch_Pzgr39.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 94.5,
+   "first_sound_s": 4.775,
+   "generator": "wsound.gunmech.sequence -> src['switch']",
+   "status": "estimated"
+  },
+  {
+   "id": "gun_breech_gas",
+   "group": "main_gun_mechanism",
+   "name_ja": "砲尾から出る残りガス",
+   "what": "閉鎖機が開いた瞬間に砲身から逆流する燃焼ガスの音(排煙の吹き出し)",
+   "layout": "breech_face",
+   "attach": "gun",
+   "pos_vehicle_by_az": {
+    "0": [
+     -1.932,
+     0.0,
+     2.195
+    ],
+    "90": [
+     -1.3,
+     -0.632,
+     2.195
+    ],
+    "180": [
+     -0.668,
+     -0.0,
+     2.195
+    ],
+    "270": [
+     -1.3,
+     0.632,
+     2.195
+    ]
+   },
+   "turret_uvw": [
+    -0.632,
+    0.0,
+    2.195
+   ],
+   "gun_svw": [
+    -1.332,
+    0.0,
+    0.0
+   ],
+   "signal": "gun_breech_gas_Pzgr39.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 99.1,
+   "first_sound_s": 0.9914,
+   "generator": "wsound.gunmech.sequence -> src['breech_gas']",
+   "status": "estimated"
+  },
+  {
+   "id": "armor_mantlet",
+   "group": "turret_armor",
+   "name_ja": "砲防盾の振動",
+   "what": "外の爆風が装甲を叩く力と砲耳の後座の力で鳴る板の振動を、内向きの点音源にしたもの",
+   "layout": "armor_mantlet",
+   "attach": "gun",
+   "pos_vehicle_by_az": {
+    "0": [
+     -0.1,
+     0.0,
+     2.195
+    ],
+    "90": [
+     -1.3,
+     1.2,
+     2.195
+    ],
+    "180": [
+     -2.5,
+     0.0,
+     2.195
+    ],
+    "270": [
+     -1.3,
+     -1.2,
+     2.195
+    ]
+   },
+   "turret_uvw": [
+    1.2,
+    0.0,
+    2.195
+   ],
+   "gun_svw": [
+    0.5,
+    0.0,
+    0.0
+   ],
+   "normal_vehicle_by_az": {
+    "0": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "90": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "180": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "270": [
+     -0.0,
+     -1.0,
+     0.0
+    ]
+   },
+   "size_m": [
+    1.4,
+    0.75,
+    0.12
+   ],
+   "signal": "armor_mantlet_Pzgr39.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 113.2,
+   "first_sound_s": 0.0004,
+   "blast_on_face": {
+    "r_m": 3.32,
+    "free_peak_kpa": 34.7,
+    "refl": 2.26,
+    "shadow": 1.0,
+    "arrival_ms": 5.86,
+    "force_peak_kN": 20.6
+   },
+   "generator": "wsound.armor.interior",
+   "status": "estimated"
+  },
+  {
+   "id": "armor_front",
+   "group": "turret_armor",
+   "name_ja": "砲塔前面の振動",
+   "what": "外の爆風が装甲を叩く力と砲耳の後座の力で鳴る板の振動を、内向きの点音源にしたもの",
+   "layout": "armor_front",
+   "attach": "turret",
+   "pos_vehicle_by_az": {
+    "0": [
+     -0.24,
+     0.0,
+     2.2075
+    ],
+    "90": [
+     -1.3,
+     1.06,
+     2.2075
+    ],
+    "180": [
+     -2.36,
+     0.0,
+     2.2075
+    ],
+    "270": [
+     -1.3,
+     -1.06,
+     2.2075
+    ]
+   },
+   "turret_uvw": [
+    1.06,
+    0.0,
+    2.2075
+   ],
+   "normal_vehicle_by_az": {
+    "0": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "90": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "180": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "270": [
+     -0.0,
+     -1.0,
+     0.0
+    ]
+   },
+   "size_m": [
+    1.8,
+    0.8,
+    0.1
+   ],
+   "signal": "armor_front_Pzgr39.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 115.2,
+   "first_sound_s": 0.0001,
+   "blast_on_face": {
+    "r_m": 3.47,
+    "free_peak_kpa": 31.8,
+    "refl": 2.23,
+    "shadow": 1.0,
+    "arrival_ms": 6.26,
+    "force_peak_kN": 25.6
+   },
+   "generator": "wsound.armor.interior",
+   "status": "estimated"
+  },
+  {
+   "id": "armor_side_L",
+   "group": "turret_armor",
+   "name_ja": "砲塔左側面の振動",
+   "what": "外の爆風が装甲を叩く力と砲耳の後座の力で鳴る板の振動を、内向きの点音源にしたもの",
+   "layout": "armor_side_L",
+   "attach": "turret",
+   "pos_vehicle_by_az": {
+    "0": [
+     -1.3,
+     1.25,
+     2.2075
+    ],
+    "90": [
+     -2.55,
+     0.0,
+     2.2075
+    ],
+    "180": [
+     -1.3,
+     -1.25,
+     2.2075
+    ],
+    "270": [
+     -0.05,
+     -0.0,
+     2.2075
+    ]
+   },
+   "turret_uvw": [
+    0.0,
+    1.25,
+    2.2075
+   ],
+   "normal_vehicle_by_az": {
+    "0": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "90": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "180": [
+     -0.0,
+     -1.0,
+     0.0
+    ],
+    "270": [
+     1.0,
+     -0.0,
+     0.0
+    ]
+   },
+   "size_m": [
+    2.3,
+    0.82,
+    0.08
+   ],
+   "signal": "armor_side_L_Pzgr39.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 96.2,
+   "first_sound_s": 0.0079,
+   "blast_on_face": {
+    "r_m": 5.23,
+    "free_peak_kpa": 15.8,
+    "refl": 1.0,
+    "shadow": 0.5,
+    "arrival_ms": 11.01,
+    "force_peak_kN": 3.7
+   },
+   "generator": "wsound.armor.interior",
+   "status": "estimated"
+  },
+  {
+   "id": "armor_side_R",
+   "group": "turret_armor",
+   "name_ja": "砲塔右側面の振動",
+   "what": "外の爆風が装甲を叩く力と砲耳の後座の力で鳴る板の振動を、内向きの点音源にしたもの",
+   "layout": "armor_side_R",
+   "attach": "turret",
+   "pos_vehicle_by_az": {
+    "0": [
+     -1.3,
+     -1.25,
+     2.2075
+    ],
+    "90": [
+     -0.05,
+     -0.0,
+     2.2075
+    ],
+    "180": [
+     -1.3,
+     1.25,
+     2.2075
+    ],
+    "270": [
+     -2.55,
+     0.0,
+     2.2075
+    ]
+   },
+   "turret_uvw": [
+    0.0,
+    -1.25,
+    2.2075
+   ],
+   "normal_vehicle_by_az": {
+    "0": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "90": [
+     1.0,
+     -0.0,
+     0.0
+    ],
+    "180": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "270": [
+     -1.0,
+     0.0,
+     0.0
+    ]
+   },
+   "size_m": [
+    2.3,
+    0.82,
+    0.08
+   ],
+   "signal": "armor_side_R_Pzgr39.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 93.3,
+   "first_sound_s": 0.0079,
+   "blast_on_face": {
+    "r_m": 4.12,
+    "free_peak_kpa": 24.3,
+    "refl": 1.0,
+    "shadow": 0.5,
+    "arrival_ms": 7.9,
+    "force_peak_kN": 5.7
+   },
+   "generator": "wsound.armor.interior",
+   "status": "estimated"
+  },
+  {
+   "id": "armor_rear",
+   "group": "turret_armor",
+   "name_ja": "砲塔後面の振動",
+   "what": "外の爆風が装甲を叩く力と砲耳の後座の力で鳴る板の振動を、内向きの点音源にしたもの",
+   "layout": "armor_rear",
+   "attach": "turret",
+   "pos_vehicle_by_az": {
+    "0": [
+     -2.63,
+     0.0,
+     2.2075
+    ],
+    "90": [
+     -1.3,
+     -1.33,
+     2.2075
+    ],
+    "180": [
+     0.03,
+     -0.0,
+     2.2075
+    ],
+    "270": [
+     -1.3,
+     1.33,
+     2.2075
+    ]
+   },
+   "turret_uvw": [
+    -1.33,
+    0.0,
+    2.2075
+   ],
+   "normal_vehicle_by_az": {
+    "0": [
+     -1.0,
+     0.0,
+     0.0
+    ],
+    "90": [
+     -0.0,
+     -1.0,
+     0.0
+    ],
+    "180": [
+     1.0,
+     -0.0,
+     0.0
+    ],
+    "270": [
+     0.0,
+     1.0,
+     0.0
+    ]
+   },
+   "size_m": [
+    1.6,
+    0.82,
+    0.08
+   ],
+   "signal": "armor_rear_Pzgr39.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 88.1,
+   "first_sound_s": 0.0127,
+   "blast_on_face": {
+    "r_m": 5.84,
+    "free_peak_kpa": 13.5,
+    "refl": 1.0,
+    "shadow": 0.5,
+    "arrival_ms": 12.7,
+    "force_peak_kN": 2.2
+   },
+   "generator": "wsound.armor.interior",
+   "status": "estimated"
+  },
+  {
+   "id": "armor_roof",
+   "group": "turret_armor",
+   "name_ja": "砲塔天板の振動",
+   "what": "外の爆風が装甲を叩く力と砲耳の後座の力で鳴る板の振動を、内向きの点音源にしたもの",
+   "layout": "armor_roof",
+   "attach": "turret",
+   "pos_vehicle_by_az": {
+    "0": [
+     -1.3,
+     0.0,
+     2.625
+    ],
+    "90": [
+     -1.3,
+     0.0,
+     2.625
+    ],
+    "180": [
+     -1.3,
+     0.0,
+     2.625
+    ],
+    "270": [
+     -1.3,
+     0.0,
+     2.625
+    ]
+   },
+   "turret_uvw": [
+    0.0,
+    0.0,
+    2.625
+   ],
+   "normal_vehicle_by_az": {
+    "0": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "90": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "180": [
+     -0.0,
+     0.0,
+     1.0
+    ],
+    "270": [
+     0.0,
+     -0.0,
+     1.0
+    ]
+   },
+   "size_m": [
+    2.2,
+    1.8,
+    0.025
+   ],
+   "signal": "armor_roof_Pzgr39.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 119.8,
+   "first_sound_s": 0.0076,
+   "blast_on_face": {
+    "r_m": 5.08,
+    "free_peak_kpa": 16.7,
+    "refl": 1.0,
+    "shadow": 0.5,
+    "arrival_ms": 10.59,
+    "force_peak_kN": 8.3
+   },
+   "generator": "wsound.armor.interior",
+   "status": "estimated"
+  },
+  {
+   "id": "loader_hatch_aperture",
+   "group": "aperture",
+   "name_ja": "装填手ハッチ(開口)",
+   "what": "ハッチの外側の自由音場の爆風(Pa、点音源ではない)。開口モデル(縁の回折)の入力に使う",
+   "layout": "loader_hatch",
+   "attach": "turret",
+   "pos_vehicle_by_az": {
+    "0": [
+     -1.7,
+     -0.54,
+     2.625
+    ],
+    "90": [
+     -0.76,
+     -0.4,
+     2.625
+    ],
+    "180": [
+     -0.9,
+     0.54,
+     2.625
+    ],
+    "270": [
+     -1.84,
+     0.4,
+     2.625
+    ]
+   },
+   "turret_uvw": [
+    -0.4,
+    -0.54,
+    2.625
+   ],
+   "normal_vehicle_by_az": {
+    "0": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "90": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "180": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "270": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "radius_m": {
+    "open": 0.25,
+    "closed_leak": 0.04
+   },
+   "signal": "hatch_outside_free_field_Pzgr39.wav",
+   "unit": "Pa (ハッチの中心、外側の自由音場)",
+   "peak_db": 178.0,
+   "outside_peak_kpa": 17.4,
+   "arrival_s": 0.01021,
+   "distance_from_muzzle_m": 4.944,
+   "current_model": "wsound.armor.hatch_leak_tf(点音源の近似)。車内スレッドで開口モデルに置き換える予定",
+   "generator": "wsound.blast.muzzle_event + bl_event",
+   "status": "estimated"
+  },
+  {
+   "id": "turret_fan",
+   "group": "ventilation",
+   "name_ja": "砲塔の排煙装置(換気扇)",
+   "what": "砲塔天板の右後ろの排煙扇。閉鎖機を開けた時の燃焼ガスを外へ出す。風量 12 m³/min",
+   "layout": "turret_fan",
+   "attach": "turret",
+   "pos_vehicle_by_az": {
+    "0": [
+     -2.25,
+     -0.45,
+     2.625
+    ],
+    "90": [
+     -0.85,
+     -0.95,
+     2.625
+    ],
+    "180": [
+     -0.35,
+     0.45,
+     2.625
+    ],
+    "270": [
+     -1.75,
+     0.95,
+     2.625
+    ]
+   },
+   "turret_uvw": [
+    -0.95,
+    -0.45,
+    2.625
+   ],
+   "normal_vehicle_by_az": {
+    "0": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "90": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "180": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "270": [
+     0.0,
+     0.0,
+     1.0
+    ]
+   },
+   "signal": null,
+   "unit": null,
+   "note": "武装の側では音を作っていない(電動扇の音は補機・車内の担当)。上の蓋のすき間は外の爆風の漏れ道にもなりうる",
+   "source": "tiger1.info First kind of ventilator fan(初期の砲塔、天板の右後ろ、12 m³/min)。位置は装填手ハッチの後ろと推定",
+   "status": "estimated"
+  },
+  {
+   "id": "mg_coax_receiver",
+   "group": "mg34_coax",
+   "name_ja": "同軸 MG 34: 機関部の外筒(遊底が緩衝器に当たる・閉鎖・抽筒)",
+   "layout": "coax_receiver",
+   "attach": "gun",
+   "pos_vehicle_by_az": {
+    "0": [
+     -0.97,
+     -0.35,
+     2.195
+    ],
+    "90": [
+     -0.95,
+     0.33,
+     2.195
+    ],
+    "180": [
+     -1.63,
+     0.35,
+     2.195
+    ],
+    "270": [
+     -1.65,
+     -0.33,
+     2.195
+    ]
+   },
+   "turret_uvw": [
+    0.33,
+    -0.35,
+    2.195
+   ],
+   "gun_svw": [
+    -0.37,
+    -0.35,
+    0.0
+   ],
+   "signal": "mg_coax_mg_receiver_15rds.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 132.5,
+   "shot_times_s": [
+    0.2,
+    0.2669,
+    0.3329,
+    0.399,
+    0.4624,
+    0.5315,
+    0.5997,
+    0.6659,
+    0.7336,
+    0.8006,
+    0.8666,
+    0.9345,
+    1.0008,
+    1.067,
+    1.1326
+   ],
+   "generator": "wsound.mg34.mechanics('coax')",
+   "status": "estimated"
+  },
+  {
+   "id": "mg_coax_mount",
+   "group": "mg34_coax",
+   "name_ja": "同軸 MG 34: 銃架(同軸は防盾の内側の架、車体は前面の装甲板)",
+   "layout": "coax_receiver",
+   "attach": "gun",
+   "pos_vehicle_by_az": {
+    "0": [
+     -0.97,
+     -0.35,
+     2.195
+    ],
+    "90": [
+     -0.95,
+     0.33,
+     2.195
+    ],
+    "180": [
+     -1.63,
+     0.35,
+     2.195
+    ],
+    "270": [
+     -1.65,
+     -0.33,
+     2.195
+    ]
+   },
+   "turret_uvw": [
+    0.33,
+    -0.35,
+    2.195
+   ],
+   "gun_svw": [
+    -0.37,
+    -0.35,
+    0.0
+   ],
+   "signal": "mg_coax_mg_mount_15rds.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 123.3,
+   "shot_times_s": [
+    0.2,
+    0.2669,
+    0.3329,
+    0.399,
+    0.4624,
+    0.5315,
+    0.5997,
+    0.6659,
+    0.7336,
+    0.8006,
+    0.8666,
+    0.9345,
+    1.0008,
+    1.067,
+    1.1326
+   ],
+   "generator": "wsound.mg34.mechanics('coax')",
+   "status": "estimated"
+  },
+  {
+   "id": "mg_coax_link",
+   "group": "mg34_coax",
+   "name_ja": "同軸 MG 34: 弾帯のリンク(送り)",
+   "layout": "coax_receiver",
+   "attach": "gun",
+   "pos_vehicle_by_az": {
+    "0": [
+     -0.97,
+     -0.35,
+     2.195
+    ],
+    "90": [
+     -0.95,
+     0.33,
+     2.195
+    ],
+    "180": [
+     -1.63,
+     0.35,
+     2.195
+    ],
+    "270": [
+     -1.65,
+     -0.33,
+     2.195
+    ]
+   },
+   "turret_uvw": [
+    0.33,
+    -0.35,
+    2.195
+   ],
+   "gun_svw": [
+    -0.37,
+    -0.35,
+    0.0
+   ],
+   "signal": "mg_coax_mg_link_15rds.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 92.0,
+   "shot_times_s": [
+    0.2,
+    0.2669,
+    0.3329,
+    0.399,
+    0.4624,
+    0.5315,
+    0.5997,
+    0.6659,
+    0.7336,
+    0.8006,
+    0.8666,
+    0.9345,
+    1.0008,
+    1.067,
+    1.1326
+   ],
+   "generator": "wsound.mg34.mechanics('coax')",
+   "status": "estimated"
+  },
+  {
+   "id": "mg_coax_chute",
+   "group": "mg34_coax",
+   "name_ja": "同軸 MG 34: 空薬莢のシュート・袋の枠",
+   "layout": "coax_receiver",
+   "attach": "gun",
+   "pos_vehicle_by_az": {
+    "0": [
+     -0.97,
+     -0.35,
+     2.195
+    ],
+    "90": [
+     -0.95,
+     0.33,
+     2.195
+    ],
+    "180": [
+     -1.63,
+     0.35,
+     2.195
+    ],
+    "270": [
+     -1.65,
+     -0.33,
+     2.195
+    ]
+   },
+   "turret_uvw": [
+    0.33,
+    -0.35,
+    2.195
+   ],
+   "gun_svw": [
+    -0.37,
+    -0.35,
+    0.0
+   ],
+   "signal": "mg_coax_mg_chute_15rds.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 114.2,
+   "shot_times_s": [
+    0.2,
+    0.2669,
+    0.3329,
+    0.399,
+    0.4624,
+    0.5315,
+    0.5997,
+    0.6659,
+    0.7336,
+    0.8006,
+    0.8666,
+    0.9345,
+    1.0008,
+    1.067,
+    1.1326
+   ],
+   "generator": "wsound.mg34.mechanics('coax')",
+   "status": "estimated"
+  },
+  {
+   "id": "mg_coax_port_blast",
+   "group": "mg34_coax",
+   "name_ja": "同軸 MG 34: 銃眼から入る銃口の爆風(−26 dB)",
+   "layout": "coax_receiver",
+   "attach": "gun",
+   "pos_vehicle_by_az": {
+    "0": [
+     -0.97,
+     -0.35,
+     2.195
+    ],
+    "90": [
+     -0.95,
+     0.33,
+     2.195
+    ],
+    "180": [
+     -1.63,
+     0.35,
+     2.195
+    ],
+    "270": [
+     -1.65,
+     -0.33,
+     2.195
+    ]
+   },
+   "turret_uvw": [
+    0.33,
+    -0.35,
+    2.195
+   ],
+   "gun_svw": [
+    -0.37,
+    -0.35,
+    0.0
+   ],
+   "signal": "mg_coax_port_blast_15rds.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 138.6,
+   "shot_times_s": [
+    0.2,
+    0.2669,
+    0.3329,
+    0.399,
+    0.4624,
+    0.5315,
+    0.5997,
+    0.6659,
+    0.7336,
+    0.8006,
+    0.8666,
+    0.9345,
+    1.0008,
+    1.067,
+    1.1326
+   ],
+   "generator": "render_all.py と同じ銃眼の漏れ",
+   "status": "estimated"
+  },
+  {
+   "id": "mg_hull_receiver",
+   "group": "mg34_hull",
+   "name_ja": "車体前方 MG 34: 機関部の外筒(遊底が緩衝器に当たる・閉鎖・抽筒)",
+   "layout": "hull_mg_receiver",
+   "attach": "hull",
+   "pos_vehicle_by_az": {
+    "0": [
+     0.4,
+     -0.55,
+     1.45
+    ],
+    "90": [
+     0.4,
+     -0.55,
+     1.45
+    ],
+    "180": [
+     0.4,
+     -0.55,
+     1.45
+    ],
+    "270": [
+     0.4,
+     -0.55,
+     1.45
+    ]
+   },
+   "signal": "mg_hull_mg_receiver_15rds.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 132.5,
+   "shot_times_s": [
+    0.2,
+    0.2669,
+    0.3329,
+    0.399,
+    0.4624,
+    0.5315,
+    0.5997,
+    0.6659,
+    0.7336,
+    0.8006,
+    0.8666,
+    0.9345,
+    1.0008,
+    1.067,
+    1.1326
+   ],
+   "generator": "wsound.mg34.mechanics('hull')",
+   "status": "estimated"
+  },
+  {
+   "id": "mg_hull_mount",
+   "group": "mg34_hull",
+   "name_ja": "車体前方 MG 34: 銃架(同軸は防盾の内側の架、車体は前面の装甲板)",
+   "layout": "hull_mg_receiver",
+   "attach": "hull",
+   "pos_vehicle_by_az": {
+    "0": [
+     0.4,
+     -0.55,
+     1.45
+    ],
+    "90": [
+     0.4,
+     -0.55,
+     1.45
+    ],
+    "180": [
+     0.4,
+     -0.55,
+     1.45
+    ],
+    "270": [
+     0.4,
+     -0.55,
+     1.45
+    ]
+   },
+   "signal": "mg_hull_mg_mount_15rds.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 103.6,
+   "shot_times_s": [
+    0.2,
+    0.2669,
+    0.3329,
+    0.399,
+    0.4624,
+    0.5315,
+    0.5997,
+    0.6659,
+    0.7336,
+    0.8006,
+    0.8666,
+    0.9345,
+    1.0008,
+    1.067,
+    1.1326
+   ],
+   "generator": "wsound.mg34.mechanics('hull')",
+   "status": "estimated"
+  },
+  {
+   "id": "mg_hull_link",
+   "group": "mg34_hull",
+   "name_ja": "車体前方 MG 34: 弾帯のリンク(送り)",
+   "layout": "hull_mg_receiver",
+   "attach": "hull",
+   "pos_vehicle_by_az": {
+    "0": [
+     0.4,
+     -0.55,
+     1.45
+    ],
+    "90": [
+     0.4,
+     -0.55,
+     1.45
+    ],
+    "180": [
+     0.4,
+     -0.55,
+     1.45
+    ],
+    "270": [
+     0.4,
+     -0.55,
+     1.45
+    ]
+   },
+   "signal": "mg_hull_mg_link_15rds.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 92.0,
+   "shot_times_s": [
+    0.2,
+    0.2669,
+    0.3329,
+    0.399,
+    0.4624,
+    0.5315,
+    0.5997,
+    0.6659,
+    0.7336,
+    0.8006,
+    0.8666,
+    0.9345,
+    1.0008,
+    1.067,
+    1.1326
+   ],
+   "generator": "wsound.mg34.mechanics('hull')",
+   "status": "estimated"
+  },
+  {
+   "id": "mg_hull_chute",
+   "group": "mg34_hull",
+   "name_ja": "車体前方 MG 34: 空薬莢のシュート・袋の枠",
+   "layout": "hull_mg_receiver",
+   "attach": "hull",
+   "pos_vehicle_by_az": {
+    "0": [
+     0.4,
+     -0.55,
+     1.45
+    ],
+    "90": [
+     0.4,
+     -0.55,
+     1.45
+    ],
+    "180": [
+     0.4,
+     -0.55,
+     1.45
+    ],
+    "270": [
+     0.4,
+     -0.55,
+     1.45
+    ]
+   },
+   "signal": "mg_hull_mg_chute_15rds.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 115.2,
+   "shot_times_s": [
+    0.2,
+    0.2669,
+    0.3329,
+    0.399,
+    0.4624,
+    0.5315,
+    0.5997,
+    0.6659,
+    0.7336,
+    0.8006,
+    0.8666,
+    0.9345,
+    1.0008,
+    1.067,
+    1.1326
+   ],
+   "generator": "wsound.mg34.mechanics('hull')",
+   "status": "estimated"
+  },
+  {
+   "id": "mg_hull_port_blast",
+   "group": "mg34_hull",
+   "name_ja": "車体前方 MG 34: 銃眼から入る銃口の爆風(−26 dB)",
+   "layout": "hull_mg_receiver",
+   "attach": "hull",
+   "pos_vehicle_by_az": {
+    "0": [
+     0.4,
+     -0.55,
+     1.45
+    ],
+    "90": [
+     0.4,
+     -0.55,
+     1.45
+    ],
+    "180": [
+     0.4,
+     -0.55,
+     1.45
+    ],
+    "270": [
+     0.4,
+     -0.55,
+     1.45
+    ]
+   },
+   "signal": "mg_hull_port_blast_15rds.wav",
+   "unit": "Pa*m",
+   "peak_db_at_1m": 138.6,
+   "shot_times_s": [
+    0.2,
+    0.2669,
+    0.3329,
+    0.399,
+    0.4624,
+    0.5315,
+    0.5997,
+    0.6659,
+    0.7336,
+    0.8006,
+    0.8666,
+    0.9345,
+    1.0008,
+    1.067,
+    1.1326
+   ],
+   "generator": "render_all.py と同じ銃眼の漏れ",
+   "status": "estimated"
+  }
+ ]
+}

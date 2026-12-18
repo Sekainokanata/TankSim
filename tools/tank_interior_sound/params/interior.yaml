@@ -1,0 +1,156 @@
+# 車内音モデルのパラメータ(設計書 9 章)。2026-12-16 クラウド側スレッド作成。
+# 書式: {value, unit, status, source}。status: confirmed(資料で確定) / estimated(推定) / provisional(仮、試聴か 3D モデルで決める)
+# 座標は全フォルダ共通の車両座標(../tank_common/vehicle_frame.yaml、2026-12-17 に切り替え): X 前向き(第 1 転輪の軸 = 0)、Y 左向き(車体中心線 = 0、左履帯 +1.411、右履帯 -1.411)、Z 上向き(地面 = 0)。旧座標(左履帯の中心 = 0)の値には Y に +1.411 を足した
+# 車内の形は「箱の組み合わせ」の仮の形です。兄弟スレッドの車体モデル(../tank_hull_model/)ができたら geometry.source を mesh に切り替えます。
+
+common:
+  fs:                 {value: 48000, unit: Hz, status: confirmed, source: "全音源と同じ"}
+  c_air:              {value: 343.0, unit: m/s, status: confirmed, source: "20 ℃"}
+  rho_air:            {value: 1.204, unit: kg/m3, status: confirmed, source: "20 ℃"}
+  ir_length:          {value: 0.70, unit: s, status: estimated, source: "残響 0.35 s 程度の 2 倍。伝達関数をインパルス応答にする長さ"}
+
+geometry:
+  source:             {value: mesh, unit: "-", status: estimated, source: "mesh = ../tank_hull_model/out/stl の車内の空気(前部区画、戦闘室、砲塔の 3 つ、砲塔前向き)をこのプログラムでボクセルにする(14:05 UTC に兄弟スレッドが用意)。boxes = 下の箱と円柱の組み合わせ(最初の仮の形、比較用に残す)"}
+  mesh_paths:         {value: [tank_hull_model/out/stl/cavity_driver_compartment.stl, tank_hull_model/out/stl/cavity_fighting_compartment.stl, tank_hull_model/out/stl/cavity_turret_az000.stl], unit: "-", status: estimated, source: "兄弟スレッドの車体モデル(寸法の多くは写真の比率からの推定、tank_hull_model/README.md 3 章)。機関室は防火壁の向こうなので入れない"}
+  ring_z:             {value: 1.78, unit: m, status: estimated, source: "車体の天板の上面(1,780 mm)。砲塔の空気(底 1,790)と車体の空気(天井 1,755)の間を旋回リングの円でつなぐ"}
+  grid:               {value: 0.075, unit: m, status: estimated, source: "500 Hz で 1 波長 9 セル、800 Hz で 5.7 セル(差分の分散誤差は 500 Hz で約 2 %)"}
+  centre_y:           {value: 0.0, unit: m, status: confirmed, source: "車両座標(tank_common/vehicle_frame.yaml)の車体中心線 Y = 0。旧座標(左履帯中心 = 0)では -1.411"}
+  # 戦闘室と操縦室(下部の箱): 前面板の内側から防火壁まで
+  tub_x:              {value: [-2.40, 0.95], unit: m, status: estimated, source: "前は前面板 100 mm の内側(駆動系 hull_front X=1.05 の裏)、後ろは防火壁(機関室の主クラッチ X=-3.70、ファン吸気口 X=-2.70 より前)。長さ 3.35 m"}
+  tub_half_width:     {value: 0.90, unit: m, status: estimated, source: "履帯の内側の端は中心から 1.411-0.3625=1.05 m。下部側面 60 mm と転輪の逃げを引いて 0.90 m"}
+  tub_z:              {value: [0.50, 1.755], unit: m, status: estimated, source: "床は最低地上高 470 mm + 床板 25 mm。天井は車体高 1,780 mm から天板 25 mm を引いた値"}
+  sponson_half_width: {value: 1.49, unit: m, status: estimated, source: "上部車体の外幅を輸送用の幅 3,140 mm と同程度とし、側面 80 mm を引いた半幅"}
+  sponson_z:          {value: [1.10, 1.755], unit: m, status: estimated, source: "張り出しの底は履帯の上面(約 0.95 m)より上。写真から"}
+  turret_centre_x:    {value: -1.30, unit: m, status: estimated, source: "車体モデルの砲塔の旋回軸 X = -1300 mm(tank_hull_model/README.md 1 章)"}
+  turret_inner_radius: {value: 0.98, unit: m, status: estimated, source: "旋回リング径 約 1,850 mm(要確認)より少し広い。側面は 80 mm の 1 枚板"}
+  ring_radius:        {value: 0.925, unit: m, status: estimated, source: "旋回リング径 1,850 mm の半分(史実調査報告書 7.3、要確認)"}
+  turret_front_x:     {value: -0.40, unit: m, status: estimated, source: "砲塔前面板 100 mm の内側。防盾の裏"}
+  turret_roof_z:      {value: 2.62, unit: m, status: estimated, source: "全高 2,885〜3,000 mm からキューポラの高さを引き、天板 25 mm を引いた値"}
+  cupola_xy:          {value: [-1.75, 0.551], unit: m, status: estimated, source: "車長キューポラは砲塔の左後方(史実調査報告書 7.3)。中心から左へ 0.55 m、後ろへ 0.50 m"}
+  cupola_radius:      {value: 0.30, unit: m, status: estimated, source: "初期のドラム型キューポラの内径 約 0.6 m。写真から"}
+  cupola_top_z:       {value: 2.95, unit: m, status: estimated, source: "全高の上の方(初期の高いキューポラ)"}
+  # 中の大きな物(空気でないセル)
+  solids:
+    value:
+      gearbox_steering: [[-0.10, 0.85], [-0.419, 0.421], [0.50, 1.05]]
+      gun_breech:       [[-1.80, -0.50], [-0.209, 0.211], [1.92, 2.32]]
+      ammo_left:        [[-2.20, -0.60], [1.321, 1.561], [1.12, 1.60]]
+      ammo_right:       [[-2.20, -0.60], [-1.559, -1.319], [1.12, 1.60]]
+      radio_set:        [[0.20, 0.70], [-1.139, -0.739], [1.15, 1.50]]
+    unit: m
+    status: estimated
+    source: "変速機と操向装置の箱(駆動系 housing_dims)、主砲の閉鎖機、張り出しの弾薬架、無線機 FuG 5。x, y, z の範囲。配置は写真と配置図から"
+
+absorption:          # 車内の吸音率(壁・乗員・座席・弾薬・衣服をまとめた平均)
+  bands_hz:          {value: [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000], unit: Hz, status: confirmed, source: "オクターブ帯"}
+  alpha:             {value: [0.08, 0.11, 0.16, 0.19, 0.21, 0.24, 0.27, 0.28, 0.30, 0.30], unit: "-", status: estimated, source: "2026-12-17 低域を上げた(旧 0.04, 0.06, 0.08, 0.12, 0.17, 0.22, 0.26, …)。本拠レビュー: 乗員と弾薬が入った状態で空気モードの ζ 0.017 は小さすぎる。吸音面積 A = -S ln(1-α)(S 49.2 m²)は 125 Hz で 4.1 → 8.6 m²、63 Hz で 3.0 → 5.7 m²。足した分の内訳(推定): 乗員 5 人の服と体 約 1.0〜1.5 m²(125 Hz で 1 人 0.2〜0.3 m²)、詰め物の座席 5 脚 約 0.8 m²、毛布・背嚢・雨衣・布の弾薬袋など 約 0.5〜1 m²、残りは低域で壁が動く損失(非装甲の防火壁 10 mm、取付物、継ぎ目)。結果: 最初の空気モードの ζ は 0.054(50.7 Hz)〜0.033(140 Hz)、旧 0.028〜0.017。乗用車の車室の低いモード 0.05〜0.10 よりは小さく、内張りのない鋼の箱 0.01〜0.02 より大きい中間。残響時間は 125 Hz で 0.25 s、500 Hz で 0.18 s、1 kHz で 0.16 s"}
+  air_absorption:    {value: true, unit: "-", status: confirmed, source: "4 kHz 以上は空気の吸収 4mV を足す(ISO 9613-1、20 ℃ 50 %)"}
+
+crew:                # 耳の位置(頭の中心)と向き(前 = +X)。左右の耳は横向きに ±0.08 m
+  commander: {value: [-1.86, 0.56, 2.38], unit: m, status: estimated, source: "砲塔の左後方、キューポラの下。車体モデル tank_hull_model/out/sources.json の crew_ears(砲塔 0°)の hull_mm ÷ 1000。実行時は render.py が tank_common/vframe.py からこの値を読む(ここの値は控え)"}
+  gunner: {value: [-0.85, 0.52, 2.05], unit: m, status: estimated, source: "砲塔の左前、照準器の接眼部。車体モデル tank_hull_model/out/sources.json の crew_ears(砲塔 0°)の hull_mm ÷ 1000。実行時は render.py が tank_common/vframe.py からこの値を読む(ここの値は控え)"}
+  loader: {value: [-1.5, -0.65, 2.25], unit: m, status: estimated, source: "砲塔の右側、閉鎖機の右。車体モデル tank_hull_model/out/sources.json の crew_ears(砲塔 0°)の hull_mm ÷ 1000。実行時は render.py が tank_common/vframe.py からこの値を読む(ここの値は控え)"}
+  driver: {value: [0.56, 0.55, 1.47], unit: m, status: estimated, source: "車体の左前。車体モデル tank_hull_model/out/sources.json の crew_ears(砲塔 0°)の hull_mm ÷ 1000。実行時は render.py が tank_common/vframe.py からこの値を読む(ここの値は控え)"}
+  radio_operator: {value: [0.56, -0.55, 1.45], unit: m, status: estimated, source: "車体の右前。車体モデル tank_hull_model/out/sources.json の crew_ears(砲塔 0°)の hull_mm ÷ 1000。実行時は render.py が tank_common/vframe.py からこの値を読む(ここの値は控え)"}
+  ear_half_spacing: {value: 0.08, unit: m, status: confirmed, source: "頭の幅の半分"}
+  head_out:
+    value: [-1.86, 0.56, 3.10]
+    unit: m
+    status: estimated
+    source: "車長がキューポラから頭を出したときの耳。キューポラの上端 + 0.20 m"
+
+modes:
+  f_max_cavity:     {value: 800.0, unit: Hz, status: estimated, source: "空気のモードを計算する上限。低い帯の上限 650 Hz より上まで取って打ち切りの影響を減らす"}
+  f_max_panel:      {value: 1200.0, unit: Hz, status: estimated, source: "板のモードの上限"}
+  crossover:        {value: [420.0, 650.0], unit: Hz, status: estimated, source: "設計書 9.2 の「およそ 500 Hz」。この間でモードの和と SEA を余弦で入れ替える"}
+  panel_eta:        {value: 0.01, unit: "-", status: estimated, source: "溶接した厚い装甲板の損失係数(継ぎ目の摩擦と取付物を含む)。溶接構造の一般的な値は 0.001〜0.01(履帯の音は側板 1 枚に 0.003)。取付物の多い車内側として上限の 0.01"}
+  helmholtz_zeta_closed: {value: 0.25, unit: "-", status: estimated, source: "ハッチを閉めたときの容積全体の呼吸(砲塔リングのすき間とスリットが首)。すき間の粘性で減衰が大きい"}
+  helmholtz_zeta_open:   {value: 0.12, unit: "-", status: estimated, source: "ハッチを開けたとき。開口の放射抵抗"}
+
+panels:              # 車内に面した装甲板。単純支持の長方形板として扱う(仮)。normal は車内へ向く向き。tol = 面からこの距離までのボクセルの面を板とみなす(斜めの板の階段を拾う)
+  value:
+    floor:          {plane: [z, 0.495], u: [x, -2.555, 1.00], v: [y, -0.9, 0.9], h: 0.025, normal: +z}
+    side_low_L:     {plane: [y, 0.9], u: [x, -2.555, 1.00], v: [z, 0.495, 1.275], h: 0.060, normal: -y}
+    side_low_R:     {plane: [y, -0.9], u: [x, -2.555, 1.00], v: [z, 0.495, 1.275], h: 0.060, normal: +y}
+    sponson_bot_L:  {plane: [z, 1.275], u: [x, -2.555, 0.95], v: [y, 0.9, 1.49], h: 0.025, normal: +z}
+    sponson_bot_R:  {plane: [z, 1.275], u: [x, -2.555, 0.95], v: [y, -1.49, -0.9], h: 0.025, normal: +z}
+    side_up_L:      {plane: [y, 1.49], u: [x, -2.555, 0.95], v: [z, 1.275, 1.755], h: 0.080, normal: -y}
+    side_up_R:      {plane: [y, -1.49], u: [x, -2.555, 0.95], v: [z, 1.275, 1.755], h: 0.080, normal: +y}
+    front:          {plane: [x, 0.85], tol: 0.45, u: [y, -1.49, 1.49], v: [z, 0.495, 1.755], h: 0.100, normal: -x}
+    firewall:       {plane: [x, -2.555], u: [y, -1.49, 1.49], v: [z, 0.495, 1.755], h: 0.010, normal: +x}
+    roof:           {plane: [z, 1.755], u: [x, -2.555, 1.00], v: [y, -1.49, 1.49], h: 0.025, normal: -z}
+    turret_roof:    {plane: [z, 2.55], tol: 0.10, u: [x, -2.59, -0.34], v: [y, -1.289, 1.291], h: 0.025, normal: -z}
+  unit: m
+  status: estimated
+  source: "車体モデル(tank_hull_model の cavity_*.stl)の内面に合わせた: 床 Z 495(地上高 470 + 25)、下部側面 ±900 mm(60 mm)、張り出しの床 Z 1,275、上部側面 ±1,490 mm(80 mm)、防火壁 X -2,555(10 mm、非装甲と仮定)、天板 Z 1,755、前面は下部ノーズからグラシス・上部前面板までの斜めの板をまとめて 100 mm の 1 枚とした(仮)。砲塔の側壁は力が入らないので板にしない"
+
+steel:
+  E:                {value: 2.10e+11, unit: Pa, status: confirmed, source: "設計書 11 章"}
+  rho:              {value: 7850.0, unit: kg/m3, status: confirmed, source: "設計書 11 章"}
+  nu:               {value: 0.29, unit: "-", status: confirmed, source: "一般的な鋼"}
+
+paths:               # 構造の伝わり方(車体の FEM ができたら置き換える)
+  engine_mount_fn:   {value: 22.0, unit: Hz, status: estimated, source: "エンジンの横揺れ(ロール)とゴム入りの取付の固有振動数。D 656/21 p.31 でエンジンはゴムで支持(本拠の修正依頼)。2026-12-17 から推進軸にゴム継手がないので、車体へ入る振動の絶縁はこの取付だけ。値(22 Hz)は推定のまま"}
+  engine_mount_zeta: {value: 0.10, unit: "-", status: estimated, source: "ゴム入りの取付の減衰"}
+  engine_mount_spacing: {value: 0.90, unit: m, status: estimated, source: "左右の取付の間隔。ロールのトルク / 間隔 = 取付の力"}
+  engine_junction:   {value: 0.35, unit: "-", status: estimated, source: "機関室の床と側板から防火壁・戦闘室の床へ渡る力の割合(T 字の継ぎ目で約 -9 dB)"}
+  mount_points_firewall: {value: [[-2.555, 0.411, 0.62], [-2.555, -0.409, 0.62]], unit: m, status: estimated, source: "エンジンの取付から一番近い防火壁の下の角"}
+  mount_points_floor: {value: [[-2.48, 0.411, 0.495], [-2.48, -0.409, 0.495]], unit: m, status: estimated, source: "防火壁のすぐ前の床"}
+  arm_bearing_z:     {value: 0.72, unit: m, status: estimated, source: "サスペンションアームの軸受の高さ(転輪の中心 0.48 m より上)"}
+  arm_normal_share:  {value: 1.0, unit: "-", status: estimated, source: "転輪の上下の力のうち側板を曲げる割合は、履帯の音の hull_side_plate.transmissibility(0.3、2 kHz の 1 次ローパス付き)にもう含まれているので 1.0(初めに 0.3 を掛けて二重になっていたのを直した)"}
+  torsion_bar_share: {value: 0.5, unit: "-", status: estimated, source: "トーションバーは車体を横切って反対側の側板の下に固定される。ねじりの反力がそこに入るので、近い側の軸受と同程度(半分)とした"}
+  sprocket_point:    {value: [0.95, null, 0.70], unit: m, status: estimated, source: "起動輪と最終減速機の取付 → 前面下部の板(Y は左右の側板の位置)"}
+  hull_path_trim_db: {value: 0.0, unit: dB, status: provisional, source: "2026-12-17 本拠の判断(追補 3-4): 履帯の車外の −7.4 dB(TRIM)は車体を伝わる力には掛けず、この経路に別の係数を持つ。対象は履帯の車体を伝わる力すべて(転輪のアーム軸受・トーションバー・起動輪の取付)。初期値 0 dB、最終値は本拠が車内の動画で決める"}
+  sprocket_share:    {value: 0.25, unit: "-", status: estimated, source: "起動輪の噛み合いの力のうち前面板の曲げに入る割合"}
+  gearbox_mount_points: {value: [[0.85, 0.211, 0.55], [0.85, -0.209, 0.55], [0.40, 0.411, 0.50], [0.40, -0.409, 0.50]], unit: m, status: estimated, source: "変速機と操向装置の取付。前面板の下と床(駆動系の mount 力を 4 点に分ける)"}
+  pump_floor_point:  {value: [-1.25, 0.211, 0.50], unit: m, status: estimated, source: "砲塔床のポンプの直下の床(補機の traverse_pump)"}
+
+engine_bay:          # 防火壁の後ろの空間(空気伝搬で防火壁を通る音)
+  volume:            {value: 6.5, unit: m3, status: estimated, source: "機関室 約 2.5 × 1.8 × 1.3 m からエンジン(約 1.3 m³)を引いた値"}
+  surface:           {value: 25.0, unit: m2, status: estimated, source: "同上"}
+  alpha:             {value: 0.15, unit: "-", status: estimated, source: "エンジン、ラジエーター、燃料タンクと格子(格子は開口として吸音率 1)をまとめた値"}
+  engine_radiation_db_at_1m: {value: 94.0, unit: dB, status: estimated, source: "火花点火機関の放射音の経験則 L = 50 log B + 30 log N − 113(B = 130 mm、N = 2,500 rpm、全負荷)。ディーゼル用の Anderton の式(−106.5)より 6.5 dB 低い。v1 の放射に置き換える"}
+  firewall_eta:      {value: 0.02, unit: "-", status: estimated, source: "panels.firewall と同じ"}
+
+openings:            # 開口部。area は全開の面積、l_eff は首の長さ(板厚 + 端補正 1.7a)
+  value:
+    commander_hatch: {pos: [-1.88, 0.561, 2.865], area: 0.25, thick: 0.03, normal: +z, baffle: 2.0}
+    loader_hatch:    {pos: [-1.70, -0.54, 2.625], area: 0.24, thick: 0.025, normal: +z, baffle: 2.0}   # 2026-12-17 v2: 武装の interior_layout(vehicle_frame.yaml 基準、砲塔の天板 2.625)。旧 [-1.40, -0.539, 2.55]
+    driver_hatch:    {pos: [0.45, 0.55, 1.755], area: 0.22, thick: 0.025, normal: +z, baffle: 2.0}
+    radio_hatch:     {pos: [0.45, -0.55, 1.755], area: 0.22, thick: 0.025, normal: +z, baffle: 2.0}
+    escape_hatch:    {pos: [-2.05, -0.839, 2.10], area: 0.16, thick: 0.08, normal: -y, baffle: 2.0}
+    ring_gap:        {pos: [-1.30, 0, 1.78], area: 0.012, thick: 0.05, normal: +z, baffle: 2.0, always: 1.0, tau: 0.2}
+    vision_slits:    {pos: [0.80, 0.55, 1.55], area: 0.0015, thick: 0.10, normal: +x, baffle: 2.0, always: 1.0, tau: 0.3}
+  unit: "m, m2"
+  status: estimated
+  source: "ハッチの面積は写真から(車長 約 0.55 m 径、装填手 約 0.5 × 0.48 m、操縦手・無線手 約 0.55 × 0.40 m、脱出口 約 0.45 m 径)。砲塔リングのすき間は周 5.8 m × 2 mm。視察スリットは防弾ガラスで塞がっているので、まわりのすき間 1.5 cm² だけ。baffle 2 = 大きな面の上の開口なので外の音圧が 2 倍。tau = 高い音(SEA の帯)の透過率: ハッチ 1、細く深いスリット 0.3、迷路状のリングのすき間 0.2(推定)"
+
+closed_leak_radius:  # 閉じたハッチのすき間(2026-12-18 本拠レビュー v3 の回答 2: 武装以外の音源にも当てる)
+  value:
+    commander_hatch: 0.0404
+    loader_hatch: 0.04
+    driver_hatch: 0.0391
+    radio_hatch: 0.0391
+    escape_hatch: 0.0361
+  unit: m
+  status: estimated
+  source: "閉じたハッチの縁のすき間を同じ面積の円の半径で表す。装填手ハッチの 0.04 m は武装スレッドの interior_sources.json(radius_m.closed_leak)の値(面積 50 cm²、縁 1.74 m に平均 2.9 mm のすき間)。ほかのハッチは同じすき間の幅で縁の長さに比例させた(面積 ∝ √(ハッチの面積) → 半径 ∝ 面積^(1/4))。首の長さはハッチの板厚 + 1.7a、高い音の透過率 tau 1(武装の開口モデルと同じ)。閉じたハッチごとに開口 <名前>_leak として加わる。開いたハッチ(開度 > 0)には付かない"
+
+modal_zeta_min:      {value: 0.01, unit: "-", status: estimated, source: "空気のモードの減衰の下限(板の振動と取付物による損失)。2026-12-17 は変えていない: 低域の ζ は上の absorption.alpha から ζ = 6.91/(ω T60) で決まる。下限を 0.04 などに上げると 400 Hz 付近のモードの残響が 0.07 s になり、650 Hz より上の SEA(0.17 s)とつながらなくなるため"}
+
+head_out:
+  interior_leak:     {value: 0.25, unit: "-", status: estimated, source: "頭を出した車長に、開いたハッチから漏れる車内の音の割合(振幅)"}
+  hull_edge_z:       {value: 1.80, unit: m, status: estimated, source: "車体上面の縁。これより低い音源(履帯、最終減速機)は縁を回り込む(Maekawa の式)"}
+
+headset:             # 任意: 当時のヘッドフォン(Kopfhörer)とインターコム。特性はすべて推定
+  bands_hz:          {value: [63, 125, 250, 500, 1000, 2000, 4000, 8000], unit: Hz, status: confirmed, source: "オクターブ帯"}
+  attenuation_db:    {value: [0, 1, 3, 7, 11, 14, 17, 18], unit: dB, status: estimated, source: "ゴムの耳当ての小さな受話器(Dfh.b 型を想定)。現代の耳覆い(低域 10 dB 以上)よりかなり弱い。資料なし"}
+  intercom_band:     {value: [300.0, 3000.0], unit: Hz, status: estimated, source: "咽喉マイク(Kehlkopfmikrofon)と受話器の帯域。無線 FuG 5 の音声帯域と同程度"}
+  intercom_hiss_db:  {value: 62.0, unit: dB, status: estimated, source: "受話器の耳での増幅器と回線の雑音。真空管の増幅器の雑音を想定"}
+
+source_trim_db:      # 既存の音源の倍率(試聴で決める)。0 = 既存の値のまま
+  value:
+    others: 0.0
+  unit: dB
+  status: provisional
+  source: "2026-12-17: 駆動系の箱の -18 dB(drivetrain_case)は外した。本拠レビューの指摘どおり、駆動系の側(tank_drivetrain_sound)で箱の音源を 1 m で 96〜106 dB に直したため(その 作業メモ_2026-12-17_修正.md)。いまはどの音源にも補正をかけていない"

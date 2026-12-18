@@ -1,0 +1,92 @@
+/*---------------------------------------------------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:                                        |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+Build  : OPENFOAM=1912 patch=200626
+Arch   : "LSB;label=32;scalar=64"
+Exec   : topoSet
+Date   : Dec 17 2026
+Time   : 10:15:17
+Host   : vm
+PID    : 3132
+I/O    : uncollated
+Case   : /home/user/far40
+nProcs : 1
+trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 10)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Create time
+
+Create polyMesh for time = 0
+
+Reading topoSetDict
+
+Time = 0
+    mesh not changed.
+Created cellSet solid
+    Applying source cylinderToCell
+    Adding cells with centre within cylinder, with p1 = (-7.4 0 0), p2 = (-0.3 0 0), radius = 0.075
+    cellSet solid now size 880
+Read set cellSet solid with size 880
+    Applying source cylinderAnnulusToCell
+    Adding cells with centre within cylinder annulus, with p1 = (-0.31 0 0), p2 = (0 0 0), radius = 0.075, inner radius = 0.044
+    cellSet solid now size 985
+Read set cellSet solid with size 985
+    Applying source cylinderAnnulusToCell
+    Adding cells with centre within cylinder annulus, with p1 = (0 0 0), p2 = (0.4 0 0), radius = 0.115, inner radius = 0.048
+    cellSet solid now size 1465
+Read set cellSet solid with size 1465
+    Applying source cylinderToCell
+    Removing cells with centre within cylinder, with p1 = (-0.01 0 0), p2 = (0.19 0 0), radius = 0.048
+    cellSet solid now size 1465
+Read set cellSet solid with size 1465
+    Applying source cylinderToCell
+    Removing cells with centre within cylinder, with p1 = (0.23 0 0), p2 = (0.41 0 0), radius = 0.05
+    cellSet solid now size 1465
+Created cellSet ch0
+    Applying source rotatedBoxToCell
+    Adding cells with centre within rotated box
+    cellSet ch0 now size 2700
+Read set cellSet ch0 with size 2700
+    Applying source cylinderToCell
+    Adding cells with centre within cylinder, with p1 = (-0.5 0 0), p2 = (0.9 0 0), radius = 0.097
+    cellSet ch0 now size 119
+Read set cellSet ch0 with size 119
+    Applying source rotatedBoxToCell
+    Adding cells with centre within rotated box
+    cellSet ch0 now size 732
+Read set cellSet solid with size 1465
+    Applying source cellToCell
+    Removing all elements of cellSet 1(ch0)
+    cellSet solid now size 1335
+Created cellSet ch1
+    Applying source rotatedBoxToCell
+    Adding cells with centre within rotated box
+    cellSet ch1 now size 2760
+Read set cellSet ch1 with size 2760
+    Applying source cylinderToCell
+    Adding cells with centre within cylinder, with p1 = (-0.5 0 0), p2 = (0.9 0 0), radius = 0.097
+    cellSet ch1 now size 128
+Read set cellSet ch1 with size 128
+    Applying source rotatedBoxToCell
+    Adding cells with centre within rotated box
+    cellSet ch1 now size 750
+Read set cellSet solid with size 1335
+    Applying source cellToCell
+    Removing all elements of cellSet 1(ch1)
+    cellSet solid now size 1205
+Created cellSet fluid
+    Applying source cellToCell
+    Adding all elements of cellSet 1(solid)
+    cellSet fluid now size 1205
+Read set cellSet fluid with size 1205
+    Inverting cellSet
+    cellSet fluid now size 1984094
+
+End
+

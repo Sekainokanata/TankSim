@@ -1,0 +1,1508 @@
+{
+ "scenarios": {
+  "01_launch": {
+   "note": "アイドリング(中立、クラッチ接続)→ペダルを踏む → 1 速へ(変速の手順)→ ペダルを離して発進 → 1 速で加速",
+   "per_second": [
+    {
+     "t": 0.0,
+     "engine_rpm": 801,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 1.0,
+     "engine_rpm": 799,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 2.0,
+     "engine_rpm": 798,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 3.0,
+     "engine_rpm": 836,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 4.0,
+     "engine_rpm": 749,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 1
+    },
+    {
+     "t": 5.0,
+     "engine_rpm": 1189,
+     "speed_kmh": 1.11,
+     "yaw_deg_s": 0.0,
+     "gear": 1
+    },
+    {
+     "t": 6.0,
+     "engine_rpm": 2315,
+     "speed_kmh": 2.17,
+     "yaw_deg_s": 0.0,
+     "gear": 1
+    },
+    {
+     "t": 7.0,
+     "engine_rpm": 2759,
+     "speed_kmh": 2.58,
+     "yaw_deg_s": 0.0,
+     "gear": 1
+    },
+    {
+     "t": 8.0,
+     "engine_rpm": 2758,
+     "speed_kmh": 2.58,
+     "yaw_deg_s": 0.0,
+     "gear": 1
+    },
+    {
+     "t": 9.0,
+     "engine_rpm": 2758,
+     "speed_kmh": 2.58,
+     "yaw_deg_s": 0.0,
+     "gear": 1
+    },
+    {
+     "t": 10.0,
+     "engine_rpm": 2758,
+     "speed_kmh": 2.58,
+     "yaw_deg_s": 0.0,
+     "gear": 1
+    },
+    {
+     "t": 11.0,
+     "engine_rpm": 2757,
+     "speed_kmh": 2.58,
+     "yaw_deg_s": 0.0,
+     "gear": 1
+    },
+    {
+     "t": 12.0,
+     "engine_rpm": 2756,
+     "speed_kmh": 2.58,
+     "yaw_deg_s": 0.0,
+     "gear": 1
+    },
+    {
+     "t": 13.0,
+     "engine_rpm": 2757,
+     "speed_kmh": 2.58,
+     "yaw_deg_s": 0.0,
+     "gear": 1
+    }
+   ],
+   "events": [
+    [
+     2.404,
+     "lever_start",
+     1.0
+    ],
+    [
+     2.505,
+     "lever_detent",
+     1.0
+    ],
+    [
+     2.628,
+     "lever_end",
+     1.0
+    ],
+    [
+     2.692,
+     "valve_open",
+     1.0
+    ],
+    [
+     2.815,
+     "clutch_released",
+     1.0
+    ],
+    [
+     2.868,
+     "synchro_start",
+     1.0
+    ],
+    [
+     2.959,
+     "synchro_end",
+     14.37
+    ],
+    [
+     3.001,
+     "sleeve_slide",
+     1.0
+    ],
+    [
+     3.001,
+     "dog_engage",
+     1.36
+    ],
+    [
+     3.108,
+     "clutch_bite",
+     1.0
+    ],
+    [
+     3.663,
+     "valve_close",
+     1.0
+    ]
+   ],
+   "ratchet_ticks": 0,
+   "source_rms": {
+    "rattle_main_1_rms_N": 378.1513,
+    "whine_main_1_rms_N": 360.0639,
+    "rattle_main_2_rms_N": 610.598,
+    "whine_main_2_rms_N": 0.0,
+    "rattle_main_3_rms_N": 335.9971,
+    "whine_main_3_rms_N": 0.0,
+    "rattle_main_4_rms_N": 190.7255,
+    "whine_main_4_rms_N": 0.0,
+    "steer_clutch_0_rms_N": 0.0,
+    "steer_clutch_1_rms_N": 0.0,
+    "steer_clutch_2_rms_N": 0.0,
+    "steer_clutch_3_rms_N": 0.0,
+    "brake_L_rms_N": 0.0,
+    "brake_R_rms_N": 0.0,
+    "main_clutch_rms_N": 239.5319,
+    "coupling_L_knock_rms_N": 170.0083,
+    "coupling_L_gap_fraction": 0.2862,
+    "coupling_R_knock_rms_N": 170.0083,
+    "coupling_R_gap_fraction": 0.2862,
+    "final_L_rms_N": 160.1978,
+    "final_R_rms_N": 159.7921,
+    "final_drive_L_side_plate_rms_Pa_at_1m": 0.006,
+    "final_drive_R_side_plate_rms_Pa_at_1m": 0.0269,
+    "gearbox_case_rms_Pa_at_1m": 1.1475,
+    "steering_case_rms_Pa_at_1m": 0.0517,
+    "coupling_L_rms_Pa_at_1m": 0.0195,
+    "coupling_R_rms_Pa_at_1m": 0.0315,
+    "brake_L_rms_Pa_at_1m": 0.0,
+    "brake_R_rms_Pa_at_1m": 0.0,
+    "linkage_rms_Pa_at_1m": 0.0335,
+    "main_clutch_rms_Pa_at_1m": 0.4798,
+    "final_drive_L_rms_Pa_at_1m": 0.0122,
+    "final_drive_R_rms_Pa_at_1m": 0.03,
+    "hydraulics_rms_Pa_at_1m": 0.0005,
+    "hull_front_rms_Pa_at_1m": 1.1106
+   },
+   "wall_s": 14.1
+  },
+  "02_shift_1-2-3": {
+   "note": "1 速で走行中 → 3 s で 2 速、9 s で 3 速(OLVAR の油圧変速、アクセルは踏んだまま)",
+   "per_second": [
+    {
+     "t": 0.0,
+     "engine_rpm": 2757,
+     "speed_kmh": 2.58,
+     "yaw_deg_s": 0.0,
+     "gear": 1
+    },
+    {
+     "t": 1.0,
+     "engine_rpm": 2757,
+     "speed_kmh": 2.58,
+     "yaw_deg_s": 0.0,
+     "gear": 1
+    },
+    {
+     "t": 2.0,
+     "engine_rpm": 2758,
+     "speed_kmh": 2.58,
+     "yaw_deg_s": 0.0,
+     "gear": 1
+    },
+    {
+     "t": 3.0,
+     "engine_rpm": 2759,
+     "speed_kmh": 2.58,
+     "yaw_deg_s": 0.0,
+     "gear": 1
+    },
+    {
+     "t": 4.0,
+     "engine_rpm": 2742,
+     "speed_kmh": 2.23,
+     "yaw_deg_s": 0.0,
+     "gear": 2
+    },
+    {
+     "t": 5.0,
+     "engine_rpm": 2757,
+     "speed_kmh": 3.83,
+     "yaw_deg_s": 0.0,
+     "gear": 2
+    },
+    {
+     "t": 6.0,
+     "engine_rpm": 2753,
+     "speed_kmh": 3.83,
+     "yaw_deg_s": 0.0,
+     "gear": 2
+    },
+    {
+     "t": 7.0,
+     "engine_rpm": 2753,
+     "speed_kmh": 3.83,
+     "yaw_deg_s": 0.0,
+     "gear": 2
+    },
+    {
+     "t": 8.0,
+     "engine_rpm": 2753,
+     "speed_kmh": 3.83,
+     "yaw_deg_s": 0.0,
+     "gear": 2
+    },
+    {
+     "t": 9.0,
+     "engine_rpm": 2754,
+     "speed_kmh": 3.83,
+     "yaw_deg_s": 0.0,
+     "gear": 2
+    },
+    {
+     "t": 10.0,
+     "engine_rpm": 2720,
+     "speed_kmh": 3.69,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    },
+    {
+     "t": 11.0,
+     "engine_rpm": 2750,
+     "speed_kmh": 5.63,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    },
+    {
+     "t": 12.0,
+     "engine_rpm": 2749,
+     "speed_kmh": 5.63,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    },
+    {
+     "t": 13.0,
+     "engine_rpm": 2749,
+     "speed_kmh": 5.63,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    },
+    {
+     "t": 14.0,
+     "engine_rpm": 2751,
+     "speed_kmh": 5.63,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    },
+    {
+     "t": 15.0,
+     "engine_rpm": 2749,
+     "speed_kmh": 5.63,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    }
+   ],
+   "events": [
+    [
+     3.003,
+     "lever_start",
+     1.0
+    ],
+    [
+     3.104,
+     "lever_detent",
+     1.0
+    ],
+    [
+     3.227,
+     "lever_end",
+     1.0
+    ],
+    [
+     3.291,
+     "valve_open",
+     1.0
+    ],
+    [
+     3.413,
+     "clutch_released",
+     1.0
+    ],
+    [
+     3.483,
+     "dog_out",
+     1.0
+    ],
+    [
+     3.483,
+     "synchro_start",
+     1.0
+    ],
+    [
+     3.707,
+     "synchro_end",
+     11.54
+    ],
+    [
+     3.749,
+     "sleeve_slide",
+     1.0
+    ],
+    [
+     3.749,
+     "dog_engage",
+     2.22
+    ],
+    [
+     3.856,
+     "clutch_bite",
+     1.0
+    ],
+    [
+     4.411,
+     "valve_close",
+     1.0
+    ],
+    [
+     9.003,
+     "lever_start",
+     1.0
+    ],
+    [
+     9.104,
+     "lever_detent",
+     1.0
+    ],
+    [
+     9.227,
+     "lever_end",
+     1.0
+    ],
+    [
+     9.291,
+     "valve_open",
+     1.0
+    ],
+    [
+     9.413,
+     "clutch_released",
+     1.0
+    ],
+    [
+     9.467,
+     "dog_out",
+     1.0
+    ],
+    [
+     9.467,
+     "synchro_start",
+     1.0
+    ],
+    [
+     9.589,
+     "synchro_end",
+     5.7
+    ],
+    [
+     9.632,
+     "sleeve_slide",
+     1.0
+    ],
+    [
+     9.632,
+     "dog_engage",
+     1.73
+    ],
+    [
+     9.739,
+     "clutch_bite",
+     1.0
+    ],
+    [
+     10.293,
+     "valve_close",
+     1.0
+    ]
+   ],
+   "ratchet_ticks": 0,
+   "source_rms": {
+    "rattle_main_1_rms_N": 360.3711,
+    "whine_main_1_rms_N": 467.9899,
+    "rattle_main_2_rms_N": 515.4183,
+    "whine_main_2_rms_N": 302.5143,
+    "rattle_main_3_rms_N": 452.3269,
+    "whine_main_3_rms_N": 0.0,
+    "rattle_main_4_rms_N": 440.342,
+    "whine_main_4_rms_N": 0.0,
+    "steer_clutch_0_rms_N": 0.0,
+    "steer_clutch_1_rms_N": 0.0,
+    "steer_clutch_2_rms_N": 0.0,
+    "steer_clutch_3_rms_N": 0.0,
+    "brake_L_rms_N": 0.0,
+    "brake_R_rms_N": 0.0,
+    "main_clutch_rms_N": 275.7864,
+    "coupling_L_knock_rms_N": 209.1599,
+    "coupling_L_gap_fraction": 0.0134,
+    "coupling_R_knock_rms_N": 209.1599,
+    "coupling_R_gap_fraction": 0.0134,
+    "final_L_rms_N": 368.0068,
+    "final_R_rms_N": 368.0571,
+    "final_drive_L_side_plate_rms_Pa_at_1m": 0.007,
+    "final_drive_R_side_plate_rms_Pa_at_1m": 0.0339,
+    "gearbox_case_rms_Pa_at_1m": 1.7736,
+    "steering_case_rms_Pa_at_1m": 0.1672,
+    "coupling_L_rms_Pa_at_1m": 0.0234,
+    "coupling_R_rms_Pa_at_1m": 0.0336,
+    "brake_L_rms_Pa_at_1m": 0.0,
+    "brake_R_rms_Pa_at_1m": 0.0,
+    "linkage_rms_Pa_at_1m": 0.0528,
+    "main_clutch_rms_Pa_at_1m": 0.4436,
+    "final_drive_L_rms_Pa_at_1m": 0.0157,
+    "final_drive_R_rms_Pa_at_1m": 0.0387,
+    "hydraulics_rms_Pa_at_1m": 0.0007,
+    "hull_front_rms_Pa_at_1m": 1.2046
+   },
+   "wall_s": 14.7
+  },
+  "03_turn": {
+   "note": "2 速で直進 → 2 s〜6 s 左へ小さい半径(B のクラッチ、2 速で約 5.5 m)→ 8.5 s〜12.5 s 右へ大きい半径(C のクラッチ、約 16 m)",
+   "per_second": [
+    {
+     "t": 0.0,
+     "engine_rpm": 2755,
+     "speed_kmh": 3.83,
+     "yaw_deg_s": 0.0,
+     "gear": 2
+    },
+    {
+     "t": 1.0,
+     "engine_rpm": 2753,
+     "speed_kmh": 3.83,
+     "yaw_deg_s": 0.0,
+     "gear": 2
+    },
+    {
+     "t": 2.0,
+     "engine_rpm": 2754,
+     "speed_kmh": 3.83,
+     "yaw_deg_s": 0.0,
+     "gear": 2
+    },
+    {
+     "t": 3.0,
+     "engine_rpm": 2733,
+     "speed_kmh": 3.8,
+     "yaw_deg_s": 12.0,
+     "gear": 2
+    },
+    {
+     "t": 4.0,
+     "engine_rpm": 2738,
+     "speed_kmh": 3.81,
+     "yaw_deg_s": 11.2,
+     "gear": 2
+    },
+    {
+     "t": 5.0,
+     "engine_rpm": 2738,
+     "speed_kmh": 3.81,
+     "yaw_deg_s": 11.2,
+     "gear": 2
+    },
+    {
+     "t": 6.0,
+     "engine_rpm": 2735,
+     "speed_kmh": 3.81,
+     "yaw_deg_s": 11.2,
+     "gear": 2
+    },
+    {
+     "t": 7.0,
+     "engine_rpm": 2754,
+     "speed_kmh": 3.83,
+     "yaw_deg_s": 0.0,
+     "gear": 2
+    },
+    {
+     "t": 8.0,
+     "engine_rpm": 2755,
+     "speed_kmh": 3.83,
+     "yaw_deg_s": 0.0,
+     "gear": 2
+    },
+    {
+     "t": 9.0,
+     "engine_rpm": 2748,
+     "speed_kmh": 3.83,
+     "yaw_deg_s": -4.8,
+     "gear": 2
+    },
+    {
+     "t": 10.0,
+     "engine_rpm": 2748,
+     "speed_kmh": 3.82,
+     "yaw_deg_s": -3.8,
+     "gear": 2
+    },
+    {
+     "t": 11.0,
+     "engine_rpm": 2750,
+     "speed_kmh": 3.82,
+     "yaw_deg_s": -3.7,
+     "gear": 2
+    },
+    {
+     "t": 12.0,
+     "engine_rpm": 2748,
+     "speed_kmh": 3.82,
+     "yaw_deg_s": -3.8,
+     "gear": 2
+    },
+    {
+     "t": 13.0,
+     "engine_rpm": 2755,
+     "speed_kmh": 3.83,
+     "yaw_deg_s": 0.0,
+     "gear": 2
+    },
+    {
+     "t": 14.0,
+     "engine_rpm": 2756,
+     "speed_kmh": 3.83,
+     "yaw_deg_s": -0.0,
+     "gear": 2
+    }
+   ],
+   "events": [
+    [
+     2.003,
+     "steer_valve",
+     1.0
+    ],
+    [
+     6.003,
+     "steer_valve",
+     0.6
+    ],
+    [
+     8.504,
+     "steer_valve",
+     1.0
+    ],
+    [
+     12.504,
+     "steer_valve",
+     0.6
+    ]
+   ],
+   "ratchet_ticks": 0,
+   "source_rms": {
+    "rattle_main_1_rms_N": 0.0,
+    "whine_main_1_rms_N": 692.478,
+    "rattle_main_2_rms_N": 506.0234,
+    "whine_main_2_rms_N": 0.0,
+    "rattle_main_3_rms_N": 449.4878,
+    "whine_main_3_rms_N": 0.0,
+    "rattle_main_4_rms_N": 471.7161,
+    "whine_main_4_rms_N": 0.0,
+    "steer_clutch_0_rms_N": 0.0,
+    "steer_clutch_1_rms_N": 88.5355,
+    "steer_clutch_2_rms_N": 28.9623,
+    "steer_clutch_3_rms_N": 0.0,
+    "brake_L_rms_N": 0.0,
+    "brake_R_rms_N": 0.0,
+    "main_clutch_rms_N": 17.9213,
+    "coupling_L_knock_rms_N": 163.0924,
+    "coupling_L_gap_fraction": 0.0017,
+    "coupling_R_knock_rms_N": 161.9577,
+    "coupling_R_gap_fraction": 0.0018,
+    "final_L_rms_N": 382.6156,
+    "final_R_rms_N": 404.7373,
+    "final_drive_L_side_plate_rms_Pa_at_1m": 0.0069,
+    "final_drive_R_side_plate_rms_Pa_at_1m": 0.0284,
+    "gearbox_case_rms_Pa_at_1m": 1.3785,
+    "steering_case_rms_Pa_at_1m": 0.2488,
+    "coupling_L_rms_Pa_at_1m": 0.0238,
+    "coupling_R_rms_Pa_at_1m": 0.0336,
+    "brake_L_rms_Pa_at_1m": 0.0,
+    "brake_R_rms_Pa_at_1m": 0.0,
+    "linkage_rms_Pa_at_1m": 0.0,
+    "main_clutch_rms_Pa_at_1m": 0.0275,
+    "final_drive_L_rms_Pa_at_1m": 0.0168,
+    "final_drive_R_rms_Pa_at_1m": 0.0319,
+    "hydraulics_rms_Pa_at_1m": 0.0005,
+    "hull_front_rms_Pa_at_1m": 0.8024
+   },
+   "wall_s": 10.4
+  },
+  "04_brake": {
+   "note": "3 速で走行 → 2.3 s アクセルを戻しペダルを踏む → 2.5 s からブレーキ(左右とも)→ 停止",
+   "per_second": [
+    {
+     "t": 0.0,
+     "engine_rpm": 2750,
+     "speed_kmh": 5.63,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    },
+    {
+     "t": 1.0,
+     "engine_rpm": 2748,
+     "speed_kmh": 5.63,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    },
+    {
+     "t": 2.0,
+     "engine_rpm": 2749,
+     "speed_kmh": 5.63,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    },
+    {
+     "t": 3.0,
+     "engine_rpm": 2099,
+     "speed_kmh": 3.02,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    },
+    {
+     "t": 4.0,
+     "engine_rpm": 1314,
+     "speed_kmh": -0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    },
+    {
+     "t": 5.0,
+     "engine_rpm": 741,
+     "speed_kmh": -0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    },
+    {
+     "t": 6.0,
+     "engine_rpm": 799,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    },
+    {
+     "t": 7.0,
+     "engine_rpm": 798,
+     "speed_kmh": -0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    },
+    {
+     "t": 8.0,
+     "engine_rpm": 797,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    },
+    {
+     "t": 9.0,
+     "engine_rpm": 800,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    },
+    {
+     "t": 10.0,
+     "engine_rpm": 798,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 3
+    }
+   ],
+   "events": [],
+   "ratchet_ticks": 0,
+   "source_rms": {
+    "rattle_main_1_rms_N": 261.8255,
+    "whine_main_1_rms_N": 0.0,
+    "rattle_main_2_rms_N": 0.0,
+    "whine_main_2_rms_N": 313.5318,
+    "rattle_main_3_rms_N": 450.9571,
+    "whine_main_3_rms_N": 0.0,
+    "rattle_main_4_rms_N": 491.7647,
+    "whine_main_4_rms_N": 0.0,
+    "steer_clutch_0_rms_N": 0.0,
+    "steer_clutch_1_rms_N": 0.0,
+    "steer_clutch_2_rms_N": 0.0,
+    "steer_clutch_3_rms_N": 0.0,
+    "brake_L_rms_N": 713.4071,
+    "brake_R_rms_N": 717.5876,
+    "main_clutch_rms_N": 25.258,
+    "coupling_L_knock_rms_N": 197.9967,
+    "coupling_L_gap_fraction": 0.5846,
+    "coupling_R_knock_rms_N": 197.9967,
+    "coupling_R_gap_fraction": 0.5846,
+    "final_L_rms_N": 264.2063,
+    "final_R_rms_N": 259.3035,
+    "final_drive_L_side_plate_rms_Pa_at_1m": 0.0101,
+    "final_drive_R_side_plate_rms_Pa_at_1m": 0.0557,
+    "gearbox_case_rms_Pa_at_1m": 1.6033,
+    "steering_case_rms_Pa_at_1m": 0.2888,
+    "coupling_L_rms_Pa_at_1m": 0.0369,
+    "coupling_R_rms_Pa_at_1m": 0.0518,
+    "brake_L_rms_Pa_at_1m": 3.3717,
+    "brake_R_rms_Pa_at_1m": 2.8052,
+    "linkage_rms_Pa_at_1m": 0.0,
+    "main_clutch_rms_Pa_at_1m": 0.1941,
+    "final_drive_L_rms_Pa_at_1m": 0.0211,
+    "final_drive_R_rms_Pa_at_1m": 0.058,
+    "hydraulics_rms_Pa_at_1m": 0.0,
+    "hull_front_rms_Pa_at_1m": 1.1085
+   },
+   "wall_s": 7.2
+  },
+  "05_idle_neutral": {
+   "note": "中立でアイドリング(クラッチ接続: 遊び歯車の打音)→ 4 s でペダルを踏む(変速機が止まって静かになる)",
+   "per_second": [
+    {
+     "t": 0.0,
+     "engine_rpm": 801,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 1.0,
+     "engine_rpm": 799,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 2.0,
+     "engine_rpm": 797,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 3.0,
+     "engine_rpm": 799,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 4.0,
+     "engine_rpm": 799,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 5.0,
+     "engine_rpm": 798,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 6.0,
+     "engine_rpm": 800,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 7.0,
+     "engine_rpm": 800,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 8.0,
+     "engine_rpm": 797,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    }
+   ],
+   "events": [],
+   "ratchet_ticks": 0,
+   "source_rms": {
+    "rattle_main_1_rms_N": 633.6241,
+    "whine_main_1_rms_N": 0.0,
+    "rattle_main_2_rms_N": 474.4265,
+    "whine_main_2_rms_N": 0.0,
+    "rattle_main_3_rms_N": 270.0191,
+    "whine_main_3_rms_N": 0.0,
+    "rattle_main_4_rms_N": 173.0326,
+    "whine_main_4_rms_N": 0.0,
+    "steer_clutch_0_rms_N": 0.0,
+    "steer_clutch_1_rms_N": 0.0,
+    "steer_clutch_2_rms_N": 0.0,
+    "steer_clutch_3_rms_N": 0.0,
+    "brake_L_rms_N": 0.0,
+    "brake_R_rms_N": 0.0,
+    "main_clutch_rms_N": 13.3866,
+    "coupling_L_knock_rms_N": 0.0,
+    "coupling_L_gap_fraction": 1.0,
+    "coupling_R_knock_rms_N": 0.0,
+    "coupling_R_gap_fraction": 1.0,
+    "final_L_rms_N": 0.4499,
+    "final_R_rms_N": 0.4743,
+    "final_drive_L_side_plate_rms_Pa_at_1m": 0.0001,
+    "final_drive_R_side_plate_rms_Pa_at_1m": 0.0002,
+    "gearbox_case_rms_Pa_at_1m": 0.9868,
+    "steering_case_rms_Pa_at_1m": 0.0008,
+    "coupling_L_rms_Pa_at_1m": 0.0,
+    "coupling_R_rms_Pa_at_1m": 0.0,
+    "brake_L_rms_Pa_at_1m": 0.0,
+    "brake_R_rms_Pa_at_1m": 0.0,
+    "linkage_rms_Pa_at_1m": 0.0,
+    "main_clutch_rms_Pa_at_1m": 0.0367,
+    "final_drive_L_rms_Pa_at_1m": 0.0002,
+    "final_drive_R_rms_Pa_at_1m": 0.0003,
+    "hydraulics_rms_Pa_at_1m": 0.0,
+    "hull_front_rms_Pa_at_1m": 1.1134
+   },
+   "wall_s": 5.2
+  },
+  "06_pivot": {
+   "note": "中立のまま左の C のクラッチで超信地旋回(左右の履帯が逆向き。英軍資料の「入口 117 回転で出力 1 回転」に合わせて C を使う。1 周 約 95 秒)",
+   "per_second": [
+    {
+     "t": 0.0,
+     "engine_rpm": 801,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 1.0,
+     "engine_rpm": 799,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 2.0,
+     "engine_rpm": 2168,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 3.2,
+     "gear": 0
+    },
+    {
+     "t": 3.0,
+     "engine_rpm": 2758,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 3.8,
+     "gear": 0
+    },
+    {
+     "t": 4.0,
+     "engine_rpm": 2758,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 3.8,
+     "gear": 0
+    },
+    {
+     "t": 5.0,
+     "engine_rpm": 2758,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 3.8,
+     "gear": 0
+    },
+    {
+     "t": 6.0,
+     "engine_rpm": 2758,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 3.8,
+     "gear": 0
+    },
+    {
+     "t": 7.0,
+     "engine_rpm": 2758,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 3.8,
+     "gear": 0
+    },
+    {
+     "t": 8.0,
+     "engine_rpm": 2252,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": -0.0,
+     "gear": 0
+    },
+    {
+     "t": 9.0,
+     "engine_rpm": 1535,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 10.0,
+     "engine_rpm": 923,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    }
+   ],
+   "events": [
+    [
+     1.204,
+     "steer_valve",
+     1.0
+    ],
+    [
+     7.503,
+     "steer_valve",
+     0.6
+    ]
+   ],
+   "ratchet_ticks": 0,
+   "source_rms": {
+    "rattle_main_1_rms_N": 647.2033,
+    "whine_main_1_rms_N": 0.0,
+    "rattle_main_2_rms_N": 701.7474,
+    "whine_main_2_rms_N": 0.0,
+    "rattle_main_3_rms_N": 400.8228,
+    "whine_main_3_rms_N": 0.0,
+    "rattle_main_4_rms_N": 218.6923,
+    "whine_main_4_rms_N": 0.0,
+    "steer_clutch_0_rms_N": 0.0,
+    "steer_clutch_1_rms_N": 0.0,
+    "steer_clutch_2_rms_N": 0.0,
+    "steer_clutch_3_rms_N": 32.6869,
+    "brake_L_rms_N": 0.0,
+    "brake_R_rms_N": 0.0,
+    "main_clutch_rms_N": 143.672,
+    "coupling_L_knock_rms_N": 98.8334,
+    "coupling_L_gap_fraction": 0.4076,
+    "coupling_R_knock_rms_N": 98.8334,
+    "coupling_R_gap_fraction": 0.4076,
+    "final_L_rms_N": 228.0787,
+    "final_R_rms_N": 225.4358,
+    "final_drive_L_side_plate_rms_Pa_at_1m": 0.004,
+    "final_drive_R_side_plate_rms_Pa_at_1m": 0.0188,
+    "gearbox_case_rms_Pa_at_1m": 1.4181,
+    "steering_case_rms_Pa_at_1m": 0.0095,
+    "coupling_L_rms_Pa_at_1m": 0.0085,
+    "coupling_R_rms_Pa_at_1m": 0.0135,
+    "brake_L_rms_Pa_at_1m": 0.0,
+    "brake_R_rms_Pa_at_1m": 0.0,
+    "linkage_rms_Pa_at_1m": 0.0,
+    "main_clutch_rms_Pa_at_1m": 0.2718,
+    "final_drive_L_rms_Pa_at_1m": 0.0074,
+    "final_drive_R_rms_Pa_at_1m": 0.0208,
+    "hydraulics_rms_Pa_at_1m": 0.0004,
+    "hull_front_rms_Pa_at_1m": 1.4661
+   },
+   "wall_s": 6.9
+  },
+  "07_reverse": {
+   "note": "停止・中立 → ペダルを踏んで前後進レバーを後進へ → ペダルを離して後退",
+   "per_second": [
+    {
+     "t": 0.0,
+     "engine_rpm": 801,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 1.0,
+     "engine_rpm": 799,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 2.0,
+     "engine_rpm": 798,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": 0
+    },
+    {
+     "t": 3.0,
+     "engine_rpm": 800,
+     "speed_kmh": 0.01,
+     "yaw_deg_s": 0.0,
+     "gear": -1
+    },
+    {
+     "t": 4.0,
+     "engine_rpm": 800,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": -1
+    },
+    {
+     "t": 5.0,
+     "engine_rpm": 797,
+     "speed_kmh": 0.0,
+     "yaw_deg_s": 0.0,
+     "gear": -1
+    },
+    {
+     "t": 6.0,
+     "engine_rpm": 1029,
+     "speed_kmh": 1.26,
+     "yaw_deg_s": 0.0,
+     "gear": -1
+    },
+    {
+     "t": 7.0,
+     "engine_rpm": 1670,
+     "speed_kmh": 2.06,
+     "yaw_deg_s": 0.0,
+     "gear": -1
+    },
+    {
+     "t": 8.0,
+     "engine_rpm": 2324,
+     "speed_kmh": 2.86,
+     "yaw_deg_s": 0.0,
+     "gear": -1
+    },
+    {
+     "t": 9.0,
+     "engine_rpm": 2757,
+     "speed_kmh": 3.38,
+     "yaw_deg_s": 0.0,
+     "gear": -1
+    },
+    {
+     "t": 10.0,
+     "engine_rpm": 2755,
+     "speed_kmh": 3.39,
+     "yaw_deg_s": 0.0,
+     "gear": -1
+    },
+    {
+     "t": 11.0,
+     "engine_rpm": 2755,
+     "speed_kmh": 3.39,
+     "yaw_deg_s": 0.0,
+     "gear": -1
+    },
+    {
+     "t": 12.0,
+     "engine_rpm": 2754,
+     "speed_kmh": 3.39,
+     "yaw_deg_s": 0.0,
+     "gear": -1
+    }
+   ],
+   "events": [
+    [
+     1.801,
+     "reverse_lever_start",
+     1.0
+    ],
+    [
+     1.961,
+     "lever_detent",
+     1.0
+    ],
+    [
+     2.153,
+     "lever_end",
+     1.5
+    ],
+    [
+     2.217,
+     "valve_open",
+     1.0
+    ],
+    [
+     2.34,
+     "clutch_released",
+     1.0
+    ],
+    [
+     2.393,
+     "synchro_start",
+     1.0
+    ],
+    [
+     2.489,
+     "synchro_end",
+     9.76
+    ],
+    [
+     2.532,
+     "sleeve_slide",
+     1.0
+    ],
+    [
+     2.532,
+     "dog_engage",
+     1.22
+    ],
+    [
+     2.543,
+     "valve_close",
+     1.0
+    ]
+   ],
+   "ratchet_ticks": 0,
+   "source_rms": {
+    "rattle_main_1_rms_N": 597.3768,
+    "whine_main_1_rms_N": 0.0,
+    "rattle_main_2_rms_N": 554.7766,
+    "whine_main_2_rms_N": 0.0,
+    "rattle_main_3_rms_N": 324.1061,
+    "whine_main_3_rms_N": 0.0,
+    "rattle_main_4_rms_N": 184.1788,
+    "whine_main_4_rms_N": 0.0,
+    "steer_clutch_0_rms_N": 0.0,
+    "steer_clutch_1_rms_N": 0.0,
+    "steer_clutch_2_rms_N": 0.0,
+    "steer_clutch_3_rms_N": 0.0,
+    "brake_L_rms_N": 0.0,
+    "brake_R_rms_N": 0.0,
+    "main_clutch_rms_N": 262.5127,
+    "coupling_L_knock_rms_N": 238.962,
+    "coupling_L_gap_fraction": 0.2722,
+    "coupling_R_knock_rms_N": 238.962,
+    "coupling_R_gap_fraction": 0.2722,
+    "final_L_rms_N": 212.7169,
+    "final_R_rms_N": 213.5167,
+    "final_drive_L_side_plate_rms_Pa_at_1m": 0.0025,
+    "final_drive_R_side_plate_rms_Pa_at_1m": 0.0098,
+    "gearbox_case_rms_Pa_at_1m": 1.2442,
+    "steering_case_rms_Pa_at_1m": 0.2639,
+    "coupling_L_rms_Pa_at_1m": 0.0128,
+    "coupling_R_rms_Pa_at_1m": 0.0215,
+    "brake_L_rms_Pa_at_1m": 0.0,
+    "brake_R_rms_Pa_at_1m": 0.0,
+    "linkage_rms_Pa_at_1m": 0.0249,
+    "main_clutch_rms_Pa_at_1m": 0.3788,
+    "final_drive_L_rms_Pa_at_1m": 0.0088,
+    "final_drive_R_rms_Pa_at_1m": 0.0203,
+    "hydraulics_rms_Pa_at_1m": 0.0002,
+    "hull_front_rms_Pa_at_1m": 1.4465
+   },
+   "wall_s": 13.6
+  },
+  "08_7th_27kmh": {
+   "note": "7 速で全開の走行(約 27 km/h、エンジンは調速機で 約 2,690 rpm)。本拠の判断 8 で追加",
+   "per_second": [
+    {
+     "t": 0.0,
+     "engine_rpm": 2687,
+     "speed_kmh": 26.93,
+     "yaw_deg_s": 0.0,
+     "gear": 7
+    },
+    {
+     "t": 1.0,
+     "engine_rpm": 2690,
+     "speed_kmh": 26.96,
+     "yaw_deg_s": 0.0,
+     "gear": 7
+    },
+    {
+     "t": 2.0,
+     "engine_rpm": 2691,
+     "speed_kmh": 26.96,
+     "yaw_deg_s": 0.0,
+     "gear": 7
+    },
+    {
+     "t": 3.0,
+     "engine_rpm": 2693,
+     "speed_kmh": 26.96,
+     "yaw_deg_s": 0.0,
+     "gear": 7
+    },
+    {
+     "t": 4.0,
+     "engine_rpm": 2691,
+     "speed_kmh": 26.96,
+     "yaw_deg_s": 0.0,
+     "gear": 7
+    },
+    {
+     "t": 5.0,
+     "engine_rpm": 2694,
+     "speed_kmh": 26.96,
+     "yaw_deg_s": 0.0,
+     "gear": 7
+    },
+    {
+     "t": 6.0,
+     "engine_rpm": 2691,
+     "speed_kmh": 26.96,
+     "yaw_deg_s": 0.0,
+     "gear": 7
+    },
+    {
+     "t": 7.0,
+     "engine_rpm": 2690,
+     "speed_kmh": 26.96,
+     "yaw_deg_s": 0.0,
+     "gear": 7
+    },
+    {
+     "t": 8.0,
+     "engine_rpm": 2692,
+     "speed_kmh": 26.96,
+     "yaw_deg_s": 0.0,
+     "gear": 7
+    },
+    {
+     "t": 9.0,
+     "engine_rpm": 2689,
+     "speed_kmh": 26.96,
+     "yaw_deg_s": 0.0,
+     "gear": 7
+    }
+   ],
+   "events": [],
+   "ratchet_ticks": 0,
+   "source_rms": {
+    "rattle_main_1_rms_N": 229.1491,
+    "whine_main_1_rms_N": 0.0,
+    "rattle_main_2_rms_N": 286.6674,
+    "whine_main_2_rms_N": 0.0,
+    "rattle_main_3_rms_N": 413.626,
+    "whine_main_3_rms_N": 0.0,
+    "rattle_main_4_rms_N": 0.0,
+    "whine_main_4_rms_N": 2008.388,
+    "steer_clutch_0_rms_N": 0.0,
+    "steer_clutch_1_rms_N": 0.0,
+    "steer_clutch_2_rms_N": 0.0,
+    "steer_clutch_3_rms_N": 0.0,
+    "brake_L_rms_N": 0.0,
+    "brake_R_rms_N": 0.0,
+    "main_clutch_rms_N": 39.5852,
+    "coupling_L_knock_rms_N": 177.917,
+    "coupling_L_gap_fraction": 0.0,
+    "coupling_R_knock_rms_N": 177.917,
+    "coupling_R_gap_fraction": 0.0,
+    "final_L_rms_N": 729.7198,
+    "final_R_rms_N": 733.7636,
+    "final_drive_L_side_plate_rms_Pa_at_1m": 0.0602,
+    "final_drive_R_side_plate_rms_Pa_at_1m": 0.0747,
+    "gearbox_case_rms_Pa_at_1m": 4.0695,
+    "steering_case_rms_Pa_at_1m": 0.931,
+    "coupling_L_rms_Pa_at_1m": 0.0306,
+    "coupling_R_rms_Pa_at_1m": 0.0403,
+    "brake_L_rms_Pa_at_1m": 0.0,
+    "brake_R_rms_Pa_at_1m": 0.0,
+    "linkage_rms_Pa_at_1m": 0.0,
+    "main_clutch_rms_Pa_at_1m": 0.0442,
+    "final_drive_L_rms_Pa_at_1m": 0.1881,
+    "final_drive_R_rms_Pa_at_1m": 0.0938,
+    "hydraulics_rms_Pa_at_1m": 0.0,
+    "hull_front_rms_Pa_at_1m": 1.8765
+   },
+   "wall_s": 8.0
+  },
+  "09_8th_40kmh": {
+   "note": "8 速で全開の走行(約 37〜40 km/h、加速しながら)。本拠の判断 8 で追加",
+   "per_second": [
+    {
+     "t": 0.0,
+     "engine_rpm": 2479,
+     "speed_kmh": 36.93,
+     "yaw_deg_s": 0.0,
+     "gear": 8
+    },
+    {
+     "t": 1.0,
+     "engine_rpm": 2532,
+     "speed_kmh": 37.66,
+     "yaw_deg_s": 0.0,
+     "gear": 8
+    },
+    {
+     "t": 2.0,
+     "engine_rpm": 2577,
+     "speed_kmh": 38.39,
+     "yaw_deg_s": 0.0,
+     "gear": 8
+    },
+    {
+     "t": 3.0,
+     "engine_rpm": 2624,
+     "speed_kmh": 39.03,
+     "yaw_deg_s": 0.0,
+     "gear": 8
+    },
+    {
+     "t": 4.0,
+     "engine_rpm": 2642,
+     "speed_kmh": 39.33,
+     "yaw_deg_s": 0.0,
+     "gear": 8
+    },
+    {
+     "t": 5.0,
+     "engine_rpm": 2654,
+     "speed_kmh": 39.45,
+     "yaw_deg_s": 0.0,
+     "gear": 8
+    },
+    {
+     "t": 6.0,
+     "engine_rpm": 2656,
+     "speed_kmh": 39.5,
+     "yaw_deg_s": 0.0,
+     "gear": 8
+    },
+    {
+     "t": 7.0,
+     "engine_rpm": 2653,
+     "speed_kmh": 39.53,
+     "yaw_deg_s": 0.0,
+     "gear": 8
+    },
+    {
+     "t": 8.0,
+     "engine_rpm": 2654,
+     "speed_kmh": 39.54,
+     "yaw_deg_s": 0.0,
+     "gear": 8
+    },
+    {
+     "t": 9.0,
+     "engine_rpm": 2653,
+     "speed_kmh": 39.54,
+     "yaw_deg_s": 0.0,
+     "gear": 8
+    }
+   ],
+   "events": [],
+   "ratchet_ticks": 0,
+   "source_rms": {
+    "rattle_main_1_rms_N": 225.1322,
+    "whine_main_1_rms_N": 0.0,
+    "rattle_main_2_rms_N": 268.021,
+    "whine_main_2_rms_N": 0.0,
+    "rattle_main_3_rms_N": 382.3366,
+    "whine_main_3_rms_N": 0.0,
+    "rattle_main_4_rms_N": 0.0,
+    "whine_main_4_rms_N": 1149.3229,
+    "steer_clutch_0_rms_N": 0.0,
+    "steer_clutch_1_rms_N": 0.0,
+    "steer_clutch_2_rms_N": 0.0,
+    "steer_clutch_3_rms_N": 0.0,
+    "brake_L_rms_N": 0.0,
+    "brake_R_rms_N": 0.0,
+    "main_clutch_rms_N": 99.4113,
+    "coupling_L_knock_rms_N": 154.2821,
+    "coupling_L_gap_fraction": 0.0,
+    "coupling_R_knock_rms_N": 154.2821,
+    "coupling_R_gap_fraction": 0.0,
+    "final_L_rms_N": 1088.8625,
+    "final_R_rms_N": 1029.376,
+    "final_drive_L_side_plate_rms_Pa_at_1m": 0.1136,
+    "final_drive_R_side_plate_rms_Pa_at_1m": 0.0896,
+    "gearbox_case_rms_Pa_at_1m": 4.0419,
+    "steering_case_rms_Pa_at_1m": 0.9083,
+    "coupling_L_rms_Pa_at_1m": 0.0305,
+    "coupling_R_rms_Pa_at_1m": 0.0397,
+    "brake_L_rms_Pa_at_1m": 0.0,
+    "brake_R_rms_Pa_at_1m": 0.0,
+    "linkage_rms_Pa_at_1m": 0.0,
+    "main_clutch_rms_Pa_at_1m": 0.2279,
+    "final_drive_L_rms_Pa_at_1m": 0.9628,
+    "final_drive_R_rms_Pa_at_1m": 0.8936,
+    "hydraulics_rms_Pa_at_1m": 0.0,
+    "hull_front_rms_Pa_at_1m": 0.8527
+   },
+   "wall_s": 7.9
+  }
+ },
+ "files": {
+  "01_launch_exterior": {
+   "peak_pa": 0.8101,
+   "leq_db_spl": 70.1
+  },
+  "02_shift_1-2-3_exterior": {
+   "peak_pa": 1.412,
+   "leq_db_spl": 71.9
+  },
+  "03_turn_exterior": {
+   "peak_pa": 0.3031,
+   "leq_db_spl": 68.1
+  },
+  "04_brake_exterior": {
+   "peak_pa": 1.5321,
+   "leq_db_spl": 70.3
+  },
+  "05_idle_neutral_exterior": {
+   "peak_pa": 0.3248,
+   "leq_db_spl": 68.5
+  },
+  "06_pivot_exterior": {
+   "peak_pa": 0.9247,
+   "leq_db_spl": 73.2
+  },
+  "07_reverse_exterior": {
+   "peak_pa": 0.862,
+   "leq_db_spl": 73.2
+  },
+  "08_7th_27kmh_exterior": {
+   "peak_pa": 0.3868,
+   "leq_db_spl": 75.4
+  },
+  "09_8th_40kmh_exterior": {
+   "peak_pa": 0.6486,
+   "leq_db_spl": 76.2
+  },
+  "01_launch_interior": {
+   "peak_pa": 17.4073,
+   "leq_db_spl": 96.3
+  },
+  "02_shift_1-2-3_interior": {
+   "peak_pa": 54.5422,
+   "leq_db_spl": 98.6
+  },
+  "03_turn_interior": {
+   "peak_pa": 8.6421,
+   "leq_db_spl": 94.6
+  },
+  "04_brake_interior": {
+   "peak_pa": 74.4832,
+   "leq_db_spl": 105.4
+  },
+  "05_idle_neutral_interior": {
+   "peak_pa": 7.2785,
+   "leq_db_spl": 94.9
+  },
+  "06_pivot_interior": {
+   "peak_pa": 19.3358,
+   "leq_db_spl": 99.0
+  },
+  "07_reverse_interior": {
+   "peak_pa": 22.2783,
+   "leq_db_spl": 98.9
+  },
+  "08_7th_27kmh_interior": {
+   "peak_pa": 13.856,
+   "leq_db_spl": 105.6
+  },
+  "09_8th_40kmh_interior": {
+   "peak_pa": 21.6032,
+   "leq_db_spl": 106.2
+  }
+ },
+ "gain_dbfs_per_pa_exterior": -4.71,
+ "gain_dbfs_per_pa_interior": -38.44
+}

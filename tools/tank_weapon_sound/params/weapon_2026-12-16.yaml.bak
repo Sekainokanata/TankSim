@@ -1,0 +1,186 @@
+# Tiger 131 武装の音(設計書 7章)のパラメータ。2026-12-16 クラウド側スレッド作成。
+# status: confirmed = 一次資料で確定 / conflict = 資料が食い違う / estimated = 計算・写真・類例からの推定 /
+#         provisional = 根拠が弱く、試聴で決める仮の値 / placeholder = 別スレッドの計算結果で置き換える前提の仮値
+# 座標(m): 他スレッドと同じ。X = 前方(原点は第1転輪軸)、Y = 左(原点は左履帯の 520 mm 部分の中心、
+#          車体中心線は Y = -1.411)、Z = 上(地面 = 0)。砲塔は正面向き、砲は水平(俯仰 0°)のときの値。
+
+common:
+  fs:               {value: 48000, unit: Hz, status: confirmed, source: "設計書 2章・10章(48 kHz、256 サンプルのブロック)"}
+  block:            {value: 256, unit: sample, status: confirmed, source: "同上"}
+  oversample:       {value: 16, unit: "", status: estimated, source: "爆風・衝撃波の立ち上がりを 768 kHz で作ってから 48 kHz へ帯域制限して落とす(エイリアス防止)。C++ では BLEP 表で代用"}
+  p0:               {value: 101325.0, unit: Pa, status: estimated, source: "標準大気"}
+  temp_c:           {value: 15.0, unit: °C, status: estimated, source: "試聴用の気象。伝搬スレッドの既定と同じ"}
+  rh:               {value: 70.0, unit: "%", status: estimated, source: "同"}
+  rho_air:          {value: 1.225, unit: kg/m3, status: estimated, source: "15 °C、101.325 kPa"}
+  c_air:            {value: 340.3, unit: m/s, status: estimated, source: "15 °C(331.3 × sqrt(1 + T/273.15))"}
+  gamma:            {value: 1.4, unit: "", status: confirmed, source: "空気の比熱比"}
+  vehicle_centre_y: {value: -1.411, unit: m, status: estimated, source: "履帯・補機スレッドと同じ"}
+  ground_sigma:     {value: 200.0, unit: kPa s/m2, status: estimated, source: "草地の流れ抵抗(Embleton の表で 150〜300)。試聴用の地面反射だけに使う。本番の地面効果は伝搬スレッド"}
+
+# ---------------------------------------------------------------- 主砲 8.8 cm KwK 36 L/56
+gun:
+  calibre:          {value: 0.088, unit: m, status: confirmed, source: "史実調査報告書 8.1"}
+  tube_length:      {value: 4.93, unit: m, status: confirmed, source: "史実調査報告書 8.1(4,928〜4,930 mm)"}
+  gun_mass:         {value: 1310.0, unit: kg, status: estimated, source: "Spielberger(史実調査報告書 8.1)。揺架を含むかは不明"}
+  recoil_mass:      {value: 1000.0, unit: kg, status: estimated, source: "砲身・閉鎖機・砲口制退器・駐退復座機のピストン棒。砲全体 1,310 kg の約 76 %(揺架・防盾の一部を除く)"}
+  recoil_length:    {value: 0.58, unit: m, status: estimated, source: "KwK 36 の駐退長として二次資料に見える 580 mm。一次資料は未確認(設計書 14.1 の未決事項)"}
+  recoil_share:     {value: [0.70, 0.25, 0.05], unit: "", status: confirmed, source: "Tigerfibel(設計書 11章): 後座を砲口制退器 70 %、駐退機 25 %、復座機 5 %。ここではエネルギーの分担と解釈(自由後座のエネルギーの 70 % を制退器が取る)"}
+  gas_velocity_factor: {value: 1.6, unit: "× 初速", status: estimated, source: "装薬ガスの実効流出速度(自由後座の運動量 = 弾 m·v + 装薬 m·β·v、β = 1.5〜1.75 が大砲の通例)"}
+  buffer_oil:       {value: 5.1, unit: L, status: confirmed, source: "Tigerfibel(設計書 11章)"}
+  buffer_piston_area: {value: 3.85e-3, unit: m2, status: estimated, source: "駐退機のピストン 約 φ70 mm(油 5.1 L と駐退長 0.58 m から、シリンダー容積の半分程度が掃引されるとした)"}
+  recup_pressure:   {value: 5.39e6, unit: Pa, status: confirmed, source: "Tigerfibel: 復座機の空気 55 at(5.39 MPa)"}
+  recup_area:       {value: 9.6e-4, unit: m2, status: estimated, source: "復座機の受け持ち 5 %(約 3 kJ)を駐退長で割った平均力 5.2 kN から逆算(φ 約 35 mm)"}
+  recup_compression: {value: 1.6, unit: "", status: estimated, source: "後座しきったときの復座機の圧力 / 静止時の圧力"}
+  runout_speed:     {value: 1.0, unit: m/s, status: estimated, source: "復座の速度を制限する駐退機の逆流(復座制動)。大砲で 0.5〜1.5 m/s が通例"}
+  runout_buffer:    {value: 0.08, unit: m, status: estimated, source: "復座の最後の 80 mm で強く減速する区間。座への到着 0.15 m/s"}
+  battery_speed:    {value: 0.15, unit: m/s, status: estimated, source: "同上"}
+  orifice_cd:       {value: 0.7, unit: "", status: estimated, source: "駐退機の絞りの流量係数"}
+  orifice_noise_frac: {value: 0.05, unit: "", status: provisional, source: "絞りの噴流による変動力 = 係数 × 差圧 × 絞り面積(油の噴流 約 120 m/s)"}
+  barrel_time:      {value: 0.009, unit: s, status: estimated, source: "点火から弾が砲口を出るまで(着火遅れ 2 ms + 腔内 7 ms、砲身 4.93 m・初速 773 m/s で平均速度 約 0.7 × 初速)"}
+  # 閉鎖機(半自動垂直鎖楔式)
+  wedge_mass:       {value: 32.0, unit: kg, status: estimated, source: "閉鎖環 一辺 320 mm(史実調査報告書 8.1)に入る鎖楔 約 0.26 × 0.20 × 0.10 m の鋼"}
+  wedge_open_speed: {value: 2.5, unit: m/s, status: estimated, source: "復座の終わりにカムで開き、閉鎖ばねを圧縮して下の止めに当たる速さ"}
+  wedge_close_speed: {value: 2.0, unit: m/s, status: estimated, source: "薬莢の縁が抽筒子を押して外れ、閉鎖ばねで上がって止まる速さ"}
+  open_at_runout:   {value: 0.06, unit: m, status: estimated, source: "座の手前 60 mm で半自動のカムが働く"}
+  # 薬莢(8.8 cm Flak 18 と共通、6347)
+  case_mass:        {value: 2.75, unit: kg, status: estimated, source: "Pzgr. 39 の弾全体 15.5 kg − 弾丸 10.2 − 装薬 2.5 − 補助装薬など 0.05(設計書 11章 H.Dv. 481/60)"}
+  case_length:      {value: 0.571, unit: m, status: estimated, source: "8.8 cm Flak 18/36 の薬莢 88 × 571 mm R(一般的な諸元。手元の一次資料では未確認)"}
+  case_radius:      {value: 0.050, unit: m, status: estimated, source: "胴の平均半径(口 88 mm、底近く 約 112 mm)"}
+  case_wall:        {value: 0.0016, unit: m, status: estimated, source: "真鍮(または鋼)の胴の平均肉厚。質量 2.75 kg のうち底部を 0.8 kg として胴の面積から"}
+  case_material:    {value: brass, unit: "", status: estimated, source: "1943 年初めは真鍮が主、後に鋼製(lackiert Stahl)も。真鍮 E 110 GPa、密度 8,500"}
+  eject_speed:      {value: 4.0, unit: m/s, status: estimated, source: "抽筒子が薬莢をはじき出す速さ"}
+  deflector_dist:   {value: 0.55, unit: m, status: estimated, source: "砲尾の後ろの防護板(薬莢受け)までの距離"}
+  floor_drop:       {value: 0.7, unit: m, status: estimated, source: "薬莢受けから旋回床までの落差"}
+  case_restitution: {value: 0.35, unit: "", status: provisional, source: "薬莢と鋼板の反発係数(中空で重い真鍮。縁から当たると小さい)"}
+  floor_plate:      {value: [1.6, 1.2, 0.006], unit: m, status: estimated, source: "旋回床(バスケット)の鋼板 約 1.6 × 1.2 m、6 mm。一次資料なし"}
+  deflector_plate:  {value: [0.5, 0.45, 0.003], unit: m, status: estimated, source: "砲尾の後ろの防護板 3 mm"}
+  # 装填
+  load_rack_t:      {value: 2.2, unit: s, status: provisional, source: "装填手が弾を弾薬架から抜くまで(発射から)。毎分 10 発、装填 6〜16 秒(史実調査報告書 8.1)の速い側"}
+  load_push_t:      {value: 4.0, unit: s, status: provisional, source: "弾を薬室へ押し込み始める時刻"}
+  load_push_dur:    {value: 0.30, unit: s, status: provisional, source: "押し込み(薬莢が装填台と薬室を滑る時間)"}
+  safety_switch_t:  {value: 0.45, unit: s, status: provisional, source: "閉鎖から装填手の安全スイッチ(装填よし)まで"}
+  round_mass:       {value: 15.5, unit: kg, status: confirmed, source: "Pzgr. 39 の弾全体(H.Dv. 481/60)"}
+  slide_mu:         {value: 0.25, unit: "", status: estimated, source: "真鍮と鋼の滑り摩擦係数"}
+  leak_radius:      {value: 0.04, unit: m, status: provisional, source: "ハッチを閉じたときの、砲防盾のすき間・視察口・銃眼などをまとめた等価な開口の半径(面積 約 50 cm²)。根拠のない仮置き。3Dモデルの事前計算か実測で置き換える"}
+  hatch_radius:     {value: 0.25, unit: m, status: estimated, source: "装填手ハッチ(初期型は丸い開口、直径約 0.5 m と推定)。開口からの漏れの仮モデル用"}
+  barrel_eta:       {value: 0.003, unit: "", status: estimated, source: "砲身の曲げ振動の損失係数。揺架の軸受と駐退機の油で 0.002〜0.005"}
+  barrel_interior_gain: {value: 0.3, unit: "", status: estimated, source: "砲身の放射のうち車内に届く割合(砲尾側の約 1.5 m だけが砲塔内。振幅比)"}
+  vib_energy_frac:  {value: 0.03, unit: "", status: estimated, source: "衝突の運動エネルギーのうち構造振動に入る割合の上限。金属同士の衝突音で一般に1〜5%とされる値の中央。点衝撃のモード和は軽い殻(薬莢)で振動を過大に出すための制限。試聴で調整"}
+
+# ---------------------------------------------------------------- 砲口からのガスの噴出(2026-12-16 試聴の指摘を受けて追加)
+jet:
+  chamber_volume:   {value: 0.0043, unit: m^3, status: estimated, source: "薬室容積。装薬 2.5〜2.95 kg を装填密度 約 0.65 kg/L とした 4.3 L(8.8 cm Flak 18 と同じ薬莢、長さ 571 mm)"}
+  gas_gamma:        {value: 1.25, unit: "", status: estimated, source: "火薬ガスの比熱比(内部弾道で通例 1.22〜1.27)"}
+  gas_R:            {value: 330.0, unit: J/(kg K), status: estimated, source: "火薬ガスの平均分子量 約 25 g/mol"}
+  efficiency:       {value: 0.005, unit: "", status: estimated, source: "高温の超音速噴流の音響効率(ロケット・ジェットで 0.3〜1 %、Eldred 1971 の 0.5 % 付近)。音速の 2 倍より遅くなると Lighthill の U^8(効率は U^5)で下げる"}
+  strouhal:         {value: 0.2, unit: "", status: estimated, source: "噴流音のピークの Strouhal 数 f D_j / U(0.2 前後)"}
+
+# ---------------------------------------------------------------- 試聴用の周囲の仮置き(ゲームでは Steam Audio が代わる)
+listening_env:
+  rt:               {value: 1.8, unit: s, status: placeholder, source: "林の縁・起伏のある野外での爆発音の残響の目安(1〜3 s)。試聴用だけ。ゲームでは Steam Audio と地形"}
+  tail_ratio_100m_db: {value: -10.0, unit: dB, status: placeholder, source: "100 m で直接音に対する散乱音のエネルギー比。直接音 1/r²、散乱音 1/r として距離で増やす"}
+  tail_ratio_max_db: {value: 3.0, unit: dB, status: placeholder, source: "遠方での上限"}
+  predelay:         {value: 0.015, unit: s, status: placeholder, source: "散乱音の始まり"}
+  echoes:           {value: [[0.42, -16.0], [0.95, -19.0], [1.6, -23.0]], unit: "[s, dB]", status: placeholder, source: "林の縁や斜面からのはっきりした反射(遅れ、100 m での直接音比)。試聴用の仮置き"}
+
+# ---------------------------------------------------------------- 弾種(H.Dv. 481/60、Tigerfibel、Wikipedia)
+ammo:
+  Pzgr39:
+    projectile_mass: {value: 10.20, unit: kg, status: confirmed, source: "H.Dv. 481/60(設計書 11章)"}
+    charge_mass:     {value: 2.50, unit: kg, status: confirmed, source: "H.Dv. 481/60: ジグリコール管状火薬 Digl.R.P. 約 2.5 kg + 補助装薬 20 g"}
+    v0:              {value: 773.0, unit: m/s, status: estimated, source: "Wikipedia(二次資料)。一次資料は未確認"}
+    length:          {value: 0.36, unit: m, status: estimated, source: "被帽と風帽を含む弾丸の長さ 約 4.1 口径(写真の比例)"}
+    cd_scale:        {value: 1.0, unit: "", status: estimated, source: "抗力係数の曲線の倍率(風帽付きの尖頭弾を基準 1.0)"}
+  Pzgr40:
+    projectile_mass: {value: 7.30, unit: kg, status: confirmed, source: "H.Dv. 481/60(設計書 11章)"}
+    charge_mass:     {value: 2.85, unit: kg, status: confirmed, source: "H.Dv. 481/60"}
+    v0:              {value: 930.0, unit: m/s, status: estimated, source: "Tigerfibel(二次資料扱い、設計書 11章)"}
+    length:          {value: 0.37, unit: m, status: estimated, source: "硬芯弾の軽合金の外殻と風帽。写真の比例"}
+    cd_scale:        {value: 1.15, unit: "", status: estimated, source: "外殻の段差と軽い風帽で抗力が大きめ"}
+  Sprgr:
+    projectile_mass: {value: 9.00, unit: kg, status: confirmed, source: "H.Dv. 481/60(設計書 11章)"}
+    charge_mass:     {value: 2.95, unit: kg, status: confirmed, source: "H.Dv. 481/60"}
+    v0:              {value: 820.0, unit: m/s, status: conflict, source: "史実調査報告書 8.2 は 600〜820 m/s(差異)。装薬が Pzgr. 39 より多く弾が軽いので 820 m/s を採用"}
+    length:          {value: 0.396, unit: m, status: estimated, source: "名称 L/4.5 = 4.5 口径"}
+    cd_scale:        {value: 1.05, unit: "", status: estimated, source: "信管の頭部"}
+  Gr39HL:
+    projectile_mass: {value: 7.65, unit: kg, status: confirmed, source: "史実調査報告書 8.2(Wikipedia)"}
+    charge_mass:     {value: 1.30, unit: kg, status: estimated, source: "装薬量は未確認。初速 600 m/s と弾 7.65 kg から、Pzgr. 39 と同じ効率で運動エネルギーに比例させた値"}
+    v0:              {value: 600.0, unit: m/s, status: estimated, source: "史実調査報告書 8.2(Wikipedia)"}
+    length:          {value: 0.42, unit: m, status: estimated, source: "成形炸薬弾の長い風帽"}
+    cd_scale:        {value: 1.2, unit: "", status: estimated, source: "鈍い風帽"}
+
+# ---------------------------------------------------------------- 砲口爆風
+blast:
+  propellant_energy: {value: 3.6e6, unit: J/kg, status: estimated, source: "ジグリコール火薬の爆発熱 約 830〜900 cal/g(3.5〜3.8 MJ/kg)の中ほど。設計書 7.1 の 3.5〜4 MJ/kg"}
+  barrel_heat_frac:  {value: 0.18, unit: "", status: estimated, source: "砲身への熱損失(大砲の熱収支の通例 15〜20 %)"}
+  blast_frac_of_rest: {value: 0.80, unit: "", status: provisional, source: "弾の運動エネルギーと熱損失を引いた残り(砲口でのガスの内部・運動エネルギー)のうち、爆風になる割合。残りは未燃ガスの後燃えと低速の煙"}
+  tnt_energy:        {value: 4.184e6, unit: J/kg, status: confirmed, source: "TNT 換算の定義"}
+  handoff_overpressure: {value: 0.01, unit: "× p0", status: estimated, source: "これより弱い(1 kPa 未満、マッハ 1.004 未満)距離から先は線形の伝搬(8章)に渡す"}
+  precursor_energy:  {value: auto, unit: J, status: estimated, source: "砲身内の空気(断面 × 砲身長、約 36 g)が弾の速さで押し出される運動エネルギー。Pzgr. 39 で 約 11 kJ"}
+  precursor_lead:    {value: 0.0006, unit: s, status: estimated, source: "弾の前の衝撃波は弾より先に砲口を出る(腔内の衝撃波の速さ 約 1.1 × 弾速、砲身 4.93 m)"}
+  rise_time_ref:     {value: 2.0e-6, unit: s, status: estimated, source: "衝撃波面の立ち上がり時間 τ = 基準 × (1 kPa / Δp)。分子緩和による。0.02 ms〜3 ms に制限"}
+  # 砲口制退器の指向性(仮)。爆風のエネルギーを方向ごとに重み付け(dB)。θ = 砲の軸からの角度
+  directivity_theta: {value: [0, 30, 60, 90, 120, 150, 180], unit: deg, status: placeholder, source: "tank_hull_model スレッドの流体計算(砲口制退器)の表ができたら置き換える"}
+  directivity_db:    {value: [-1.5, -0.5, 1.5, 3.5, 5.0, 3.0, 0.0], unit: dB, status: placeholder, source: "二重バッフルがガスを斜め後方(110〜130°)へ曲げる。拳銃・小銃の値(前方が強い)ではなく、制退器付きの大砲で側方〜斜め後方の圧力が高いという一般的な傾向から仮置き。球面で平均すると 0 dB に正規化して使う"}
+  weak_shock_stretch: {value: true, unit: "", status: estimated, source: "r_h より外でも弱い衝撃は伝わりながら伸びる(Whitham 1974 9章、DuMond 1946 の球面 N 波の式)。試聴で「クリック音のよう」との指摘(2026-12-16)を受けて追加。1 km で正圧時間 約 1.9 倍、ピーク −5.5 dB"}
+  lobe_horizontal:   {value: 0.4, unit: "", status: placeholder, source: "制退器の窓は左右向き。斜め後方のこぶ(> 0 dB の分)を上下方向では (1 − 0.4) 倍に減らす"}
+
+# ---------------------------------------------------------------- 弾の衝撃波(Whitham)
+shock:
+  whitham_k:         {value: 0.53, unit: "", status: confirmed, source: "Δp = 0.53 p0 (M²−1)^(1/8) d / (b^(3/4) l^(1/4))(Whitham 1952、DuMond ほか 1946 の実測で係数を合わせた式。Stoughton 1997 など)"}
+  duration_k:        {value: 1.82, unit: "", status: confirmed, source: "T = 1.82 M b^(1/4) d / (c (M²−1)^(3/8) l^(1/4))(同)"}
+  b_min:             {value: 1.0, unit: m, status: estimated, source: "これより弾道に近いと遠方の式が使えないので切る"}
+  cd_supersonic:     {value: [[0.8, 0.17], [0.95, 0.25], [1.05, 0.42], [1.2, 0.40], [1.5, 0.36], [2.0, 0.30], [2.5, 0.26], [3.0, 0.24]], unit: "[マッハ, Cd]", status: estimated, source: "風帽付き尖頭弾の抗力係数の一般的な形(G7 に近い)。射表(Schusstafel)が手に入れば合わせる"}
+  gravity:           {value: 9.81, unit: m/s2, status: confirmed, source: ""}
+
+# ---------------------------------------------------------------- 砲塔の装甲(爆風・後座で振動する面)
+turret_armor:
+  # 各面: [幅, 高さ, 厚さ] m、中心位置、法線(外向き)
+  mantlet:   {value: {size: [1.40, 0.75, 0.12], pos: [0.30, -1.411, 2.25], normal: [1, 0, 0]}, unit: m, status: estimated, source: "砲防盾 120 mm(史実調査報告書 表、場所により 90〜200 mm)"}
+  front:     {value: {size: [1.80, 0.80, 0.10], pos: [0.05, -1.411, 2.40], normal: [1, 0, 0]}, unit: m, status: estimated, source: "砲塔前面 100 mm"}
+  side_L:    {value: {size: [2.30, 0.82, 0.08], pos: [-1.25, -0.40, 2.40], normal: [0, 1, 0]}, unit: m, status: estimated, source: "側面・後面 80 mm の馬蹄形の 1 枚板を、左・右・後の 3 枚の平板で近似"}
+  side_R:    {value: {size: [2.30, 0.82, 0.08], pos: [-1.25, -2.42, 2.40], normal: [0, -1, 0]}, unit: m, status: estimated, source: "同上"}
+  rear:      {value: {size: [1.60, 0.82, 0.08], pos: [-2.50, -1.411, 2.40], normal: [-1, 0, 0]}, unit: m, status: estimated, source: "同上"}
+  roof:      {value: {size: [2.20, 1.80, 0.025], pos: [-1.25, -1.411, 2.84], normal: [0, 0, 1]}, unit: m, status: estimated, source: "砲塔天板 25 mm(1944 年 3 月まで。Tiger 131 は初期型)"}
+  eta:       {value: 0.004, unit: "", status: estimated, source: "溶接構造の厚板の損失係数(内装・乗員・弾薬で 0.002〜0.01)"}
+  eta_roof:  {value: 0.01, unit: "", status: estimated, source: "天板 25 mm はハッチ・換気扇・視察装置が付き、厚板より減衰が大きいとして 0.01"}
+  trunnion:  {value: [-0.25, -1.411, 2.25], unit: m, status: estimated, source: "砲耳。砲口(x = 3.65)から 3.9 m 後ろ。全長 8.45 m と車体 6.32 m(後端 x ≈ −4.6)から"}
+
+# ---------------------------------------------------------------- 位置
+positions:
+  muzzle:        {value: [3.65, -1.411, 2.25], unit: m, status: estimated, source: "砲口制退器の窓の中心。砲を含む全長 8.45 m、車体後端 x ≈ −4.6(誘導輪軸 −4.265 の 0.35 m 後ろ)、砲の軸の高さ 2.25 m(砲塔 z 1.95〜2.85 の中)"}
+  breech:        {value: [-1.48, -1.411, 2.25], unit: m, status: estimated, source: "閉鎖機の面 = 砲口 − 砲身 4.93 − 制退器 0.40"}
+  case_floor:    {value: [-2.00, -1.60, 0.65], unit: m, status: estimated, source: "薬莢が落ちる旋回床(砲尾の後ろ、装填手側)"}
+  loader_ear:    {value: [-1.30, -1.96, 2.10], unit: m, status: estimated, source: "装填手(砲塔右側)の頭"}
+  gunner_ear:    {value: [-0.85, -0.96, 1.95], unit: m, status: estimated, source: "砲手(砲塔左前)の頭"}
+  radio_ear:     {value: [0.70, -1.96, 1.40], unit: m, status: estimated, source: "無線手兼前方機銃手(車体右前)の頭"}
+  loader_hatch:  {value: [-1.70, -1.95, 2.86], unit: m, status: estimated, source: "装填手ハッチ(砲塔天板の右後)。初期型は丸い蓋"}
+  coax_muzzle:   {value: [0.40, -1.79, 2.28], unit: m, status: estimated, source: "同軸 MG 34 は主砲の右。防盾の孔の外"}
+  coax_receiver: {value: [-0.55, -1.79, 2.25], unit: m, status: estimated, source: "同軸機銃の機関部(砲塔内、装填手の前)"}
+  hull_mg_muzzle: {value: [1.55, -2.03, 1.62], unit: m, status: estimated, source: "車体前面右の球形銃架(Kugelblende)"}
+  hull_mg_receiver: {value: [1.00, -2.03, 1.55], unit: m, status: estimated, source: "同、車内の機関部"}
+
+# ---------------------------------------------------------------- MG 34
+mg34:
+  rate:             {value: 900.0, unit: rounds/min, status: estimated, source: "MG 34 の発射速度 800〜900 発/分(戦車用 Panzerlauf も同じ機関部)。上側を採用"}
+  rate_jitter:      {value: 0.02, unit: "", status: estimated, source: "1 発ごとの周期のばらつき(標準偏差)"}
+  bullet_mass:      {value: 0.0128, unit: kg, status: confirmed, source: "7.92 × 57 mm s.S. 弾 12.8 g(一般的な諸元)"}
+  bullet_d:         {value: 0.00792, unit: m, status: confirmed, source: "同"}
+  bullet_length:    {value: 0.0283, unit: m, status: estimated, source: "s.S. 弾の長さ"}
+  v0:               {value: 755.0, unit: m/s, status: estimated, source: "MG 34(銃身 627 mm)で s.S. 弾 約 755 m/s"}
+  charge_mass:      {value: 0.00285, unit: kg, status: estimated, source: "s.S. 弾の装薬 約 2.85 g"}
+  propellant_energy: {value: 3.8e6, unit: J/kg, status: estimated, source: "小銃のニトロセルロース系火薬"}
+  blast_energy:     {value: 3500.0, unit: J, status: estimated, source: "装薬 10.8 kJ − 弾 3.65 kJ − 熱 約 2 kJ の残りの約 70 %。設計書 7.1 の ANX の検証範囲(小銃 約 2.5 kJ)に近い"}
+  directivity_theta: {value: [0, 30, 60, 90, 120, 150, 180], unit: deg, status: estimated, source: "制退器のない小銃の口(MG 34 の反動増強器は前向きのカップ)"}
+  directivity_db:   {value: [3.0, 2.0, 0.0, -2.0, -4.0, -6.0, -7.0], unit: dB, status: estimated, source: "小銃の口の爆風は前方が強く後方が 8〜10 dB 弱い(Bechtel ほか 2025 などの実測の傾向)"}
+  bolt_mass:        {value: 0.45, unit: kg, status: estimated, source: "MG 34 の遊底と遊底頭"}
+  bolt_buffer_speed: {value: 7.0, unit: m/s, status: estimated, source: "遊底が後ろの緩衝器に当たる速さ"}
+  bolt_lock_speed:  {value: 5.0, unit: m/s, status: estimated, source: "遊底が前進して閉鎖する速さ"}
+  case_mass:        {value: 0.0125, unit: kg, status: estimated, source: "7.92 mm 真鍮薬莢 約 12 g"}
+  receiver_tube:    {value: [0.024, 0.0018, 0.33], unit: m, status: estimated, source: "機関部の外筒(半径、肉厚、長さ)"}
+  phase_buffer:     {value: 0.42, unit: 周期, status: estimated, source: "1 周期(66.7 ms)の中で遊底が緩衝器に当たる位置"}
+  phase_eject:      {value: 0.25, unit: 周期, status: estimated, source: "抽筒・排莢"}
+  phase_feed:       {value: 0.35, unit: 周期, status: estimated, source: "送弾爪が弾帯を引く"}
+  phase_lock:       {value: 0.88, unit: 周期, status: estimated, source: "前進して閉鎖"}
+  interior_port_db: {value: -26.0, unit: dB, status: provisional, source: "砲塔(車体)の銃眼のすき間から入る爆風の減衰。銃口は装甲の外にある"}

@@ -1,0 +1,10 @@
+bempp-cl==0.4.2
+gmsh>=4.11
+numba>=0.60
+numpy>=2
+scipy>=1.11
+build123d==0.14.0
+PyYAML>=6
+trimesh>=4
+rtree>=1
+matplotlib>=3.8

@@ -1,0 +1,12 @@
+{"part": "link", "scale": 1.4, "rc": 0, "s": 65.9, "max_rss_gb_so_far": 1.76, "line": "link: 20749 tets, 120717 dof, mass 26.7 kg, f1..5 [182.6 364.4 482.  551.9 717.6] Hz, 65.1 s", "err": ""}
+{"part": "link", "scale": 1.0, "rc": 0, "s": 116.5, "max_rss_gb_so_far": 2.91, "line": "link: 36123 tets, 197946 dof, mass 26.7 kg, f1..5 [180.3 358.8 479.1 547.9 708.4] Hz, 115.9 s", "err": ""}
+{"part": "link", "scale": 0.7, "rc": 0, "s": 262.1, "max_rss_gb_so_far": 5.42, "line": "link: 80184 tets, 417801 dof, mass 26.8 kg, f1..5 [178.8 354.8 477.  545.  701.8] Hz, 261.3 s", "err": ""}
+{"part": "wheel", "scale": 1.4, "rc": 0, "s": 60.5, "max_rss_gb_so_far": 5.42, "line": "wheel: 17982 tets, 107250 dof, mass 63.1 kg, f1..5 [137.2 137.2 142.2 142.2 328.5] Hz, 59.7 s", "err": ""}
+{"part": "wheel", "scale": 1.0, "rc": 0, "s": 127.0, "max_rss_gb_so_far": 5.42, "line": "wheel: 33754 tets, 198537 dof, mass 63.1 kg, f1..5 [137.1 137.1 141.4 141.4 328.1] Hz, 126.3 s", "err": ""}
+{"part": "wheel", "scale": 0.7, "rc": 0, "s": 267.2, "max_rss_gb_so_far": 5.42, "line": "wheel: 66095 tets, 383886 dof, mass 63.2 kg, f1..5 [136.9 136.9 141.  141.  327.6] Hz, 266.4 s", "err": ""}
+{"part": "idler", "scale": 1.4, "rc": 0, "s": 68.6, "max_rss_gb_so_far": 5.42, "line": "idler: 22541 tets, 133635 dof, mass 159.7 kg, f1..5 [154.9 154.9 158.6 158.7 319.2] Hz, 67.9 s", "err": ""}
+{"part": "idler", "scale": 1.0, "rc": 0, "s": 179.4, "max_rss_gb_so_far": 5.42, "line": "idler: 49228 tets, 276813 dof, mass 159.6 kg, f1..5 [153.8 153.8 157.5 157.5 317.7] Hz, 178.7 s", "err": ""}
+{"part": "idler", "scale": 0.75, "rc": 0, "s": 370.6, "max_rss_gb_so_far": 6.72, "line": "idler: 97669 tets, 525732 dof, mass 159.5 kg, f1..5 [153.1 153.1 156.8 156.8 317.2] Hz, 369.7 s", "err": ""}
+{"part": "sprocket", "scale": 1.4, "rc": 0, "s": 226.5, "max_rss_gb_so_far": 6.72, "line": "sprocket: 66012 tets, 384117 dof, mass 330.9 kg, f1..5 [141.8 141.9 141.9 142.  187.5] Hz, 225.6 s", "err": ""}
+{"part": "sprocket", "scale": 1.0, "rc": 0, "s": 399.3, "max_rss_gb_so_far": 6.81, "line": "sprocket: 107007 tets, 605118 dof, mass 330.5 kg, f1..5 [140.5 140.6 140.6 140.7 186. ] Hz, 398.6 s", "err": ""}
+{"part": "sprocket", "scale": 0.8, "rc": 0, "s": 595.3, "max_rss_gb_so_far": 9.33, "line": "sprocket: 145320 tets, 798516 dof, mass 330.2 kg, f1..5 [139.9 139.9 139.9 139.9 185.3] Hz, 594.5 s", "err": ""}

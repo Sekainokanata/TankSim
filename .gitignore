@@ -3,8 +3,9 @@ __pycache__/
 *.pyc
 cad/out/
 
-# External tools (Blender MCP server etc.)
-tools/
+# External tools (Blender MCP server etc.). The Duet sound modules (tools/tank_*) are tracked.
+tools/*
+!tools/tank_*/
 
 # Unreal Engine generated files
 UE/**/Binaries/
@@ -37,3 +38,27 @@ UE/TankSim/Plugins/VisualStudioTools/
 
 # Engine sound renders and the standalone C++ check build
 sound/out/
+
+# Duet sound modules (tools/tank_*, ThirdParty/tanksnd): sources, settings, notes and test
+# reference data are tracked; audio, renders and other generated or bulky outputs are not.
+*.wav
+**/listen_-23LUFS/
+tools/tank_*/**/out/**
+# ...except the small generated json other modules, the bakes and the tests read
+!tools/tank_*/**/out/**/
+!tools/tank_hull_model/out/sources.json
+!tools/tank_weapon_sound/out/interior_sources/interior_sources.json
+!tools/tank_track_sound/fem/out/modes_*.json
+!tools/tank_drivetrain_sound/out/render_report.json
+tools/tank_*/**/out_detail/
+tools/tank_*/**/*.step
+tools/tank_*/**/*.stp
+tools/tank_*/**/*.glb
+tools/tank_*/**/*.stl
+tools/tank_*/**/*.msh
+tools/tank_*/**/*.npz
+tools/tank_*/**/*.npy
+tools/tank_*/**/*.tar.gz
+tools/tank_*/**/cache/
+ThirdParty/tanksnd/build/
+ThirdParty/tanksnd/data/interior/

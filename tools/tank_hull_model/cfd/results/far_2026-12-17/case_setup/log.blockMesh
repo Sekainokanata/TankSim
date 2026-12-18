@@ -1,0 +1,135 @@
+/*---------------------------------------------------------------------------*\
+| =========                 |                                                 |
+| \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox           |
+|  \\    /   O peration     | Version:                                        |
+|   \\  /    A nd           | Website:  www.openfoam.com                      |
+|    \\/     M anipulation  |                                                 |
+\*---------------------------------------------------------------------------*/
+Build  : OPENFOAM=1912 patch=200626
+Arch   : "LSB;label=32;scalar=64"
+Exec   : blockMesh
+Date   : Dec 17 2026
+Time   : 10:15:07
+Host   : vm
+PID    : 3131
+I/O    : uncollated
+Case   : /home/user/far40
+nProcs : 1
+trapFpe: Floating point exception trapping enabled (FOAM_SIGFPE).
+fileModificationChecking : Monitoring run-time modified files using timeStampMaster (fileModificationSkew 10)
+allowSystemOperations : Allowing user-supplied system call operations
+
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+Create time
+
+Creating block mesh from "system/blockMeshDict"
+--> FOAM IOWarning :
+    Found [v1012] 'convertToMeters' entry instead of 'scale' in dictionary "/home/user/far40/system/blockMeshDict" 
+
+    This keyword is deemed to be 108 months old.
+
+Creating block edges
+No non-planar block faces defined
+Creating topology blocks
+Creating topology patches
+
+Creating block mesh topology
+
+Check topology
+
+	Basic statistics
+		Number of internal faces : 20
+		Number of boundary faces : 32
+		Number of defined boundary faces : 32
+		Number of undefined boundary faces : 0
+	Checking patch -> block consistency
+
+Creating block offsets
+Creating merge list...
+
+Creating polyMesh from blockMesh
+Creating patches
+Creating cells
+Creating points with scale 1
+    Block 0 cell size :
+        i : 0.1 .. 0.019975137
+        j : 0.02 .. 0.02
+        k : 0.02 .. 0.02
+
+    Block 1 cell size :
+        i : 0.1 .. 0.019975137
+        j : 0.02 .. 0.02
+        k : 0.019975097 .. 0.10000006
+
+    Block 2 cell size :
+        i : 0.1 .. 0.019975137
+        j : 0.019975097 .. 0.10000006
+        k : 0.02 .. 0.02
+
+    Block 3 cell size :
+        i : 0.1 .. 0.019975137
+        j : 0.019975097 .. 0.10000006
+        k : 0.019975097 .. 0.10000006
+
+    Block 4 cell size :
+        i : 0.02 .. 0.02
+        j : 0.02 .. 0.02
+        k : 0.02 .. 0.02
+
+    Block 5 cell size :
+        i : 0.02 .. 0.02
+        j : 0.02 .. 0.02
+        k : 0.019975097 .. 0.10000006
+
+    Block 6 cell size :
+        i : 0.02 .. 0.02
+        j : 0.019975097 .. 0.10000006
+        k : 0.02 .. 0.02
+
+    Block 7 cell size :
+        i : 0.02 .. 0.02
+        j : 0.019975097 .. 0.10000006
+        k : 0.019975097 .. 0.10000006
+
+    Block 8 cell size :
+        i : 0.019975167 .. 0.099999952
+        j : 0.02 .. 0.02
+        k : 0.02 .. 0.02
+
+    Block 9 cell size :
+        i : 0.019975167 .. 0.099999952
+        j : 0.02 .. 0.02
+        k : 0.019975097 .. 0.10000006
+
+    Block 10 cell size :
+        i : 0.019975167 .. 0.099999952
+        j : 0.019975097 .. 0.10000006
+        k : 0.02 .. 0.02
+
+    Block 11 cell size :
+        i : 0.019975167 .. 0.099999952
+        j : 0.019975097 .. 0.10000006
+        k : 0.019975097 .. 0.10000006
+
+
+There are no merge patch pairs
+
+Writing polyMesh with 0 cellZones
+----------------
+Mesh Information
+----------------
+  boundingBox: (-6.4 0 0) (6.9 6.6 6.6)
+  nPoints: 2036048
+  nCells: 1985299
+  nFaces: 6006240
+  nInternalFaces: 5905554
+----------------
+Patches
+----------------
+  patch 0 (start: 5905554 size: 20467) name: symY
+  patch 1 (start: 5926021 size: 20467) name: symZ
+  patch 2 (start: 5946488 size: 59752) name: far
+  patch 3 (start: 6006240 size: 0) name: walls
+
+End
+
