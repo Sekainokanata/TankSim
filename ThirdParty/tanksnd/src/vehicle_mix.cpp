@@ -460,10 +460,10 @@ struct tanksnd_vehicle {
     }
 
     void renderOutside(const Frame& f, const tanksnd_vehicle_listener& L) {
-        const double* pose = f.pose;
+        const double* at = f.pose;
         float* ear[2] = {outE[0].data(), outE[1].data()};
         outE[0].fill(0.f); outE[1].fill(0.f);
-        const double c = std::cos(pose[2]), s = std::sin(pose[2]);
+        const double c = std::cos(at[2]), s = std::sin(at[2]);
         for (auto& m : emitters) {
             bool loud = sum(f, m.taps, m.dry);
             if (m.filtered) {
@@ -474,13 +474,13 @@ struct tanksnd_vehicle {
             // still sounding: the longest path (3 s) after the last sound
             if (m.quiet > int(3.2 * FS / N)) { m.running = false; continue; }
             if (!m.running || restart) {
-                tanksnd_prop_reset(m.prop.get(), pose, L.pos);
+                tanksnd_prop_reset(m.prop.get(), at, L.pos);
                 m.head = Head::State{};
                 m.running = true;
             }
             tanksnd_prop_set_turret(m.prop.get(), f.turretDeg);
-            tanksnd_prop_process(m.prop.get(), m.dry.data(), N, pose, L.pos, m.wet.data());
-            const double w[3] = {pose[0] + c * m.pos[0] - s * m.pos[1] - L.pos[0], pose[1] + s * m.pos[0] + c * m.pos[1] - L.pos[1],
+            tanksnd_prop_process(m.prop.get(), m.dry.data(), N, at, L.pos, m.wet.data());
+            const double w[3] = {at[0] + c * m.pos[0] - s * m.pos[1] - L.pos[0], at[1] + s * m.pos[0] + c * m.pos[1] - L.pos[1],
                                  m.pos[2] - L.pos[2]};
             const double r = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
             head.add(m.head, m.wet.data(), (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / std::max(r, 1e-3), ear);

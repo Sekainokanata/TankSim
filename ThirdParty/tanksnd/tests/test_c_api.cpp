@@ -132,14 +132,14 @@ int main() {
     CHECK(eT > 0 && eI > 0 && eV > 0 && eA > 0, "outputs not silent");
     CHECK(allocs == 0, "no allocation in process calls (%ld)", allocs);
     {   // API 6: forces and torque of the last block
-        double st = 0, sp = 0, te = 0, mo = 0;
+        double stF = 0, sp = 0, te = 0, mo = 0;
         for (int k = 0; k < TANKSND_BLOCK; ++k) {
-            for (int i = 0; i < 8; ++i) st += std::fabs(tanksnd_track_station_force(T, i)[k]);
+            for (int i = 0; i < 8; ++i) stF += std::fabs(tanksnd_track_station_force(T, i)[k]);
             sp += std::fabs(tanksnd_track_sprocket_force(T)[k]);
             te += std::fabs(tanksnd_drivetrain_engine_torque(V)[k]);
             mo += std::fabs(tanksnd_drivetrain_mount_force(V)[k]);
         }
-        CHECK(st > 0 && te > 0 && mo > 0 && std::isfinite(st + sp + te + mo), "forces %.3g %.3g %.3g %.3g", st, sp, te, mo);
+        CHECK(stF > 0 && te > 0 && mo > 0 && std::isfinite(stF + sp + te + mo), "forces %.3g %.3g %.3g %.3g", stF, sp, te, mo);
         CHECK(tanksnd_track_station_force(T, 8) == nullptr, "station out of range");
     }
     CHECK(dV == 0 && dA == 0, "C interface gives the same samples as the C++ classes");
