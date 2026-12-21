@@ -121,8 +121,14 @@ def main() -> dict:
     BLEND_OUT.parent.mkdir(parents=True, exist_ok=True)
     GLB_OUT.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(BLEND_OUT))
-    bpy.ops.export_scene.gltf(filepath=str(GLB_OUT), export_format="GLB",
-                              use_active_scene=True, export_apply=False)
+    # The glTF exporter reads bpy.context.active_object, which a script run through the
+    # Blender MCP (no window in its context) does not have: give it the first window.
+    wm = bpy.context.window_manager
+    win = wm.windows[0] if wm and wm.windows else None
+    override = {"window": win, "screen": win.screen} if win else {}
+    with bpy.context.temp_override(**override):
+        bpy.ops.export_scene.gltf(filepath=str(GLB_OUT), export_format="GLB",
+                                  use_active_scene=True, export_apply=False)
     report["blend"] = str(BLEND_OUT)
     report["glb"] = str(GLB_OUT)
     return report
