@@ -75,7 +75,7 @@
 ## 6. 次の作業(こちらで行う、Duet には回さない)
 
 - 残留ガスは見送り。入れるときの較正値は 3章 2(計算済み)。
-- 済み(2026-12-22、ブランチ claude/project-thread-smtw8r 、duet には未反映): Python 照合の既定のパス、test_interior の直し、INTEGRATION.md の置き場所、engine_foot_spacing を vehicle_frame へ移動(値は同じ)。Linux で ctest 12/12(環境変数なし)。
+- 済み(2026-12-22): Python 照合の既定のパス、test_interior の直し、INTEGRATION.md の置き場所、engine_foot_spacing を vehicle_frame へ移動(値は同じ)。Linux で ctest 12/12(環境変数なし)。
 - 済み(2026-12-22): 気筒の間隔を 141 mm に修正(3章 4)。前の値で作った排気音の WAV・npz は作り直しが必要。
 - Main-PC: C API 版 5 の段の切り替えを UE へ配線(tanksnd の UE 組み込みが済んでから)。MSVC の ctest と焼き直しは 12-22 済み(4章)。
 - 本拠で決めるもの(変わらず): ファンの段、アイドル回転、71.8 Hz、履帯の最終の音量、動画との比較、試聴。
