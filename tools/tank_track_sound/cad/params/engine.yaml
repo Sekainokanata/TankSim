@@ -22,11 +22,11 @@ engine:
   rod_type:         {value: "fork_and_blade", unit: "", status: confirmed, source: "D 656/23 p.3「Gabelpleuel, das ein Nebenpleuel … umfaßt」、D 655/31c 本文 p.58〜61"}
   bank_1_6_side:    {value: "+Y", unit: "", status: estimated, source: "気筒 1〜6 は Ölbehälterseite、7〜12 は Ölkühlerseite(D 655/31c 本文 p.12)。車両の左右との対応は未確認。回転方向はこの割当てと点火順序から決まる(engine.py ROTATION)"}
   fork_rod_bank:    {value: "right", unit: "", status: confirmed, source: "D 655/31c 本文 p.64(PDF p.34): フォーク側は気筒 7〜12、ブレード(Nebenpleuel)側は 1〜6"}
-  cylinder_pitch:   {value: 165,   unit: mm,  status: estimated, source: "推定(ボア 130 + ライナーと冷却水路)。全長 1,310 mm(Wikipedia、補機込み)と矛盾しない"}
+  cylinder_pitch:   {value: 141, unit: mm, status: estimated, source: "D 655/31c 本文 p.16 の縦断面図をボア 130 を縮尺にして測定(2026-12-22)。壁の中心の間隔 5 本で約 141(読み取りの幅 138〜144)、同じ縮尺で全長 約 1,295 と資料の 1,310 がほぼ合う。図の題は HL 230 と HL 210 の共用。それまでは推定の 165"}
 
 crankshaft:
   disc_diameter:    {value: 215,   unit: mm,  status: estimated, source: "D 656/21 p.4: 7個のころ軸受がディスク形の軸受面の上を直接転がる(トンネル式ケースに差し込む)。D 655/31c 本文 p.67 の研削寸法 214.92 / 213.93 / 213.42 から約 215。実物はダンパー側へ段々小さくなる(本文 p.68)が、段差の量は不明なので一律とした"}
-  disc_thickness:   {value: 40,    unit: mm,  status: estimated, source: "推定"}
+  disc_thickness:   {value: 40, unit: mm, status: estimated, source: "D 655/31c 本文 p.16 の縦断面図をボア 130 を縮尺にして測定(2026-12-22): ころ軸受の外側まで約 42、ディスク自体は約 40"}
   crankpin_diameter: {value: 60,   unit: mm,  status: estimated, source: "D 655/31c 本文 p.60: 50〜75 mm 用マイクロメータで測る → 50〜75 の範囲。ピンがディスク(径 215)の内側に収まる条件(72.5 + r < 107.5)から 60 と推定"}
   end_shaft_diameter: {value: 80,  unit: mm,  status: estimated, source: "推定"}
   end_shaft_length: {value: 120,   unit: mm,  status: estimated, source: "推定"}
@@ -39,10 +39,12 @@ rods:
   fork_shell_od:    {value: 78,    unit: mm,  status: estimated, source: "D 655/31c 本文 p.60: 副コンロッド内径は 75〜100 mm 用で測る → 75〜100 の範囲。D 656/21 p.4: 鋼のシェルに鉛青銅を張り、内外両面が軸受。ピン 60 + 肉厚 9 と推定"}
   pin_clearance:    {value: 0.13,  unit: mm,  status: confirmed, source: "D 655/31c 本文 p.60: シェル内径はクランクピンより 0.12〜0.14 mm 大きい"}
   side_clearance:   {value: 0.8,   unit: mm,  status: confirmed, source: "D 655/31c 本文 p.61: 横すきま 0.7〜0.9 mm(主・副とも)"}
-  blade_width:      {value: 50,    unit: mm,  status: estimated, source: "推定"}
-  fork_cheek_width: {value: 30,    unit: mm,  status: estimated, source: "推定(フォークの片側の厚さ)"}
+  blade_width:      {value: 43, unit: mm, status: estimated, source: "D 655/31c 本文 p.16 の縦断面図をボア 130 を縮尺にして測定(2026-12-22): フォークの内側の幅 約 45 から横すきま 0.8 × 2 を引いた"}
+  fork_cheek_width: {value: 19, unit: mm, status: estimated, source: "D 655/31c 本文 p.16 の縦断面図をボア 130 を縮尺にして測定(2026-12-22): 大端の全幅 81〜86 から内側の幅を引いた片側"}
   big_end_wall:     {value: 16,    unit: mm,  status: estimated, source: "推定(大端部の肉厚)"}
   small_end_od:     {value: 50,    unit: mm,  status: estimated, source: "ブッシュ外径 34.8 + 肉厚約 7.5 と推定"}
+  shank_thickness:  {value: 18,    unit: mm,  status: estimated, source: "D 655/31c 本文 p.16 の縦断面図をボア 130 を縮尺にして測定(2026-12-22): 棹部のクランク軸方向の厚さ 16〜18(主・副とも同じとした)"}
+  fork_yoke_height: {value: 14,    unit: mm,  status: estimated, source: "推定(フォークの左右の頬を棹部につなぐ部分の高さ)"}
   shank_width_big:  {value: 46,    unit: mm,  status: estimated, source: "推定(棹部の幅、大端側)"}
   shank_width_small: {value: 32,   unit: mm,  status: estimated, source: "推定(棹部の幅、小端側)"}
 

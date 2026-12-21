@@ -70,7 +70,7 @@ exhaust:
   runner_diameter: {value: 0.046, unit: m, status: estimated, source: "ポート径。弁径 50 mm から推定"}
   manifold_diameter: {value: 0.080, unit: m, status: estimated, source: "集合管の内径。排気管(外径 90 mm、tiger1.info、確定)と同じ内径と推定"}
   manifold_closed_end: {value: 0.08, unit: m, status: estimated, source: "第1(7)気筒の枝から集合管の閉じた前端まで"}
-  cylinder_pitch:  {value: 0.165, unit: m, status: estimated, source: "engine.yaml cylinder_pitch と同じ値"}
+  cylinder_pitch:  {value: 0.141, unit: m, status: estimated, source: "engine.yaml cylinder_pitch と同じ値(2026-12-22 に 0.165 から変更、D 655/31c の縦断面図)"}
   manifold_tail:   {value: 0.20, unit: m, status: estimated, source: "第6(12)気筒の枝から集合管の出口(球面継手)まで"}
   pipe_length:     {value: 1.10, unit: m, status: estimated, source: "球面継手から後面板を抜けてマフラー入口まで。機関後端と後面板の距離、マフラーの位置(写真)から推定"}
   pipe_diameter:   {value: 0.080, unit: m, status: estimated, source: "外径 90 mm(tiger1.info、確定)から肉厚 5 mm を引いた"}
@@ -120,7 +120,7 @@ intake:
   runner_length:   {value: 0.25, unit: m, status: estimated, source: "吸気弁からマニホールドまで(ポート + 枝)。資料なし"}
   runner_diameter: {value: 0.050, unit: m, status: estimated, source: "吸気弁の径 55 mm より少し細い"}
   plenum_volume:   {value: 0.004, unit: m3, status: estimated, source: "キャブレター 1 基あたりのマニホールド容積。tank_track_sound の intake_start.yaml と同じ値(行程容積 1.92 L × 3 気筒の約 0.7 倍)"}
-  plenum_length:   {value: 0.30, unit: m, status: estimated, source: "3 気筒の枝が並ぶ長さ(気筒の間隔 165 mm × 2 弱)。断面積は容積 ÷ 長さ"}
+  plenum_length:   {value: 0.28, unit: m, status: estimated, source: "3 気筒の枝が並ぶ長さ(気筒の間隔 141 mm × 2)。断面積は容積 ÷ 長さ"}
   carb_area:       {value: 0.0042, unit: m2, status: estimated, source: "Solex 52 JFF II の双胴の喉 2 本(intake_start.yaml throttle_area_max と同じ)。絞り弁の面積の上限にも使う"}
   carb_length:     {value: 0.12, unit: m, status: estimated, source: "絞り弁から空気の入口(エアホーン)まで"}
   throttle_cd:     {value: 0.80, unit: "", status: estimated, source: "絞り弁の流量係数"}

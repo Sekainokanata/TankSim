@@ -183,18 +183,24 @@ def _sector(radius: float, angle_deg: float, thickness: float) -> Part:
     return Pos(-(bb.min.X + bb.max.X) / 2, 0, 0) * body
 
 
-def _rod(big_bore: float, big_od: float, big_width: float, small_width: float) -> Part:
+def _rod(big_bore: float, big_od: float, big_width: float, small_width: float,
+         yoke: float = 0.0) -> Part:
+    """Rod blank. yoke > 0 adds a full-width bridge of that height above the big end,
+    which joins the two fork cheeks to the thin shank."""
     L = RD.length
     big = Rot(0, 90, 0) * Cylinder(big_od / 2, big_width)
     small = Pos(0, 0, L) * Rot(0, 90, 0) * Cylinder(RD.small_end_od / 2, small_width)
     wb, ws = RD.shank_width_big, RD.shank_width_small
     z0, z1 = big_od / 2 - 6, L - RD.small_end_od / 2 + 6
     prof = Plane.YZ * Polygon((-wb / 2, z0), (wb / 2, z0), (ws / 2, z1), (-ws / 2, z1), align=None)
-    shank_w = min(big_width, small_width, 0.75 * small_width)
-    shank = extrude(prof, shank_w)
+    shank = extrude(prof, RD.shank_thickness)
     bb = shank.bounding_box()
     shank = Pos(-(bb.min.X + bb.max.X) / 2, 0, 0) * shank
     rod = big + small + shank
+    if yoke > 0:
+        # from inside the cheeks to `yoke` above the slot for the blade rod
+        zb, zt = big_od / 2 - 12, big_od / 2 + 2 + yoke
+        rod += Pos(0, 0, (zb + zt) / 2) * Box(big_width, wb, zt - zb)
     rod -= Rot(0, 90, 0) * Cylinder(big_bore / 2, big_width + 2)
     rod -= Pos(0, 0, L) * Rot(0, 90, 0) * Cylinder(PI.pin_diameter / 2, small_width + 2)
     return rod
@@ -205,7 +211,8 @@ def fork_rod() -> Part:
     blade_gap = RD.blade_width + 2 * RD.side_clearance
     width = blade_gap + 2 * RD.fork_cheek_width
     od = RD.fork_shell_od + 2 * RD.big_end_wall
-    rod = _rod(CR.crankpin_diameter + RD.pin_clearance, od, width, PI.pin_length - 4)
+    rod = _rod(CR.crankpin_diameter + RD.pin_clearance, od, width, PI.pin_length - 4,
+               yoke=RD.fork_yoke_height)
     # cut the slot for the blade rod, keep the shell (inner ring) solid
     slot = Box(blade_gap, od + 4, od + 4)
     rod -= slot

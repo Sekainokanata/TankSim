@@ -53,7 +53,7 @@ HL230Sound::FParams HL230Sound::DefaultParams()
 	P.RunnerDiameter = 0.046;  // exhaust.runner_diameter
 	P.ManifoldDiameter = 0.08;  // exhaust.manifold_diameter
 	P.ManifoldClosedEnd = 0.08;  // exhaust.manifold_closed_end
-	P.CylinderPitch = 0.165;  // exhaust.cylinder_pitch
+	P.CylinderPitch = 0.141;  // exhaust.cylinder_pitch
 	P.ManifoldTail = 0.2;  // exhaust.manifold_tail
 	P.PipeLength = 1.1;  // exhaust.pipe_length
 	P.PipeDiameter = 0.08;  // exhaust.pipe_diameter
@@ -105,7 +105,7 @@ HL230Sound::FIntakeParams HL230Sound::DefaultIntakeParams()
 	I.RunnerLength = 0.25;  // intake.runner_length
 	I.RunnerDiameter = 0.05;  // intake.runner_diameter
 	I.PlenumVolume = 0.004;  // intake.plenum_volume
-	I.PlenumLength = 0.3;  // intake.plenum_length
+	I.PlenumLength = 0.28;  // intake.plenum_length
 	I.CarbArea = 0.0042;  // intake.carb_area
 	I.CarbLength = 0.12;  // intake.carb_length
 	I.ThrottleCd = 0.8;  // intake.throttle_cd
