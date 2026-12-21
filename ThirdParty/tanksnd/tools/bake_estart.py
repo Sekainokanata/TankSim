@@ -2,23 +2,23 @@
 
     python3 tools/bake_estart.py      -> data/engine_start.json
 
-Reads (never writes) /mnt/project-files/tank_track_sound/engine_start/params/intake_start.yaml.
+Reads (never writes) <PY_ROOT>/tank_track_sound/engine_start/params/intake_start.yaml.
 "params" keeps the yaml structure (value / unit / status / source);
 "derived" holds the numbers the Python model computes from it at import.
 """
-import os
 import json
 import sys
 from pathlib import Path
+from pyroot import PY_ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
-ES = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_track_sound/engine_start"
+ES = PY_ROOT / "tank_track_sound/engine_start"
 sys.path.insert(0, str(ES))
 
 import yaml  # noqa: E402
 from estart import model as M  # noqa: E402
 
-COMMON = yaml.safe_load((Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_common/vehicle_frame.yaml").read_text(encoding="utf-8"))
+COMMON = yaml.safe_load((PY_ROOT / "tank_common/vehicle_frame.yaml").read_text(encoding="utf-8"))
 
 
 def vf(path):

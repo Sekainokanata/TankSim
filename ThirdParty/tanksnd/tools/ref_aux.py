@@ -13,16 +13,16 @@ Runs auxsound (tank_aux_sound, read only) the way scenarios.run_scene does
   - RMS of every modal-bank drive point (Bank.respond is wrapped),
   - with --scatter: the same source statistics for three other seed sets.
 """
-import os
 import json
 import math
 import sys
 from pathlib import Path
 
 import numpy as np
+from pyroot import PY_ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
-AX = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_aux_sound"
+AX = PY_ROOT / "tank_aux_sound"
 sys.path.insert(0, str(AX))
 sys.path.insert(0, str(HERE / "tools"))
 

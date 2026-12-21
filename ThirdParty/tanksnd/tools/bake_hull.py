@@ -8,12 +8,12 @@ tank_common/vehicle_frame.yaml). The tables are kept as computed; the completion
 for missing turret angles is done at load time by the C++ code, with the same rule as
 tools/hull_lookup.py.
 """
-import os
 import json
 from pathlib import Path
+from pyroot import PY_ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
-HM = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_hull_model"
+HM = PY_ROOT / "tank_hull_model"
 
 
 def main():

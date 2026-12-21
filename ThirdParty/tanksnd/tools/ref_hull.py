@@ -6,7 +6,6 @@ Random listener positions, sources and turret angles through tools/hull_lookup.p
 (the written-down rule of tank_hull_model/bem/README.md 3), plus the source positions
 at a few turret angles.
 """
-import os
 import json
 import sys
 from pathlib import Path
@@ -16,6 +15,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE / "tools"))
 from hull_lookup import Hull  # noqa: E402
+from pyroot import PY_ROOT  # noqa: E402
 
 F = [5.0, 20.0, 22.0, 25.0, 30.0, 47.0, 100.0, 180.0, 250.0, 300.0, 1000.0, 8000.0]
 
@@ -37,7 +37,7 @@ def main():
     # completed tables at turret 90 band 50 (filled) for one source, as a direct check
     pos = {}
     import json as js
-    s = js.loads((Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_hull_model/out/sources.json").read_text(encoding="utf-8"))
+    s = js.loads((PY_ROOT / "tank_hull_model/out/sources.json").read_text(encoding="utf-8"))
     for ta in ("0", "90", "180", "270"):
         pos[ta] = {n: [v / 1000 for v in s["turret"][ta]["sources"][n]["hull_mm"]] for n in ("muzzle", "coax_mg", "exhaust_L")}
     (HERE / "tests" / "ref" / "hull.json").write_text(json.dumps({"f": F, "queries": q, "positions": pos}), encoding="utf-8")

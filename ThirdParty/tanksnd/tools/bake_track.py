@@ -2,18 +2,18 @@
 
     python3 tools/bake_track.py      -> data/track.json
 
-Reads (never writes) /mnt/project-files/tank_track_sound/: params yaml,
+Reads (never writes) <PY_ROOT>/tank_track_sound/: params yaml,
 FEM mode tables and the CAD layout (geometry of sprocket, idler, stations).
 The JSON keeps the yaml structure (value / unit / status / source), so the
 C++ loader reads the same keys as the Python Params class.
 """
-import os
 import json
 import sys
 from pathlib import Path
+from pyroot import PY_ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
-TRK = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_track_sound"
+TRK = PY_ROOT / "tank_track_sound"
 sys.path.insert(0, str(TRK / "track_sound"))
 sys.path.insert(0, str(HERE / "tools" / "_stubs"))   # build123d stand-in (layout numbers only)
 

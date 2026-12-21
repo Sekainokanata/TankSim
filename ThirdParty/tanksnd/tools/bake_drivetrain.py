@@ -2,23 +2,23 @@
 
     python3 tools/bake_drivetrain.py      -> data/drivetrain.json
 
-Reads (never writes) /mnt/project-files/tank_drivetrain_sound/. Besides the
+Reads (never writes) <PY_ROOT>/tank_drivetrain_sound/. Besides the
 yaml (kept as value / unit / status / source), it stores everything the
 Python model derives at import or draws from numpy's random generator, so
 the C++ side gets the same numbers: the chain's coefficient vector, gear
 ratios, mesh geometry, the per-gear manufacturing errors (MeshTE), the
 housing / plate / disc modes and the drive-point gains of every bank.
 """
-import os
 import json
 import math
 import sys
 from pathlib import Path
 
 import numpy as np
+from pyroot import PY_ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
-DT = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_drivetrain_sound"
+DT = PY_ROOT / "tank_drivetrain_sound"
 sys.path.insert(0, str(DT))
 
 import yaml  # noqa: E402

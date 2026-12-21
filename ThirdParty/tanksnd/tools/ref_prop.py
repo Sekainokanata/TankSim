@@ -10,15 +10,15 @@ few scenes, with a deterministic noise source that test_prop.cpp regenerates
 third-octave levels of 4096-sample segments) and one 1024-sample excerpt.
 The C++ output is the Python one delayed by prop::LATENCY = 1408 samples.
 """
-import os
 import json
 import sys
 from pathlib import Path
 
 import numpy as np
+from pyroot import PY_ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
-TP = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_propagation_sound"
+TP = PY_ROOT / "tank_propagation_sound"
 sys.path.insert(0, str(TP))
 
 from scipy.special import j1, wofz  # noqa: E402

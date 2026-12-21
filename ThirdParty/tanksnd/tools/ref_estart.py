@@ -9,15 +9,15 @@ and per stem (each carburettor, hiss, starter, stand-ins) at 1 m: RMS and
 third-octave levels, plus one sample-exact window of the deterministic
 stems (carburettors, exhaust stand-in).
 """
-import os
 import json
 import sys
 from pathlib import Path
 
 import numpy as np
+from pyroot import PY_ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
-ES = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_track_sound/engine_start"
+ES = PY_ROOT / "tank_track_sound/engine_start"
 sys.path.insert(0, str(ES))
 sys.path.insert(0, str(HERE / "tools"))
 

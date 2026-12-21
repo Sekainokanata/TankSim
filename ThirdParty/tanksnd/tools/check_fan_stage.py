@@ -16,15 +16,15 @@ Exit code 1 if anything is outside its tolerance.
 """
 import json
 import math
-import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 import numpy as np
+from pyroot import PY_ROOT  # noqa: E402
 
-ROOT = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files"))
+ROOT = PY_ROOT
 sys.path.insert(0, str(ROOT / "tank_drivetrain_sound"))
 from dtsound import chain as CH  # noqa: E402
 from dtsound import scenarios as SC  # noqa: E402

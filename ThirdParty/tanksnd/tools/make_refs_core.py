@@ -1,15 +1,15 @@
 """Reference outputs of the deterministic Python building blocks, for the
 C++ unit tests (tests/test_core.cpp). Writes tests/ref/core.json."""
-import os
 import json
 import sys
 from pathlib import Path
 
 import numpy as np
 from scipy.signal import butter, sosfilt, resample_poly, lfilter
+from pyroot import PY_ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
-TRK = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_track_sound"
+TRK = PY_ROOT / "tank_track_sound"
 sys.path.insert(0, str(TRK / "track_sound"))
 sys.path.insert(0, str(HERE / "tools" / "_stubs"))
 from tsound import core as C  # noqa: E402

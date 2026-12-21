@@ -40,6 +40,7 @@ FRAME_READ = {
     "paths.mount_points_firewall": "mounts.engine_firewall",
     "paths.mount_points_floor": "mounts.engine_floor",
     "paths.gearbox_mount_points": "mounts.gearbox",
+    "paths.engine_mount_spacing": "mounts.engine_foot_spacing",
     "paths.pump_floor_point": "interior.pump_floor_point",
     "paths.sprocket_point (x, z)": "interior.sprocket_mount",
     "paths.arm_bearing_z": "interior.arm_bearing.z",
@@ -68,6 +69,7 @@ def _apply_frame(d):
     _put(pa, "mount_points_firewall", [[float(x) for x in p] for p in F.value("mounts", "engine_firewall")])
     _put(pa, "mount_points_floor", [[float(x) for x in p] for p in F.value("mounts", "engine_floor")])
     _put(pa, "gearbox_mount_points", [[float(x) for x in p] for p in F.value("mounts", "gearbox")])
+    _put(pa, "engine_mount_spacing", float(F.value("mounts", "engine_foot_spacing")))
     _put(pa, "pump_floor_point", [float(x) for x in F.value("interior", "pump_floor_point")])
     sm = F.value("interior", "sprocket_mount")
     _put(pa, "sprocket_point", [float(sm[0]), None, float(sm[2])])

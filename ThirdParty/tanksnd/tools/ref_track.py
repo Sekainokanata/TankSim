@@ -3,15 +3,15 @@
 listening stand-in (_emit), i.e. as pressure at 1 m - the same signal the
 C++ TrackSide outputs. 2026-12-17: times R.TRIM (level.provisional_trim_db),
 which Python applies in _emit and the C++ applies to its source outputs."""
-import os
 import json
 import sys
 from pathlib import Path
 
 import numpy as np
+from pyroot import PY_ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
-TRK = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_track_sound"
+TRK = PY_ROOT / "tank_track_sound"
 sys.path.insert(0, str(TRK / "track_sound"))
 sys.path.insert(0, str(HERE / "tools" / "_stubs"))
 sys.path.insert(0, str(HERE / "tools"))

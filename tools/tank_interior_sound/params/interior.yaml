@@ -92,7 +92,7 @@ steel:
 paths:               # 構造の伝わり方(車体の FEM ができたら置き換える)
   engine_mount_fn:   {value: 22.0, unit: Hz, status: estimated, source: "エンジンの横揺れ(ロール)とゴム入りの取付の固有振動数。D 656/21 p.31 でエンジンはゴムで支持(本拠の修正依頼)。2026-12-17 から推進軸にゴム継手がないので、車体へ入る振動の絶縁はこの取付だけ。値(22 Hz)は推定のまま"}
   engine_mount_zeta: {value: 0.10, unit: "-", status: estimated, source: "ゴム入りの取付の減衰"}
-  engine_mount_spacing: {value: 0.90, unit: m, status: estimated, source: "左右の取付の間隔。ロールのトルク / 間隔 = 取付の力"}
+  engine_mount_spacing: {value: 0.90, unit: m, status: estimated, source: "左右の取付の間隔。ロールのトルク / 間隔 = 取付の力。2026-12-22: 実行時は vehicle_frame.yaml mounts.engine_foot_spacing から読む(ここは控え)"}
   engine_junction:   {value: 0.35, unit: "-", status: estimated, source: "機関室の床と側板から防火壁・戦闘室の床へ渡る力の割合(T 字の継ぎ目で約 -9 dB)"}
   mount_points_firewall: {value: [[-2.555, 0.41, 0.62], [-2.555, -0.41, 0.62]], unit: m, status: estimated, source: "エンジンの取付から一番近い防火壁の下の角。2026-12-18 v4: 実行時は vehicle_frame.yaml mounts.engine_firewall から読む(ここは控え)。Y を ±0.41 の左右対称に(旧 0.411 / −0.409)"}
   mount_points_floor: {value: [[-2.48, 0.41, 0.495], [-2.48, -0.41, 0.495]], unit: m, status: estimated, source: "防火壁のすぐ前の床。2026-12-18 v4: 実行時は vehicle_frame.yaml mounts.engine_floor から(控え)。旧 Y 0.411 / −0.409"}

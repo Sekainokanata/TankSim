@@ -8,17 +8,17 @@ the C++ drivetrain scenes, takes C++'s own full-rate T_eng and rpm, puts them th
 Python function and compares the loads: mean over the second half of each scene (tolerance
 0.005) and the largest difference after the C++ load is moved back by its 64 ms lag
 (reported, not a pass mark: a step of the throttle shows the lag as a difference).
-Reads tank_engine_v1 (TANKSND_PY_ROOT, default /mnt/project-files) read only.
+Reads tank_engine_v1 (folder from pyroot.py) read only.
 """
-import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 import numpy as np
+from pyroot import PY_ROOT  # noqa: E402
 
-ROOT = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files"))
+ROOT = PY_ROOT
 sys.path.insert(0, str(ROOT / "tank_engine_v1"))
 from v1entry import engine as V1  # noqa: E402
 

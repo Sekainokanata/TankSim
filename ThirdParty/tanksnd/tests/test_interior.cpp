@@ -211,7 +211,11 @@ int main() {
                 m = std::max(m, double(std::fabs(pl[t])));
             }
             pl = ls; pr = rs;
-            std::this_thread::sleep_for(std::chrono::microseconds(1500));
+            // Wait for the worker, not for a fixed time: its wake-up can take 2 ms or more (see
+            // InteriorAsync::render), so a fixed 1.5 ms made this check depend on the scheduler.
+            const auto t0 = std::chrono::steady_clock::now();
+            while (T.busy() && std::chrono::steady_clock::now() - t0 < std::chrono::seconds(2))
+                std::this_thread::sleep_for(std::chrono::microseconds(100));
         }
         const long al = g_allocs.load() - a0;
         REPORT("worker thread: max difference to the synchronous output one block earlier %.2e of peak, "

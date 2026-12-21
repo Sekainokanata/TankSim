@@ -2,20 +2,20 @@
 
     python3 tools/bake_prop.py      -> data/propagation.json
 
-Reads (never writes) /mnt/project-files/tank_propagation_sound/ (tprop.render.PAR,
+Reads (never writes) <PY_ROOT>/tank_propagation_sound/ (tprop.render.PAR,
 the hull and turret screening boxes as render.py builds them). The C++ side
 (PropagationParams::load) reads params.*; the raw yaml with status / source is
 kept under "yaml" for reference.
 """
-import os
 import json
 import sys
 from pathlib import Path
 
 import numpy as np
+from pyroot import PY_ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
-TP = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_propagation_sound"
+TP = PY_ROOT / "tank_propagation_sound"
 sys.path.insert(0, str(TP))
 
 from tprop import render as R  # noqa: E402

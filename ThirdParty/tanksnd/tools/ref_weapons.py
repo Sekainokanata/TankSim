@@ -6,16 +6,16 @@ Each scene is one main-gun shot heard at one point: the muzzle blast, the precur
 projectile shock, direct path only, dry (no absorption, ground, head), placed as render._path
 places them (pre 4 ms) and drawn with dsp.bl_event. That is what tanksnd::weap renders.
 """
-import os
 import json
 import math
 import sys
 from pathlib import Path
 
 import numpy as np
+from pyroot import PY_ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
-WS = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_weapon_sound"
+WS = PY_ROOT / "tank_weapon_sound"
 OUT = HERE / "tests" / "ref" / "weapons"
 
 

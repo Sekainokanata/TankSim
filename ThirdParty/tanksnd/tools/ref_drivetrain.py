@@ -12,15 +12,15 @@ Runs dtsound (tank_drivetrain_sound, read only) exactly as scenarios.run does
   - RMS of every force input point (render.DEBUG) over the clip,
   - per mesh, the fraction of time the Kv limiter acts (gears.KV_STATS).
 """
-import os
 import json
 import sys
 from pathlib import Path
 
 import numpy as np
+from pyroot import PY_ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
-DT = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_drivetrain_sound"
+DT = PY_ROOT / "tank_drivetrain_sound"
 sys.path.insert(0, str(DT))
 sys.path.insert(0, str(HERE / "tools"))
 

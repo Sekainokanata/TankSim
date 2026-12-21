@@ -7,13 +7,13 @@ Reads (never writes) tank_weapon_sound: params/weapon.yaml as wsound.params reso
 (scipy.signal.resample_poly, up 1, down = common.oversample, Kaiser beta 10: firwin of
 2 * 10 * os + 1 taps), so the C++ band-limited events are the Python ones.
 """
-import os
 import json
 import sys
 from pathlib import Path
+from pyroot import PY_ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
-WS = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_weapon_sound"
+WS = PY_ROOT / "tank_weapon_sound"
 
 
 def main():

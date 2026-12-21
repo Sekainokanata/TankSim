@@ -2,7 +2,7 @@
 
     python3 tools/bake_aux.py      -> data/auxiliary.json
 
-Reads (never writes) /mnt/project-files/tank_aux_sound/. Stores the yaml
+Reads (never writes) <PY_ROOT>/tank_aux_sound/. Stores the yaml
 (value / unit / status / source), the 29 third-octave band filters and their
 unit powers (dsp.BAND_SOS, dsp.BAND_UNIT), the packed traverse mechanics
 parameters (turret.pack()), every modal bank with the drive-point gains the
@@ -10,16 +10,16 @@ Python model draws from numpy (so C++ radiates through the same modes), and
 the listening scenes of scenarios.py as compact breakpoints. The scene
 description is checked here against scenarios.scene_list() sample by sample.
 """
-import os
 import json
 import math
 import sys
 from pathlib import Path
 
 import numpy as np
+from pyroot import PY_ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
-AX = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_aux_sound"
+AX = PY_ROOT / "tank_aux_sound"
 sys.path.insert(0, str(AX))
 
 import yaml  # noqa: E402

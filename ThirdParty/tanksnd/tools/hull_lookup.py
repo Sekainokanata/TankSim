@@ -21,14 +21,14 @@ Rule
 The table A (tank / bare rigid ground) is used, as the README says for UE; the ground itself is
 the propagation model's.
 """
-import os
 import json
 from pathlib import Path
 
 import numpy as np
+from pyroot import PY_ROOT  # noqa: E402
 
-TABLE = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_hull_model/bem/tables/directivity.json"
-SOURCES = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_hull_model/out/sources.json"
+TABLE = PY_ROOT / "tank_hull_model/bem/tables/directivity.json"
+SOURCES = PY_ROOT / "tank_hull_model/out/sources.json"
 AXIS_X = -1.300
 TURRETS = [0, 90, 180, 270]
 

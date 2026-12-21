@@ -168,6 +168,7 @@ public:
     void render(float* left, float* right);
     int latencyBlocks() const { return threaded_ ? 1 : 0; }
     long overruns() const { return overruns_; }
+    bool busy() const { return job_.load(std::memory_order_acquire) == 1; }   // the worker has not finished the last block
     // state as of the last block the worker finished (or now when not threaded)
     int state() const { return state_.load(std::memory_order_relaxed); }
     int crew() const { return crew_.load(std::memory_order_relaxed); }

@@ -219,6 +219,7 @@ interior:
 mounts:
   engine_firewall:  {value: [[-2.555, 0.410, 0.620], [-2.555, -0.410, 0.620]], unit: m, status: estimated, expr_x: "hull_inner.firewall_front_x", source: "エンジンの取付から一番近い隔壁の下の角(interior.yaml mount_points_firewall)"}
   engine_floor:     {value: [[-2.480, 0.410, 0.495], [-2.480, -0.410, 0.495]], unit: m, status: estimated, expr_z: "hull_inner.floor_z", source: "隔壁のすぐ前の床(interior.yaml mount_points_floor)"}
+  engine_foot_spacing: {value: 0.900, unit: m, status: estimated, source: "エンジンの左右の支点の間隔(ロールのトルク / 間隔 = 取付の力)。力が乗員室へ入る点 engine_firewall・engine_floor(±0.410)とは別の量。D 655/31c p.14〜17: 前の支え(Vordere Motorlagerung)は振動ダンパーの下の横梁。縦断面のダンパーの外径 約 0.45 m(ボア 130 mm を縮尺に)と p.14・15 の写真の比から、梁の全長 約 0.8〜0.9 m、梁に載る足の中心の間隔 約 0.7 m(0.66〜0.77)。車体側のゴムの位置は分からないので 0.90 のまま。0.70 なら取付の力は +2.2 dB(2026-12-22)"}
   gearbox:          {value: [[0.850, 0.210, 0.550], [0.850, -0.210, 0.550], [0.400, 0.410, 0.500], [0.400, -0.410, 0.500]], unit: m, status: estimated, source: "変速機と操向装置の取付。前面板の下と床(interior.yaml gearbox_mount_points)"}
 
 # 開口(ハッチなど)の位置と外向きの法線。面積・板厚・音響の係数は interior.yaml に残す。

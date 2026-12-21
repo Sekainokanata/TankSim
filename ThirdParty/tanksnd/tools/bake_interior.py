@@ -35,7 +35,6 @@ Size: about 64 points x 2 ears x 256 KiB = 29 MiB per crew per state (all: about
 A game needs only the crew positions it lets the player take.
 """
 from __future__ import annotations
-import os
 
 import argparse
 import json
@@ -45,9 +44,10 @@ import time
 from pathlib import Path
 
 import numpy as np
+from pyroot import PY_ROOT  # noqa: E402
 
 HERE = Path(__file__).resolve().parents[1]
-ISOUND = Path(os.environ.get("TANKSND_PY_ROOT", "/mnt/project-files")) / "tank_interior_sound"
+ISOUND = PY_ROOT / "tank_interior_sound"
 
 STATES = {
     "closed": {},

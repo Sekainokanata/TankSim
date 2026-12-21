@@ -38,10 +38,10 @@ tests/, tools/                試験(Python との比較)
 
 UE の警告の規則に巻き込まれないように、UE の外で静的ライブラリにしてからリンクするのを勧める。
 
-1. このフォルダを `D:\TankSim\tools\tank_sound_cpp\` に置く(本拠の並び、2026-12-18。前は `D:\TankSim\ThirdParty\tanksnd\`。tests/ref と tools は無くても作れる)。
+1. このフォルダを `D:\TankSim\ThirdParty\tanksnd\` に置く(リポジトリの並び。2026-12-22 に確定。tests/ref と tools は無くても作れる)。
 2. 「x64 Native Tools Command Prompt for VS 2022」で:
    ```
-   cd D:\TankSim\tools\tank_sound_cpp
+   cd D:\TankSim\ThirdParty\tanksnd
    cmake -S . -B build -G "Visual Studio 17 2022" -A x64
    cmake --build build --config Release
    build\Release\test_core.exe
@@ -61,7 +61,7 @@ UE の警告の規則に巻き込まれないように、UE の外で静的ラ�
 
 1. プラグイン(例 `Plugins/TankSound`)のモジュールの `Build.cs` に:
    ```csharp
-   string Lib = Path.Combine(PluginDirectory, "../../tools/tank_sound_cpp");   // D:\TankSim\tools\tank_sound_cpp
+   string Lib = Path.Combine(PluginDirectory, "../../ThirdParty/tanksnd");   // D:\TankSim\ThirdParty\tanksnd
    PublicIncludePaths.Add(Path.Combine(Lib, "include"));
    PublicAdditionalLibraries.Add(Path.Combine(Lib, "build/Release/tanksnd.lib"));
    ```
@@ -230,13 +230,13 @@ Python の試聴と同じ式で、差は 0.0004 dB 以内。
 
 1. **PC で焼く**(大きいのでクラウドの data/ には入れていない):
    ```
-   cd D:\TankSim\tools\tank_sound_cpp
+   cd D:\TankSim\ThirdParty\tanksnd
    python tools/bake_interior.py                         (乗員 5 人 × 状態 3 つ、約 80 秒 + 書き出し)
    python tools/bake_interior.py --crew driver --states closed open
    ```
    tank_interior_sound と tank_weapon_sound(`out/interior_sources/interior_sources.json`)と tank_common を
    同じフォルダの下に置き、そのフォルダを環境変数 `TANKSND_PY_ROOT` で渡す(例 `set TANKSND_PY_ROOT=D:\TankSim\tools`)。
-   `tools/` の他の bake_*.py・ref_*.py も同じ変数を読む(無ければクラウドの /mnt/project-files)。`data/interior/` に `index.json` と `ir_<乗員>_<状態>.f32`、`headset.f32` ができる。
+   `tools/` の他の bake_*.py・ref_*.py も同じ変数を読む(無ければ `tools/pyroot.py` がリポジトリの `tools/`、次に隣のフォルダを探す)。`data/interior/` に `index.json` と `ir_<乗員>_<状態>.f32`、`headset.f32` ができる。
    状態は closed(全部閉)、commander_open(車長のハッチ)、open(4 つとも)。
 2. 起動時: `tanksnd_interior_bank_load(dir, "driver", states, n, err, len)`(states を NULL にすると全部)。
    聞き手 1 人に `tanksnd_interior_create(bank, state)`。
