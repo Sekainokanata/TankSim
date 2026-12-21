@@ -1,0 +1,12 @@
+pre 3
+duration 12
+throttle -3 0
+throttle -2.5 0.3
+fan 0 1
+fan 4 2
+fan 8 1
+inside 0 0
+inside 10 1
+hold 1
+ground 4
+listener -3.6 6 1.6 -90

@@ -1,0 +1,598 @@
+// The whole vehicle in one object (C API 6, tanksnd_vehicle_*): the parts of this library plus the
+// host's engine sound, put together as the Python scenes do it.
+//   outside  tank_propagation_sound tprop.sources / scripts/make_full_mix.py, ears of tprop.ear
+//   inside   tank_interior_sound isound.sources (the structure-borne forces and the engine block)
+// Settings: data/vehicle_mix.json (tools/bake_vehicle_mix.py).
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <exception>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "tanksnd/dsp.hpp"
+#include "tanksnd/rng.hpp"
+#include "vehicle_mix.hpp"
+
+namespace tanksnd {
+namespace {
+
+constexpr int N = BLOCK;
+using Buf = std::array<float, BLOCK>;
+
+struct Destroy {
+    void operator()(tanksnd_track* p) const { tanksnd_track_destroy(p); }
+    void operator()(tanksnd_drivetrain* p) const { tanksnd_drivetrain_destroy(p); }
+    void operator()(tanksnd_aux* p) const { tanksnd_aux_destroy(p); }
+    void operator()(tanksnd_prop* p) const { tanksnd_prop_destroy(p); }
+};
+template <class T> using Handle = std::unique_ptr<T, Destroy>;
+
+const char* wheelPart(double x) {          // isound.sources.track: which wheel point a source at X joins
+    static const char* k[3] = {"front", "mid", "rear"};
+    return k[std::clamp(int(-x / 1.4), 0, 2)];
+}
+
+// Combustion noise of the block into the engine bay (isound.sources.engine, 3): the sum of the 12
+// cylinders' dp/dt, 150 Hz .. 5 kHz, held at the empirical level 30 log N + load law.
+class EngineBlock {
+public:
+    void init(const Json& j, uint64_t seed) {
+        rpm_ = j["rpm"].numArray(); load_ = j["load"].numArray(); rms_ = j["rms_pa_per_s"].numArray();
+        step_ = j["step_deg"].num(); sig0_ = j["sigma_no_load"].num(); sig1_ = j["sigma_full_load"].num();
+        ref_ = j["level_db_1m_2500rpm_full"].num();
+        const Json& t = j["dpdphi"];
+        for (size_t i = 0; i < t.size(); ++i) tab_.push_back(t[i].numArray());
+        m_ = int(std::lround(720.0 / step_));
+        if (tab_.size() != rpm_.size() * load_.size() || rms_.size() != tab_.size() || int(tab_[0].size()) != m_)
+            throw std::runtime_error("vehicle_mix.json: engine_block size");
+        cur_.assign(size_t(m_) + 1, 0.0);
+        hp_ = butterHigh(2, j["hp_hz"].num()); lp_ = butterLow(2, j["lp_hz"].num());
+        rng_.reseed(seed);
+        amp_.fill(1.0);
+    }
+    void process(const double* omega, const double* load, float* out) {
+        const double rpm = std::max(omega[N - 1], 0.0) * 30.0 / PI, ld = std::clamp(load[N - 1], 0.0, 1.0);
+        int i, l; double fi, fl;
+        seek(rpm_, rpm, i, fi); seek(load_, ld, l, fl);
+        const size_t nl = load_.size(), a = size_t(i) * nl + size_t(l);
+        const double w[4] = {(1 - fi) * (1 - fl), (1 - fi) * fl, fi * (1 - fl), fi * fl};
+        const size_t row[4] = {a, a + 1, a + nl, a + nl + 1};
+        const double *t0 = tab_[row[0]].data(), *t1 = tab_[row[1]].data(), *t2 = tab_[row[2]].data(), *t3 = tab_[row[3]].data();
+        for (int k = 0; k < m_; ++k) cur_[size_t(k)] = w[0] * t0[k] + w[1] * t1[k] + w[2] * t2[k] + w[3] * t3[k];
+        cur_[size_t(m_)] = cur_[0];
+        double rms = 0;
+        for (int q = 0; q < 4; ++q) rms += w[q] * rms_[row[q]];
+        const double level = ref_ + 30 * std::log10(std::max(rpm, 300.0) / 2500.0) + 10 * std::log10(0.5 + 0.5 * std::max(ld, 0.05));
+        const double g1 = 2e-5 * std::pow(10.0, level / 20) / std::max(rms, 1.0);
+        if (g_ < 0) g_ = g1;
+        const double dg = (g1 - g_) / N, sig = sig0_ + ld * (sig1_ - sig0_);
+        for (int k = 0; k < N; ++k) {
+            const double dps = omega[k] * 180.0 / PI;             // crank degrees per second
+            th_ += dps / FS;
+            if (th_ >= 720.0) th_ -= 720.0;
+            double x = 0;
+            for (int c = 0; c < 12; ++c) {
+                double p = th_ + 60.0 * c;
+                if (p >= 720.0) p -= 720.0;
+                if (p < last_[size_t(c)]) amp_[size_t(c)] = 1 + sig * rng_.normal();     // a new cycle, at the gas exchange TDC
+                last_[size_t(c)] = p;
+                const double u = p / step_;
+                const int q = std::min(int(u), m_ - 1);
+                x += amp_[size_t(c)] * (cur_[size_t(q)] + (u - q) * (cur_[size_t(q) + 1] - cur_[size_t(q)]));
+            }
+            g_ += dg;
+            out[k] = float(g_ * lp_.tick(hp_.tick(x * dps)));
+        }
+    }
+private:
+    static void seek(const std::vector<double>& v, double x, int& i, double& f) {
+        i = 0;
+        while (i + 2 < int(v.size()) && x >= v[size_t(i) + 1]) ++i;
+        f = std::clamp((x - v[size_t(i)]) / (v[size_t(i) + 1] - v[size_t(i)]), 0.0, 1.0);
+    }
+    std::vector<double> rpm_, load_, rms_, cur_;
+    std::vector<std::vector<double>> tab_;
+    double step_ = 0.5, sig0_ = 0, sig1_ = 0, ref_ = 94, th_ = 0, g_ = -1;
+    int m_ = 0;
+    std::array<double, 12> amp_{}, last_{};
+    Sos hp_, lp_;
+    Rng rng_;
+};
+
+// Two ears around the head centre (tprop.ear, tprop.render): the arrival difference of points at
+// +-a on the ear axis and the Brown & Duda head shadow.
+class Head {
+public:
+    void init(const Json& j) {
+        a_ = j["radius_m"].num(); amin_ = j["alpha_min"].num(); thmin_ = j["theta_min_deg"].num() * PI / 180;
+        const double g = (C_AIR / a_) / FS;        // wc T / 2 with wc = 2 c / a
+        b_ = g / (1 + g); a1_ = (g - 1) / (g + 1);
+    }
+    struct State { std::array<double, 64> h{}; int w = 0; double cos = 0, x1[2] = {}, y1[2] = {}; bool on = false; };
+    void add(State& s, const float* x, double cosLeft, float* const* ear) const {
+        if (!s.on) { s.cos = cosLeft; s.on = true; }
+        const double dc = (cosLeft - s.cos) / N;
+        double al0[2], dal[2];
+        for (int e = 0; e < 2; ++e) {
+            al0[e] = alpha(e ? -s.cos : s.cos);
+            dal[e] = (alpha(e ? -cosLeft : cosLeft) - al0[e]) / N;
+        }
+        for (int k = 0; k < N; ++k) {
+            s.h[size_t(s.w)] = x[k];
+            s.cos += dc;
+            for (int e = 0; e < 2; ++e) {
+                const double d = 16.0 - (e ? -s.cos : s.cos) * a_ / C_AIR * FS;
+                const int i = int(d);
+                const double u = 1.0 - (d - i);                  // read between h[-(i+1)] and h[-i]
+                const double y0 = at(s, i + 2), y1 = at(s, i + 1), y2 = at(s, i), y3 = at(s, i - 1);
+                const double v = y1 + 0.5 * u * (y2 - y0 + u * (2 * y0 - 5 * y1 + 4 * y2 - y3 + u * (3 * (y1 - y2) + y3 - y0)));
+                const double lp = b_ * (v + s.x1[e]) - a1_ * s.y1[e];
+                s.x1[e] = v; s.y1[e] = lp;
+                const double al = al0[e] + dal[e] * (k + 1);
+                ear[e][k] += float(al * v + (1 - al) * lp);
+            }
+            s.w = (s.w + 1) & 63;
+        }
+    }
+private:
+    static double at(const State& s, int back) { return s.h[size_t((s.w - back) & 63)]; }
+    double alpha(double c) const {
+        const double th = std::min(std::acos(std::clamp(c, -1.0, 1.0)), thmin_);
+        return (1 + amin_ / 2) + (1 - amin_ / 2) * std::cos(th / thmin_ * PI);
+    }
+    double a_ = 0.0875, amin_ = 0.1, thmin_ = 2.6, b_ = 0, a1_ = 0;
+};
+
+struct Tap { int sig = -1; float gain = 1; int group = 0; };   // sig = index into Frame::sig
+
+// Everything begin hands to render. The host may keep several frames in flight, so that begin, its
+// engine models and render of three consecutive blocks run on three threads.
+struct Frame {
+    std::vector<Buf> sig;                   // drivetrain, aux, track L, track R, engine (4), forces
+    std::vector<float*> drv, aux, trk[2];   // the parts' output arrays, into sig
+    std::array<double, BLOCK> omega{}, load{};
+    double pose[3] = {0, 0, 0}, turretDeg = 0;
+    bool jump = false;
+};
+
+struct Emitter {
+    std::string name;
+    std::array<double, 3> pos{};
+    int hullSource = -1;
+    std::vector<Tap> taps;
+    double gain = 1;
+    bool filtered = false;
+    Sos lp;
+    Handle<tanksnd_prop> prop;
+    Head::State head;
+    Buf dry{}, wet{};
+    int quiet = 1 << 20;                    // blocks since the last sound
+    bool running = false;
+};
+struct Point {                              // one point of the interior bank
+    std::string rep;
+    int index = -1;
+    std::vector<Tap> taps;
+    Buf dry{};
+};
+
+}  // namespace
+}  // namespace tanksnd
+
+using namespace tanksnd;
+
+struct tanksnd_vehicle {
+    Handle<tanksnd_drivetrain> drive;
+    Handle<tanksnd_track> track[2];
+    Handle<tanksnd_aux> aux;
+    Frame frames[TANKSND_VEHICLE_FRAMES];
+    int atDrv = 0, atAux = 0, atTrk[2] = {0, 0}, atEng = 0, nSig = 0;   // first index of each part in Frame::sig
+    EngineBlock block;
+    Head head;
+    std::vector<Emitter> emitters;
+    std::vector<Point> points;
+    // structure-borne
+    Sos mountHp;
+    Biquad mountRoll;
+    int engF[4] = {}, gbF[4] = {}, armF[2][8] = {}, barF[2][8] = {}, sprF[2] = {};     // Frame::sig indices
+    double engG[4] = {}, gbG[4] = {}, armShare = 1, barShare = 0.5, sprShare = 0.25, trans = 0.3;
+    std::vector<int> stations;
+    OnePoleLP stLp[2][8], spLp[2];
+    // state
+    double pose[3] = {0, 0, 0}, trackY = 1.411, pedal = 0;
+    std::array<double, BLOCK> pedalBuf{}, smokeBuf{}, v[2]{};
+    int mask = TANKSND_GROUP_ALL, hullOn = 1, reflection = 1, ground = TANKSND_PROP_GROUND_SOIL;
+    const tanksnd_data* data = nullptr;
+    tanksnd_interior* interior = nullptr;
+    double inside = 0;                      // 0 outside .. 1 inside
+    bool started = false, restart = true, jump = true, hold = false;
+    Buf outE[2]{}, inE[2]{};
+
+    int source(const std::string& part, const std::string& name) const {      // index into Frame::sig, -1 unknown
+        auto find = [&](int count, const char* (*nm)(int), int at) {
+            for (int i = 0; i < count; ++i) if (name == nm(i)) return at + i;
+            return -1;
+        };
+        if (part == "drivetrain") return find(tanksnd_drivetrain_source_count(), tanksnd_drivetrain_source_name, atDrv);
+        if (part == "aux") return find(tanksnd_aux_source_count(), tanksnd_aux_source_name, atAux);
+        if (part == "track_L") return find(tanksnd_track_source_count(), tanksnd_track_source_name, atTrk[0]);
+        if (part == "track_R") return find(tanksnd_track_source_count(), tanksnd_track_source_name, atTrk[1]);
+        if (part == "engine") {
+            static const char* k[4] = {"exhaust_L", "exhaust_R", "intake", "engine_block"};
+            for (int i = 0; i < 4; ++i) if (name == k[i]) return atEng + i;
+        }
+        return -1;
+    }
+    bool sourcePos(const std::string& part, const std::string& name, double p[3]) const {
+        if (part == "drivetrain") {
+            for (int i = 0; i < tanksnd_drivetrain_source_count(); ++i)
+                if (name == tanksnd_drivetrain_source_name(i)) { tanksnd_drivetrain_source_position(i, p); return true; }
+        } else if (part == "aux") {
+            for (int i = 0; i < tanksnd_aux_source_count(); ++i)
+                if (name == tanksnd_aux_source_name(i)) { tanksnd_aux_source_position(aux.get(), i, p); return true; }
+        } else if (part == "track_L" || part == "track_R") {
+            for (int i = 0; i < tanksnd_track_source_count(); ++i)
+                if (name == tanksnd_track_source_name(i)) { tanksnd_track_source_position(track[part == "track_R"].get(), i, p); return true; }
+        }
+        return false;
+    }
+    static int partGroup(const std::string& part) {
+        return part == "engine" ? TANKSND_GROUP_ENGINE : part == "drivetrain" ? TANKSND_GROUP_DRIVETRAIN
+             : part == "aux" ? TANKSND_GROUP_AUX : TANKSND_GROUP_TRACK;
+    }
+    Tap tap(const Json& m, double gain = 1) const {
+        Tap t;
+        t.sig = source(m["part"].str(), m["source"].str());
+        if (t.sig < 0) throw std::runtime_error("vehicle_mix.json: no source " + m["part"].str() + "/" + m["source"].str());
+        t.group = partGroup(m["part"].str());
+        t.gain = float(gain * (m.has("gain_db") ? std::pow(10.0, m["gain_db"].num() / 20) : 1.0));
+        return t;
+    }
+    Point& point(const std::string& rep) {
+        for (auto& p : points) if (p.rep == rep) return p;
+        points.emplace_back();
+        points.back().rep = rep;
+        return points.back();
+    }
+    int force(const std::string& rep, int group) {
+        Tap t; t.sig = nSig++; t.group = group;
+        point(rep).taps.push_back(t);
+        return t.sig;
+    }
+
+    void init(const tanksnd_data* d, int gear0, double rpm0, uint64_t seed) {
+        const Json* jp = dataVehicleMix(d);
+        if (!jp) throw std::runtime_error("no vehicle_mix.json in the data folder");
+        const Json& J = *jp;
+        data = d;
+        drive.reset(tanksnd_drivetrain_create(d, gear0, rpm0, seed));
+        aux.reset(tanksnd_aux_create(d, TANKSND_AUX_ALL, 1, seed + 1));
+        for (int s = 0; s < 2; ++s) {
+            track[s].reset(tanksnd_track_create(d, s, seed + 2 + uint64_t(s)));
+            if (track[s]) { tanksnd_track_set_grouped(track[s].get(), 1); tanksnd_track_set_ground(track[s].get(), 2); }
+        }
+        if (!drive || !aux || !track[0] || !track[1]) throw std::runtime_error("a part could not be made");
+        atDrv = 0;
+        atAux = atDrv + tanksnd_drivetrain_source_count();
+        atTrk[0] = atAux + tanksnd_aux_source_count();
+        atTrk[1] = atTrk[0] + tanksnd_track_source_count();
+        atEng = atTrk[1] + tanksnd_track_source_count();
+        nSig = atEng + 4;                       // the forces follow (force())
+        block.init(J["engine_block"], seed + 4);
+        head.init(J["head"]);
+        trackY = J["track_y"].num();
+
+        // ---- outside
+        const Json& E = J["emitters"];
+        emitters.resize(E.size());
+        for (size_t i = 0; i < E.size(); ++i) {
+            const Json& e = E[i];
+            Emitter& m = emitters[i];
+            m.name = e["name"].str();
+            m.gain = e.has("gain_db") ? std::pow(10.0, e["gain_db"].num() / 20) : 1.0;
+            if (e.has("lowpass_hz")) { m.filtered = true; m.lp = butterLow(2, e["lowpass_hz"].num()); }
+            const Json& M = e["members"];
+            for (size_t k = 0; k < M.size(); ++k) m.taps.push_back(tap(M[k], m.gain));
+            if (e.has("by_x")) {
+                const Json& B = e["by_x"];
+                for (size_t k = 0; k < B.size(); ++k) {
+                    double p[3];
+                    sourcePos(B[k]["part"].str(), B[k]["source"].str(), p);
+                    if (m.name.find(std::string("_") + wheelPart(p[0]) + "_") != std::string::npos) m.taps.push_back(tap(B[k], m.gain));
+                }
+            }
+            if (e.has("pos")) {
+                for (size_t k = 0; k < 3; ++k) m.pos[k] = e["pos"][k].num();
+            } else {                            // one member's position, or the mean of all
+                int n = 0;
+                for (size_t k = 0; k < M.size(); ++k) {
+                    if (e.has("pos_of") && M[k]["source"].str() != e["pos_of"].str()) continue;
+                    double p[3];
+                    if (!sourcePos(M[k]["part"].str(), M[k]["source"].str(), p)) continue;
+                    for (size_t q = 0; q < 3; ++q) m.pos[q] += p[q];
+                    ++n;
+                }
+                if (!n) throw std::runtime_error("vehicle_mix.json: no position for " + m.name);
+                for (auto& q : m.pos) q /= n;
+            }
+            const std::string kind = e["kind"].str();
+            m.prop.reset(tanksnd_prop_create(d, m.pos.data(), kind == "exhaust" ? TANKSND_PROP_EXHAUST
+                                             : kind == "grille" ? TANKSND_PROP_GRILLE : TANKSND_PROP_OMNI, 3.0));
+            if (!m.prop) throw std::runtime_error("no propagation.json in the data folder");
+            m.hullSource = e["hull"].str().empty() ? -1 : tanksnd_hull_source_index(d, e["hull"].str().c_str());
+        }
+        outdoor();
+
+        // ---- inside
+        const Json& I = J["interior"];
+        for (size_t i = 0; i < I.size(); ++i) {
+            std::string rep = I[i]["rep"].str();
+            const size_t at = rep.find("@x");
+            if (at != std::string::npos) {
+                double p[3];
+                sourcePos(I[i]["part"].str(), I[i]["source"].str(), p);
+                rep.replace(at, 2, wheelPart(p[0]));
+            }
+            point(rep).taps.push_back(tap(I[i]));
+        }
+        const Json& M = J["engine_mounts"];
+        {   // roll mount: (2 z wn s + wn^2) / (s^2 + 2 z wn s + wn^2), bilinear, as scipy.signal.bilinear
+            const double wn = 2 * PI * M["fn_hz"].num(), z = M["zeta"].num(), K = 2 * FS;
+            const double a0 = K * K + 2 * z * wn * K + wn * wn;
+            mountRoll.b0 = (2 * z * wn * K + wn * wn) / a0; mountRoll.b1 = 2 * wn * wn / a0; mountRoll.b2 = (wn * wn - 2 * z * wn * K) / a0;
+            mountRoll.a1 = (2 * wn * wn - 2 * K * K) / a0; mountRoll.a2 = (K * K - 2 * z * wn * K + wn * wn) / a0;
+            mountHp = butterHigh(2, M["hp_hz"].num());
+            const double g = M["junction"].num() / M["spacing_m"].num();
+            for (size_t i = 0; i < 4; ++i) {
+                engF[i] = force(M["points"][i][0].str(), TANKSND_GROUP_ENGINE);
+                engG[i] = g * M["points"][i][1].num();
+                gbF[i] = force(J["gearbox_mounts"][i][0].str(), TANKSND_GROUP_DRIVETRAIN);
+                gbG[i] = J["gearbox_mounts"][i][1].num();
+            }
+        }
+        const Json& T = J["track_structure"];
+        trans = T["transmissibility"].num(); armShare = T["arm_share"].num(); barShare = T["torsion_bar_share"].num();
+        sprShare = T["sprocket_share"].num();
+        for (double s : T["stations"].numArray()) stations.push_back(int(s));
+        for (int s = 0; s < 2; ++s) {
+            const std::string sd = s ? "_R" : "_L";
+            for (int i : stations) {
+                armF[s][i] = force("arm" + std::to_string(i + 1) + sd, TANKSND_GROUP_TRACK);
+                barF[s][i] = force("tbar" + std::to_string(i + 1) + sd, TANKSND_GROUP_TRACK);
+                stLp[s][i].set(T["station_lowpass_hz"].num());
+            }
+            sprF[s] = force("sprocket_mount" + sd, TANKSND_GROUP_TRACK);
+            spLp[s].set(T["sprocket_lowpass_hz"].num());
+        }
+        for (Frame& f : frames) {
+            f.sig.assign(size_t(nSig), Buf{});
+            auto ptrs = [&](std::vector<float*>& p, int at, int n) { for (int i = 0; i < n; ++i) p.push_back(f.sig[size_t(at + i)].data()); };
+            ptrs(f.drv, atDrv, tanksnd_drivetrain_source_count());
+            ptrs(f.aux, atAux, tanksnd_aux_source_count());
+            for (int s = 0; s < 2; ++s) ptrs(f.trk[s], atTrk[s], tanksnd_track_source_count());
+        }
+    }
+
+    void outdoor() {
+        tanksnd_prop_env env;
+        tanksnd_prop_env_default(&env);
+        env.ground = ground;
+        env.reflection = reflection;
+        for (auto& m : emitters) {
+            tanksnd_prop_set_env(m.prop.get(), &env);
+            tanksnd_prop_set_hull(m.prop.get(), data, hullOn ? m.hullSource : -1, 0, 0);
+        }
+    }
+
+    void begin(Frame& f, const tanksnd_vehicle_input& in) {
+        tanksnd_drivetrain_process(drive.get(), &in.driver, f.drv.data());
+        const double* vx = tanksnd_drivetrain_vehicle_speed(drive.get());
+        const double* yr = tanksnd_drivetrain_yaw_rate(drive.get());
+        for (int k = 0; k < N; ++k) {
+            v[0][size_t(k)] = std::fabs(vx[k] - yr[k] * trackY);
+            v[1][size_t(k)] = std::fabs(vx[k] + yr[k] * trackY);
+            if (!hold) {
+                pose[0] += vx[k] * std::cos(pose[2]) / FS;
+                pose[1] += vx[k] * std::sin(pose[2]) / FS;
+                pose[2] += yr[k] / FS;
+            }
+            pedal += (std::clamp(in.traverse_pedal, -1.0, 1.0) - pedal) / (0.05 * FS);
+            pedalBuf[size_t(k)] = pedal;
+            smokeBuf[size_t(k)] = in.smoke_fan ? 1.0 : 0.0;
+        }
+        for (int s = 0; s < 2; ++s) tanksnd_track_process(track[s].get(), v[s].data(), nullptr, N, f.trk[s].data());
+        tanksnd_aux_input ai{};
+        std::copy_n(tanksnd_drivetrain_engine_omega(drive.get()), N, f.omega.begin());
+        std::copy_n(tanksnd_drivetrain_v1_load(drive.get()), N, f.load.begin());
+        ai.engine_rad_per_sec = f.omega.data();
+        ai.pedal = pedalBuf.data();
+        ai.smoke_fan = smokeBuf.data();
+        ai.turret_azimuth = in.turret_azimuth;
+        tanksnd_aux_process(aux.get(), &ai, f.aux.data());
+        block.process(f.omega.data(), f.load.data(), f.sig[size_t(atEng) + 3].data());
+        forces(f);
+        std::copy(pose, pose + 3, f.pose);
+        f.turretDeg = in.turret_azimuth * 180 / PI;
+        f.jump = jump;
+        jump = false;
+    }
+
+    void forces(Frame& fr) {
+        auto at = [&](int i) { return fr.sig[size_t(i)].data(); };
+        const double* T = tanksnd_drivetrain_engine_torque(drive.get());
+        const double* mf = tanksnd_drivetrain_mount_force(drive.get());
+        for (int k = 0; k < N; ++k) {
+            const double F = mountRoll.tick(mountHp.tick(T[k]));
+            for (int i = 0; i < 4; ++i) {
+                at(engF[i])[k] = float(engG[i] * F);
+                at(gbF[i])[k] = float(gbG[i] * mf[k]);
+            }
+        }
+        for (int s = 0; s < 2; ++s) {
+            for (int i : stations) {
+                const double* f = tanksnd_track_station_force(track[s].get(), i);
+                for (int k = 0; k < N; ++k) {
+                    const double h = stLp[s][i].tick(f[k]) * trans;
+                    at(armF[s][i])[k] = float(armShare * h);
+                    at(barF[s][i])[k] = float(barShare * h);
+                }
+            }
+            const double* f = tanksnd_track_sprocket_force(track[s].get());
+            for (int k = 0; k < N; ++k) at(sprF[s])[k] = float(sprShare * trans * spLp[s].tick(f[k]));
+        }
+    }
+
+    bool sum(const Frame& f, const std::vector<Tap>& taps, Buf& out) const {          // false if silent
+        out.fill(0.f);
+        float peak = 0;
+        for (const Tap& t : taps) {
+            if (!(t.group & mask)) continue;
+            const Buf& x = f.sig[size_t(t.sig)];
+            for (int k = 0; k < N; ++k) out[size_t(k)] += t.gain * x[size_t(k)];
+        }
+        for (float x : out) peak = std::max(peak, std::fabs(x));
+        return peak > 1e-9f;
+    }
+
+    void renderOutside(const Frame& f, const tanksnd_vehicle_listener& L) {
+        const double* pose = f.pose;
+        float* ear[2] = {outE[0].data(), outE[1].data()};
+        outE[0].fill(0.f); outE[1].fill(0.f);
+        const double c = std::cos(pose[2]), s = std::sin(pose[2]);
+        for (auto& m : emitters) {
+            bool loud = sum(f, m.taps, m.dry);
+            if (m.filtered) {
+                for (auto& x : m.dry) x = float(m.lp.tick(x));
+                if (!loud && m.quiet > 200) m.lp.reset();
+            }
+            m.quiet = loud ? 0 : std::min(m.quiet + 1, 1 << 20);
+            // still sounding: the longest path (3 s) after the last sound
+            if (m.quiet > int(3.2 * FS / N)) { m.running = false; continue; }
+            if (!m.running || restart) {
+                tanksnd_prop_reset(m.prop.get(), pose, L.pos);
+                m.head = Head::State{};
+                m.running = true;
+            }
+            tanksnd_prop_set_turret(m.prop.get(), f.turretDeg);
+            tanksnd_prop_process(m.prop.get(), m.dry.data(), N, pose, L.pos, m.wet.data());
+            const double w[3] = {pose[0] + c * m.pos[0] - s * m.pos[1] - L.pos[0], pose[1] + s * m.pos[0] + c * m.pos[1] - L.pos[1],
+                                 m.pos[2] - L.pos[2]};
+            const double r = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
+            head.add(m.head, m.wet.data(), (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / std::max(r, 1e-3), ear);
+        }
+        restart = false;
+    }
+    void renderInside(const Frame& f) {
+        for (auto& p : points) {
+            if (p.index < 0) continue;
+            if (sum(f, p.taps, p.dry)) tanksnd_interior_add_input(interior, p.index, p.dry.data(), 1.f);
+        }
+        tanksnd_interior_render(interior, inE[0].data(), inE[1].data());
+    }
+
+    void render(Frame& f, const float* exL, const float* exR, const float* in, const tanksnd_vehicle_listener& L, float* left,
+                float* right) {
+        const float* src[3] = {exL, exR, in};
+        for (int i = 0; i < 3; ++i) {
+            Buf& e = f.sig[size_t(atEng + i)];
+            if (src[i]) std::copy(src[i], src[i] + N, e.begin()); else e.fill(0.f);
+        }
+        if (f.jump) restart = true;
+        const double target = (L.inside && interior) ? 1.0 : 0.0;
+        if (!started) { inside = target; started = true; }
+        const double from = inside, step = 1.0 / (0.3 * FS);
+        const double to = from < target ? std::min(target, from + step * N) : std::max(target, from - step * N);
+        const bool needOut = from < 1 || to < 1, needIn = interior && (from > 0 || to > 0);
+        if (needOut) renderOutside(f, L); else restart = true;             // the paths start again when it is heard next
+        if (needIn) renderInside(f);
+        for (int k = 0; k < N; ++k) {
+            const double g = from + (to - from) * (k + 1) / N;
+            const double go = needOut ? std::cos(0.5 * PI * g) : 0, gi = needIn ? std::sin(0.5 * PI * g) : 0;
+            left[k] = float(go * (needOut ? outE[0][size_t(k)] : 0.f) + gi * (needIn ? inE[0][size_t(k)] : 0.f));
+            right[k] = float(go * (needOut ? outE[1][size_t(k)] : 0.f) + gi * (needIn ? inE[1][size_t(k)] : 0.f));
+        }
+        inside = to;
+    }
+};
+
+extern "C" {
+
+tanksnd_vehicle* tanksnd_vehicle_create(const tanksnd_data* d, int gear0, double rpm0, uint64_t seed, char* err, int errLen) {
+    const char* msg = "unknown error";
+    std::string keep;
+    try {
+        if (!d) throw std::runtime_error("no data");
+        auto v = std::make_unique<tanksnd_vehicle>();
+        v->init(d, gear0, rpm0, seed);
+        return v.release();
+    } catch (const std::exception& e) {
+        keep = e.what(); msg = keep.c_str();
+    } catch (...) {
+    }
+    if (err && errLen > 0) std::snprintf(err, size_t(errLen), "%s", msg);
+    return nullptr;
+}
+void tanksnd_vehicle_destroy(tanksnd_vehicle* v) { delete v; }
+int tanksnd_vehicle_set_interior(tanksnd_vehicle* v, tanksnd_interior* L, const tanksnd_interior_bank* b) {
+    if (!v || !L != !b) return -1;
+    int n = 0;
+    for (auto& p : v->points) {
+        p.index = b ? tanksnd_interior_rep_for_source(b, p.rep.c_str()) : -1;
+        n += p.index >= 0;
+    }
+    v->interior = L;
+    if (!L) v->inside = 0;
+    return n;
+}
+void tanksnd_vehicle_request_gear(tanksnd_vehicle* v, int gear) { tanksnd_drivetrain_request_gear(v->drive.get(), gear); }
+void tanksnd_vehicle_set_fan_stage(tanksnd_vehicle* v, int stage) {
+    tanksnd_drivetrain_set_fan_stage(v->drive.get(), stage);
+    tanksnd_aux_set_fan_stage(v->aux.get(), stage);
+}
+int tanksnd_vehicle_fan_stage(const tanksnd_vehicle* v) {
+    const int a = tanksnd_drivetrain_fan_stage(v->drive.get()), b = tanksnd_aux_fan_stage(v->aux.get());
+    return a == b ? a : 0;
+}
+void tanksnd_vehicle_set_ground(tanksnd_vehicle* v, int ground) {
+    v->ground = std::clamp(ground, 0, 5);
+    for (auto& t : v->track) tanksnd_track_set_ground(t.get(), v->ground > 3 ? 2 : v->ground);
+    v->outdoor();
+}
+void tanksnd_vehicle_set_outdoor(tanksnd_vehicle* v, int hull, int reflection) {
+    v->hullOn = hull != 0; v->reflection = reflection != 0;
+    v->outdoor();
+}
+void tanksnd_vehicle_set_groups(tanksnd_vehicle* v, int mask) { v->mask = mask; }
+void tanksnd_vehicle_set_pose(tanksnd_vehicle* v, const double pose[3]) {
+    for (int i = 0; i < 3; ++i) v->pose[i] = pose[i];
+    v->jump = true;
+}
+void tanksnd_vehicle_hold_pose(tanksnd_vehicle* v, int on) { v->hold = on != 0; }
+void tanksnd_vehicle_pose(const tanksnd_vehicle* v, double pose[3]) { for (int i = 0; i < 3; ++i) pose[i] = v->pose[i]; }
+void tanksnd_vehicle_begin(tanksnd_vehicle* v, int frame, const tanksnd_vehicle_input* in) { v->begin(v->frames[frame], *in); }
+const double* tanksnd_vehicle_engine_omega(const tanksnd_vehicle* v, int frame) { return v->frames[frame].omega.data(); }
+const double* tanksnd_vehicle_v1_load(const tanksnd_vehicle* v, int frame) { return v->frames[frame].load.data(); }
+void tanksnd_vehicle_render(tanksnd_vehicle* v, int frame, const float* exL, const float* exR, const float* intake,
+                            const tanksnd_vehicle_listener* L, float* left, float* right) {
+    v->render(v->frames[frame], exL, exR, intake, *L, left, right);
+}
+const tanksnd_drivetrain* tanksnd_vehicle_drivetrain(const tanksnd_vehicle* v) { return v->drive.get(); }
+int tanksnd_vehicle_emitter_count(const tanksnd_vehicle* v) { return int(v->emitters.size()); }
+const char* tanksnd_vehicle_emitter_name(const tanksnd_vehicle* v, int i) {
+    return i >= 0 && i < int(v->emitters.size()) ? v->emitters[size_t(i)].name.c_str() : "";
+}
+void tanksnd_vehicle_emitter_position(const tanksnd_vehicle* v, int i, double xyz[3]) {
+    for (size_t k = 0; k < 3; ++k) xyz[k] = v->emitters[size_t(i)].pos[k];
+}
+const float* tanksnd_vehicle_emitter_dry(const tanksnd_vehicle* v, int i) { return v->emitters[size_t(i)].dry.data(); }
+const float* tanksnd_vehicle_interior_dry(const tanksnd_vehicle* v, const char* rep) {
+    for (auto& p : v->points) if (p.rep == rep) return p.dry.data();
+    return nullptr;
+}
+
+}  // extern "C"

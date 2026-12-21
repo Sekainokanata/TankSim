@@ -1,0 +1,11 @@
+pre 1.5
+duration 14.004
+throttle 0 0.0
+throttle 0.5 0.42
+clutch 0 0
+traverse 1 1
+traverse 5 0
+traverse 7 0.3
+traverse 9 0
+traverse 10.5 -1
+traverse 12.5 0

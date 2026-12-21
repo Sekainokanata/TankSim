@@ -18,6 +18,7 @@
 #include "tanksnd/json.hpp"
 #include "tanksnd/propagation.hpp"
 #include "tanksnd/track.hpp"
+#include "vehicle_mix.hpp"
 
 using namespace tanksnd;
 
@@ -32,7 +33,10 @@ struct tanksnd_data {
     bool hasProp = false, hasHull = false;
     PropagationParams prop;
     HullDirectivity hull;
+    bool hasMix = false;
+    Json mix;                    // data/vehicle_mix.json (API 6, vehicle_mix.cpp)
 };
+const Json* tanksnd::dataVehicleMix(const tanksnd_data* d) { return d && d->hasMix ? &d->mix : nullptr; }
 struct tanksnd_track { TrackSide t; };
 struct tanksnd_engine_standin { EngineStandin e; EngineFrame f; };
 struct tanksnd_intake { IntakeStartSound s; EngineFrame f; };
@@ -103,6 +107,7 @@ tanksnd_data* tanksnd_data_load(const char* dir, char* err, int len) {
         x.drive.load(Json::load(d + "/drivetrain.json"));
         x.aux.load(Json::load(d + "/auxiliary.json"));
         if (fileExists(d + "/propagation.json")) { x.prop.load(Json::load(d + "/propagation.json")); x.hasProp = true; }
+        if (fileExists(d + "/vehicle_mix.json")) { x.mix = Json::load(d + "/vehicle_mix.json"); x.hasMix = true; }
         if (fileExists(d + "/hull.json")) { x.hull.load(Json::load(d + "/hull.json")); x.hasHull = true; }
     });
 }
@@ -129,6 +134,10 @@ void tanksnd_track_process(tanksnd_track* t, const double* speed, const double* 
     if (road) for (int i = 0; i < 8; ++i) in.road[i] = road[i];
     t->t.process(in, n, out);
 }
+const double* tanksnd_track_station_force(const tanksnd_track* t, int station) {
+    return (t && station >= 0 && station < 8) ? t->t.stationForce(station) : nullptr;
+}
+const double* tanksnd_track_sprocket_force(const tanksnd_track* t) { return t ? t->t.sprocketForce() : nullptr; }
 
 // ---- engine stand-in
 tanksnd_engine_standin* tanksnd_engine_standin_create(const tanksnd_data* d, uint64_t seed, double rpm0, double warm) {
@@ -202,6 +211,8 @@ const double* tanksnd_drivetrain_vehicle_speed(const tanksnd_drivetrain* t) { re
 const double* tanksnd_drivetrain_yaw_rate(const tanksnd_drivetrain* t) { return t->blk.rec.v[dt::R_WPSI]; }
 const double* tanksnd_drivetrain_v1_load(const tanksnd_drivetrain* t) { return t->blk.v1Load; }
 const double* tanksnd_drivetrain_propshaft_torque(const tanksnd_drivetrain* t) { return t->blk.rec.v[dt::R_T_PS]; }
+const double* tanksnd_drivetrain_engine_torque(const tanksnd_drivetrain* t) { return t->blk.rec.v[dt::R_T_ENG]; }
+const double* tanksnd_drivetrain_mount_force(const tanksnd_drivetrain* t) { return t->snd.mountForce(); }
 int tanksnd_drivetrain_event_count(const tanksnd_drivetrain* t) { return t->blk.nEv; }
 void tanksnd_drivetrain_event(const tanksnd_drivetrain* t, int i, int* sample, const char** name, double* value) {
     if (i < 0 || i >= t->blk.nEv) { if (sample) *sample = -1; if (name) *name = ""; if (value) *value = 0; return; }
