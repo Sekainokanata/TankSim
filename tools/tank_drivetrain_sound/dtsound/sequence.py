@@ -31,7 +31,7 @@ import numpy as np
 
 from .chain import (C_BRL, C_BRR, C_DOGREL, C_DOGREQ, C_MC, C_ST0, C_SYNC, C_THR,
                     NCMD, NREC, R, Chain)
-from .gearset import RATIO, gear_def
+from .gearset import RATIO
 from .params import FS, P
 
 BLOCK = int(P("common", "block_size"))
@@ -79,8 +79,8 @@ class Olvar:
         self.queue = []
         self.reverse_lever = False
         if gear0 != 0:
-            s, _, r = gear_def(gear0)
-            chain.set_split(s)
+            r = RATIO[gear0]
+            chain.set_arrangement(gear0)
             st = chain.st
             from .chain import S_DOGON, S_DOGRATIO, S_DOGPHI0, S_TH
             st[S_DOGON] = 1.0
@@ -134,8 +134,8 @@ class Olvar:
                     self.dog_rel = 0.0
                     if self.gear != 0:
                         self.ev.append((t, "dog_out", 1.0))
-                    s_new, _, _ = gear_def(self.target) if self.target != 0 else (ch.split, None, 0)
-                    ch.set_split(s_new)
+                    if self.target != 0:
+                        ch.set_arrangement(self.target)      # the claw rings of the new gear
                     self.gear = 0
                     if self.target == 0:
                         self._go("BITE", t)
@@ -216,7 +216,7 @@ def simulate(script: Script, seed=3):
     n = n_blocks * BLOCK
     rec = np.zeros((n, NREC))
     events = []
-    ch = Chain(rpm0=script.rpm0, split=gear_def(script.gear0)[0], seed=seed)
+    ch = Chain(rpm0=script.rpm0, arr=script.gear0 or 1, seed=seed)
     ol = Olvar(ch, script.gear0, events)
     steer = Steer(events)
     shifts = sorted(script.shifts)
@@ -226,7 +226,7 @@ def simulate(script: Script, seed=3):
     first = True
     hyd_log = np.zeros(n_blocks)
     gear_log = np.zeros(n_blocks)
-    split_log = np.zeros(n_blocks)
+    arr_log = np.zeros(n_blocks)
     steer_log = np.zeros((n_blocks, 4))
     feeder_log = np.zeros(n_blocks)
     feeder = 0.0
@@ -272,7 +272,7 @@ def simulate(script: Script, seed=3):
         c_prev = c
         hyd_log[b] = ol.hyd
         gear_log[b] = ol.gear if ch.dog_on() else 0
-        split_log[b] = 0 if ch.split == "A" else 1
+        arr_log[b] = ch.arr
         steer_log[b] = steer.frac
     # events from the chain itself (ratchet ticks, engagement)
     for k in np.nonzero(rec[:, R["ratchet"]])[0]:
@@ -283,7 +283,7 @@ def simulate(script: Script, seed=3):
     tr = {name: rec[:, i] for name, i in R.items()}
     tr["hyd"] = np.repeat(hyd_log, BLOCK)
     tr["gear"] = np.repeat(gear_log, BLOCK)
-    tr["split"] = np.repeat(split_log, BLOCK)
+    tr["arr"] = np.repeat(arr_log, BLOCK)
     tr["steer_frac"] = np.repeat(steer_log, BLOCK, axis=0)
     tr["gas_feeder"] = np.repeat(feeder_log, BLOCK)
     return tr, events

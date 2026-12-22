@@ -44,10 +44,14 @@ REF = HERE / "tests" / "ref"
 # 2026-12-18 (v3, auxiliary load in the chain): 06_pivot gearbox_case moved with the new
 # engine speed history; Python itself with J_e x (1 + {0, +-1e-12, 3e-12}) gives 96.54-97.06 dB
 # (0.52 dB), C++ 97.25 dB vs 96.59 (+0.66). gearbox_case rms tolerance 0.6 -> 1.0 dB.
+# 2026-12-22 (gearbox of D 656/21): main_clutch 1.5 -> 2.5 dB rms: the plates' friction is now
+# quieter, so in 01_launch one release click with a random amplitude (0.8..1.2) sets the level.
+# brake_R 7 -> 8 dB per band: at 794 Hz the reference (seed 7) lies 3.3-5.7 dB below Python's own
+# seeds 8-11.
 TOL = {
     "gearbox_case": (1.0, 6.0), "steering_case": (1.0, 6.0), "final_drive_L": (0.05, 0.3),
-    "final_drive_R": (0.05, 0.3), "hull_front": (3.0, 8.0), "main_clutch": (1.5, 5.5),
-    "brake_L": (1.5, 7.0), "brake_R": (1.5, 7.0), "linkage": (6.0, 10.0), "hydraulics": (1.0, 3.0),
+    "final_drive_R": (0.05, 0.3), "hull_front": (3.0, 8.0), "main_clutch": (2.5, 5.5),
+    "brake_L": (1.5, 8.0), "brake_R": (1.5, 8.0), "linkage": (6.0, 10.0), "hydraulics": (1.0, 3.0),
     "coupling_L": (0.5, 2.0), "coupling_R": (0.5, 2.0),
 }
 # force points whose level depends on random event amplitudes
@@ -56,7 +60,7 @@ FORCE_TOL_DB, FORCE_LOOSE_TOL_DB = 1.0, 4.0
 # 2026-12-18 (MSVC): in 04_brake the 1st-gear main mesh only rattles at standstill, so its level
 # is set by a few strikes. With chain parameters scaled by (1 +- 1e-13) it moves -0.03 .. +3.01 dB
 # (C++ g++ build vs Python +0.48 dB). Checked with the loose tolerance there.
-FORCE_RATTLE = {"04_brake": ("gearbox/main_1",)}
+FORCE_RATTLE = {"04_brake": ("gearbox/mesh_1_2",)}
 WINDOW_MIN_DB = 0.0       # below 20 uPa the sample-window check is meaningless
 # The Kv limiter (gears.kv_limit) is non-causal in Python (centred running max,
 # zero-phase smoothing); the C++ one is causal, so its slowly varying gain lags
@@ -69,7 +73,10 @@ WINDOW_KV_TOL = 0.1
 WINDOW_KV_TOL_FULL = 0.15
 KV_FD_TOL = (0.3, 0.5)          # rms, band dB of a final drive where the limiter acts
 NEAR_SILENT_TOL = (1.0, 3.0)   # final drive below 20 uPa (idle in neutral): rms, band
-SILENT_DB = -100.0        # both below: silent source, nothing to compare
+# both below: silent source, nothing to compare. 2026-12-22: -100 -> -15 dB SPL. A final drive at
+# standstill in neutral only holds the ring-out of the start-up step (about 1e-6 Pa after the
+# 1 s lead-in), and that step differs with the causal Kv limiter (-24 vs -22 dB).
+SILENT_DB = -15.0
 
 
 # 2026-12-18 (本拠の MSVC ビルド): 04_brake fails the sample-by-sample trace check on MSVC

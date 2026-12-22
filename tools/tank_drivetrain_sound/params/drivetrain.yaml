@@ -9,13 +9,13 @@ common:
   block_size:       {value: 256, unit: samples, status: confirmed, source: "設計書 12章"}
 
 ratios:
-  gears:            {value: [11.0, 7.38, 5.05, 3.4, 2.22, 1.495, 1.025, 0.687], unit: "", status: confirmed, source: "D 656/21 PDF p.44(設計書 11章)。計算には gear_teeth.yaml の歯数から出る比(誤差 0.8 % 以内)を使う"}
-  reverse:          {value: 8.35, unit: "", status: confirmed, source: "D 656/21 PDF p.44。後退は1段だけ扱う(OLVAR に後退4段の説もあるが表に無い)"}
-  bevel:            {value: 1.0606, unit: "", status: confirmed, source: "D 656/21 p.87 の 1.06(歯数 35/33 は推定)"}
-  steer_straight:   {value: 1.3333, unit: "", status: estimated, source: "変速機出口〜最終減速機入口の 1.41(D 656/21 p.44 の速度表から逆算)÷ 傘歯車 1.06。遊星 27/81 で 1 + 1/3"}
+  gears:            {value: [11.0, 7.38, 5.05, 3.4, 2.22, 1.495, 1.025, 0.687], unit: "", status: confirmed, source: "D 656/21 PDF p.44。計算には gear_teeth.yaml の歯数から出る比(誤差 0.4 % 以内)を使う"}
+  reverse:          {value: 8.35, unit: "", status: confirmed, source: "D 656/21 PDF p.44。構造の上では後進も 4 段(8.35、5.60、3.85、2.58)になるが、表にある 1 段だけ扱う"}
+  bevel:            {value: 1.0625, unit: "", status: confirmed, source: "D 656/21 PDF p.42 の図: 16:17。p.87 の本文 1.06。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 1.0606(33:35 の推定)"}
+  steer_straight:   {value: 1.3333, unit: "", status: confirmed, source: "D 656/21 PDF p.42 の図: 太陽 24・内歯 72。内歯入力・キャリア出力で 1 + 24/72"}
   final_drive:      {value: 10.737, unit: "", status: confirmed, source: "D 656/21 PDF p.112: 19:42 × 14:68"}
-  steer_B_factor:   {value: 40.0, unit: "", status: estimated, source: "旋回半径(小) 3.5/5.5/8/12/18/27/39/57 m × 変速比 = 38.5〜40.8 でほぼ一定(D 656/23 p.13)。半径 R = (B/2)·ω0/Δ から、操向の差分 Δ(操向出力軸)= 変速機入口の回転 ÷ 40。これは操向が変速機の入口から取られる対称の二重差動であることを示す"}
-  steer_C_factor:   {value: 120.0, unit: "", status: estimated, source: "旋回半径(大) 11〜173 m × 変速比 = 119〜125。÷120。英軍資料の『変速機入口 117 回転で出力軸 1 回転』(超信地旋回)と 2.5 % で一致"}
+  steer_B_factor:   {value: 37.9, unit: "", status: estimated, source: "歯数から計算(D 656/21 PDF p.42 の図の操向装置の歯車列、小さい半径のクラッチ)。半径 R = (B/2)·ω0/Δ から、操向の差分 Δ(操向出力軸)= 変速機入口の回転 ÷ この値。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 40.0 は D 656/23 p.13 の旋回半径の表(丸めた値、38.5〜40.8)から"}
+  steer_C_factor:   {value: 115.0, unit: "", status: estimated, source: "同上、大きい半径のクラッチ。英軍資料の『入口 117 回転で出力 1 回転』と 1.7 % 差。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 120.0(旋回半径の表 119〜125)"}
 
 engine_standin:   # PC のエンジン音 v1 に置き換える仮のエンジン(トルクだけ使う)
   inertia:          {value: 3.0, unit: kg m2, status: estimated, source: "tank_track_sound/engine_start の値と同じ(クランク・はずみ車・クラッチ駆動側)"}
@@ -32,26 +32,26 @@ engine_standin:   # PC のエンジン音 v1 に置き換える仮のエンジ�
 
 main_clutch:      # 多板(ライニング板と鋼板の交互)。2026-12-17 修正: 変速機の入口へ移した
   location:         {value: "OLVAR input (after the propeller shaft)", unit: "", status: confirmed, source: "D 656/21 p.45『クラッチを組み込んだ OLVAR』、p.52・55 でクラッチ板の交換に変速機を開ける(本拠レビュー #7)。チェーンでは推進軸の後ろ(DOF 1 と 2 の間)。クラッチを切ると推進軸はエンジンと一緒に回る"}
-  plate_type:       {value: "alternating lining and steel plates", unit: "", status: confirmed, source: "D 656/21(本拠レビュー #7)"}
+  plate_type:       {value: "6 lined plates on the drum, 5 steel plates on the hub", unit: "", status: confirmed, source: "Heft 60 p.73〜: ライニング板 6 枚、鋼板は 375 号機まで 4 枚、その後 5 枚。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。"}
   wet_or_dry:       {value: "unknown (dry friction values used)", unit: "", status: provisional, source: "D 656/21 に湿式・乾式の記述なし(本拠レビュー #7)。μ と摩擦音の粗さは乾式の値のまま仮置き。湿式なら mu_kinetic 0.08〜0.12、粗さ 0.03 程度になり、摩擦音は 10 dB ほど小さくなる"}
-  faces:            {value: 6, unit: "", status: estimated, source: "ライニング板 3 枚 × 両面(鋼板 4 枚で挟む)。枚数は推定"}
-  mean_radius:      {value: 0.16, unit: m, status: estimated, source: "摩擦板 外径 約 380、内径 約 260 mm の平均"}
+  faces:            {value: 12, unit: "", status: confirmed, source: "ライニング板 6 枚 × 両面(Heft 60)。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 6"}
+  mean_radius:      {value: 0.11, unit: m, status: estimated, source: "摩擦板 外径 280、内径 160 mm の平均(CAD)。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 0.16"}
   mu_kinetic:       {value: 0.30, unit: "", status: provisional, source: "乾式の有機/石綿系ライニングの代表値(湿式か乾式か不明のため仮)"}
   mu_static:        {value: 0.38, unit: "", status: provisional, source: "静止摩擦は動摩擦の 1.2〜1.3 倍"}
   stribeck_speed:   {value: 0.25, unit: m/s, status: estimated, source: "乾式ライニングで静止摩擦から動摩擦に落ちる滑り速度"}
   mu_slope:         {value: -0.010, unit: 1/(m/s), status: estimated, source: "高い滑り速度でのわずかな負の勾配(熱で μ が下がる)"}
-  normal_force_max: {value: 13000, unit: N, status: estimated, source: "伝達容量 = μ·N·r·面数 = 3,700 N·m(最大トルク 1,850 の 2 倍)"}
-  drive_inertia:    {value: 0.30, unit: kg m2, status: estimated, source: "駆動側(外側のかご + 鋼板 4 枚 + 加速器の駆動歯車)。DOF 1 に推進軸の後ろ半分と一緒に入る。2026-12-17 新設"}
-  driven_inertia:   {value: 0.20, unit: kg m2, status: estimated, source: "被動側(ライニング板 3 枚 + ハブ)。DOF 2 に入力群と一緒に入る。初版の 0.25(被動板 3 枚)を駆動側と分けた"}
+  normal_force_max: {value: 9340, unit: N, status: estimated, source: "伝達容量 = μ·N·r·面数 = 3,700 N·m(最大トルク 1,850 の 2 倍)は前と同じ。面数と半径に合わせて 13,000 から変えた(2026-12-22)"}
+  drive_inertia:    {value: 0.24, unit: kg m2, status: estimated, source: "駆動側 = 胴 7.1 kg(半径 約 0.148 m)0.155 + ライニング板 6 枚 × 0.5 kg 0.04 + 入力軸・継手・制動機と操向の軸 約 0.045。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 0.30"}
+  driven_inertia:   {value: 0.17, unit: kg m2, status: estimated, source: "被動側 = 鋼板 5 枚 × 2.0 kg 0.13 + ハブ 約 0.035。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 0.20"}
   bristle_stiffness: {value: 4.0e6, unit: N m/rad, status: estimated, source: "摩擦面の接触剛性(LuGre の σ0)。固着したクラッチは軸より十分硬いはず(軸 1.3e5 の 30 倍)。初版 4e5 では固着中に ±0.05 m/s の見かけの滑りが出て、軸系の共振も下がったので上げた。操向クラッチは ×20、ブレーキは ×10 を chain.py で掛ける"}
   case_transmission: {value: -20, unit: dB, status: provisional, source: "クラッチ板そのものの鳴りが変速機の箱の中から外へ出る割合(閉じた鋳物の箱の透過)。板の力は別に箱のモードも押す。2026-12-17 新設"}
 
 propshaft:        # エンジン → 変速機。自在継手 2 個、ゴム継手なし(2026-12-17 修正)
   joints:           {value: "2 universal joints", unit: "", status: confirmed, source: "D 656/21 p.31『自在継手またはたわみ板継手』、p.148(本拠レビュー #8)。ゴム継手は入れない"}
-  stiffness:        {value: 1.26e5, unit: N m/rad, status: estimated, source: "鋼管 外径 100、内径 88 mm、長さ 2.5 m: G·J/L = 80 GPa × 3.9e-6 m⁴ ÷ 2.5。寸法は車体寸法から推定"}
+  stiffness:        {value: 1.84e5, unit: N m/rad, status: estimated, source: "鋼管 外径 100、内径 88 mm(推定): G·J/L = 80 GPa × 3.93e-6 m⁴ ÷ 1.7 m。長さは変速機の後端 X −0.87(CAD)とエンジン室の隔壁 約 X −2.92(docs/turret_findings_2026-12-22.md)の間 約 2.0 m から継手の分を引いた。2026-12-22、旧 1.26e5(2.5 m と仮定)。旧値のままだと、軽くなった歯車列とのねじり共振 79 Hz がアイドル 800 rpm の爆発 80 Hz に偶然重なる。今の値では 約 95 Hz"}
   damping_ratio:    {value: 0.04, unit: "", status: estimated, source: "鋼の軸と自在継手 2 個"}
   inertia:          {value: 0.12, unit: kg m2, status: estimated, source: "鋼管 約 35 kg、半径 47 mm と継手。半分ずつ両端に(エンジン側 DOF 0、変速機側 DOF 1)"}
-  joint_angles_deg: {value: [4.0, 2.5], unit: deg, status: estimated, source: "前後の自在継手の折れ角。エンジン(機関室の床)と変速機の入口(戦闘室の前)の高さの差から。位相は正しく合わせてあると仮定し、角度の差の分だけ 2 次の揺れ(振幅 |β1²−β2²|/4 = 0.75 mrad)が残る。2026-12-17 新設"}
+  joint_angles_deg: {value: [3.0, 2.5], unit: deg, status: estimated, source: "前後の自在継手の折れ角。CAD ではクランク軸も変速機の入力軸も水平で平行なので、二つの角は本来等しく 2 次の揺れは打ち消し合う。差 0.5° はゴム支持のたわみと組立の誤差の分(仮定)で、揺れの振幅 |β1²−β2²|/4 = 0.21 mrad が残る。2026-12-22、旧 [4.0, 2.5](0.75 mrad)。旧値のままだと、全開の 2,740 rpm で 2 次 91 Hz がねじり共振 約 95 Hz に重なり、軸のトルクが ±1,000 N·m 揺れた"}
 
 aux_load:         # 補機がクランクから取る動力(2026-12-18 本拠レビュー v3「エンジンの負荷に補機の動力を足す」で新設)
   fan_stage:        {value: 1, unit: "", status: provisional, source: "冷却ファンの段(1 = 1:1、2 = 1:1.5)。tank_aux_sound の aux() の既定と同じ 1 段目。段は本拠の判断(動画)"}
@@ -63,36 +63,34 @@ engine_mount:     # 振動の絶縁はここ(推進軸ではない)。2026-12-17
   note:             {value: "the torsional chain has no engine-to-hull path; the mount is used by tank_interior_sound (engine -> firewall/floor, 1-DOF mount)", unit: "", status: estimated, source: "車内音の paths で使う。駆動系のチェーンでは、エンジンのねじりの反力は車体に出さない"}
 
 gearbox:
-  input_inertia:    {value: 0.0, unit: kg m2, status: estimated, source: "0 なら gear_teeth.yaml の歯車寸法から計算(dtsound/gearset.py)。歯車は鋼の円板で、ウェブの肉抜きを 0.6 倍"}
-  face_width_split: {value: 0.055, unit: m, status: estimated, source: "入力側の歯幅"}
-  face_width_main:  {value: 0.070, unit: m, status: estimated, source: "主歯車の歯幅"}
-  web_factor:       {value: 0.6, unit: "", status: estimated, source: "円板に対する慣性の割合(肉抜き)"}
-  shaft_inertia:    {value: 0.05, unit: kg m2, status: estimated, source: "入力軸・副軸・主軸それぞれの軸の分"}
-  dog_teeth:        {value: 12, unit: "", status: estimated, source: "ドッグクラッチの爪の数"}
+  output_shaft_inertia: {value: 0.10, unit: kg m2, status: estimated, source: "変速機の出力軸 約 26 kg(CAD)と先端の 16 歯のかさ歯車(半径 104 mm)。2026-12-22 新設。歯車対の共振の計算だけに使う(チェーンの出口側は steering.main_inertia)"}
+  shaft_inertia:    {value: 0.05, unit: kg m2, status: estimated, source: "入力軸まわりの小物(爪の輪 6 個 × 1.4 kg、制動機 II・III の胴、加速器の歯車)。歯車そのものは gear_teeth.yaml の重量(Heft 60)から"}
+  dog_teeth:        {value: 12, unit: "", status: estimated, source: "爪の輪の爪の数。CAD も 12(cad/params/olvar.yaml)"}
+  dog_radius:       {value: 0.054, unit: m, status: estimated, source: "爪の輪の平均半径(CAD: 外径 128、内径 88 mm)。打音の力 = トルクの速い変化 ÷ この半径。2026-12-22 に render.py の直書き 0.10 から移した"}
   dog_backlash:     {value: 0.035, unit: rad, status: estimated, source: "爪のすき間 約 2°(主軸側)。歯車のバックラッシュもここにまとめる"}
   dog_stiffness:    {value: 6.0e6, unit: N m/rad, status: estimated, source: "爪と軸のねじり剛性(主軸側)。噛み合いの共振が 300〜600 Hz"}
   dog_damping:      {value: 300, unit: N m s/rad, status: estimated, source: "爪の接触の減衰"}
   dog_engage_slip:  {value: 4.0, unit: rad/s, status: estimated, source: "スリーブが入れる相対回転(主軸側)。これを超えると爪の端で弾かれる"}
-  synchro_capacity: {value: 450, unit: N m, status: estimated, source: "中央シンクロ(入力軸を制動・加速するコーン)。入力側の慣性 約 1.3 kg m² を 0.3〜0.6 秒で合わせる量"}
-  synchro_accel_ratio: {value: 1.8, unit: "", status: estimated, source: "加速側のコーンはエンジン側から増速で駆動されると仮定(主クラッチが切れているので、他に加速の動力源が無い)。要確認"}
+  synchro_capacity: {value: 220, unit: N m, status: estimated, source: "中央シンクロ(入力軸を制動・加速する円すい)。入力側の慣性 0.31〜0.46 kg m² を前と同じくらいの時間で合わせる量。2026-12-22 に慣性(旧 0.58 と 0.98)に合わせて 450 から変えた"}
+  synchro_accel_ratio: {value: 2.34, unit: "", status: estimated, source: "加速器: エンジン側の円すいの歯車 62 枚 → 上軸の 59 枚(= 歯車 2)→ 1-2 の組で下軸へ 69/31。62/59 × 69/31 = 2.34。62・59 は図の径の比からの推定。2026-12-22、旧 1.8"}
   churn_coeff:      {value: 0.0025, unit: N m/(rad/s)^1.5, status: estimated, source: "油の撹拌トルク。副軸 2,000 rpm で 約 2.5 kW の損失"}
-  loose_gear_drag:  {value: 3.0, unit: N m, status: estimated, source: "遊んでいる主軸歯車の油の引きずり(ニードル軸受と油の粘性)"}
-  housing_dims:     {value: [0.85, 0.65, 0.60], unit: m, status: estimated, source: "OLVAR の箱(長さ × 幅 × 高さ)。操縦手と無線手の間に入る大きさ"}
-  housing_wall:     {value: 0.012, unit: m, status: estimated, source: "鋳鋼の壁。材質(鋳鋼か鋳鉄か軽合金か)は要確認"}
+  loose_gear_drag:  {value: 3.0, unit: N m, status: estimated, source: "荷重のかかっていない歯車の軸受と油の引きずり(箱に対して。歯車は箱の軸受で支える)"}
+  housing_dims:     {value: [1.05, 0.44, 0.50], unit: m, status: estimated, source: "OLVAR の箱(長さ × 幅 × 高さ)。CAD(D 656/21 PDF p.64 の外形図から)。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 [0.85, 0.65, 0.60]"}
+  housing_wall:     {value: 0.008, unit: m, status: estimated, source: "この寸法・リブの質量係数 1.4 で約 190 kg になり、Heft 60 p.73 の箱 200 kg と合う。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 0.012(約 350 kg になる)"}
   housing_eta:      {value: 0.02, unit: "", status: estimated, source: "鋳物で油入り、ボルト締結"}
   housing_rib:      {value: {stiffness_factor: 2.7, mass_factor: 1.4, scatter: 0.15}, unit: "", status: estimated, source: "2026-12-17 追加(本拠の修正依頼 4-6)。初版は単純支持の平板 6 枚で最初のモードが 109 Hz、実物に合わない。リブ付きの鋳物として、壁の曲げ剛性を厚さ 2.7 倍の平板相当(リブ高さ 3 倍・間隔 150 mm 程度のリブで一般的な値)、質量を 1.4 倍にした。最初のモードは約 370 Hz。モードの周波数は ±15 % の乱数でずらす(リブ・ボス・フランジで規則的な板のモードにならない)。変速機・操向機・最終減速機の箱に共通"}
   bearing_boss_factor: {value: 0.40, unit: "", status: estimated, source: "2026-12-17 追加。かみ合い力・軸受の力は壁の中ほどでなく軸受のボス(厚い鋳物の盛り上がり)に入る。ボスの点のモビリティは壁の中ほどの 0.3〜0.5 倍(厚さ 1.5〜2 倍の部分、点のモビリティ ∝ 1/h²)。0.40(−8 dB)は、全負荷の 2 速切替で変速機の箱が 1 m で約 101 dB(目標 96〜106 dB の中ほど)になるように範囲の中から選んだ"}
 
 steering:         # Henschel L 600 C(対称の二重差動、再生式)
-  main_inertia:     {value: 3.5, unit: kg m2, status: estimated, source: "変速機出力軸 + 傘歯車 + 遊星組 2 組(変速機出口に換算)。歯車寸法から概算"}
-  delta_inertia:    {value: 1.2, unit: kg m2, status: estimated, source: "太陽歯車と操向軸(操向出力軸に換算)"}
+  main_inertia:     {value: 0.70, unit: kg m2, status: estimated, source: "変速機出口に換算: 出力軸とピニオン 0.10 + 歯車 8(18 kg)0.18 + (かさ歯車 0.074 + 内歯車 2 個 0.175 + 軸 0.04)/1.0625² + 遊星キャリア・遊星・継手 2 組 0.25/1.417² ≒ 0.66。重量は Heft 60 と CAD。2026-12-22、旧 3.5(寸法を仮定した概算)"}
+  delta_inertia:    {value: 65.0, unit: kg m2, status: estimated, source: "操向出力軸の差に換算: 太陽と大歯車(4 倍の速さ)4 + Stützwelle の歯車(15.5 倍)6 + 操向クラッチの胴・ハブ・軸(17 倍)58。重量は Heft 60 と CAD。2026-12-22、旧 1.2(歯車列の増速を入れていなかった)"}
   clutch_mu_kinetic: {value: 0.08, unit: "", status: estimated, source: "油圧多板(湿式)クラッチ"}
   clutch_mu_static: {value: 0.11, unit: "", status: estimated, source: "湿式の静止摩擦"}
   clutch_stribeck:  {value: 0.4, unit: m/s, status: estimated, source: "湿式は油膜で滑り速度に対する変化がゆるい"}
   clutch_mu_slope:  {value: 0.004, unit: 1/(m/s), status: estimated, source: "湿式は高速側で μ がわずかに上がる(鳴きにくい)"}
   clutch_capacity:  {value: 14000, unit: N m, status: estimated, source: "操向出力軸での容量。旋回抵抗モーメント 約 250 kN·m を差の力 178 kN として、10.74 で割った 6.9 kN·m の約 2 倍"}
-  clutch_drum_ratio: {value: 8.0, unit: "", status: estimated, source: "クラッチ板の滑り速度 = 操向出力軸での滑り × 8(クラッチは中間の速い軸にあると仮定)"}
-  clutch_radius:    {value: 0.11, unit: m, status: estimated, source: "クラッチ板の平均半径"}
+  clutch_drum_ratio: {value: 17.0, unit: "", status: estimated, source: "クラッチ板の滑り速度 = 操向出力軸での滑り × 17。太陽歯車 4 × 116/30 × 67/61(右側は 4 × 101/26 × 56/51)= 17.0(gear_teeth.yaml の clutch_speed_ratio)。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 8.0(仮定)"}
+  clutch_radius:    {value: 0.102, unit: m, status: estimated, source: "ライニング板 外径 244、内径 164 mm の平均(CAD)。1 個にライニング板 4 枚・鋼板 3 枚。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 0.11"}
   clutch_fill_time: {value: 0.25, unit: s, status: estimated, source: "油圧で押し付け力が立ち上がる時間"}
   drag_free:        {value: 25.0, unit: N m s/rad, status: estimated, source: "切れている湿式クラッチ 4 個の引きずり(操向出力軸)。直進で Δ を 0 に保つ働き。直進の保持の仕組み(ブレーキで止めるか)は要確認"}
   halfshaft_stiffness: {value: 3.1e5, unit: N m/rad, status: estimated, source: "操向出力 → 最終減速機の軸 直径 70 mm、長さ 0.6 m: G·J/L。最終減速機の歯のたわみも含めて"}
@@ -101,8 +99,9 @@ steering:         # Henschel L 600 C(対称の二重差動、再生式)
   coupling_gap_damping: {value: 8.0, unit: N m s/rad, status: estimated, source: "すき間の中でのグリースの粘性の引きずり"}
   coupling_radius:  {value: 0.070, unit: m, status: estimated, source: "継手の歯のピッチ円半径(打音の力 = トルクの速い変化 ÷ 半径)"}
   pump_teeth:       {value: 9, unit: "", status: estimated, source: "操向・変速用の油圧歯車ポンプ。エンジンと同じ回転と仮定"}
-  housing_dims:     {value: [1.50, 0.55, 0.55], unit: m, status: estimated, source: "車体前部を横切る L 600 C の箱"}
-  housing_wall:     {value: 0.012, unit: m, status: estimated, source: "推定"}
+  housing_dims:     {value: [0.72, 0.63, 0.40], unit: m, status: estimated, source: "L 600 C の箱(幅 × 高さ × 前後)。CAD。両脇に出るクラッチの胴は含めない。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 [1.50, 0.55, 0.55](最終減速機までの全幅)"}
+  housing_wall:     {value: 0.007, unit: m, status: estimated, source: "この寸法・リブの質量係数 1.4 で約 140 kg、Heft 60 p.57 の箱 140 kg と合う。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 0.012"}
+  main_shaft_inertia: {value: 0.04, unit: kg m2, status: estimated, source: "Hauptwelle 約 32 kg(CAD)。内歯車 2 個と傘歯車は別に足す。2026-12-22 新設。歯車対の共振の計算だけに使う"}
 
 brakes:           # Argus ディスクブレーキ(左右)
   location:         {value: "steering output, before the final drive", unit: "", status: estimated, source: "最終減速機の入口側の軸(回転 = 起動輪 × 10.74)"}
@@ -146,7 +145,10 @@ gear_noise:
   te_profile_um:    {value: [2.0, 0.8, 0.4, 0.2], unit: um, status: estimated, source: "噛み合い 1〜4 次の伝達誤差(無負荷の形状分)。研削仕上げ・歯先修整あり(DIN 6〜7 級相当)を仮定。初版 6 μm は 1 速で動的かみ合い力が静的荷重を上回り過大だったので下げた"}
   te_pitch_um:      {value: 2.0, unit: um, status: estimated, source: "歯ごとのピッチ誤差の標準偏差。側帯波(軸回転の次数)を作る"}
   eccentricity_um:  {value: 10.0, unit: um, status: estimated, source: "歯車の偏心(1 回転に 1 回の変調)"}
-  spur_stiffness_var: {value: 0.35, unit: "", status: estimated, source: "平歯車(かみ合い率 約 1.5)のかみ合い剛性の変動率。負荷による伝達誤差の変動 = 平均たわみ × この値。はすば歯車なら 0.05。OLVAR が平歯車かは要確認"}
+  spur_stiffness_var: {value: 0.35, unit: "", status: estimated, source: "平歯車(かみ合い率 約 1.5)のかみ合い剛性の変動率。負荷による伝達誤差の変動 = 平均たわみ × この値。変速機では 7-8 と 8-10 の組、遊星、最終減速機"}
+  helical_stiffness_var: {value: 0.05, unit: "", status: estimated, source: "はすば歯車。変速機の 1-2、3-4、5-6、5-9 の組(Hamby と Heft 60 の写真で確定)。重なりかみ合い率は 1-2 と 5-6 で約 1.0、3-4 で約 0.7。2026-12-22 新設"}
+  bevel_stiffness_var: {value: 0.08, unit: "", status: estimated, source: "曲がり歯かさ歯車 16:17。値は render.py の直書きと同じ"}
+  oblique_profile_scale: {value: 0.6, unit: "", status: provisional, source: "はすばと曲がり歯の、形状による伝達誤差の割合(斜めの接触線に沿って誤差が平均される)。かさ歯車に使っていた値と同じ。2026-12-22"}
   mesh_stiffness_per_m: {value: 1.4e10, unit: N/m per m, status: estimated, source: "鋼の平歯車の単位歯幅あたりのかみ合い剛性 14 N/(μm·mm)(ISO 6336 の代表値)"}
   pair_mode_hz:     {value: 2500, unit: Hz, status: estimated, source: "歯車対のねじりの共振(質量とかみ合い剛性)。大きい歯車ほど低い。対ごとに gearset.py で計算し、無ければこの値"}
   pair_mode_zeta:   {value: 0.10, unit: "", status: estimated, source: "かみ合い + 軸受 + 油膜の減衰比。初版 0.06 では共振付近の歯車の音が ISO の動荷重係数(Kv 1.1〜1.3)の数倍になったので上げた"}
@@ -164,8 +166,8 @@ gear_noise:
 friction_noise:
   roughness:        {value: 0.12, unit: "", status: estimated, source: "押し付け力の表面粗さによる変動(標準偏差の割合)。滑り速度が上がるほど高い周波数まで"}
   disc_eta:         {value: 0.002, unit: "", status: estimated, source: "鋼のディスク・クラッチ板の材料減衰(取付けで少し増える)"}
-  clutch_plate_thickness: {value: 0.004, unit: m, status: estimated, source: "主クラッチの鋼板"}
-  clutch_plate_radius: {value: 0.19, unit: m, status: estimated, source: "推定"}
+  clutch_plate_thickness: {value: 0.006, unit: m, status: estimated, source: "主クラッチの鋼板。Heft 60 の 2.0 kg と外径 280・内径 160 mm から 6 mm。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 0.004"}
+  clutch_plate_radius: {value: 0.14, unit: m, status: estimated, source: "外径 280 mm(CAD)。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 0.19"}
 
 shift:            # OLVAR の変速の手順(設計書 5.3)。時間はすべて推定
   lever_time:       {value: 0.22, unit: s, status: estimated, source: "操縦手がレバーを次の段へ動かす時間"}

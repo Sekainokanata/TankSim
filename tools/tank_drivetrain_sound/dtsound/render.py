@@ -126,12 +126,7 @@ def sources(tr, events, seed=7):
     n = len(tr["w0"])
     rng = np.random.default_rng(seed)
     gear = tr["gear"].astype(int)
-    split = tr["split"]
-    # the splitter changes while the clutch is out; the layshaft is then
-    # brought to its new speed by the synchro (~0.1 s), not in one sample
-    sB = _soft(split, 0.04)
-    w_lay = tr["w2"] * ((1 - sB) / GS.SPLIT_RATIO["A"] + sB / GS.SPLIT_RATIO["B"])
-    th_lay = _angle(w_lay)
+    arr = tr["arr"].astype(int)                    # which rings are set (gearset.ARRS)
     th_out = tr["th3"]
     ifd = P("ratios", "final_drive")
     ibev = P("ratios", "bevel")
@@ -150,43 +145,31 @@ def sources(tr, events, seed=7):
         d[pt] = d.get(pt, 0.0) + x
 
     # ---- gearbox meshes -------------------------------------------------
-    meshes = {m.name: m for m in GS.gearbox_meshes()}
-    for s_i, s in enumerate("AB"):
-        m = meshes[f"split_{s}"]
-        loaded = (split == s_i).astype(float)
-        u = m.z * th_lay / (2 * np.pi)
-        f_l = GR.loaded_mesh_force(m, u, tr["T_mc"] * m.r_ref / m.r1, seed=100 + s_i, mask=loaded)
-        # the other splitter gear runs loose on the input shaft
-        z_in = GS.SPLIT[s][0]
-        r_in = m.r1
-        te = GR.MeshTE(z_in, m.z, 200 + s_i, 0.4).te(u)
-        f_r = GR.rattle_dof(th_lay, m.r_ref, GS.disc_J(r_in, GS.BS), r_in, tr["w2"], P("gearbox", "loose_gear_drag"),
+    # all six pairs always turn; the arrangement decides which carry the torque
+    table = {a: GS.pair_table(a) for a in GS.ARRS}
+    pick = lambda k, field: np.array([getattr(table[a][k], field) if a in table else 0.0
+                                      for a in range(-1, 9)], float)[arr + 1]
+    w_lower = 0.0
+    for k, m in enumerate(GS.gearbox_meshes()):
+        # wheel speeds jump with the arrangement (the dogs are out then); the synchro brings
+        # the wheels there in ~0.1 s, not in one sample
+        w_ref = _glide(pick(k, "c_in"), 0.04) * tr["w2"] + _glide(pick(k, "c_out"), 0.04) * tr["w3"]
+        th = _angle(w_ref)
+        u = m.z * th / (2 * np.pi)
+        # torque only while the dogs are in; in neutral every pair is unloaded
+        loaded = pick(k, "loaded") * (gear != 0)
+        f_l = GR.loaded_mesh_force(m, u, tr["T_dog"] * pick(k, "torque"), seed=110 + k, mask=_soft(loaded))
+        te = GR.MeshTE(m.z, m.other, 210 + k, 0.4 * m.prof_scale).te(u)
+        f_r = GR.rattle_dof(th * m.r_ref, pick(k, "loose_m"), pick(k, "loose_r"), P("gearbox", "loose_gear_drag"),
                             te, loaded, GR.K_RATTLE, GR.BL, 4)
-        add("gearbox", f"split_{s}", f_l + f_r)
-    for k in range(4):
-        m = meshes[f"main_{k + 1}"]
-        g_this = {2 * k + 1, 2 * k + 2}
-        loaded = np.isin(gear, list(g_this)).astype(float)
-        u = m.z * th_lay / (2 * np.pi)
-        T_ref = tr["T_dog"] * m.r_ref / m.r2               # torque on the layshaft gear
-        f_l = GR.loaded_mesh_force(m, u, T_ref, seed=110 + k, mask=_soft(loaded))
-        te = GR.MeshTE(m.z, GR.other_teeth(m), 210 + k, 0.4).te(u)
-        f_r = GR.rattle_dof(th_lay, m.r_ref, GS.disc_J(m.r2, GS.BM), m.r2, tr["w3"], P("gearbox", "loose_gear_drag"),
-                            te, loaded, GR.K_RATTLE, GR.BL, 4)
-        add("gearbox", f"main_{k + 1}", f_l + f_r)
-        stems[f"rattle_main_{k + 1}_rms_N"] = float(np.sqrt((f_r ** 2).mean()))
-        stems[f"whine_main_{k + 1}_rms_N"] = float(np.sqrt((f_l ** 2).mean()))
-    m = meshes["reverse"]
-    loaded = (gear == -1).astype(float)
-    u = m.z * th_lay / (2 * np.pi)
-    f_l = GR.loaded_mesh_force(m, u, tr["T_dog"] * m.r_ref / m.r2, seed=120, mask=_soft(loaded))
-    te = GR.MeshTE(m.z, GR.other_teeth(m), 220, 0.4).te(u)
-    f_r = GR.rattle_dof(th_lay, m.r_ref, GS.disc_J(m.r2, GS.BM), m.r2, tr["w3"], P("gearbox", "loose_gear_drag"),
-                        te, loaded, GR.K_RATTLE, GR.BL, 4)
-    add("gearbox", "reverse", f_l + f_r)
-    add("gearbox", "churn", GR.churn_force(w_lay, rng, P("gear_noise", "churn_noise")))
-    # dog clunk: the dog torque's fast part through the dog radius (0.10 m, est.)
-    add("gearbox", "dog", FR.highpass(tr["T_dog"], 60.0) / 0.10 * 0.5)
+        add("gearbox", m.name, f_l + f_r)
+        stems[f"rattle_{m.name}_rms_N"] = float(np.sqrt((f_r ** 2).mean()))
+        stems[f"whine_{m.name}_rms_N"] = float(np.sqrt((f_l ** 2).mean()))
+        if k < 4:                                  # the lower wheels 1, 3, 5, 7 run in the oil
+            w_lower = w_lower + np.abs(w_ref) / 4
+    add("gearbox", "churn", GR.churn_force(w_lower, rng, P("gear_noise", "churn_noise")))
+    # dog clunk: the dog torque's fast part through the dog radius
+    add("gearbox", "dog", FR.highpass(tr["T_dog"], 60.0) / P("gearbox", "dog_radius") * 0.5)
     # synchro: cone friction while it brakes/accelerates the input group
     v_sync = np.where(np.abs(tr["T_sync"]) > 1.0, 2.0, 0.0)      # cone sliding speed (est.)
     add("gearbox", "synchro", FR.friction_force(tr["T_sync"], v_sync, np.abs(tr["T_sync"]) / (0.1 * 0.08),
@@ -196,7 +179,7 @@ def sources(tr, events, seed=7):
     for m in GS.steering_meshes():
         if m.name == "bevel":
             u = m.z * th_out / (2 * np.pi)
-            f = GR.loaded_mesh_force(m, u, tr["T_dog"], seed=130, prof_scale=0.6, var=0.08)
+            f = GR.loaded_mesh_force(m, u, tr["T_dog"], seed=130)
             add("steering", "bevel", f)
         else:
             side = m.name[-1]
@@ -204,8 +187,11 @@ def sources(tr, events, seed=7):
             rel = th_out / ibev - ths * ifd
             u = m.z * rel / (2 * np.pi)
             T_h = tr["T_hL"] if side == "L" else tr["T_hR"]
-            # 3 planets, ring 108 (in-phase meshes), carrier angle as before
-            f = GR.planet_mesh_force(m, u, T_h * 0.25 / 3, rel * (1 - 27 / 108), 3, 108,
+            # torque of the ring gear = carrier (output) torque x zr / (zr + zs). The carrier
+            # carries the planets past the case. (2026-12-22: was 0.25 T_h, the sun's share)
+            pl = GS.ST["planetary"]
+            T_ring = T_h * pl["ring"] / (pl["ring"] + pl["sun"])
+            f = GR.planet_mesh_force(m, u, T_ring / pl["planets"], ths * ifd, pl["planets"], pl["ring"],
                                      seed=131 + (side == "R"))
             add("steering", f"planet_{side}", f)
     mu_st = P("steering", "clutch_mu_kinetic")
@@ -257,11 +243,12 @@ def sources(tr, events, seed=7):
         u1 = m1.z * ths * ifd / (2 * np.pi)
         f1 = GR.loaded_mesh_force(m1, u1, T_h, seed=140 + (side == "R"))
         u2 = m2.z * ths / (2 * np.pi)
-        zr, zs = 54, 14
-        T_ring = T_h * 42 / 19 * zr / zs                    # reaction on the fixed ring
+        sp, pl = GS.FD["spur"], GS.FD["planetary"]
+        zr, zs = pl["ring"], pl["sun"]
+        T_ring = T_h * sp["wheel"] / sp["pinion"] * zr / zs  # reaction on the fixed ring
         # 4 planets on the fixed ring (54 teeth: 13.5 per planet, sequential
         # phasing), carrier = sprocket shaft
-        f2 = GR.planet_mesh_force(m2, u2, T_ring / 4, ths, 4, zr, seed=142 + (side == "R"))
+        f2 = GR.planet_mesh_force(m2, u2, T_ring / pl["planets"], ths, pl["planets"], zr, seed=142 + (side == "R"))
         add(f"final_{side}", "spur", f1)
         add(f"final_{side}", "planet", f2)
         stems[f"final_{side}_rms_N"] = float(np.sqrt(((f1 + f2) ** 2).mean()))
@@ -310,6 +297,12 @@ def _soft(mask, t=0.01):
     """5-10 ms fade of a 0/1 load mask (the dog takes up the load)."""
     a = math.exp(-1 / (t * FS))
     return lfilter([1 - a], [1, -a], mask)
+
+
+def _glide(x, t):
+    """One-pole smoothing that starts at the first value."""
+    a = math.exp(-1 / (t * FS))
+    return lfilter([1 - a], [1, -a], x, zi=[a * x[0]])[0]
 
 
 def _emit(out, sig, pos, ear, extra_gain=1.0):

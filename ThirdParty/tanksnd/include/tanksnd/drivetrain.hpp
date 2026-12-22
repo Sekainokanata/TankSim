@@ -68,18 +68,15 @@ enum S { S_TH = 0, S_OM = 9, S_ZMC = 18, S_ZST = 19, S_ZBL = 23, S_ZBR = 24,
          S_DOGON = 25, S_DOGRATIO = 26, S_DOGPHI0 = 27, S_RATCH = 28, S_IDLEI = 29, S_RATIO_SET = 30, S_GENON = 31, NSTATE = 32 };
 
 struct DrivetrainParams {
-    std::array<double, NPAR> pA{}, pB{};       // build_params("A"/"B")
-    double J2[2] = {0, 0};                     // input group inertia for split A / B
+    std::array<double, NPAR> pBase{};          // chain.build_params(1)
+    double J2[10] = {};                        // input group inertia per arrangement -1..8 -> J2[arr + 1]
     // cooling fan crank torque coefficient K_AUX_FAN for fan stage 1 / 2 (chain.aux_load_coeffs);
-    // pA/pB hold the default stage's (review v4: the stage can be switched while running)
+    // pBase holds the default stage's (review v4: the stage can be switched while running)
     double auxFanK[2] = {0, 0};
     int auxFanStageDefault = 1;
     std::vector<double> tqRpm, tqNm;
     std::array<double, 12> rngCyl{};
     double ratio[10] = {};                     // gear -1..8 -> ratio[g + 1]
-    int splitOfGear[10] = {};                  // 0 = A, 1 = B
-    double splitRatio[2] = {0, 0};
-    int splitTeeth[2][2] = {};
     // shift timing (drivetrain.yaml shift.*)
     double leverTime = 0, valveDelay = 0, releaseTime = 0, dogOutTime = 0, syncTimeout = 0, dogInTime = 0,
            biteTime = 0, engageTime = 0, biteFraction = 0, feederOpening = 0, feederTime = 0.08, reverseLeverTime = 0, steerFill = 0;
@@ -101,19 +98,20 @@ struct ChainRecord {                           // structure of arrays, one block
 
 class DrivetrainChain {
 public:
-    void init(const DrivetrainParams& P, double rpm0, int split);
-    void setSplit(int split);                  // chain.Chain.set_split
+    // arr = arrangement: the gear whose claw rings are set, -1 or 1..8 (gearset.ARRS)
+    void init(const DrivetrainParams& P, double rpm0, int arr);
+    void setArrangement(int arr);              // chain.Chain.set_arrangement
     void setFanStage(int stage);               // chain.Chain.set_fan_stage (K_AUX_FAN only)
     int fanStage() const { return fanStage_; }
     void run(const double* c0, const double* c1, int n, ChainRecord& rec);
     double w(int i) const { return st[S_OM + i]; }
     bool dogOn() const { return st[S_DOGON] > 0.5; }
-    int split() const { return split_; }
+    int arrangement() const { return arr_; }
     double st[NSTATE] = {};
     std::array<double, NPAR> p{};
 private:
     const DrivetrainParams* P_ = nullptr;
-    int split_ = 0;
+    int arr_ = 1;
     int fanStage_ = 1;
 };
 
@@ -144,7 +142,7 @@ struct DrivetrainBlock {
     ChainRecord rec;
     double hyd = 1;          // hydraulic clutch factor after this block's update
     int gear = 0;            // engaged gear (0 while the dogs are out)
-    int split = 0;           // 0 = A, 1 = B
+    int arr = 1;             // gear whose claw rings are set (-1, 1..8); stays in neutral
     double steerFrac[4] = {0, 0, 0, 0};
     // Load 0..1 for engine sound v1 (HL230 component's Load), per sample:
     // v1's load_from_torque(rpm, T_eng low-passed at 10 Hz), as the interior
@@ -240,14 +238,16 @@ struct PlanetSet {                  // gears.planet_mesh_force, streaming
     void reset() { for (int i = 0; i < n; ++i) m[i].reset(); }
 };
 
-struct LooseGear {                  // gears.rattle_dof, streaming (4 sub-steps)
+struct LooseGear {                  // gears.rattle_dof, streaming (4 sub-steps), along the pitch line
     MeshTE te;                      // prof_scale 0.4 table, no load term
-    double z = 1, rDrv = 1, Jg = 1, rg = 1, drag = 3, k = 1e9, bl = 1.5e-4, c = 0;
+    double drag = 3, k = 1e9, bl = 1.5e-4;
     int sub = 4;
-    double th = 0, w = 0, thPrev = 0;
+    double x = 0, v = 0, sPrev = 0;
     int started = 0;
-    double tick(double thDrv, double wShaft, double loaded);
-    void reset() { started = 0; th = w = thPrev = 0; }
+    // sDrv: path of the driving wheel's pitch circle (m), u: mesh position (teeth),
+    // m, c, rg: inertia at the pitch circle (kg), contact damping and pitch radius of the loose side
+    double tick(double sDrv, double u, double m, double c, double rg, double loaded);
+    void reset() { started = 0; x = v = sPrev = 0; }
 };
 
 struct FrictionNoise {              // friction.friction_force, streaming
@@ -286,7 +286,7 @@ public:
     // puts 0.25 of it into each point of paths.gearbox_mount_points.
     const double* mountForce() const { return mount_; }
     // Diagnostics: sum of squares of every force input point since the last
-    // call with resetCount (names as render.DEBUG: "gearbox/split_A", ...).
+    // call with resetCount (names as render.DEBUG: "gearbox/mesh_1_2", ...).
     // Counting starts after `skip` samples (used to drop the lead-in).
     void forceStats(std::vector<std::pair<std::string, double>>& rms) const;
     // Optional per-sample dump of all force points (diagnostics only, allocates).
@@ -296,21 +296,26 @@ private:
     std::vector<std::vector<float>>* fdump_ = nullptr;
     long long fcSkip_ = -1, fcSeen_ = 0, fcN_ = 0;
     double fcSum_[80] = {};
-    enum GbIn { G_SPLIT_A, G_SPLIT_B, G_MAIN1, G_MAIN2, G_MAIN3, G_MAIN4, G_REV, G_CHURN, G_DOG, G_SYNC, G_VALVE, G_FORK, G_MCL, G_N };
+    enum GbIn { G_MESH1, G_MESH2, G_MESH3, G_MESH4, G_MESH5, G_MESH6, G_CHURN, G_DOG, G_SYNC, G_VALVE, G_FORK, G_MCL, G_N };
     enum StIn { S_BEVEL, S_PLANET_L, S_PLANET_R, S_CL0, S_CL1, S_CL2, S_CL3, S_PUMP, S_BMOUNT_L, S_BMOUNT_R, S_VALVE, S_N };
     enum EvBank { EB_GB_VALVE, EB_GB_FORK, EB_GB_SYNC, EB_GB_DOG, EB_ST_VALVE, EB_MC_RELEASE, EB_LK_LEVER, EB_LK_DETENT, EB_LK_STOP, EB_N };
     void placeEvent(const Event& e, int rel);
     const DrivetrainParams* P_ = nullptr;
     // geometry
-    double splitRatio_[2] = {1, 1}, ifd_ = 1, ibev_ = 1;
-    double aSoft04_ = 0, aSoft01_ = 0, sB_ = 0, soft_[5] = {0, 0, 0, 0, 0};
-    double thLay_ = 0;
-    LoadedMesh split_[2], main_[4], rev_, bevel_, fdSpur_[2];
+    // OLVAR gear pairs 1-2, 3-4, 5-6, 7-8, 5-9, 8-10 (gearset.PAIRS), in constant mesh; what each
+    // does per arrangement (gearset.PairState, index arr + 1)
+    static constexpr int NPAIR = 6;
+    struct PairState { double loaded = 0, cIn = 0, cOut = 0, torque = 0, looseM = 1, looseR = 1, looseC = 0; };
+    PairState pair_[10][NPAIR];
+    double ifd_ = 1, ibev_ = 1, dogR_ = 0.054;
+    double steerRing_ = 0.25, fdRing_ = 1;                       // ring gear torque per planet / shaft torque
+    double aSoft04_ = 0, aSoft01_ = 0, soft_[NPAIR] = {}, cIn_[NPAIR] = {}, cOut_[NPAIR] = {}, thRef_[NPAIR] = {};
+    bool pairsStarted_ = false;
+    LoadedMesh mesh_[NPAIR], bevel_, fdSpur_[2];
     PlanetSet planet_[2], fdPlanet_[2];
     double boss_ = 1.0, caseTr_ = 1.0, sideShare_ = 0.5, rCoupling_ = 0.07;
     Sos cplHp_[2], sideLp_[2];
-    LooseGear looseSplit_[2], looseMain_[4], looseRev_;
-    double splitTq_[2] = {1, 1}, mainTq_[5] = {1, 1, 1, 1, 1};   // torque_ref / chain torque
+    LooseGear loose_[NPAIR];
     // churn
     Biquad churnBp_; double churnNorm_ = 1, churnScale_ = 1; Rng churnRng_;
     Sos dogHp_;

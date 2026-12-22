@@ -31,8 +31,8 @@ const char* evName(Ev e) { return EV_NAMES[int(e)]; }
 void DrivetrainParams::load(const Json& j) {
     root = j;
     const Json& ch = j["chain"];
-    auto pa = ch["params_A"].numArray(), pb = ch["params_B"].numArray();
-    if (pa.size() != NPAR || pb.size() != NPAR) throw std::runtime_error("drivetrain.json: params size");
+    auto pa = ch["params"].numArray();
+    if (pa.size() != NPAR) throw std::runtime_error("drivetrain.json: params size");
     // check that the enum order is the Python order
     for (auto& kv : ch["param_index"].items()) {
         static const char* names[NPAR] = {
@@ -48,8 +48,9 @@ void DrivetrainParams::load(const Json& j) {
         if (idx < 0 || idx >= NPAR || kv.first != names[idx])
             throw std::runtime_error("drivetrain.json: parameter order differs from chain.py: " + kv.first);
     }
-    for (int i = 0; i < NPAR; ++i) { pA[i] = pa[i]; pB[i] = pb[i]; }
-    J2[0] = ch["J2_A"].num(); J2[1] = ch["J2_B"].num();
+    for (int i = 0; i < NPAR; ++i) pBase[i] = pa[i];
+    for (int a = -1; a <= 8; ++a) if (a != 0) J2[a + 1] = ch["J2"][std::to_string(a)].num();
+    J2[1] = J2[2];                           // no arrangement 0
     if (ch.has("aux_fan_k_by_stage")) {
         auto kf = ch["aux_fan_k_by_stage"].numArray();
         if (kf.size() != 2) throw std::runtime_error("drivetrain.json: aux_fan_k_by_stage size");
@@ -57,22 +58,14 @@ void DrivetrainParams::load(const Json& j) {
         auxFanStageDefault = ch.has("aux_fan_stage_default") && int(ch["aux_fan_stage_default"].num()) == 2 ? 2 : 1;
     } else {                                 // older bake: only the default stage is known
         auxFanStageDefault = 1;
-        auxFanK[0] = pA[K_AUX_FAN]; auxFanK[1] = pA[K_AUX_FAN] * 3.375;   // (1.5 / 1)^3, fan power ~ n^3
+        auxFanK[0] = pBase[K_AUX_FAN]; auxFanK[1] = pBase[K_AUX_FAN] * 3.375;   // (1.5 / 1)^3, fan power ~ n^3
     }
     tqRpm = ch["torque_curve_rpm"].numArray();
     tqNm = ch["torque_curve_nm"].numArray();
     auto rc = ch["rng_cyl"].numArray();
     for (int i = 0; i < 12; ++i) rngCyl[i] = rc[i];
     const Json& gs = j["gearsets"];
-    for (int g = -1; g <= 8; ++g) {
-        ratio[g + 1] = gs["ratio"][std::to_string(g)].num();
-        splitOfGear[g + 1] = gs["split_of_gear"][std::to_string(g)].str() == "B" ? 1 : 0;
-    }
-    splitRatio[0] = gs["split_ratio"]["A"].num(); splitRatio[1] = gs["split_ratio"]["B"].num();
-    for (int s = 0; s < 2; ++s) {
-        const Json& t = gs["split_teeth"][s == 0 ? "A" : "B"];
-        splitTeeth[s][0] = int(t[0].num()); splitTeeth[s][1] = int(t[1].num());
-    }
+    for (int g = -1; g <= 8; ++g) ratio[g + 1] = gs["ratio"][std::to_string(g)].num();
     const Json& sh = j["shift"];
     leverTime = sh["lever_time"].num(); valveDelay = sh["valve_delay"].num();
     releaseTime = sh["clutch_release_time"].num(); dogOutTime = sh["dog_out_time"].num();
@@ -166,10 +159,11 @@ static inline double muCurve(double vsurf, double muk, double mus, double vs, do
     return muk + (mus - muk) * std::exp(-(q * q)) + slope * a;
 }
 
-void DrivetrainChain::init(const DrivetrainParams& P, double rpm0, int split) {
+void DrivetrainChain::init(const DrivetrainParams& P, double rpm0, int arr) {
     P_ = &P;
-    split_ = split;
-    p = split == 0 ? P.pA : P.pB;
+    arr_ = arr;
+    p = P.pBase;
+    p[K_J2] = P.J2[arr + 1];
     fanStage_ = P.auxFanStageDefault;
     std::fill(st, st + NSTATE, 0.0);
     st[S_OM + 0] = rpm0 * 2 * PI / 60;
@@ -177,10 +171,10 @@ void DrivetrainChain::init(const DrivetrainParams& P, double rpm0, int split) {
     st[S_OM + 2] = st[S_OM + 0];
 }
 
-void DrivetrainChain::setSplit(int split) {
-    if (split == split_) return;
-    p[K_J2] = P_->J2[split];        // only the inertia changes (as chain.Chain.set_split)
-    split_ = split;
+void DrivetrainChain::setArrangement(int arr) {
+    if (arr == arr_) return;
+    p[K_J2] = P_->J2[arr + 1];      // only the inertia changes (as chain.Chain.set_arrangement)
+    arr_ = arr;
 }
 
 void DrivetrainChain::setFanStage(int stage) {
@@ -302,13 +296,13 @@ void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord
             double fr = c0[C_ST0 + jj] + f * (c1[C_ST0 + jj] - c0[C_ST0 + jj]);
             double i_x = jj < 2 ? p[K_IB] : p[K_IC];
             double sgn = (jj % 2) == 0 ? 1.0 : -1.0;
-            double vj = sgn * om[2] / i_x - om[4];
+            double vj = sgn * om[1] / i_x - om[4];      // driven by the engine side of the main clutch
             slip_st[jj] = vj;
             N_st[jj] = fr;
             double gj = fr * p[K_ST_CAP] * muCurve(vj * p[K_ST_DRUM] * p[K_ST_R], p[K_ST_MUK], p[K_ST_MUS], p[K_ST_VS], p[K_ST_SL]) / p[K_ST_MUK];
             T_st[jj] = lugre(st[S_ZST + jj], vj, gj, sig0 * 20, dt);
             T[4] += T_st[jj];
-            T[2] -= sgn * T_st[jj] / i_x;
+            T[1] -= sgn * T_st[jj] / i_x;
         }
         T[4] -= p[K_DDRAG] * om[4];
         // ---- half shafts / final drive compliance
@@ -374,7 +368,7 @@ void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord
 // ============================================================== sequencer
 void DrivetrainSim::init(const DrivetrainParams& P, int gear0, double rpm0) {
     P_ = &P;
-    ch_.init(P, rpm0, P.splitOfGear[gear0 + 1]);
+    ch_.init(P, rpm0, gear0 != 0 ? gear0 : 1);
     state_ = St::Idle; tState_ = 0; hyd_ = 1; sync_ = 0; dogReq_ = 0; dogRel_ = 0;
     gear_ = gear0; target_ = gear0;
     reverseLever_ = detent_ = slide_ = false;
@@ -388,7 +382,6 @@ void DrivetrainSim::init(const DrivetrainParams& P, int gear0, double rpm0) {
     first_ = true;
     b_ = 0;
     if (gear0 != 0) {
-        ch_.setSplit(P.splitOfGear[gear0 + 1]);
         double r = P.gearRatio(gear0);
         ch_.st[S_DOGON] = 1.0;
         ch_.st[S_DOGRATIO] = r;
@@ -448,8 +441,7 @@ void DrivetrainSim::olvarUpdate(double t, DrivetrainBlock& o) {
             if (el >= P.dogOutTime) {
                 dogRel_ = 0.0;
                 if (gear_ != 0) emit(o, 0, Ev::DogOut, 1.0);
-                int sNew = target_ != 0 ? P.splitOfGear[target_ + 1] : ch_.split();
-                ch_.setSplit(sNew);
+                if (target_ != 0) ch_.setArrangement(target_);     // the claw rings of the new gear
                 gear_ = 0;
                 if (target_ == 0) go(St::Bite);
                 else { go(St::Sync); emit(o, 0, Ev::SynchroStart, 1.0); }
@@ -559,7 +551,7 @@ void DrivetrainSim::processBlock(const DriverInput& in, DrivetrainBlock& o) {
     std::memcpy(cPrev_, c, sizeof c);
     o.hyd = hyd_;
     o.gear = ch_.dogOn() ? gear_ : 0;
-    o.split = ch_.split();
+    o.arr = ch_.arrangement();
     for (int j = 0; j < 4; ++j) o.steerFrac[j] = frac_[j];
     // engine sound v1 load (v1entry.engine.load_from_torque, 2026-12-18): T_eng through four
     // 10 Hz one-poles (v1's _smooth runs them forward and back, zero phase; here causal, so the
@@ -716,39 +708,37 @@ double LoadedMesh::tick(double u, double torqueRef, double mask) {
     return BT * (Ftot - sF);
 }
 
-double LooseGear::tick(double thDrv, double wShaft, double loaded) {
+double LooseGear::tick(double sDrv, double u, double m, double c, double rg, double loaded) {
     if (started == 0) {               // first sample: rattle_dof starts at t = 1
-        thPrev = thDrv;
+        sPrev = sDrv;
         started = 1;
         return 0.0;
     }
+    const double hb = 0.5 * bl;
+    const double vd = (sDrv - sPrev) * FS;
     if (started == 1) {
-        double w0 = (thDrv - thPrev) * FS * rDrv / rg;
-        th = thPrev * rDrv / rg - (0.5 * bl + drag / rg / k) / rg;
-        w = w0;
+        v = vd;
+        x = sPrev - hb - drag / rg / k;
         started = 2;
     }
     if (loaded > 0.5) {
-        th = thDrv * rDrv / rg - (0.5 * bl) / rg;
-        w = (thDrv - thPrev) * FS * rDrv / rg;
-        thPrev = thDrv;
+        x = sDrv - hb;
+        v = vd;
+        sPrev = sDrv;
         return 0.0;
     }
     // transmission error only matters while rattling (pure function, so
     // computing it after the loaded branch changes nothing)
     double c1, s1;
-    sincos2pi(z * thDrv / (2 * PI), c1, s1);
-    const double teV = te.te(z * thDrv / (2 * PI), c1, s1, 0.0);
+    sincos2pi(u, c1, s1);
+    const double teV = te.te(u, c1, s1, 0.0);
     const double dtS = 1.0 / FS / sub;
     const double c_sq = 2.1, drag_visc = 0.015;
-    const double vd = (thDrv - thPrev) * FS * rDrv;
-    const double hb = 0.5 * bl;
     double out = 0;
     for (int s = 0; s < sub; ++s) {
         double f = (s + 1.0) / sub;
-        double sd = (thPrev + f * (thDrv - thPrev)) * rDrv;
-        double y = rg * th - sd - teV;
-        double yd = rg * w - vd;
+        double y = x - sPrev - f * (sDrv - sPrev) - teV;
+        double yd = v - vd;
         double F = 0.0;
         if (-hb <= y && y <= hb) {
             double h = yd > 0 ? hb - y : hb + y;
@@ -763,14 +753,13 @@ double LooseGear::tick(double thDrv, double wShaft, double loaded) {
             F = k * (y + hb) + c * yd;
             if (F > 0) F = 0.0;
         }
-        double wr = w - wShaft;
-        double Td = (drag + drag_visc * std::fabs(wr)) * std::tanh(wr / 0.5);
-        double a = (-rg * F - Td) / Jg;
-        w += a * dtS;
-        th += w * dtS;
+        double w = v / rg;
+        double Td = (drag + drag_visc * std::fabs(w)) * std::tanh(w / 0.5);
+        v += (-F - Td / rg) / m * dtS;
+        x += v * dtS;
         out += F / sub;
     }
-    thPrev = thDrv;
+    sPrev = sDrv;
     return out;
 }
 
@@ -850,38 +839,34 @@ void DrivetrainSound::init(const DrivetrainParams& P, uint64_t seed) {
     caseTr_ = std::pow(10.0, prm.get("main_clutch.case_transmission") / 20.0);
     sideShare_ = prm.get("final_drive.side_share");
     rCoupling_ = prm.get("steering.coupling_radius");
-    splitRatio_[0] = P.splitRatio[0]; splitRatio_[1] = P.splitRatio[1];
+    dogR_ = prm.get("gearbox.dog_radius");
     ifd_ = prm.get("ratios.final_drive");
     ibev_ = prm.get("ratios.bevel");
     aSoft04_ = std::exp(-1.0 / (0.04 * FS));
     aSoft01_ = std::exp(-1.0 / (0.01 * FS));
     const Json& M = J["meshes"];
     const Json& TE = J["te"];
-    const Json& LO = J["loose"];
-    const double kR = gn["rattle_k"].num(), blR = gn["rattle_backlash"].num(), dragR = gn["loose_gear_drag"].num();
-    auto initLoose = [&](LooseGear& g, const Json& mesh, const Json& teTab, const Json& lo) {
-        g.te.load(teTab);
-        g.z = mesh["z"].num(); g.rDrv = mesh["r_ref"].num();
-        g.Jg = lo["J"].num(); g.rg = lo["r"].num();
-        g.drag = dragR; g.k = kR; g.bl = blR; g.sub = 4;
-        g.c = 2 * 0.05 * std::sqrt(g.k * g.Jg / (g.rg * g.rg));
-        g.reset();
-    };
-    for (int s = 0; s < 2; ++s) {
-        std::string nm = s == 0 ? "split_A" : "split_B";
-        split_[s].init(M[nm], TE[std::to_string(100 + s)], zeta, kv, flo);
-        splitTq_[s] = M[nm]["r_ref"].num() / M[nm]["r1"].num();
-        initLoose(looseSplit_[s], M[nm], TE[std::to_string(200 + s)], LO[nm]);
+    static const char* PAIR[NPAIR] = {"mesh_1_2", "mesh_3_4", "mesh_5_6", "mesh_7_8", "mesh_5_9", "mesh_8_10"};
+    const Json& PT = J["gearsets"]["pairs"];
+    const double kR = gn["rattle_k"].num();
+    for (int q = 0; q < NPAIR; ++q) {
+        mesh_[q].init(M[PAIR[q]], TE[std::to_string(110 + q)], zeta, kv, flo);
+        LooseGear& g = loose_[q];
+        g.te.load(TE[std::to_string(210 + q)]);
+        g.k = kR; g.bl = gn["rattle_backlash"].num(); g.drag = gn["loose_gear_drag"].num(); g.sub = 4;
+        for (int a = -1; a <= 8; ++a) {
+            const Json& t = PT[std::to_string(a != 0 ? a : 1)][size_t(q)];
+            PairState& s = pair_[a + 1][q];
+            s.loaded = t[0].num(); s.cIn = t[1].num(); s.cOut = t[2].num(); s.torque = t[3].num();
+            s.looseM = t[4].num(); s.looseR = t[5].num();
+            s.looseC = 2 * 0.05 * std::sqrt(kR * s.looseM);
+        }
     }
-    for (int k = 0; k < 4; ++k) {
-        std::string nm = "main_" + std::to_string(k + 1);
-        main_[k].init(M[nm], TE[std::to_string(110 + k)], zeta, kv, flo);
-        mainTq_[k] = M[nm]["r_ref"].num() / M[nm]["r2"].num();
-        initLoose(looseMain_[k], M[nm], TE[std::to_string(210 + k)], LO[nm]);
+    {
+        const Json& st = J["gearsets"]["steering_planetary"]; const Json& fp = J["gearsets"]["final_drive"];
+        steerRing_ = st["ring"].num() / (st["ring"].num() + st["sun"].num()) / st["planets"].num();
+        fdRing_ = fp["wheel"].num() / fp["pinion"].num() * fp["ring"].num() / fp["sun"].num() / fp["planets"].num();
     }
-    rev_.init(M["reverse"], TE["120"], zeta, kv, flo);
-    mainTq_[4] = M["reverse"]["r_ref"].num() / M["reverse"]["r2"].num();
-    initLoose(looseRev_, M["reverse"], TE["220"], LO["reverse"]);
     bevel_.init(M["bevel"], TE["130"], zeta, kv, flo);
     const Json& PL = J["planets"];
     planet_[0].init(PL["steer_L"], M["steer_planet_L"], TE, zeta, kv, flo);
@@ -954,7 +939,7 @@ void DrivetrainSound::init(const DrivetrainParams& P, uint64_t seed) {
     // banks
     const double sc = RHO_C * 0.5;
     const Json& B = J["banks"];
-    bankInit(gearbox_, B["gearbox"], {"split_A", "split_B", "main_1", "main_2", "main_3", "main_4", "reverse", "churn",
+    bankInit(gearbox_, B["gearbox"], {"mesh_1_2", "mesh_3_4", "mesh_5_6", "mesh_7_8", "mesh_5_9", "mesh_8_10", "churn",
                                       "dog", "synchro", "valve", "fork", "main_clutch"}, sc);
     bankInit(gearboxLever_, B["gearbox_lever"], {"lever_base"}, sc * 0.3);
     bankInit(steering_, B["steering"], {"bevel", "planet_L", "planet_R", "clutch_0", "clutch_1", "clutch_2", "clutch_3",
@@ -999,19 +984,16 @@ void DrivetrainSound::init(const DrivetrainParams& P, uint64_t seed) {
 }
 
 void DrivetrainSound::reset() {
-    sB_ = 0; for (double& s : soft_) s = 0;
-    thLay_ = 0;
-    for (auto& m : split_) m.reset();
-    for (auto& m : main_) m.reset();
-    rev_.reset(); bevel_.reset();
+    for (int q = 0; q < NPAIR; ++q) soft_[q] = cIn_[q] = cOut_[q] = thRef_[q] = 0;
+    pairsStarted_ = false;
+    for (auto& m : mesh_) m.reset();
+    for (auto& g : loose_) g.reset();
+    bevel_.reset();
     for (auto& m : planet_) m.reset();
     for (auto& m : fdSpur_) m.reset();
     for (auto& f : cplHp_) f.reset();
     for (auto& f : sideLp_) f.reset();
     for (auto& m : fdPlanet_) m.reset();
-    for (auto& g : looseSplit_) g.reset();
-    for (auto& g : looseMain_) g.reset();
-    looseRev_.reset();
     churnBp_.reset(); dogHp_.reset();
     sync_.reset(); for (auto& f : stClutch_) f.reset();
     for (auto& f : brake_) f.reset();
@@ -1031,8 +1013,8 @@ void DrivetrainSound::reset() {
 
 void DrivetrainSound::forceStats(std::vector<std::pair<std::string, double>>& rms) const {
     static const char* names[] = {
-        "gearbox/split_A", "gearbox/split_B", "gearbox/main_1", "gearbox/main_2", "gearbox/main_3", "gearbox/main_4",
-        "gearbox/reverse", "gearbox/churn", "gearbox/dog", "gearbox/synchro", "gearbox/valve", "gearbox/fork",
+        "gearbox/mesh_1_2", "gearbox/mesh_3_4", "gearbox/mesh_5_6", "gearbox/mesh_7_8", "gearbox/mesh_5_9",
+        "gearbox/mesh_8_10", "gearbox/churn", "gearbox/dog", "gearbox/synchro", "gearbox/valve", "gearbox/fork",
         "gearbox/main_clutch",
         "steering/bevel", "steering/planet_L", "steering/planet_R", "steering/clutch_0", "steering/clutch_1",
         "steering/clutch_2", "steering/clutch_3", "steering/pump", "steering/brake_mount_L", "steering/brake_mount_R",
@@ -1106,42 +1088,41 @@ void DrivetrainSound::processD(const DrivetrainBlock& blk, double* const* out, i
     const int edge = started_ ? 0 : -10;     // no edge at the very first processed block
     hydPrev_ = blk.hyd; sfrPrev_ = sfr;
 
-    const double l0 = blk.split == 1 ? 1.0 : 0.0;
-    const double loadedSplit[2] = {1.0 - l0, l0};
-    double loadedMain[5];
-    for (int k = 0; k < 4; ++k) loadedMain[k] = (blk.gear == 2 * k + 1 || blk.gear == 2 * k + 2) ? 1.0 : 0.0;
-    loadedMain[4] = blk.gear == -1 ? 1.0 : 0.0;
+    // all six gear pairs always turn; the arrangement decides which carry the torque
+    // (only while the dogs are in; in neutral every pair is unloaded)
+    const PairState* ps = pair_[blk.arr + 1];
+    double loaded[NPAIR];
+    for (int q = 0; q < NPAIR; ++q) loaded[q] = blk.gear != 0 ? ps[q].loaded : 0.0;
+    if (!pairsStarted_) {
+        for (int q = 0; q < NPAIR; ++q) { cIn_[q] = ps[q].cIn; cOut_[q] = ps[q].cOut; }
+        pairsStarted_ = true;
+    }
     const double TWO_PI = 2 * PI;
 
     for (int k = from; k < n; ++k) {
         const double w2 = R[R_W2][k], w3 = R[R_W3][k];
-        // layshaft speed / angle (render.sources: the splitter change is smoothed over 40 ms)
-        sB_ = (1 - aSoft04_) * l0 + aSoft04_ * sB_;
-        const double wLay = w2 * ((1 - sB_) / splitRatio_[0] + sB_ / splitRatio_[1]);
-        thLay_ += wLay / FS;
         const double T_mc = R[R_T_MC][k], T_dog = R[R_T_DOG][k];
         // ---- gearbox meshes and loose gears
-        for (int s = 0; s < 2; ++s) {
-            double u = split_[s].z * thLay_ / TWO_PI;
-            double fl = split_[s].tick(u, T_mc * splitTq_[s], loadedSplit[s]);
-            double fr = looseSplit_[s].tick(thLay_, w2, loadedSplit[s]);
-            gb_[G_SPLIT_A + s][k] = fl + fr;
-        }
-        for (int q = 0; q < 5; ++q) {
-            soft_[q] = (1 - aSoft01_) * loadedMain[q] + aSoft01_ * soft_[q];
-            LoadedMesh& mm = q < 4 ? main_[q] : rev_;
-            LooseGear& lg = q < 4 ? looseMain_[q] : looseRev_;
-            double u = mm.z * thLay_ / TWO_PI;
-            double fl = mm.tick(u, T_dog * mainTq_[q], soft_[q]);
-            double fr = lg.tick(thLay_, w3, loadedMain[q]);
-            gb_[G_MAIN1 + q][k] = fl + fr;
+        double wLower = 0;                                   // wheels 1, 3, 5, 7 run in the oil
+        for (int q = 0; q < NPAIR; ++q) {
+            // wheel speeds glide to the new arrangement in 40 ms (render._glide)
+            cIn_[q] = (1 - aSoft04_) * ps[q].cIn + aSoft04_ * cIn_[q];
+            cOut_[q] = (1 - aSoft04_) * ps[q].cOut + aSoft04_ * cOut_[q];
+            const double w = cIn_[q] * w2 + cOut_[q] * w3;
+            thRef_[q] += w / FS;
+            if (q < 4) wLower += std::fabs(w) / 4;
+            soft_[q] = (1 - aSoft01_) * loaded[q] + aSoft01_ * soft_[q];
+            const double u = mesh_[q].z * thRef_[q] / TWO_PI;
+            double fl = mesh_[q].tick(u, T_dog * ps[q].torque, soft_[q]);
+            double fr = loose_[q].tick(thRef_[q] * mesh_[q].rRef, u, ps[q].looseM, ps[q].looseC, ps[q].looseR, loaded[q]);
+            gb_[G_MESH1 + q][k] = fl + fr;
         }
         {
             double xn = churnBp_.tick(churnRng_.normal()) / churnNorm_;
-            double a = std::fabs(wLay) / 300.0;
+            double a = wLower / 300.0;
             gb_[G_CHURN][k] = 25.0 * churnScale_ * a * std::sqrt(a) * xn;
         }
-        gb_[G_DOG][k] = dogHp_.tick(T_dog) / 0.10 * 0.5;
+        gb_[G_DOG][k] = dogHp_.tick(T_dog) / dogR_ * 0.5;
         {
             double Ts = R[R_T_SYNC][k];
             double v = std::fabs(Ts) > 1.0 ? 2.0 : 0.0;
@@ -1155,9 +1136,8 @@ void DrivetrainSound::processD(const DrivetrainBlock& blk, double* const* out, i
                 double ths = sd == 0 ? R[R_TH5][k] : R[R_TH6][k];
                 double rel = th3 / ibev_ - ths * ifd_;
                 double Th = sd == 0 ? R[R_T_HL][k] : R[R_T_HR][k];
-                // 3 planets, ring 108 (in-phase meshes), carrier angle rel (1 - 27/108)
-                stI_[S_PLANET_L + sd][k] = planet_[sd].tick(planet_[sd].m[0].z * rel / TWO_PI, Th * 0.25 / 3,
-                                                            rel * (1.0 - 27.0 / 108.0));
+                // the carrier (output shaft) carries the planets past the case
+                stI_[S_PLANET_L + sd][k] = planet_[sd].tick(planet_[sd].m[0].z * rel / TWO_PI, Th * steerRing_, ths * ifd_);
             }
             for (int j = 0; j < 4; ++j) {
                 double N = R[R_N_ST0 + j][k] * stN_;
@@ -1190,9 +1170,8 @@ void DrivetrainSound::processD(const DrivetrainBlock& blk, double* const* out, i
             double ths = sd == 0 ? R[R_TH5][k] : R[R_TH6][k];
             double Th = sd == 0 ? R[R_T_HL][k] : R[R_T_HR][k];
             fd_[sd][0][k] = fdSpur_[sd].tick(fdSpur_[sd].z * ths * ifd_ / TWO_PI, Th, 1.0);
-            double Tring = Th * 42.0 / 19.0 * 54.0 / 14.0;
             // 4 planets on the fixed ring (54 teeth, sequential phasing), carrier = sprocket shaft
-            fd_[sd][1][k] = fdPlanet_[sd].tick(fdPlanet_[sd].m[0].z * ths / TWO_PI, Tring / 4, ths);
+            fd_[sd][1][k] = fdPlanet_[sd].tick(fdPlanet_[sd].m[0].z * ths / TWO_PI, Th * fdRing_, ths);
             // barrel gear couplings (D 656/21 p.112): knock = fast part of the half-shaft
             // torque / tooth radius, half into the steering case, half into the final drive
             double knock = cplHp_[sd].tick(Th) / rCoupling_ * 0.5;
@@ -1247,7 +1226,7 @@ void DrivetrainSound::processD(const DrivetrainBlock& blk, double* const* out, i
         for (int k = from; k < n; ++k, ++fcSeen_) {
             if (fcSeen_ < fcSkip_) continue;
             if (fdump_) {
-                if (fdump_->empty()) fdump_->resize(43);
+                if (fdump_->empty()) fdump_->resize(42);
                 int q2 = 0;
                 auto put = [&](double v) { (*fdump_)[q2++].push_back(float(v)); };
                 for (int i = 0; i < G_N; ++i) put(gb_[i][k]);

@@ -35,8 +35,8 @@ def L(x):
     return [float(v) for v in np.asarray(x, float).ravel()]
 
 
-def te_table(z1, z2, seed, prof_scale=1.0, var=None):
-    t = GR.MeshTE(z1, z2, seed, prof_scale, GR.VAR if var is None else var)
+def te_table(z1, z2, seed, prof_scale=1.0, var=0.0):
+    t = GR.MeshTE(z1, z2, seed, prof_scale, var)
     return {"z1": int(z1), "z2": int(z2), "prof": L(t.prof), "ph": L(t.ph), "p1": L(t.p1), "p2": L(t.p2),
             "e": L(t.e), "eph": L(t.eph),
             # 2026-12-17 v2 (1) 案 a: the stiffness-variation force is scaled by
@@ -81,13 +81,12 @@ def main():
     raw = yaml.safe_load((DT / "params" / "drivetrain.yaml").read_text(encoding="utf-8"))
     names = [n for n in dir(CH) if n.startswith("K_") and isinstance(getattr(CH, n), int)]
     chain = {
-        "params_A": L(CH.build_params("A")), "params_B": L(CH.build_params("B")),
+        "params": L(CH.build_params(1)),
         "param_index": {n: getattr(CH, n) for n in names},
         "torque_curve_rpm": L(CH.TQ_RPM), "torque_curve_nm": L(CH.TQ_NM),
-        "J2_A": GS.input_group_inertia("A") + P("main_clutch", "driven_inertia"),
-        "J2_B": GS.input_group_inertia("B") + P("main_clutch", "driven_inertia"),
+        "J2": {str(a): float(GS.input_group_inertia(a) + P("main_clutch", "driven_inertia")) for a in GS.ARRS},
     }
-    # cooling fan stage switched while running (review v4): Kf for stage 1 and 2; params_A/B hold
+    # cooling fan stage switched while running (review v4): Kf for stage 1 and 2; params holds
     # the yaml default stage (aux_load.fan_stage)
     chain["aux_fan_k_by_stage"] = [CH.aux_load_coeffs(fan_stage=1)[0], CH.aux_load_coeffs(fan_stage=2)[0]]
     chain["aux_fan_stage_default"] = int(P("aux_load", "fan_stage"))
@@ -95,61 +94,47 @@ def main():
     chain["rng_cyl"] = L(np.concatenate([rng.normal(0, 1, 6), rng.uniform(0, 2 * np.pi, 6)]))
     gearsets = {
         "ratio": {str(g): float(GS.RATIO[g]) for g in range(-1, 9)},
-        "split_of_gear": {str(g): GS.gear_def(g)[0] for g in range(-1, 9)},
-        "split_ratio": {s: float(GS.SPLIT_RATIO[s]) for s in "AB"},
-        "split_teeth": {s: list(map(int, GS.SPLIT[s])) for s in "AB"},
+        # per arrangement and pair (gearset.PAIRS): loaded, c_in, c_out, torque, loose_m, loose_r (gearset.PairState)
+        "pairs": {str(a): [[float(s.loaded), s.c_in, s.c_out, s.torque, s.loose_m, s.loose_r]
+                           for s in GS.pair_table(a)] for a in GS.ARRS},
+        "steering_planetary": {k: int(GS.ST["planetary"][k]) for k in ("sun", "ring", "planets")},
+        "final_drive": {**{k: int(GS.FD["planetary"][k]) for k in ("sun", "ring", "planets")},
+                        **{k: int(GS.FD["spur"][k]) for k in ("pinion", "wheel")}},
     }
     shift = {k: float(v) for k, v in SQ.SH.items()}
     shift["steer_fill_time"] = float(SQ.FILL)
-    meshes = {}
-    for m in GS.gearbox_meshes() + GS.steering_meshes() + GS.final_meshes("L") + GS.final_meshes("R"):
-        meshes[m.name] = {"z": int(m.z), "other": int(GR.other_teeth(m)), "r_ref": m.r_ref, "r1": m.r1, "r2": m.r2,
-                          "b": m.b, "k": m.k, "fn": m.fn}
-    mz = {k: v["z"] for k, v in meshes.items()}
-    mo = {k: v["other"] for k, v in meshes.items()}
+    ms = {m.name: m for m in GS.gearbox_meshes() + GS.steering_meshes() + GS.final_meshes("L") + GS.final_meshes("R")}
+    meshes = {n: {"z": int(m.z), "other": int(m.other), "r_ref": m.r_ref, "b": m.b, "k": m.k, "fn": m.fn, "kind": m.kind}
+              for n, m in ms.items()}
+
+    def mesh_te(name, seed):
+        m = ms[name]
+        return te_table(m.z, m.other, seed, m.prof_scale, m.var)
     te = {}
-    for s_i, s in enumerate("AB"):
-        te[str(100 + s_i)] = te_table(mz[f"split_{s}"], mo[f"split_{s}"], 100 + s_i)
-        te[str(200 + s_i)] = te_table(GS.SPLIT[s][0], mz[f"split_{s}"], 200 + s_i, 0.4)
-    for k in range(4):
-        n = f"main_{k + 1}"
-        te[str(110 + k)] = te_table(mz[n], mo[n], 110 + k)
-        te[str(210 + k)] = te_table(mz[n], mo[n], 210 + k, 0.4)
-    te["120"] = te_table(mz["reverse"], mo["reverse"], 120)
-    te["220"] = te_table(mz["reverse"], mo["reverse"], 220, 0.4)
-    te["130"] = te_table(mz["bevel"], mo["bevel"], 130, 0.6, 0.08)
-    te["131"] = te_table(mz["steer_planet_L"], mo["steer_planet_L"], 131)
-    te["132"] = te_table(mz["steer_planet_R"], mo["steer_planet_R"], 132)
-    te["140"] = te_table(mz["fd_spur_L"], mo["fd_spur_L"], 140)
-    te["141"] = te_table(mz["fd_spur_R"], mo["fd_spur_R"], 141)
-    te["142"] = te_table(mz["fd_planet_L"], mo["fd_planet_L"], 142)
-    te["143"] = te_table(mz["fd_planet_R"], mo["fd_planet_R"], 143)
+    for k, n in enumerate(GS.PAIR_NAMES):
+        te[str(110 + k)] = mesh_te(n, 110 + k)
+        te[str(210 + k)] = te_table(ms[n].z, ms[n].other, 210 + k, 0.4 * ms[n].prof_scale)       # unloaded: rattle
+    for seed, n in ((130, "bevel"), (131, "steer_planet_L"), (132, "steer_planet_R"), (140, "fd_spur_L"),
+                    (141, "fd_spur_R"), (142, "fd_planet_L"), (143, "fd_planet_R")):
+        te[str(seed)] = mesh_te(n, seed)
     # planets (2026-12-17, gears.planet_mesh_force): planet i has its own mesh
     # (seed + 1000 i), mesh phase, load share and moving transfer window
     planets = {}
     kappa = float(P("gear_noise", "planet_window_kappa"))
-    for key, mesh, n_pl, z_ring, seed in (("steer_L", "steer_planet_L", 3, 108, 131),
-                                          ("steer_R", "steer_planet_R", 3, 108, 132),
-                                          ("fd_L", "fd_planet_L", 4, 54, 142),
-                                          ("fd_R", "fd_planet_R", 4, 54, 143)):
+    for key, mesh, gs, seed in (("steer_L", "steer_planet_L", GS.ST, 131), ("steer_R", "steer_planet_R", GS.ST, 132),
+                                ("fd_L", "fd_planet_L", GS.FD, 142), ("fd_R", "fd_planet_R", GS.FD, 143)):
+        n_pl, z_ring = int(gs["planetary"]["planets"]), int(gs["planetary"]["ring"])
         rng = np.random.default_rng(seed)        # as planet_mesh_force (rng=None)
         share = 1.0 + rng.normal(0.0, P("gear_noise", "planet_load_share_sd"), n_pl)
         share *= n_pl / share.sum()
         for i in range(1, n_pl):
-            te[str(seed + 1000 * i)] = te_table(mz[mesh], mo[mesh], seed + 1000 * i)
+            te[str(seed + 1000 * i)] = mesh_te(mesh, seed + 1000 * i)
         planets[key] = {"mesh": mesh, "n": n_pl, "z_ring": z_ring, "seed": seed, "share": L(share),
                         "phase": L(GR.planet_phases(z_ring, n_pl)), "kappa": kappa,
                         "norm": float(n_pl * np.exp(-kappa) * np.i0(kappa)),
                         "te": [str(seed + 1000 * i) for i in range(n_pl)]}
-    loose = {
-        "split_A": {"J": GS.disc_J(meshes["split_A"]["r1"], GS.BS), "r": meshes["split_A"]["r1"]},
-        "split_B": {"J": GS.disc_J(meshes["split_B"]["r1"], GS.BS), "r": meshes["split_B"]["r1"]},
-    }
-    for n in ["main_1", "main_2", "main_3", "main_4", "reverse"]:
-        loose[n] = {"J": GS.disc_J(meshes[n]["r2"], GS.BM), "r": meshes[n]["r2"]}
     points_used = {
-        "gearbox": ["split_A", "split_B", "main_1", "main_2", "main_3", "main_4", "reverse", "churn", "dog",
-                    "synchro", "valve", "fork", "main_clutch"],
+        "gearbox": [*GS.PAIR_NAMES, "churn", "dog", "synchro", "valve", "fork", "main_clutch"],
         "gearbox_lever": ["lever_base"],
         "steering": ["bevel", "planet_L", "planet_R", "clutch_0", "clutch_1", "clutch_2", "clutch_3", "pump",
                      "brake_mount_L", "brake_mount_R", "valve", "coupling_L", "coupling_R"],
@@ -167,7 +152,7 @@ def main():
     out = {
         "_note": "Generated by tools/bake_drivetrain.py from tank_drivetrain_sound (read only). Do not edit; edit the yaml and re-bake.",
         "params": raw, "chain": chain, "gearsets": gearsets, "shift": shift, "meshes": meshes, "te": te,
-        "loose": loose, "banks": banks,
+        "banks": banks,
         "gear_noise": {"bearing_transfer": GR.BT, "zeta": GR.ZETA, "rattle_k": GR.K_RATTLE, "rattle_backlash": GR.BL,
                        "loose_gear_drag": P("gearbox", "loose_gear_drag"), "churn_noise": P("gear_noise", "churn_noise"),
                        "roughness": float(P("friction_noise", "roughness")), "lambda": 0.4e-3,

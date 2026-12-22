@@ -13,11 +13,12 @@ drive spur and planetary):
     bearing force into the housing = bearing_transfer * F
     u = mesh position in teeth = z_ref * theta_ref / 2pi
 
-Loose gear (constant-mesh gear not dogged, e.g. the 3 idle main gears in
-3rd gear): one DOF with backlash, driven by the layshaft motion (engine
-firing pulses) and held against the flank only by its bearing drag
--> it leaves the flank and strikes back = gear rattle; with steady speed
-it stays on the flank and only whines lightly.
+Loose gear (constant-mesh pair that does not carry the torque; the wheels it
+turns, gearset.PairState): one DOF with backlash, driven by the motion of the
+other wheel (engine firing pulses) and held against the flank only by its
+bearing drag -> it leaves the flank and strikes back = gear rattle; with
+steady speed it stays on the flank and only whines lightly. Written along the
+pitch line, so the loose side may change with the gear (2026-12-22).
 
 Planetary: 4 (final drive) / 3 (steering) planets; each planet's mesh
 (own mesh phase, own load share) is heard through the ring with a window
@@ -42,7 +43,6 @@ from .params import FS, P
 TE_PROF = np.array(P("gear_noise", "te_profile_um")) * 1e-6
 TE_PITCH = P("gear_noise", "te_pitch_um") * 1e-6
 ECC = P("gear_noise", "eccentricity_um") * 1e-6
-VAR = P("gear_noise", "spur_stiffness_var")
 # 2026-12-17 本拠の回答(その2 の 1、案 a): scale of the stiffness-variation force
 STIFF_SCALE = P("gear_noise", "stiffness_force_scale")
 ZETA = P("gear_noise", "pair_mode_zeta")
@@ -72,7 +72,7 @@ def _smooth_table(u, table):
 class MeshTE:
     """Fixed random manufacturing errors of one gear pair."""
 
-    def __init__(self, z1, z2, seed, prof_scale=1.0, var=VAR):
+    def __init__(self, z1, z2, seed, prof_scale=1.0, var=0.0):
         r = np.random.default_rng(seed)
         self.z1, self.z2 = z1, z2
         self.prof = TE_PROF * prof_scale * r.uniform(0.7, 1.3, len(TE_PROF))
@@ -108,11 +108,6 @@ def smooth(x, fc=40.0):
     return lfilter([1 - a], [1, -a], x)
 
 
-def other_teeth(mesh):
-    r_o = mesh.r1 if abs(mesh.r1 - mesh.r_ref) > 1e-9 else mesh.r2
-    return int(round(mesh.z * r_o / mesh.r_ref))
-
-
 F_FLOOR = P("gear_noise", "light_load_floor")
 KV_MAX = P("gear_noise", "kv_max")
 KV_STATS = None                 # set to {} to collect (fraction of time limited, min gain) per mesh
@@ -136,10 +131,10 @@ def kv_limit(F_dyn, F_t):
     return F_dyn * g, g
 
 
-def loaded_mesh_force(mesh, u, torque_ref, seed, mask=None, prof_scale=1.0, var=None):
+def loaded_mesh_force(mesh, u, torque_ref, seed, mask=None):
     """Bearing force (N) of a loaded mesh. torque_ref is the torque on the
     reference gear (N m)."""
-    te = MeshTE(mesh.z, other_teeth(mesh), seed, prof_scale, VAR if var is None else var)
+    te = MeshTE(mesh.z, mesh.other, seed, mesh.prof_scale, mesh.var)
     F_t = np.abs(smooth(torque_ref)) / mesh.r_ref
     x = te.te(u, F_t, mesh.k)
     if mask is not None:
@@ -182,7 +177,7 @@ def planet_phases(z_ring, n_planets):
 
 
 def planet_mesh_force(mesh, u, torque_per_planet, theta_carrier, n_planets, z_ring, seed,
-                      mask=None, prof_scale=1.0, var=None, rng=None):
+                      mask=None, rng=None):
     """Sum over the planets of (mesh force of planet i with its own mesh
     phase and load share) x (its moving transfer window). This replaces
     planet_pass(), whose sum of N raised cosines is constant for N >= 3
@@ -197,8 +192,7 @@ def planet_mesh_force(mesh, u, torque_per_planet, theta_carrier, n_planets, z_ri
     ph = planet_phases(z_ring, n_planets)
     out = np.zeros_like(u)
     for i in range(n_planets):
-        f = loaded_mesh_force(mesh, u + ph[i], torque_per_planet * share[i], seed + 1000 * i,
-                              mask, prof_scale, var)
+        f = loaded_mesh_force(mesh, u + ph[i], torque_per_planet * share[i], seed + 1000 * i, mask)
         out += f * planet_window(theta_carrier, n_planets, i)
     return out
 
@@ -213,53 +207,52 @@ def planet_pass(theta_carrier, n_planets, sharpness=2.0):
 
 
 @njit(cache=True)
-def rattle_dof(th_drv, r_drv, J_g, r_g, w_shaft, drag, te, loaded, k, bl, sub, c_sq=2.1, drag_visc=0.015):
-    """Loose gear. th_drv: angle of the driving (layshaft) gear per sample;
-    te: transmission error (m) per sample; loaded: 1 where the gear is
-    dogged (then it just follows). Returns the force on the flanks (N).
+def rattle_dof(s_drv, m, r_g, drag, te, loaded, k, bl, sub, c_sq=2.1, drag_visc=0.015):
+    """Loose gear, along the pitch line. s_drv: path of the driving wheel's pitch circle (m)
+    per sample; m: inertia of the loose bodies at the pitch circle (kg) and r_g: pitch radius
+    of the loose wheel (m), per sample (they change with the arrangement); te: transmission
+    error (m) per sample; loaded: 1 where the pair carries the torque (then it just follows).
+    Returns the force on the flanks (N).
     Inside the backlash the oil squeezed out of the closing gap damps the
     approach: c = mu_oil * b * L^3 / h^3 (two flat strips, L = contact
     width), here c_sq = mu*b*L^3/(bl/2)^3 at the full gap, h >= 3 um.
-    Bearing drag = drag + drag_visc * |relative speed| (N m)."""
-    n = len(th_drv)
+    Bearing drag = drag + drag_visc * |speed| (N m); the bearings sit in the case."""
+    n = len(s_drv)
     out = np.zeros(n)
     dt = 1.0 / FS / sub
-    c = 2 * 0.05 * math.sqrt(k * J_g / (r_g * r_g))
-    # start on the driven flank, gear speed = layshaft surface speed
-    w0 = (th_drv[1] - th_drv[0]) * FS * r_drv / r_g
-    th = th_drv[0] * r_drv / r_g - (0.5 * bl + drag / r_g / k) / r_g
-    w = w0
+    hb = 0.5 * bl
+    # start on the driven flank, same pitch line speed
+    v = (s_drv[1] - s_drv[0]) * FS
+    x = s_drv[0] - hb - drag / r_g[1] / k
     for t in range(1, n):
+        vd = (s_drv[t] - s_drv[t - 1]) * FS
         if loaded[t] > 0.5:
-            th = th_drv[t] * r_drv / r_g - (0.5 * bl) / r_g
-            w = (th_drv[t] - th_drv[t - 1]) * FS * r_drv / r_g
+            x = s_drv[t] - hb
+            v = vd
             continue
+        c = 2 * 0.05 * math.sqrt(k * m[t])
         for s in range(sub):
             f = (s + 1.0) / sub
-            sd = (th_drv[t - 1] + f * (th_drv[t] - th_drv[t - 1])) * r_drv
-            vd = (th_drv[t] - th_drv[t - 1]) * FS * r_drv
-            y = r_g * th - sd - te[t]
-            yd = r_g * w - vd
+            y = x - s_drv[t - 1] - f * (s_drv[t] - s_drv[t - 1]) - te[t]
+            yd = v - vd
             F = 0.0
-            hb = 0.5 * bl
             if -hb <= y <= hb:
                 h = hb - y if yd > 0 else hb + y
                 if h < 3e-6:
                     h = 3e-6
                 F = c_sq * (hb / h) ** 3 * yd
-            if y > 0.5 * bl:
-                F = k * (y - 0.5 * bl) + c * yd
+            if y > hb:
+                F = k * (y - hb) + c * yd
                 if F < 0:
                     F = 0.0
-            elif y < -0.5 * bl:
-                F = k * (y + 0.5 * bl) + c * yd
+            elif y < -hb:
+                F = k * (y + hb) + c * yd
                 if F > 0:
                     F = 0.0
-            wr = w - w_shaft[t]
-            Td = (drag + drag_visc * abs(wr)) * math.tanh(wr / 0.5)
-            a = (-r_g * F - Td) / J_g
-            w += a * dt
-            th += w * dt
+            w = v / r_g[t]
+            Td = (drag + drag_visc * abs(w)) * math.tanh(w / 0.5)
+            v += (-F - Td / r_g[t]) / m[t] * dt
+            x += v * dt
             out[t] += F / sub
     return out
 

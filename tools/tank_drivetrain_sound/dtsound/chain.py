@@ -1,8 +1,8 @@
 """Torsional chain of the Tiger drivetrain (design doc 5.1), shared with the
 vehicle physics: engine -> propeller shaft (2 universal joints) -> main
 clutch at the OLVAR input -> OLVAR (dog clutch with backlash) -> L 600 C
-(symmetric double differential, steering clutches B/C taken from the
-gearbox input) -> intermediate shafts with a barrel gear coupling at each
+(symmetric double differential, steering clutches B/C driven by the
+engine side of the main clutch) -> intermediate shafts with a barrel gear coupling at each
 end -> final drives -> sprockets -> track springs -> hull (surge and yaw).
 
 2026-12-17 (fix request #7-#10, D 656/21): the main clutch is built into
@@ -13,12 +13,15 @@ the engine. The synchro accelerator is driven from the engine side
 (p.31, p.148), no rubber coupling; the residual 2nd-order Cardan error of
 two joints with unequal angles is a small imposed twist. Intermediate
 shafts: barrel gear couplings at both ends (p.112) -> backlash dead zone.
+2026-12-22 (drivetrain CAD, D 656/21 p.42/p.66): the steering drive shaft runs
+through the gearbox from the clutch drum, so the steering clutches hang on
+DOF 1, not on the clutch's driven side; steering keeps its drive in a shift.
 
 Degrees of freedom (angles in rad on their own shaft, x in m, psi in rad):
   0 engine crank + flywheel + front half of the propshaft
-  1 rear half of the propshaft + clutch driving side (outer carrier and
-    steel plates) + accelerator drive gear
-  2 clutch driven side (lining plates, hub) + gearbox input group
+  1 rear half of the propshaft + clutch driving side (drum and
+    lined plates) + accelerator + steering drive
+  2 clutch driven side (steel plates, hub) + gearbox input group
   3 gearbox output + steering main path
   4 steering difference D (at the steering output shafts: wL = w3/i + D', wR = w3/i - D')
   5 sprocket left           6 sprocket right
@@ -42,7 +45,7 @@ import math
 import numpy as np
 from numba import njit
 
-from .gearset import RATIO, SPLIT_RATIO, input_group_inertia
+from .gearset import input_group_inertia
 from .params import FS, G, P
 
 # ---------------------------------------------------------------- indices
@@ -81,12 +84,13 @@ S_GENON = 31                     # generator relay (2026-12-18)
 NSTATE = 32
 
 
-def build_params(split="A"):
+def build_params(arr=1):
+    """arr: which claw rings are set (gearset.ARRS)."""
     p = np.zeros(NPAR)
     Jps = P("propshaft", "inertia")
     p[K_JE] = P("engine_standin", "inertia") + Jps / 2
     p[K_J1] = Jps / 2 + P("main_clutch", "drive_inertia")
-    p[K_J2] = input_group_inertia(split) + P("main_clutch", "driven_inertia")
+    p[K_J2] = input_group_inertia(arr) + P("main_clutch", "driven_inertia")
     p[K_J3] = P("steering", "main_inertia")
     p[K_J4] = P("steering", "delta_inertia")
     p[K_JS] = P("running", "sprocket_side_inertia")
@@ -402,13 +406,13 @@ def step_block(st, p, c0, c1, n, rec, i0, tq_rpm, tq_nm, rng_cyl):
             fr = c0[C_ST0 + j] + f * (c1[C_ST0 + j] - c0[C_ST0 + j])
             i_x = p[K_IB] if j < 2 else p[K_IC]
             sgn = 1.0 if (j % 2) == 0 else -1.0
-            vj = sgn * om[2] / i_x - om[4]
+            vj = sgn * om[1] / i_x - om[4]
             slip_st[j] = vj
             N_st[j] = fr
             gj = fr * p[K_ST_CAP] * _mu(vj * p[K_ST_DRUM] * p[K_ST_R], p[K_ST_MUK], p[K_ST_MUS], p[K_ST_VS], p[K_ST_SL]) / p[K_ST_MUK]
             st[S_ZST + j], T_st[j] = _lugre(st[S_ZST + j], vj, gj, sig0 * 20, dt)
             T[4] += T_st[j]
-            T[2] -= sgn * T_st[j] / i_x
+            T[1] -= sgn * T_st[j] / i_x
         T[4] -= p[K_DDRAG] * om[4]
         # ---------------- half shafts / final drive compliance
         # barrel gear couplings at both ends of each intermediate shaft
@@ -474,9 +478,9 @@ def step_block(st, p, c0, c1, n, rec, i0, tq_rpm, tq_nm, rng_cyl):
 class Chain:
     """Python wrapper; the C++ version is the same state + one call per block."""
 
-    def __init__(self, rpm0=800.0, split="A", seed=3):
-        self.p = build_params(split)
-        self.split = split
+    def __init__(self, rpm0=800.0, arr=1, seed=3):
+        self.p = build_params(arr)
+        self.arr = arr
         self.st = new_state()
         self.st[S_OM + 0] = rpm0 * 2 * math.pi / 60
         self.st[S_OM + 1] = self.st[S_OM + 0]
@@ -485,17 +489,12 @@ class Chain:
         rng = np.random.default_rng(seed)
         self.rng_cyl = np.concatenate([rng.normal(0, 1, 6), rng.uniform(0, 2 * np.pi, 6)])
 
-    def set_split(self, split):
-        """Splitter changed while the dogs are out: the input group inertia
-        changes (layshaft referred through the other pair)."""
-        if split == self.split:
-            return
-        J_old = self.p[K_J2]
-        self.p[K_J2] = input_group_inertia(split) + P("main_clutch", "driven_inertia")
-        # keep the input-shaft speed; the layshaft speed jumps with the ratio
-        # (it is actually resynchronised by the central synchro)
-        self.split = split
-        return J_old
+    def set_arrangement(self, arr):
+        """Claw rings moved while the output dog is out: the inertia of the input group
+        changes (the input shaft keeps its speed; the synchro does the rest)."""
+        if arr != self.arr:
+            self.p[K_J2] = input_group_inertia(arr) + P("main_clutch", "driven_inertia")
+            self.arr = arr
 
     def set_fan_stage(self, stage):
         """Cooling fan stage (1 = 1:1, 2 = 1:1.5; D 656/21 p.82) switched while running

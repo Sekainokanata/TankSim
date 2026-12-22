@@ -1,146 +1,76 @@
-"""Estimate the tooth counts of the OLVAR 40 12 16 gearbox, the L 600 C
-steering unit and the final drive, from the confirmed ratios
-(D 656/21 PDF p.44, p.87, p.112; design doc 11章) and an assumed size.
+"""params/gear_teeth.yaml from the drivetrain CAD parameters (cad/params/olvar.yaml,
+steering_l600c.yaml, final_drive.yaml).
 
-Result: params/gear_teeth.yaml (status: estimated, with the reasoning).
+    python3 estimate/gear_teeth.py
 
-Assumed layout (estimated, see WORKLOG.md 2.):
-  The 8 forward ratios come in 4 pairs with the same step 1.488
-  (11/7.38, 5.05/3.4, 2.22/1.495, 1.025/0.687 = 1.490, 1.485, 1.485, 1.492),
-  so the box is read as a 2-ratio input splitter (pair A for odd gears,
-  pair B for even gears, input shaft -> layshaft) times 4 main pairs
-  (layshaft -> main shaft), all constant mesh, selected by dog clutches.
-  Reverse: layshaft -> idler -> main shaft.
-
-Run: python3 -I estimate/gear_teeth.py   (from tank_drivetrain_sound/)
+2026-12-22: the tooth counts are known (D 656/21 PDF p.42 and p.66, checked against
+photos of Heft 60). The old version of this script searched for tooth counts of an
+assumed "2 splitter pairs x 4 main pairs + layshaft" box; that layout was wrong. Now
+this script only copies the values the sound needs, so the CAD stays the one place
+where they are set. dtsound itself does not read cad/.
 """
-from __future__ import annotations
-
-import math
 from pathlib import Path
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-
-TARGET = [11.0, 7.38, 5.05, 3.4, 2.22, 1.495, 1.025, 0.687]   # D 656/21 p.44
-REVERSE = 8.35
-Z_MIN = 17          # no undercut without profile shift (20 deg pressure angle)
+CAD = ROOT.parents[1] / "cad" / "params"
 
 
-def lerr(a, b):
-    return abs(math.log(a / b))
-
-
-def best_main(sA, sB, Nm):
-    """For each main pair k pick lay teeth d (main = Nm - d) minimising the
-    worse of the two gears it serves."""
-    picks, worst = [], 0.0
-    for k in range(4):
-        to, te = TARGET[2 * k], TARGET[2 * k + 1]
-        best = None
-        for d in range(Z_MIN, Nm - Z_MIN + 1):
-            m = (Nm - d) / d
-            e = max(lerr(sA * m, to), lerr(sB * m, te))
-            if best is None or e < best[0]:
-                best = (e, d, Nm - d)
-        picks.append(best[1:])
-        worst = max(worst, best[0])
-    return worst, picks
-
-
-def search():
-    results = []
-    for Ns in range(84, 101):               # splitter tooth sum, module 6
-        for a0 in range(Z_MIN, Ns - Z_MIN + 1):
-            sA = (Ns - a0) / a0
-            for b0 in range(Z_MIN, Ns - Z_MIN + 1):
-                sB = (Ns - b0) / b0
-                if not 1.40 < sA / sB < 1.58:
-                    continue
-                for Nm in range(74, 87):    # main tooth sum, module 7
-                    w, picks = best_main(sA, sB, Nm)
-                    # balance: largest single-mesh ratio (bigger = bulkier)
-                    rmax = max(max(c / d, d / c) for d, c in picks)
-                    rmax = max(rmax, sA, 1 / sA, sB, 1 / sB)
-                    cop = sum(math.gcd(d, c) == 1 for d, c in picks) + \
-                        (math.gcd(a0, Ns - a0) == 1) + (math.gcd(b0, Ns - b0) == 1)
-                    results.append((w, rmax, -cop, Ns, a0, b0, Nm, picks))
-    # within 0.8 % of every ratio (the speed table itself is rounded to
-    # ~1 %), prefer coprime pairs (wear spreads over all teeth), then the
-    # smallest single-mesh ratio, then the smallest error
-    good = [r for r in results if r[0] < math.log(1.008)]
-    good.sort(key=lambda r: (r[2], round(r[1], 2), r[0]))
-    return good
+def load(name):
+    raw = yaml.safe_load((CAD / f"{name}.yaml").read_text(encoding="utf-8"))
+    return lambda *k: (raw[k[0]][k[1]]["value"] if len(k) == 2 else raw[k[0]]["value"])
 
 
 def main():
-    res = search()
-    w, rmax, ncop, Ns, a0, b0, Nm, picks = res[0]
-    sA, sB = (Ns - a0) / a0, (Ns - b0) / b0
-    ms, mm = 6.0, 7.0
-    a_s, a_m = ms * Ns / 2, mm * Nm / 2      # centre distances (mm)
-    gears = []
-    for k, (d, c) in enumerate(picks):
-        for j, (s, z0, z1) in enumerate([(sA, a0, Ns - a0), (sB, b0, Ns - b0)]):
-            g = 2 * k + j + 1
-            r = s * c / d
-            gears.append({"gear": g, "split": "AB"[j], "main_pair": k + 1,
-                          "ratio": round(r, 4), "target": TARGET[g - 1],
-                          "error_pct": round(100 * (r / TARGET[g - 1] - 1), 2)})
-    # reverse through an idler, using the splitter pair that fits best
-    rev = None
-    for j, s in enumerate([sA, sB]):
-        for d in range(Z_MIN, 40):
-            for c in range(d, 73):
-                r = s * c / d
-                e = lerr(r, REVERSE)
-                if rev is None or e < rev[0]:
-                    rev = (e, "AB"[j], d, c, r)
+    ol, st, fd = load("olvar"), load("steering_l600c"), load("final_drive")
+    z = {i: int(ol("teeth", f"z{i}")) for i in range(1, 11)}
+    centre = (z[7] + z[8]) * ol("gear_data", "spur_module") / 2
+    m_a, m_b = 2 * centre / (z[5] + z[6]), 2 * centre / (z[1] + z[2])      # transverse modules
+    module = {i: m_b if i in (1, 2) else ol("gear_data", "spur_module") if i in (7, 8, 10) else m_a
+              for i in z}
+    wheels = {i: {"teeth": z[i], "module_mm": round(module[i], 4), "width_mm": ol("gear_data", f"w{i}"),
+                  "mass_kg": ol("reference_mass", f"ol_rad{i}"), "helical": i not in (7, 8, 10)} for i in z}
+    r116 = st("support_train", "sun_gear_left") / st("support_train", "pinion_left")
+    turn = 1 + st("planetary", "ring") / st("planetary", "sun")                       # sun : output, ring held
     out = {
-        "_note": ("Generated by estimate/gear_teeth.py. All tooth counts are ESTIMATED "
-                  "(歯数は資料に無い。変速比 D 656/21 p.44 を満たし、歯数 17 以上、"
-                  "1 対の比を小さく保ち、互いに素を優先して探索)。"),
+        "_note": "Generated by estimate/gear_teeth.py from cad/params (olvar, steering_l600c, final_drive). "
+                 "Do not edit; edit the CAD parameters and run the script. 歯数は D 656/21 PDF p.42・p.66 の図"
+                 "(確定)、モジュールと歯幅は断面図と写真からの推定、重量は Heft 60(確定)。"
+                 "module_mm は軸に直角な面での値(はすばは正面モジュール)。",
         "gearbox": {
-            "layout": {"value": "input splitter (2 pairs) x 4 main pairs, layshaft, dog clutches, reverse idler",
-                       "status": "estimated",
-                       "source": "前進8段が 1.488 倍の比で 4 組の対になる(1/2, 3/4, 5/6, 7/8)ことから 2×4 の構成と判断"},
-            "splitter_module_mm": {"value": ms, "status": "estimated", "source": "入力軸トルク 1,850 N·m × 最大 3.4 倍を歯幅 55 mm で受ける"},
-            "main_module_mm": {"value": mm, "status": "estimated", "source": "1速の主軸歯車 約 20 kN·m、歯幅 70 mm、曲げ応力 約 550 MPa(浸炭歯車の範囲)"},
-            "centre_distance_mm": {"value": round(a_m, 1), "status": "estimated",
-                                   "source": f"主歯車組の中心距離(スプリット組 {a_s:.0f} mm は転位で合わせる)"},
-            "split_A": {"input": a0, "layshaft": Ns - a0, "ratio": round(sA, 4)},
-            "split_B": {"input": b0, "layshaft": Ns - b0, "ratio": round(sB, 4)},
-            "main_pairs": [{"pair": k + 1, "layshaft": d, "main": c, "ratio": round(c / d, 4)}
-                           for k, (d, c) in enumerate(picks)],
-            "reverse": {"split": rev[1], "layshaft": rev[2], "idler": 21, "main": rev[3],
-                        "ratio": round(rev[4], 4), "target": REVERSE,
-                        "error_pct": round(100 * (rev[4] / REVERSE - 1), 2)},
-            "gears": gears,
-            "worst_error_pct": round(100 * (math.exp(w) - 1), 2),
-            "candidates_checked": len(res),
-            "runner_up": [{"Ns": r[3], "a0": r[4], "b0": r[5], "Nm": r[6],
-                           "worst_pct": round(100 * (math.exp(r[0]) - 1), 2)} for r in res[1:6]],
+            "layout": "lower (input) shaft with wheels 1 3 5 7, upper (output) shaft with 2 4 6 8, reverse shaft with "
+                      "9 10; claw rings choose the path three times (2 x 2 x 2 = 8 gears)",
+            "centre_distance_mm": centre,
+            "wheels": wheels,
+            # state of the three hydraulic cylinders per gear, D 656/21 PDF p.66
+            "gears": {1: "GGG", 2: "GBG", 3: "BGG", 4: "BBG", 5: "GGB", 6: "GBB", 7: "BGB", 8: "BBB"},
+            "reverse_as_gear": 1,
         },
         "steering": {
-            "bevel": {"pinion": 33, "wheel": 35, "ratio": round(35 / 33, 4), "status": "estimated",
-                      "source": "D 656/21 p.87 の 1.06。35/33 = 1.0606、互いに素。モジュール 11 で直径 約 360 mm"},
-            "planetary": {"sun": 27, "planet": 27, "ring": 81, "planets": 3, "ratio_straight": round(1 + 27 / 81, 4),
-                          "status": "estimated",
-                          "source": "直進の減速 1.41/1.06 = 1.330 を、内歯車入力・太陽歯車を操向軸・遊星キャリア出力の 1+zs/zr で。"
-                                    "zs/zr = 1/3 で 1.333。遊星 3 個(Heft 60 の『3個の歯車』を遊星の数と読んだ。要確認)で (27+81)/3 = 36 が整数"},
+            "bevel": {"pinion": int(st("main_bevel", "pinion_teeth")), "wheel": int(st("main_bevel", "gear_teeth")),
+                      "module_mm": st("main_bevel", "module"), "width_mm": st("main_bevel", "width"),
+                      "wheel_mass_kg": st("reference_mass", "st_main_bevel_gear")},
+            "planetary": {**{k: int(st("planetary", k)) for k in ("sun", "planet", "ring", "planets")},
+                          "module_mm": st("planetary", "module"), "width_mm": st("planetary", "width"),
+                          "ring_mass_kg": st("reference_mass", "st_ring_gear"),
+                          "planet_mass_kg": st("reference_mass", "st_planet")},
+            # slip speed of the steering clutch plates / slip at the steering output shaft
+            "clutch_speed_ratio": round(turn * r116 * st("support_train", "gear_left")
+                                        / st("support_train", "clutch_left"), 3),
         },
         "final_drive": {
-            "spur": {"pinion": 19, "wheel": 42, "status": "confirmed", "source": "D 656/21 PDF p.112"},
-            "planetary": {"sun": 14, "planet": 20, "ring": 54, "planets": 4, "ratio": round(1 + 54 / 14, 4),
-                          "status": "estimated",
-                          "source": "比 14:68 → 1 + zr/zs = 4.857 → zr = 54(D 656/21 p.112 の 14:68 を太陽:比の分母と読んだ)。"
-                                    "遊星 4 個(部品表)で (14+54)/4 = 17 が整数になり、等間隔に置ける。遊星 = (54-14)/2 = 20"},
+            "spur": {"pinion": int(fd("teeth", "pinion")), "wheel": int(fd("teeth", "gear")),
+                     "module_mm": fd("gear_data", "module"), "width_mm": fd("gear_data", "pinion_width"),
+                     "pinion_mass_kg": fd("reference_mass", "fd_pinion"), "wheel_mass_kg": fd("reference_mass", "fd_gear")},
+            "planetary": {**{k: int(fd("teeth", k)) for k in ("sun", "planet", "ring", "planets")},
+                          "module_mm": fd("gear_data", "module"), "width_mm": fd("gear_data", "planet_width"),
+                          "planet_mass_kg": fd("reference_mass", "fd_planet")},
         },
     }
     p = ROOT / "params" / "gear_teeth.yaml"
-    p.write_text(yaml.safe_dump(out, allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
-    print(yaml.safe_dump(out["gearbox"], allow_unicode=True, sort_keys=False, width=200))
+    p.write_text(yaml.safe_dump(out, allow_unicode=True, sort_keys=False, width=110), encoding="utf-8")
+    print("wrote", p)
 
 
 if __name__ == "__main__":
