@@ -1,0 +1,361 @@
+# Tiger 131 の砲塔・旋回装置・主砲・俯仰機構の寸法
+#
+# 座標系(単位 mm、砲塔座標): u = 前、v = 左、w = 上。原点 = 旋回軸と砲塔底面(側壁の下端)の交点。
+#   車両座標(tools/tank_common/vehicle_frame.yaml と同じ X 前・Y 左・Z 上)へは placement 節で置く。
+#   u' v w' と書いたものは砲耳座標(原点 = 砲耳軸と砲身軸の交点)。
+# 値の形式は他の yaml と同じ(value / unit / status / source)。
+# status: confirmed = 資料に寸法として記載、derived = 確定値からの計算、
+#         conflict = 資料間で食い違い、estimated = 図の縮尺からの読み取りか推定。
+# 主な出典:
+#   D 656/22 = Tiger E 砲塔取扱書(ページは PDF のページ、Bild は図番号)
+#   B:<名前>  = David Byrden, tiger1.info の寸法図(<名前> は図のファイル名)。Tiger 131(250122)の
+#               実測と工場図面 2AKF31861 が元。図はリポジトリに入れない
+#   断面図    = D 656/22 の初期型旋回リング断面(B:Turret-ring-section-1)。車体天板 25 mm を縮尺にした読み取り。
+#               球径 40(読み 39.9)、天板孔 R950(読み 950.9)、球の中心円 R995 と合う
+
+placement:
+  axis_x:          {value: -1927, unit: mm, status: estimated, source: "旋回軸の X(第1転輪軸 = 0)。B:HullLevel1/2 の床平面図で旋回軸の真下の動力取出し(PTU)をねじり棒の列に合わせた。全長 8,450 と砲の張り出しから求めた値とも 50 mm 以内で一致。同じ図で隔壁は旋回軸の約 990 後ろ = X 約 -2,920 になり、「機関室の床にあるねじり棒は 3 本だけ」(B:Firewall)とも合う。これまでの vehicle_frame の -1300 は合わない"}
+  hull_deck_z:     {value: 1800, unit: mm, status: derived, source: "地上高 470 + 底板 25 + 側板高 1,280 + 天板 25(B:Hull-dims-1、Overall-height-early)"}
+  bottom_gap:      {value: 10, unit: mm, status: confirmed, source: "車体天板上面と砲塔底面の間 = 座金リングの厚さ(B:Overall-height-early、EarlyRingMount1)"}
+  overall_length:  {value: 8450, unit: mm, status: confirmed, source: "D 656/21 諸元表。検算用"}
+
+shell:
+  wall_outer_radius: {value: 1160, unit: mm, status: confirmed, source: "B:Turret-dims-1"}
+  wall_inner_radius: {value: 1080, unit: mm, status: confirmed, source: "B:Turret-dims-1。側壁 80 mm、1枚の曲げ板。断面図では内面が約 1,090 と読め、10 mm 合わない"}
+  left_angle:      {value: 14.5, unit: deg, status: confirmed, source: "B:Turret-dims-1(左側の直線部)"}
+  right_angle:     {value: 20.0, unit: deg, status: confirmed, source: "B:Turret-dims-1(右側の直線部)。左右非対称"}
+  wall_height:     {value: 815, unit: mm, status: confirmed, source: "B:TurretProfileDimensions。屋根板の厚さを含む"}
+  roof_break_u:    {value: 325, unit: mm, status: confirmed, source: "B:Turret-dims-2。屋根の折れ線"}
+  roof_slope:      {value: 9.0, unit: deg, status: confirmed, source: "B:Turret-dims-2"}
+  roof_thickness:  {value: 25, unit: mm, status: confirmed, source: "初期型の屋根板(B:Turret-roof)"}
+  front_lower_w:   {value: 105, unit: mm, status: confirmed, source: "B:Turret-dims-3。前部下縁の高さ"}
+  front_step_u:    {value: 1190, unit: mm, status: estimated, source: "下縁が 105 上がる位置。D 656/22 Bild 6 の横梁の前面"}
+  nose_radius:     {value: 155, unit: mm, status: confirmed, source: "B:Turret-dims-3。側壁前縁の円弧(中心 = 砲耳軸)"}
+  nose_axis_tilt:  {value: 5.0, unit: deg, status: confirmed, source: "B:Turret-dims-3"}
+  nose_line_angle: {value: 105.5, unit: deg, status: confirmed, source: "B:Turret-dims-3"}
+  front_plate_thickness: {value: 100, unit: mm, status: confirmed, source: "D 656/22 p.8"}
+  front_plate_tilt: {value: 5.0, unit: deg, status: confirmed, source: "D 656/22 p.8(水平に対し 85°)"}
+  front_plate_face: {value: 60, unit: mm, status: confirmed, source: "砲耳軸から前面板の前面まで(B:Cheek2)"}
+  front_opening_radius: {value: 196, unit: mm, status: estimated, source: "防盾の円筒 R193 + すき間 3(D 656/22 Bild 6)"}
+  beam_u0:         {value: 1096, unit: mm, status: estimated, source: "前部下の横梁の後面。D 656/22 Bild 6"}
+  beam_top_w:      {value: 128, unit: mm, status: estimated, source: "同上"}
+  undercut_low_radius: {value: 1101, unit: mm, status: estimated, source: "側壁下端の内側の逃げ。断面図"}
+  undercut_top_radius: {value: 1091, unit: mm, status: estimated, source: "同上"}
+  undercut_top_w:  {value: 86, unit: mm, status: estimated, source: "同上"}
+
+cheeks:
+  height:          {value: 310, unit: mm, status: confirmed, source: "B:Cheek2"}
+  front:           {value: 140, unit: mm, status: estimated, source: "砲耳軸から前縁の円弧まで。B:Cheek2 の縮尺"}
+  rear:            {value: 75, unit: mm, status: confirmed, source: "B:Cheek2"}
+  left_face:       {value: 756, unit: mm, status: confirmed, source: "左の頬の内面 v(B:Cheek3)"}
+  right_face:      {value: 646, unit: mm, status: confirmed, source: "右の頬の内面 v(B:Cheek1)"}
+  left_step:       {value: 803, unit: mm, status: confirmed, source: "B:Cheek3"}
+  right_step:      {value: 693, unit: mm, status: confirmed, source: "B:Cheek1"}
+  step_u:          {value: -35, unit: mm, status: estimated, source: "段の位置。B:Cheek1/3 の縮尺"}
+
+trunnion:
+  u:               {value: 1180, unit: mm, status: confirmed, source: "旋回軸から砲耳軸まで(B:Turret-dims-2)"}
+  w:               {value: 385, unit: mm, status: confirmed, source: "B:TurretProfileDimensions。車両座標 Z 2,195 = Hamby の射線高と一致"}
+  pin_diameter:    {value: 110, unit: mm, status: estimated, source: "側壁を貫く部分。B:Cheek2 の縮尺"}
+  journal_diameter: {value: 82, unit: mm, status: estimated, source: "防盾の球面ブッシュに入る部分。D 656/22 Bild 22 の縮尺"}
+  protrusion:      {value: 113, unit: mm, status: estimated, source: "側壁の外への出(吊り上げ用)。D 656/22 Bild 7 の縮尺"}
+  head_diameter:   {value: 130, unit: mm, status: estimated, source: "外端のつば。同上"}
+  bush_sphere_radius: {value: 62, unit: mm, status: estimated, source: "D 656/22 Bild 22 の縮尺"}
+  bush_width:      {value: 62, unit: mm, status: estimated, source: "同上"}
+
+mantlet:
+  right:           {value: 735, unit: mm, status: confirmed, source: "砲身軸から右端(B:TurretProfileDimensions)"}
+  left:            {value: 845, unit: mm, status: confirmed, source: "砲身軸から左端(同)"}
+  half_height:     {value: 275, unit: mm, status: confirmed, source: "同"}
+  wing_rear:       {value: 172, unit: mm, status: estimated, source: "両端の張り出しの後面 u'。D 656/22 Bild 22 の縮尺(1.273 mm/px)"}
+  body_rear:       {value: 119, unit: mm, status: estimated, source: "上下の縁の後面 u'。D 656/22 Bild 6 の縮尺"}
+  body_rear_low:   {value: 128, unit: mm, status: estimated, source: "下の縁の後面 u'。Bild 6 では上の縁より約 10 前。俯角 8° で前面板に当たらない値"}
+  face_u:          {value: 262, unit: mm, status: estimated, source: "前面 u'。Bild 22"}
+  edge_u:          {value: 228, unit: mm, status: estimated, source: "上下の面取りの始まり u'。Bild 22"}
+  boss_u:          {value: 340, unit: mm, status: estimated, source: "中央の盛り上がりの前面 u'(Schutzrohr の座)。Bild 6/22"}
+  boss_half_width: {value: 330, unit: mm, status: estimated, source: "Bild 22"}
+  boss_half_height: {value: 195, unit: mm, status: estimated, source: "Bild 22"}
+  seal_radius:     {value: 193, unit: mm, status: estimated, source: "前面板の開口に入る円筒面。Bild 6"}
+  cavity_radius:   {value: 150, unit: mm, status: estimated, source: "Bild 6"}
+  cavity_front:    {value: 60, unit: mm, status: estimated, source: "Bild 6"}
+  drum_rear:       {value: -110, unit: mm, status: estimated, source: "Bild 6"}
+  end_gap:         {value: 10, unit: mm, status: estimated, source: "頬の内面とのすき間"}
+  end_wall:        {value: 66, unit: mm, status: estimated, source: "軸受のある端の壁。Bild 22"}
+  mg_v:            {value: -455, unit: mm, status: confirmed, source: "同軸機銃の孔(B:TurretProfileDimensions)"}
+  mg_w:            {value: 70, unit: mm, status: confirmed, source: "同"}
+  mg_hole:         {value: 60, unit: mm, status: estimated, source: "孔の径。Bild 22"}
+  sight_v:         {value: 480, unit: mm, status: confirmed, source: "照準器の孔2つの中央(B:TurretProfileDimensions)"}
+  sight_spacing:   {value: 84, unit: mm, status: estimated, source: "同図の縮尺"}
+  sight_hole:      {value: 36, unit: mm, status: estimated, source: "同図の縮尺"}
+
+sleeve_tube:      # Schutzrohr
+  outer_diameter:  {value: 323, unit: mm, status: estimated, source: "D 656/22 Bild 6 の縮尺"}
+  inner_diameter:  {value: 270, unit: mm, status: estimated, source: "Bild 22 の縮尺"}
+  end_u:           {value: 1160, unit: mm, status: estimated, source: "先端 u'。Bild 6"}
+  flange_diameter: {value: 392, unit: mm, status: estimated, source: "Bild 22 の縮尺"}
+  flange_length:   {value: 45, unit: mm, status: estimated, source: "Bild 22"}
+  collar_diameter: {value: 345, unit: mm, status: estimated, source: "Bild 6 の後部の段"}
+  collar_length:   {value: 140, unit: mm, status: estimated, source: "Bild 6"}
+  bolts:           {value: 6, unit: "", status: estimated, source: "先のとがった六角ねじ。側面図に3本見える"}
+  bolt_circle:     {value: 360, unit: mm, status: estimated, source: "Bild 22"}
+
+gun:              # s = 制退器の前端から後ろへの距離
+  calibre:         {value: 88, unit: mm, status: confirmed, source: "D 656/22"}
+  grooves:         {value: 32, unit: "", status: confirmed, source: "KwK 36 工場図面 S155(B:KwK36-S155-1)。深さ 1.5、幅 5。形状には入れていない"}
+  tube_length:     {value: 4930, unit: mm, status: confirmed, source: "内筒 4,690 + 尾筒 240(同図面)= L/56"}
+  inner_tube_length: {value: 4690, unit: mm, status: confirmed, source: "同図面"}
+  jacket_length:   {value: 2940, unit: mm, status: confirmed, source: "外筒 Mantelrohr(同図面)"}
+  jacket_diameter: {value: 235, unit: mm, status: confirmed, source: "揺架の中を滑る部分(同図面、B:Cradle2)"}
+  jacket_front_diameter: {value: 190, unit: mm, status: estimated, source: "前端の円錐の小径。D 656/22 Bild 6"}
+  jacket_cone:     {value: 64, unit: mm, status: estimated, source: "S155-2 の最初の区間 64"}
+  jacket_ring:     {value: 237, unit: mm, status: confirmed, source: "S155-2"}
+  jacket_ring_length: {value: 75, unit: mm, status: estimated, source: "S155-2 の区間 75"}
+  jacket_bore:     {value: 196, unit: mm, status: confirmed, source: "S155-2"}
+  muzzle_diameter: {value: 130, unit: mm, status: estimated, source: "制退器の後ろ。Bild 6 の縮尺で 130"}
+  thin_rear_diameter: {value: 160, unit: mm, status: estimated, source: "外筒の前端の手前。Bild 6 の縮尺で 157、S155-1 は 160 台"}
+  chamber_length:  {value: 571, unit: mm, status: confirmed, source: "薬莢 88x571R(H.Dv. 481/60)"}
+  chamber_rear_diameter: {value: 113, unit: mm, status: estimated, source: "薬莢の底部径からの推定"}
+  chamber_front_diameter: {value: 106, unit: mm, status: estimated, source: "肩の手前"}
+  chamber_shoulder: {value: 90, unit: mm, status: estimated, source: "肩から口までの長さ"}
+  tip_u:           {value: 5296, unit: mm, status: estimated, source: "制退器前端の u。尾筒後端が旋回軸の約 40 後ろ(D 656/22 Bild 7 の縮尺)から。Bild 6/7 の折り込みで直接測ると約 5,190"}
+  recoil_max:      {value: 580, unit: mm, status: estimated, source: "後座長の上限。機構図の逃げの奥行きと矛盾しない値"}
+
+breech:
+  length:          {value: 614, unit: mm, status: estimated, source: "尾筒。B:Cradle1 の縮尺(8.65 mm/px)"}
+  width:           {value: 342, unit: mm, status: estimated, source: "D 656/22 Bild 7 の縮尺"}
+  height:          {value: 320, unit: mm, status: estimated, source: "B:Cradle1 の縮尺"}
+  wedge_thickness: {value: 130, unit: mm, status: estimated, source: "垂直鎖栓。Bild 7"}
+  wedge_width:     {value: 210, unit: mm, status: estimated, source: "Bild 7"}
+  rear_chamfer:    {value: 60, unit: mm, status: estimated, source: "後端の上下の面取り。B:Cradle1"}
+  loading_radius:  {value: 62, unit: mm, status: estimated, source: "装填口"}
+
+muzzle_brake:
+  length:          {value: 530, unit: mm, status: confirmed, source: "B:BrakeDims"}
+  front_diameter:  {value: 240, unit: mm, status: confirmed, source: "前胴径。同"}
+  front_face_diameter: {value: 113, unit: mm, status: confirmed, source: "前端の面の径(30° の面取り、同)"}
+  max_diameter:    {value: 290, unit: mm, status: confirmed, source: "同"}
+  max_s:           {value: 270, unit: mm, status: confirmed, source: "前端から最大径まで(同)"}
+  rear_diameter:   {value: 155, unit: mm, status: confirmed, source: "同"}
+  rear_straight:   {value: 47, unit: mm, status: confirmed, source: "同"}
+  barrel_seat:     {value: 125, unit: mm, status: confirmed, source: "砲身へのねじ込み長(同)。砲口は前端から 405"}
+  window_length:   {value: 130, unit: mm, status: confirmed, source: "前の窓(同)"}
+  window_height:   {value: 126, unit: mm, status: confirmed, source: "同"}
+  window1_s:       {value: 130, unit: mm, status: estimated, source: "前の窓の中心。Bild 6"}
+  window2_s:       {value: 315, unit: mm, status: estimated, source: "後ろの窓の中心。Bild 6"}
+  window2_length:  {value: 90, unit: mm, status: estimated, source: "Bild 6"}
+  baffle_bore:     {value: 100, unit: mm, status: estimated, source: "弾の通る孔"}
+  chamber_bore:    {value: 180, unit: mm, status: estimated, source: "内部の空所の径"}
+
+cradle:
+  sleeve_outer:    {value: 280, unit: mm, status: confirmed, source: "B:GunCradle3 の説明"}
+  bush_bore:       {value: 235, unit: mm, status: confirmed, source: "B:Cradle2"}
+  bush_outer:      {value: 256, unit: mm, status: estimated, source: "B:Cradle2 の縮尺"}
+  bush_length:     {value: 156, unit: mm, status: estimated, source: "B:Cradle1 の縮尺"}
+  bush1_s:         {value: 3528, unit: mm, status: estimated, source: "前のブッシュの中心 s。B:Cradle1"}
+  bush2_s:         {value: 4402, unit: mm, status: estimated, source: "後ろのブッシュの中心 s。B:Cradle1"}
+  plate_thickness: {value: 25, unit: mm, status: confirmed, source: "前後の板(B:GunCradle2 の説明)"}
+  rear_plate_u:    {value: -603, unit: mm, status: estimated, source: "後板の後面 u'。D 656/22 Bild 7"}
+  half_width:      {value: 262, unit: mm, status: estimated, source: "Bild 7"}
+  rear_half_height: {value: 150, unit: mm, status: estimated, source: "Bild 6"}
+  front_half_height: {value: 134, unit: mm, status: estimated, source: "防盾の空所に入る高さ"}
+  web_bottom:      {value: -98, unit: mm, status: estimated, source: "薄板の下縁。防盾の円筒の空所に入る高さ"}
+  web:             {value: 8, unit: mm, status: estimated, source: "側面と底の薄板"}
+  cylinder_v:      {value: 202, unit: mm, status: estimated, source: "砲身の両側の駐退・復座シリンダー。Bild 7"}
+  cylinder_w:      {value: 40, unit: mm, status: estimated, source: "同"}
+  cylinder_diameter: {value: 104, unit: mm, status: estimated, source: "同"}
+  rod_diameter:    {value: 40, unit: mm, status: estimated, source: "同"}
+
+ring:             # 初期型(最初の 200 両)の旋回リング。R と w は砲塔座標
+  teeth:           {value: 204, unit: "", status: conflict, source: "D 656/22 p.7 は 240。実物は 204(英軍報告 p.89、B:Toothed-ring)。モジュール 9 で 204 なら基準円 R918、歯底 R932(断面図の読み 931)で合う。240 だと基準円径 2,160 が軸受の外径 2,100 を超えて成り立たない"}
+  module:          {value: 9, unit: mm, status: confirmed, source: "D 656/22 p.7「Durchmesserteilung 9 π」"}
+  profile_shift:   {value: 0.3, unit: "", status: estimated, source: "歯車リングの歯先・歯底と、ピニオンの外径 158.7 の読みに両方合う値"}
+  tooth_w0:        {value: -52, unit: mm, status: estimated, source: "歯の下端。断面図"}
+  tooth_w1:        {value: 12.5, unit: mm, status: estimated, source: "歯の上端。断面図"}
+  toothed_ring_mass: {value: 200, unit: kg, status: confirmed, source: "部品表 Heft 60 Tafel 84(B:Toothed-ring)。検算用"}
+  ball_circle:     {value: 1990, unit: mm, status: confirmed, source: "B:Turret-bearing-early"}
+  ball_w:          {value: 63.2, unit: mm, status: estimated, source: "球の中心の高さ。断面図"}
+  load_ball:       {value: 40, unit: mm, status: confirmed, source: "荷重を受ける球 79 個(B:Turret-bearing-early、英軍報告 p.89)"}
+  spacer_ball:     {value: 39, unit: mm, status: confirmed, source: "間隔用の球 79 個(同)"}
+  balls:           {value: 158, unit: "", status: confirmed, source: "初期型は 158 個を交互に並べる(同)。D 656/22 の 113 個は 1943年7月以降の新砲塔"}
+  bearing_outer:   {value: 2100, unit: mm, status: confirmed, source: "D 656/22 p.7"}
+  bearing_inner:   {value: 1836, unit: mm, status: confirmed, source: "B:Turret-bearing-early"}
+  toothed_profile: {value: [[942, -52], [950, -21], [950, -4], [954, 0], [1083.5, 0], [1083.5, 16.3], [1088, 25], [1088, 75], [1055.8, 75], [1055.8, 20], [1050, 14.6], [1018, 14.6], [1018, 24.7], [998.8, 24.7], [998.8, 14.6], [935, 14.6]], unit: mm, status: estimated, source: "歯車リングの断面(歯を除く)。断面図"}
+  inner_profile:   {value: [[936, 14.6], [997.5, 14.6], [998.2, 18], [998, 32.8], [991.5, 41.5], [991.5, 63.2], [990, 92.6], [988, 99.8], [960.8, 99.8], [937, 75.3], [937, 45.8], [918, 45.8], [918, 22.4], [931.6, 22]], unit: mm, status: estimated, source: "軸受の内輪の断面。断面図"}
+  outer_profile:   {value: [[1000.2, 110.2], [1050, 110.2], [1050, 23.2], [1044.5, 19.8], [1025.4, 19.8], [1022.8, 23.2], [1022.8, 29.3], [1005.4, 29.3], [1005.4, 45], [1000.2, 63.2]], unit: mm, status: estimated, source: "軸受の外輪の断面。断面図"}
+  support_profile: {value: [[935, 110.2], [1050.7, 110.2], [1050.7, 100], [1080, 100], [1080, 130.4], [935, 130.4]], unit: mm, status: estimated, source: "Tragring(側壁に溶接、軸受の外輪を吊る)の断面。断面図"}
+  seal_profile:    {value: [[919, 46.8], [936.5, 46.8], [936.5, 68.6], [919, 68.6]], unit: mm, status: estimated, source: "ゴムの水密リング。断面図"}
+  tube_radius:     {value: 15, unit: mm, status: estimated, source: "渡渉用の膨らむゴム管(外半径)。断面図"}
+  tube_wall:       {value: 4, unit: mm, status: estimated, source: "同"}
+  tube_circle:     {value: 1080, unit: mm, status: estimated, source: "管の中心の半径。断面図"}
+  tube_w:          {value: 49.8, unit: mm, status: estimated, source: "同"}
+  hull_bolts:      {value: 24, unit: "", status: confirmed, source: "内輪と車体(B:Turret-bearing-early)。201 両目から 40 本"}
+  hull_bolt_circle: {value: 1945, unit: mm, status: confirmed, source: "R972.5(B:EarlyRingMount1)"}
+  turret_bolts:    {value: 24, unit: "", status: confirmed, source: "外輪と Tragring(B:Turret-bearing-early)"}
+  turret_bolt_circle: {value: 2050, unit: mm, status: estimated, source: "R1025。断面図"}
+  bolt_diameter:   {value: 16, unit: mm, status: estimated, source: "車体側の孔は 18(B:EarlyRingMount1)"}
+
+seat:             # 車体側の座金リング
+  inner_radius:    {value: 950, unit: mm, status: confirmed, source: "B:EarlyRingMount1"}
+  width:           {value: 135, unit: mm, status: confirmed, source: "同"}
+  thickness:       {value: 10, unit: mm, status: confirmed, source: "同"}
+  hull_hole_radius: {value: 1010, unit: mm, status: confirmed, source: "車体天板の孔(同)"}
+  deck_thickness:  {value: 25, unit: mm, status: confirmed, source: "同。リングの内側が天板の下面まで落とし込まれる"}
+  land_radius:     {value: 990, unit: mm, status: estimated, source: "落とし込みの下端の外半径。同図の縮尺"}
+  bolt_hole:       {value: 18, unit: mm, status: confirmed, source: "同"}
+
+traverse:         # Turmschwenkwerk(左側)
+  pinion_teeth:    {value: 15, unit: "", status: estimated, source: "軸の位置 R850(B:TraverseGearbox2)から (204 - z) × 9 / 2 = 850 → 15(850.5)。z 16 だと 846"}
+  axis_radius:     {value: 850.5, unit: mm, status: derived, source: "同上。図の値は 850"}
+  axis_angle:      {value: 9.0, unit: deg, status: confirmed, source: "真左から後ろへ 9°(B:TraverseGearbox2、D 656/22 Bild 7)"}
+  pinion_w0:       {value: -54, unit: mm, status: estimated, source: "D 656/22 Bild 42 の縮尺(0.456 mm/px、箱の外半径 130 から)"}
+  pinion_w1:       {value: 14, unit: mm, status: estimated, source: "同"}
+  shaft_diameter:  {value: 64, unit: mm, status: estimated, source: "Ritzelwelle。同"}
+  housing_radius:  {value: 130, unit: mm, status: confirmed, source: "B:TraverseGearbox2"}
+  housing_wall:    {value: 14, unit: mm, status: estimated, source: "Bild 42"}
+  housing_top_w:   {value: 306, unit: mm, status: estimated, source: "Bild 42"}
+  cover_top_w:     {value: 370, unit: mm, status: estimated, source: "Bild 42"}
+  neck_radius:     {value: 52, unit: mm, status: estimated, source: "下の筒の外半径。Bild 42"}
+  neck_bottom_w:   {value: 18, unit: mm, status: estimated, source: "Bild 42"}
+  base_plate:      {value: 8, unit: mm, status: confirmed, source: "取付板(B:TraverseGearbox1)"}
+  worm_starts:     {value: 2, unit: "", status: estimated, source: "手動 1 回転 = 0.5°(D 656/22)と差動の 1/2 から、ウォーム比 26.5 = 53/2"}
+  wheel_teeth:     {value: 53, unit: "", status: estimated, source: "同上。モジュール 4 で基準円 R106、図の喉の半径 107 と合う"}
+  worm_module:     {value: 4, unit: mm, status: estimated, source: "軸間 132.5 と歯数から"}
+  worm_diameter:   {value: 53, unit: mm, status: estimated, source: "ウォームの基準円径。Bild 42 の読みは外径 57〜61"}
+  worm_offset:     {value: 132.5, unit: mm, status: estimated, source: "ウォームとピニオン軸の距離。Bild 42"}
+  upper_worm_w:    {value: 270.7, unit: mm, status: estimated, source: "手動側(上)。Bild 42"}
+  lower_worm_w:    {value: 195, unit: mm, status: estimated, source: "油圧側(下)。Bild 42"}
+  wheel_width:     {value: 36, unit: mm, status: estimated, source: "Bild 42"}
+  sun_teeth:       {value: 56, unit: "", status: estimated, source: "差動の傘歯車。Bild 42 の半径 84 とモジュール 3"}
+  planet_teeth:    {value: 17, unit: "", status: estimated, source: "小傘歯車 2 個。Bild 42"}
+  bevel_module:    {value: 3, unit: mm, status: estimated, source: "推定"}
+  bevel_face:      {value: 20, unit: mm, status: estimated, source: "Bild 42"}
+  hand_deg_per_turn: {value: 0.5, unit: deg, status: confirmed, source: "D 656/22。1 周 720 回転。検算用"}
+  power_deg_per_s: {value: 6.0, unit: deg/s, status: confirmed, source: "D 656/22。1 周 60 秒が最速"}
+
+hydraulic:        # Böhringer-Sturm Ölgetriebe L3 S1(旋回床の左側)
+  centre_v:        {value: 316, unit: mm, status: estimated, source: "箱の中心。B:TurretFloor2 の縮尺(床の径 1,460)"}
+  length:          {value: 304, unit: mm, status: estimated, source: "左右の長さ。同"}
+  width:           {value: 242, unit: mm, status: estimated, source: "前後の幅。同"}
+  height:          {value: 292, unit: mm, status: estimated, source: "D 656/22 Bild 39 の縮尺"}
+  shaft_height:    {value: 175, unit: mm, status: estimated, source: "床から軸まで。Bild 39"}
+  wall:            {value: 14, unit: mm, status: estimated, source: "Bild 38"}
+  mid_wall:        {value: 44, unit: mm, status: estimated, source: "ポンプ室とモーター室の間の壁。Bild 38"}
+  chamber_radius:  {value: 92, unit: mm, status: estimated, source: "Bild 38"}
+  casing_ring_outer: {value: 80, unit: mm, status: estimated, source: "Umlaufgehäuse の外半径。Bild 38"}
+  casing_ring_inner: {value: 58, unit: mm, status: estimated, source: "同 内半径"}
+  rotor_radius:    {value: 48, unit: mm, status: estimated, source: "Flügelrad の胴の半径。Bild 38"}
+  axle_radius:     {value: 19, unit: mm, status: estimated, source: "固定の中央軸 Leitachse。Bild 38"}
+  rotor_width:     {value: 50, unit: mm, status: estimated, source: "Bild 38"}
+  vanes:           {value: 5, unit: "", status: estimated, source: "B:HydraulicGearbox14(最もありそうな数として)"}
+  vane_thickness:  {value: 6, unit: mm, status: estimated, source: "推定"}
+  eccentricity:    {value: 6, unit: mm, status: estimated, source: "偏心の最大(B:Turret-hydraulic-gearbox)"}
+  reservoir_height: {value: 62, unit: mm, status: estimated, source: "下部の油槽。Bild 38"}
+  input_small_teeth: {value: 16, unit: "", status: estimated, source: "Kegeltrieb 1(床の中央の縦軸側)。Bild 36 の比"}
+  input_large_teeth: {value: 36, unit: "", status: estimated, source: "同(ポンプ軸側)"}
+  output_v:        {value: 528, unit: mm, status: estimated, source: "Kegeltrieb 2 の縦軸。B:TurretFloor2"}
+  mitre_teeth:     {value: 20, unit: "", status: estimated, source: "Kegeltrieb 2〜5 は 1:1 とした"}
+  mitre_module:    {value: 3, unit: mm, status: estimated, source: "推定"}
+  mitre_face:      {value: 14, unit: mm, status: estimated, source: "推定"}
+  shaft_diameter:  {value: 28, unit: mm, status: estimated, source: "Bild 38"}
+
+handwheels:
+  gunner_u:        {value: 693, unit: mm, status: estimated, source: "砲手の旋回ハンドル(軸は縦)。D 656/22 Bild 7 の縮尺"}
+  gunner_v:        {value: 478, unit: mm, status: estimated, source: "同"}
+  gunner_shaft_w:  {value: 306, unit: mm, status: estimated, source: "横軸の高さ。Bild 41 の縮尺"}
+  gunner_wheel_w:  {value: 246, unit: mm, status: estimated, source: "ハンドルの面。Bild 41"}
+  gunner_diameter: {value: 269, unit: mm, status: estimated, source: "Bild 7 の縮尺"}
+  bevel5_v:        {value: 856, unit: mm, status: estimated, source: "Kegeltrieb 5。Bild 7"}
+  commander_v:     {value: 811, unit: mm, status: estimated, source: "車長の補助ハンドル(軸は前後)。Bild 41"}
+  commander_u:     {value: -350, unit: mm, status: estimated, source: "同"}
+  commander_diameter: {value: 200, unit: mm, status: estimated, source: "推定"}
+  chain_u:         {value: -296, unit: mm, status: estimated, source: "鎖車の面。Bild 41"}
+  sprocket_radius: {value: 28, unit: mm, status: estimated, source: "鎖車は同径(1:1)とした。Bild 41"}
+  elevation_diameter: {value: 247, unit: mm, status: estimated, source: "俯仰ハンドル。D 656/22 Bild 6 の縮尺"}
+  elevation_v:     {value: 230, unit: mm, status: estimated, source: "Bild 44 の縮尺"}
+
+elevation:        # Höhenrichtmaschine(右側の箱 Bock に付く)
+  min:             {value: -8, unit: deg, status: confirmed, source: "D 656/22 p.5"}
+  max:             {value: 15, unit: deg, status: confirmed, source: "同。Byrden は実用上 +11/-4 とする"}
+  deg_per_turn:    {value: 0.97, unit: deg, status: confirmed, source: "D 656/22。ハンドル1回転。検算用"}
+  pinion_u:        {value: 530, unit: mm, status: confirmed, source: "箱の孔の中心(B:Box8)"}
+  pinion_w:        {value: 20, unit: mm, status: confirmed, source: "同"}
+  module:          {value: 6, unit: mm, status: estimated, source: "推定。ピニオン外径 120、Bild 44 の読みは約 116"}
+  pinion_teeth:    {value: 18, unit: "", status: estimated, source: "同上"}
+  wheel_teeth:     {value: 29, unit: "", status: estimated, source: "1条ウォーム × 29 で 1 回転 0.969°、資料の 0.97° と合う"}
+  worm_starts:     {value: 1, unit: "", status: estimated, source: "同上"}
+  worm_module:     {value: 6, unit: mm, status: estimated, source: "軸間 112(Bild 44)と歯数から"}
+  worm_diameter:   {value: 50, unit: mm, status: estimated, source: "同上"}
+  wheel_v:         {value: -472, unit: mm, status: estimated, source: "ウォームホイールの位置。Bild 44"}
+  pinion_v0:       {value: -346, unit: mm, status: estimated, source: "ピニオンの右端。Bild 44"}
+  pinion_v1:       {value: -290, unit: mm, status: estimated, source: "同 左端"}
+  sector_margin:   {value: 3.0, unit: deg, status: estimated, source: "歯弧の両端の余り"}
+  sector_depth:    {value: 50, unit: mm, status: estimated, source: "歯弧の輪の厚さ"}
+  bock_plate:      {value: 16, unit: mm, status: confirmed, source: "箱の板厚(B:Box7)"}
+  bock_v:          {value: -540, unit: mm, status: confirmed, source: "箱の内面(B:Box7、Box9)"}
+  bock_u0:         {value: 380, unit: mm, status: confirmed, source: "B:Box8(530 - 150)"}
+  bock_u1:         {value: 675, unit: mm, status: confirmed, source: "B:Box8(530 + 145)"}
+  bock_top:        {value: 185, unit: mm, status: confirmed, source: "B:Box8"}
+  bock_bottom:     {value: -265, unit: mm, status: confirmed, source: "B:Box8"}
+  bock_hole:       {value: 221, unit: mm, status: estimated, source: "B:Box8 の縮尺"}
+  beam_u:          {value: 600, unit: mm, status: estimated, source: "砲の下の管 Brücke の軸。B:Box8 の下のねじ孔の円の中心。ハンドル軸はこの管の中を通る"}
+  beam_w:          {value: -160, unit: mm, status: estimated, source: "同"}
+  beam_diameter:   {value: 130, unit: mm, status: estimated, source: "B:Bridge1、Bild 44"}
+  beam_sleeve_diameter: {value: 160, unit: mm, status: estimated, source: "同"}
+  beam_end_v:      {value: 158, unit: mm, status: estimated, source: "Bild 44"}
+
+balance:          # 初期型の釣合装置(右前)。ばねの本体は形が不明のため入れない
+  lower_arm:       {value: 560, unit: mm, status: confirmed, source: "B:Balance4"}
+  link:            {value: 180, unit: mm, status: confirmed, source: "B:Balance4"}
+  roof_arm:        {value: 360, unit: mm, status: confirmed, source: "B:Balance4"}
+  pivot_u:         {value: 902, unit: mm, status: estimated, source: "屋根側の軸。B:Balance4 の縮尺"}
+  pivot_w:         {value: 608, unit: mm, status: estimated, source: "同"}
+  v:               {value: -556, unit: mm, status: estimated, source: "腕の中央の v。防盾の右端の内側"}
+
+cupola:           # 初期型の円筒形
+  u:               {value: -420, unit: mm, status: confirmed, source: "旋回軸から後ろへ 420(B:DrumCupola)"}
+  v:               {value: 540, unit: mm, status: confirmed, source: "B:TurretProfileDimensions"}
+  base_diameter:   {value: 870, unit: mm, status: confirmed, source: "同"}
+  base_height:     {value: 55, unit: mm, status: confirmed, source: "B:EarlyCupolaProfile1"}
+  drum_diameter:   {value: 840, unit: mm, status: confirmed, source: "B:DrumCupola2"}
+  height:          {value: 265, unit: mm, status: confirmed, source: "B:TurretProfileDimensions"}
+  inner_diameter:  {value: 695, unit: mm, status: confirmed, source: "B:Old-cupola-base-ring-profile"}
+  roof_hole:       {value: 850, unit: mm, status: confirmed, source: "同"}
+  slit_height:     {value: 85, unit: mm, status: derived, source: "のぞき孔の高さ 515 + 385 - 815(B:TurretProfileDimensions)"}
+  slit_width:      {value: 188, unit: mm, status: confirmed, source: "B:DrumCupola"}
+  slit_gap:        {value: 15, unit: mm, status: confirmed, source: "同"}
+  slits:           {value: 5, unit: "", status: confirmed, source: "等間隔、1つは真正面"}
+  hatch_opening:   {value: 460, unit: mm, status: confirmed, source: "B:CommandersHatch"}
+  hatch_diameter:  {value: 510, unit: mm, status: confirmed, source: "同"}
+  top_thickness:   {value: 30, unit: mm, status: estimated, source: "推定"}
+
+hatches:
+  loader_u:        {value: -100, unit: mm, status: confirmed, source: "装填手ハッチの中心(B:EarlyLoadersHatch3)"}
+  loader_v:        {value: -650, unit: mm, status: confirmed, source: "同"}
+  loader_width:    {value: 500, unit: mm, status: confirmed, source: "左右(同)"}
+  loader_length:   {value: 350, unit: mm, status: confirmed, source: "前後(同)"}
+  loader_radius:   {value: 100, unit: mm, status: confirmed, source: "同"}
+  loader_lid:      {value: 15, unit: mm, status: estimated, source: "蓋の厚さ"}
+  escape_angle:    {value: 45, unit: deg, status: confirmed, source: "右後ろ 45°(B:Turret-external-fittings)"}
+  escape_w:        {value: 460, unit: mm, status: confirmed, source: "B:Escape-hatch-location-1"}
+  escape_outer:    {value: 558, unit: mm, status: confirmed, source: "B:EscapeHatch3"}
+  escape_inner:    {value: 490, unit: mm, status: confirmed, source: "同"}
+  port_angle:      {value: 45, unit: deg, status: estimated, source: "左後ろの拳銃孔。D 656/22 Bild 7"}
+  port_w:          {value: 460, unit: mm, status: estimated, source: "推定(脱出ハッチと同じ高さ)"}
+  port_diameter:   {value: 90, unit: mm, status: estimated, source: "推定"}
+
+floor:            # Drehbühne
+  top_w:           {value: -812, unit: mm, status: derived, source: "車体底板の下面 470 + 528(B:Turret-floor)= 地上 998"}
+  diameter:        {value: 1460, unit: mm, status: confirmed, source: "B:Turret-floor-1(初期型)"}
+  plate:           {value: 5, unit: mm, status: estimated, source: "板厚"}
+  rim_height:      {value: 35, unit: mm, status: confirmed, source: "B:Turret-floor-1"}
+  centre_radius:   {value: 177, unit: mm, status: estimated, source: "中央の開口。B:TurretFloor2 の縮尺"}
+  centre_rim:      {value: 55, unit: mm, status: confirmed, source: "B:Turret-floor-1"}
+  rib_height:      {value: 45, unit: mm, status: confirmed, source: "同"}
+  leg_diameter:    {value: 51, unit: mm, status: estimated, source: "B:Turret-leg-3 の縮尺"}
+  leg_foot_radius: {value: 683, unit: mm, status: estimated, source: "B:Turret-leg-4 の縮尺。120° 間隔"}
+  leg_height_right: {value: 550, unit: mm, status: confirmed, source: "右前の脚(B:Turret-leg-3)。上は Brücke に付く"}
+
+materials:
+  steel_density:   {value: 7850, unit: kg/m3, status: confirmed, source: "鋼の一般値"}
+  bronze_density:  {value: 8700, unit: kg/m3, status: confirmed, source: "青銅の一般値"}
+  rubber_density:  {value: 1200, unit: kg/m3, status: estimated, source: "ゴムの一般値"}

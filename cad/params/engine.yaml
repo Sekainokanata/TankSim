@@ -20,7 +20,7 @@ engine:
   firing_order:     {value: "1-8-5-10-3-7-6-11-2-9-4-12", unit: "", status: confirmed, source: "D 656/21 p.3(D 656/23 と D 655/31c は 12-1-8-… と書くが同じ順序)。左バンク 1〜6、右バンク 7〜12、はずみ車側から"}
   main_bearings:    {value: 7,     unit: "",  status: confirmed, source: "D 656/23 p.3「siebenfach gelagert」"}
   rod_type:         {value: "fork_and_blade", unit: "", status: confirmed, source: "D 656/23 p.3「Gabelpleuel, das ein Nebenpleuel … umfaßt」、D 655/31c 本文 p.58〜61"}
-  bank_1_6_side:    {value: "+Y", unit: "", status: estimated, source: "気筒 1〜6 は Ölbehälterseite、7〜12 は Ölkühlerseite(D 655/31c 本文 p.12)。車両の左右との対応は未確認。回転方向はこの割当てと点火順序から決まる(engine.py ROTATION)"}
+  bank_1_6_side:    {value: "+Y", unit: "", status: estimated, source: "気筒 1〜6 は Ölbehälterseite、7〜12 は Ölkühlerseite(D 655/31c 本文 p.12)。D 655/31c 本文 p.12 の図では、はずみ車が進行方向の側、気筒 7〜12 が左、1〜6 が右なので、+Y は車両の右側(2026-12-22 確認)。回転方向はこの割当てと点火順序から決まる(engine.py ROTATION)"}
   fork_rod_bank:    {value: "right", unit: "", status: confirmed, source: "D 655/31c 本文 p.64(PDF p.34): フォーク側は気筒 7〜12、ブレード(Nebenpleuel)側は 1〜6"}
   cylinder_pitch:   {value: 141, unit: mm, status: estimated, source: "D 655/31c 本文 p.16 の縦断面図をボア 130 を縮尺にして測定(2026-12-22)。壁の中心の間隔 5 本で約 141(読み取りの幅 138〜144)、同じ縮尺で全長 約 1,295 と資料の 1,310 がほぼ合う。図の題は HL 230 と HL 210 の共用。それまでは推定の 165"}
 
@@ -30,6 +30,8 @@ crankshaft:
   crankpin_diameter: {value: 60,   unit: mm,  status: estimated, source: "D 655/31c 本文 p.60: 50〜75 mm 用マイクロメータで測る → 50〜75 の範囲。ピンがディスク(径 215)の内側に収まる条件(72.5 + r < 107.5)から 60 と推定"}
   end_shaft_diameter: {value: 80,  unit: mm,  status: estimated, source: "推定"}
   end_shaft_length: {value: 120,   unit: mm,  status: estimated, source: "推定"}
+  gear_seat_diameter: {value: 106.74, unit: mm, status: confirmed, source: "D 655/31c 本文 p.68: Kurbelwellenrad-Durchmesser HL 230 = 106,74(HL 210 = 109,24)。180〜200℃ に熱して軸にはめる指示と一緒に書かれているので、クランク歯車のはめ合いの径と読む"}
+  gear_seat_length: {value: 34,    unit: mm,  status: estimated, source: "ダンパー側の端のディスクの面からクランク歯車の外側の面まで(engine_body.yaml の歯車の位置に合わせた)"}
   counterweight_angle: {value: 120, unit: deg, status: estimated, source: "つり合いおもり付き(D 655/31c)。形は資料になし。ディスクのピン反対側に扇形の重りを付けるとした(開き角)"}
   counterweight_outer_radius: {value: 100, unit: mm, status: estimated, source: "D 656/21 p.4: つり合いおもりはディスクに付く。ディスク(半径 107.5)の内側に収まる半径と推定"}
   counterweight_thickness: {value: 20, unit: mm, status: estimated, source: "推定"}
@@ -52,7 +54,7 @@ piston:
   pin_diameter:     {value: 32,    unit: mm,  status: estimated, source: "D 655/31c 本文 p.65: 小端ブッシュ抜き工具が 34.8 / 32 mm の段付き棒 → ピン径 約32、ブッシュ外径 約34.8 と読める(推定)。ピンは浮動式で止め輪留め(D 656/21 p.4)"}
   pin_bore:         {value: 18,    unit: mm,  status: estimated, source: "推定(中空ピンの内径)"}
   pin_length:       {value: 108,   unit: mm,  status: estimated, source: "ボア 130 から推定"}
-  height:           {value: 150,   unit: mm,  status: estimated, source: "推定"}
+  height:           {value: 145,   unit: mm,  status: estimated, source: "推定。下死点でスカートの下端(クランク軸から 134.5)が主軸受の外輪(半径 132.5、engine_body.yaml)に当たらない長さ(2026-12-22 に 150 から変更)"}
   compression_height: {value: 82,  unit: mm,  status: estimated, source: "推定(ピン中心から頂面まで)"}
   crown_thickness:  {value: 18,    unit: mm,  status: estimated, source: "推定"}
   skirt_wall:       {value: 8,     unit: mm,  status: estimated, source: "推定"}
@@ -60,7 +62,7 @@ piston:
   rings:            {value: "4 compression + 2 oil", unit: "", status: confirmed, source: "D 656/21 p.4: 4 Dicht- und 2 Ölabstreifringe(Panther P30 は 3 + 段付き1 + 油2)。ピストンは鍛造軽合金"}
 
 notes:
-  crank_gear_diameter: {value: 106.74, unit: mm, status: confirmed, source: "D 655/31c 本文 p.68: Kurbelwellenrad HL 230 = 106.74 mm(HL 210 = 109.24)。歯の中心をピン1・6の中心に合わせる"}
+  crank_gear_timing: {value: 0, unit: deg, status: confirmed, source: "D 655/31c 本文 p.68: クランク歯車の歯の中心をピン 1・6 の中心に合わせる(engine_body.py のクランク歯車はこの向き)。2026-12-22 まで歯車の径としていた 106.74 mm は、はめ合いの径なので crankshaft.gear_seat_diameter に移した"}
   damper:           {value: 1,     unit: "",  status: confirmed, source: "D 655/31c 本文 p.69: はずみ車の反対側に振動ダンパー(Schwingungsdämpfer)"}
   thrust_bearing:   {value: 7,     unit: "",  status: confirmed, source: "D 656/21 p.4: はずみ車側の第7ころ軸受が推力を受ける(Passlager)"}
   liners:           {value: "wet, grey cast iron", unit: "", status: confirmed, source: "D 656/21 p.4: 鋳鉄の交換式ウェットライナー、HL230 のブロックは鋳鉄"}
