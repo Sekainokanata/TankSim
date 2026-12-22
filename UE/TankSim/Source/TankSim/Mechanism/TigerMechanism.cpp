@@ -1,4 +1,4 @@
-#include "Mechanism/TigerMechanism.h"
+#include "TigerMechanism.h"
 
 #include "Components/InputComponent.h"
 #include "Components/PrimitiveComponent.h"
