@@ -34,3 +34,35 @@ f= 125.00 Hz  assemble  198.3s  LU    1.7s  rest    3.0s  lambda/h=6.9
 f=  31.50 Hz  assemble  208.6s  LU    1.7s  rest    3.1s  lambda/h=27.2
 f=  63.00 Hz  assemble  193.7s  LU    1.5s  rest    2.9s  lambda/h=13.6
 f= 125.00 Hz  assemble  193.6s  LU    1.5s  rest    2.7s  lambda/h=6.9
+08:37:45 az000_h400 N=5057
+f=  25.00 Hz  assemble  305.1s  LU    5.1s  rest    4.1s  lambda/h=34.3
+f=  28.00 Hz  assemble  673.4s  LU    2.1s  rest    3.6s  lambda/h=30.6
+f=  31.50 Hz  assemble  188.7s  LU    2.0s  rest    3.3s  lambda/h=27.2
+f=  34.00 Hz  assemble  200.3s  LU    2.4s  rest    3.5s  lambda/h=25.2
+f=  40.00 Hz  assemble  455.4s  LU    4.3s  rest    3.7s  lambda/h=21.4
+f=  50.00 Hz  assemble  569.6s  LU    3.6s  rest    3.3s  lambda/h=17.1
+f=  63.00 Hz  assemble  327.3s  LU    1.8s  rest    2.8s  lambda/h=13.6
+f=  80.00 Hz  assemble  202.2s  LU    2.3s  rest    3.1s  lambda/h=10.7
+f= 100.00 Hz  assemble  203.4s  LU    2.5s  rest    3.9s  lambda/h=8.6
+f= 125.00 Hz  assemble  206.7s  LU    2.1s  rest    2.8s  lambda/h=6.9
+09:04:20 az180_h400 N=5102
+f=  25.00 Hz  assemble  218.4s  LU    2.4s  rest    3.5s  lambda/h=34.3
+f=  31.50 Hz  assemble  190.5s  LU    2.1s  rest    3.6s  lambda/h=27.2
+f=  40.00 Hz  assemble  180.5s  LU    1.7s  rest    2.6s  lambda/h=21.4
+f=  50.00 Hz  assemble  190.2s  LU    2.2s  rest    3.1s  lambda/h=17.1
+f=  63.00 Hz  assemble  191.4s  LU    2.3s  rest    3.0s  lambda/h=13.6
+f=  80.00 Hz  assemble  194.5s  LU    1.9s  rest    2.8s  lambda/h=10.7
+f= 100.00 Hz  assemble  190.2s  LU    1.7s  rest    2.9s  lambda/h=8.6
+f= 125.00 Hz  assemble  184.7s  LU    1.6s  rest    2.9s  lambda/h=6.9
+09:15:15 az090_h400 N=5060
+f=  31.50 Hz  assemble  217.9s  LU    2.4s  rest    3.4s  lambda/h=27.2
+f=  63.00 Hz  assemble  201.8s  LU    2.3s  rest    3.4s  lambda/h=13.6
+f= 125.00 Hz  assemble  206.8s  LU    2.4s  rest    3.2s  lambda/h=6.9
+09:26:35 az270_h400 N=5057
+f=  31.50 Hz  assemble  235.3s  LU    1.7s  rest    3.0s  lambda/h=27.2
+f=  63.00 Hz  assemble  202.3s  LU    2.5s  rest    3.6s  lambda/h=13.6
+f= 125.00 Hz  assemble  210.4s  LU    2.3s  rest    3.7s  lambda/h=6.9
+09:58:37 az000_h200 N=8504
+f= 160.00 Hz  assemble  644.4s  LU    9.3s  rest    6.4s  lambda/h=10.7
+f= 200.00 Hz  assemble  596.1s  LU    9.4s  rest    6.5s  lambda/h=8.6
+f= 250.00 Hz  assemble  615.7s  LU   12.2s  rest    6.4s  lambda/h=6.9

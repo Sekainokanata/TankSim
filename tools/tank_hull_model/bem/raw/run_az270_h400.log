@@ -1,1 +1,11 @@
 
+az270_h400: 10098 triangles, 5057 dofs
+f=31.5 start
+  W 180.0s
+f=  31.50 Hz  assemble  235.3s  LU    1.7s  rest    3.0s  lambda/h=27.2
+f=63.0 start
+  W 140.7s
+f=  63.00 Hz  assemble  202.3s  LU    2.5s  rest    3.6s  lambda/h=13.6
+f=125.0 start
+  W 152.2s
+f= 125.00 Hz  assemble  210.4s  LU    2.3s  rest    3.7s  lambda/h=6.9

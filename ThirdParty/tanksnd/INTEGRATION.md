@@ -347,3 +347,6 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   C++ では `DrivetrainBlock::split` が `arr`(つめの輪が選んでいる段、-1 と 1〜8、中立でも残る)に替わった。
 - 2026-12-22: 駆動系の打音と箱の放射を実測と比べて下げた(`tools/tank_drivetrain_sound/作業メモ_2026-12-22_車内の音量と実測の比較.md`)。
   `data/drivetrain.json` に `gear_noise.rattle_transfer` が増えたので、ライブラリと data を同じコミットでそろえる。C の窓口は同じ。
+- 2026-12-22: 音源・耳・車体の形を砲塔・駆動系・車体の CAD に合わせた(`tools/tank_common/作業メモ_2026-12-22_CADに合わせた位置.md`)。
+  `data/*.json` の全部と車体の回り込みの表が変わった。`data/interior` は各 PC で `tools/tank_hull_model/cad/build_hull.py`(空洞の STL)→
+  `tools/tank_weapon_sound/scripts/make_interior_sources.py`(武装の WAV)→ `tools/bake_interior.py` の順に焼き直す。C の窓口は同じ。

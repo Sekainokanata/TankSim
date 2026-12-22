@@ -1,11 +1,11 @@
 
-az090_h400: 10812 triangles, 5410 dofs
+az090_h400: 10104 triangles, 5060 dofs
 f=31.5 start
-  W 148.4s
-f=  31.50 Hz  assemble  208.6s  LU    1.7s  rest    3.1s  lambda/h=27.2
+  W 166.4s
+f=  31.50 Hz  assemble  217.9s  LU    2.4s  rest    3.4s  lambda/h=27.2
 f=63.0 start
-  W 137.3s
-f=  63.00 Hz  assemble  193.7s  LU    1.5s  rest    2.9s  lambda/h=13.6
+  W 146.6s
+f=  63.00 Hz  assemble  201.8s  LU    2.3s  rest    3.4s  lambda/h=13.6
 f=125.0 start
-  W 133.6s
-f= 125.00 Hz  assemble  193.6s  LU    1.5s  rest    2.7s  lambda/h=6.9
+  W 146.7s
+f= 125.00 Hz  assemble  206.8s  LU    2.4s  rest    3.2s  lambda/h=6.9
