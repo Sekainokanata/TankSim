@@ -24,6 +24,7 @@
 //   J / L           turret by the oil motor      , / .  by the hand wheel
 //   I / K           gun up / down     F  fire (recoil)     B  fan stage
 //   T               time 1, 1/10, 1/100               H  show all, without shell, moving parts only
+//   M               sound: outside at the camera / at the driver's seat / off
 //   Home            back to the start
 
 #pragma once
@@ -42,6 +43,12 @@ enum class ETigerCover : uint8 { All, NoShell, MovingOnly };
 
 class UCameraComponent;
 class FTigerGround;
+
+/** Where the vehicle is heard from. */
+UENUM(BlueprintType)
+enum class ETigerHearing : uint8 { Outside, Driver, Off };
+
+class UTankVehicleSoundComponent;
 
 UCLASS()
 class TANKSIM_API ATigerMechanism : public AActor
@@ -107,6 +114,13 @@ public:
 	float RecoilSeconds = 0.1f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "0.1", ClampMax = "5"))
 	float RunOutSeconds = 0.9f;
+
+	/** While playing, at normal speed: engine, drivetrain, tracks and auxiliaries follow the motion. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
+	ETigerHearing Hearing = ETigerHearing::Outside;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tiger")
+	TObjectPtr<UTankVehicleSoundComponent> Sound;
 
 	/** Run in the editor viewport without playing. Switching it off puts every part back to the CAD position. */
 	UPROPERTY(EditAnywhere, Transient, BlueprintReadWrite, Category = "Tiger")
@@ -243,6 +257,7 @@ private:
 	float EffectiveRpm() const;
 	void Bindings();
 	void ShowStatus() const;
+	void SendSound(float Seconds);
 
 	void KeySteer(bool bLeft);
 
@@ -287,6 +302,8 @@ private:
 	FVector Trunnion = FVector::ZeroVector;       // m, right-handed
 	double TurretAxisX = 0;
 	double SinceShift = 0;
+	double SoundClock = 0;
+	bool bSoundJump = true;
 
 	UPROPERTY(VisibleAnywhere, Category = "Tiger")
 	TObjectPtr<UCameraComponent> Camera;

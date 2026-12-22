@@ -49,8 +49,8 @@ void DrivetrainParams::load(const Json& j) {
             throw std::runtime_error("drivetrain.json: parameter order differs from chain.py: " + kv.first);
     }
     for (int i = 0; i < NPAR; ++i) pBase[i] = pa[i];
-    for (int a = -1; a <= 8; ++a) if (a != 0) J2[a + 1] = ch["J2"][std::to_string(a)].num();
-    J2[1] = J2[2];                           // no arrangement 0
+    for (int a = -4; a <= 8; ++a) if (a != 0) J2[at(a)] = ch["J2"][std::to_string(a)].num();
+    J2[at(0)] = J2[at(1)];                   // no arrangement 0
     if (ch.has("aux_fan_k_by_stage")) {
         auto kf = ch["aux_fan_k_by_stage"].numArray();
         if (kf.size() != 2) throw std::runtime_error("drivetrain.json: aux_fan_k_by_stage size");
@@ -65,7 +65,7 @@ void DrivetrainParams::load(const Json& j) {
     auto rc = ch["rng_cyl"].numArray();
     for (int i = 0; i < 12; ++i) rngCyl[i] = rc[i];
     const Json& gs = j["gearsets"];
-    for (int g = -1; g <= 8; ++g) ratio[g + 1] = gs["ratio"][std::to_string(g)].num();
+    for (int g = -4; g <= 8; ++g) ratio[at(g)] = gs["ratio"][std::to_string(g)].num();
     const Json& sh = j["shift"];
     leverTime = sh["lever_time"].num(); valveDelay = sh["valve_delay"].num();
     releaseTime = sh["clutch_release_time"].num(); dogOutTime = sh["dog_out_time"].num();
@@ -163,7 +163,8 @@ void DrivetrainChain::init(const DrivetrainParams& P, double rpm0, int arr) {
     P_ = &P;
     arr_ = arr;
     p = P.pBase;
-    p[K_J2] = P.J2[arr + 1];
+    p[K_J2] = P.J2[DrivetrainParams::at(arr)];
+    follow_ = false;
     fanStage_ = P.auxFanStageDefault;
     std::fill(st, st + NSTATE, 0.0);
     st[S_OM + 0] = rpm0 * 2 * PI / 60;
@@ -173,7 +174,7 @@ void DrivetrainChain::init(const DrivetrainParams& P, double rpm0, int arr) {
 
 void DrivetrainChain::setArrangement(int arr) {
     if (arr == arr_) return;
-    p[K_J2] = P_->J2[arr + 1];      // only the inertia changes (as chain.Chain.set_arrangement)
+    p[K_J2] = P_->J2[DrivetrainParams::at(arr)];      // only the inertia changes (as chain.Chain.set_arrangement)
     arr_ = arr;
 }
 
@@ -181,6 +182,32 @@ void DrivetrainChain::setFanStage(int stage) {
     stage = stage == 2 ? 2 : 1;
     p[K_AUX_FAN] = P_->auxFanK[stage - 1];
     fanStage_ = stage;
+}
+
+void DrivetrainChain::follow(double crank, double left, double right, bool atOnce) {
+    const double rs = p[K_RS], bh = p[K_BH];
+    fTo_[0] = crank;
+    fTo_[1] = rs * (left + right) / 2;
+    fTo_[2] = rs * (right - left) / (2 * bh);
+    double* om = st + S_OM;
+    if (atOnce) {
+        const double wasIn = om[2], ifd = p[K_IFD], side = (left + right) / 2 * ifd;
+        om[0] = om[1] = crank;
+        om[3] = side * p[K_IBS];
+        om[4] = (left - right) / 2 * ifd;
+        om[5] = left; om[6] = right; om[7] = fTo_[1]; om[8] = fTo_[2];
+        om[2] = st[S_DOGON] > 0.5 ? om[3] * st[S_DOGRATIO] : wasIn;
+        for (int z = S_ZMC; z <= S_ZBR; ++z) st[z] = 0.0;
+        st[S_IDLEI] = 0.0;
+    }
+    if (atOnce || !follow_) { fNow_[0] = om[0]; fNow_[1] = om[7]; fNow_[2] = om[8]; }
+    follow_ = true;
+}
+
+void DrivetrainChain::mirror() {
+    // output shaft, difference shaft, sprockets, hull: angles (they hold the wind-up) and speeds
+    for (int d = 3; d < 9; ++d) { st[S_TH + d] = -st[S_TH + d]; st[S_OM + d] = -st[S_OM + d]; }
+    for (int z = S_ZST; z <= S_ZBR; ++z) st[z] = -st[z];
 }
 
 void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord& rec) {
@@ -211,6 +238,7 @@ void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord
         double gov = 1.0 - (rpm - p[K_GOV]) / 200.0;
         if (gov < 0) gov = 0.0;
         if (gov < thr_eff) thr_eff = gov;
+        if (follow_) { thr_eff = thr; st[S_IDLEI] = 0.0; }        // the host's engine has its own
         double T_full = interpTq(rpm, P_->tqRpm, P_->tqNm);
         double fric = (p[K_EFRIC] + p[K_EFRIC_RPM] * std::fabs(rpm)) * std::tanh(om[0] / 2.0);
         double T_ind = thr_eff * (T_full + p[K_EFRIC] + p[K_EFRIC_RPM] * rpm);
@@ -233,6 +261,8 @@ void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord
             T_aux += st[S_GENON] > 0.5 ? p[K_AUX_GEN_P] / om[0] : p[K_AUX_GEN_NL];
         }
         T[0] += T_eng - T_aux;
+        // ---- drawn to the host's crank speed (15 ms with the clutch open)
+        if (follow_) T[0] += J[0] / 0.015 * (fNow_[0] + (k + 1.0) / n * (fTo_[0] - fNow_[0]) - om[0]);
         // ---- propeller shaft (engine -> gearbox input, 2 universal joints, 2026-12-17)
         // residual 2nd-order Cardan error: the rear end lags by eps = A sin(2 th0)
         double eps = p[K_CARDAN] * std::sin(2.0 * th[0]);
@@ -342,6 +372,7 @@ void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord
         double a2 = T[2] / J[2];
         for (int d = 0; d < 9; ++d) {
             om[d] += dt * T[d] / J[d];
+            if (follow_ && d >= 7) om[d] = fNow_[d - 6] + (k + 1.0) / n * (fTo_[d - 6] - fNow_[d - 6]);
             th[d] += dt * om[d];
         }
         // ---- record
@@ -363,6 +394,7 @@ void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord
         R[R_HGAPL][k] = std::fabs(phL) < p[K_HBL] ? 1.0 : 0.0;
         R[R_HGAPR][k] = std::fabs(phR) < p[K_HBL] ? 1.0 : 0.0;
     }
+    for (int i = 0; i < 3; ++i) fNow_[i] = fTo_[i];
 }
 
 // ============================================================== sequencer
@@ -381,9 +413,16 @@ void DrivetrainSim::init(const DrivetrainParams& P, int gear0, double rpm0) {
     steerCmd_ = Steer::None;
     first_ = true;
     b_ = 0;
-    if (gear0 != 0) {
-        double r = P.gearRatio(gear0);
-        ch_.st[S_DOGON] = 1.0;
+    following_ = mirrored_ = false;
+    if (gear0 != 0) engageNow(gear0);
+}
+
+void DrivetrainSim::engageNow(int gear) {
+    gear_ = target_ = gear;
+    ch_.st[S_DOGON] = gear != 0 ? 1.0 : 0.0;
+    if (gear != 0) {
+        ch_.setArrangement(gear);
+        double r = P_->gearRatio(gear);
         ch_.st[S_DOGRATIO] = r;
         ch_.st[S_DOGPHI0] = ch_.st[S_TH + 2] / r - ch_.st[S_TH + 3];
     }
@@ -402,6 +441,14 @@ void DrivetrainSim::emit(DrivetrainBlock& o, int sample, Ev e, double v) {
     if (o.nEv < DrivetrainBlock::MAX_EV) o.ev[o.nEv++] = Event{sample, e, v};
 }
 
+// input side minus the speed at which the wanted gear's claws meet
+double DrivetrainSim::syncOff() const { return ch_.w(2) - P_->gearRatio(target_) * ch_.w(3); }
+
+double DrivetrainSim::syncWindow() const {
+    const double slip = ch_.p[K_DOGSLIP] * std::fabs(P_->gearRatio(target_));
+    return std::max(0.4 * slip, std::min(0.6 * ch_.p[K_SYNC_CAP] / ch_.p[K_J2] * BLOCK / FS, 0.9 * slip));
+}
+
 void DrivetrainSim::olvarUpdate(double t, DrivetrainBlock& o) {
     const DrivetrainParams& P = *P_;
     auto go = [&](St s) { state_ = s; tState_ = t; };
@@ -412,7 +459,7 @@ void DrivetrainSim::olvarUpdate(double t, DrivetrainBlock& o) {
             for (int i = 1; i < qn_; ++i) queue_[i - 1] = queue_[i];
             --qn_;
             if (target_ == gear_) return;
-            reverseLever_ = (target_ == -1) || (gear_ == -1);
+            reverseLever_ = (target_ < 0) != (gear_ < 0);          // between two reverse gears the claws shift as forward
             emit(o, 0, reverseLever_ ? Ev::ReverseLeverStart : Ev::LeverStart, 1.0);
             go(St::Lever);
         }
@@ -441,7 +488,10 @@ void DrivetrainSim::olvarUpdate(double t, DrivetrainBlock& o) {
             if (el >= P.dogOutTime) {
                 dogRel_ = 0.0;
                 if (gear_ != 0) emit(o, 0, Ev::DogOut, 1.0);
-                if (target_ != 0) ch_.setArrangement(target_);     // the claw rings of the new gear
+                if (target_ != 0) {
+                    ch_.setArrangement(target_);                   // the claw rings of the new gear
+                    if (following_ && (target_ < 0) != mirrored_) { ch_.mirror(); mirrored_ = !mirrored_; }
+                }
                 gear_ = 0;
                 if (target_ == 0) go(St::Bite);
                 else { go(St::Sync); emit(o, 0, Ev::SynchroStart, 1.0); }
@@ -451,9 +501,11 @@ void DrivetrainSim::olvarUpdate(double t, DrivetrainBlock& o) {
         }
         break;
     case St::Sync: {
-        double r = P.gearRatio(target_);
-        double w_t = r * ch_.w(3), w2 = ch_.w(2);
-        double tol = 0.4 * ch_.p[K_DOGSLIP] * std::fabs(r);
+        const double off = syncOff(), w2 = ch_.w(2), w_t = w2 - off;
+        double tol = 0.4 * ch_.p[K_DOGSLIP] * std::fabs(P.gearRatio(target_));
+        // the ring's full torque for one block is more than that window in the high gears: where the
+        // speed to meet keeps falling (host braking), it would swing about it until the timeout
+        if (following_) tol = syncWindow();
         if (std::fabs(w2 - w_t) < tol || el > P.syncTimeout) {
             sync_ = 0.0;
             emit(o, 0, Ev::SynchroEnd, std::fabs(w2 - w_t));
@@ -464,6 +516,8 @@ void DrivetrainSim::olvarUpdate(double t, DrivetrainBlock& o) {
         break;
     }
     case St::DogIn:
+        // behind a host that brakes hard the speeds part again before the claws are in: the ring stays at work
+        if (following_) sync_ = ch_.dogOn() || std::fabs(syncOff()) < syncWindow() ? 0.0 : syncOff() > 0 ? -1.0 : 1.0;
         if (el >= P.dogInTime) {
             dogReq_ = P.gearRatio(target_);
             if (el == 0 || !slide_) { emit(o, 0, Ev::SleeveSlide, 1.0); slide_ = true; }
@@ -500,18 +554,45 @@ void DrivetrainSim::olvarUpdate(double t, DrivetrainBlock& o) {
     }
 }
 
-void DrivetrainSim::processBlock(const DriverInput& in, DrivetrainBlock& o) {
+void DrivetrainSim::processBlock(const DriverInput& in, DrivetrainBlock& o, const Motion* m) {
     ScopedNoDenormals ftz_;
     const DrivetrainParams& P = *P_;
     const double dt = BLOCK / 48000.0;
     const double t = b_ * dt;
     o.nEv = 0;
     if (const int fs = pendingFan_.exchange(0)) ch_.setFanStage(fs);   // fan stage at the block boundary
+    const bool begins = m && (!following_ || m->jump);
+    if (begins) {
+        if (m->jump) {                       // in the gear at once, no shift runs on
+            const int g = std::min(std::max(m->gear, -4), 8);
+            state_ = St::Idle; hyd_ = 1; sync_ = dogReq_ = dogRel_ = 0; detent_ = slide_ = false;
+            if ((g < 0) != mirrored_) { ch_.mirror(); mirrored_ = g < 0; }
+            engageNow(g);
+        } else if ((ch_.arrangement() < 0) != mirrored_) mirrored_ = !mirrored_;
+    }
+    if (m) {
+        qn_ = 0;
+        const int g = std::min(std::max(m->gear, -4), 8);
+        if (state_ == St::Idle && g != gear_) requestGear(g);
+    }
+    following_ = m != nullptr;
     olvarUpdate(t, o);
+    if (m) {
+        const double way = mirrored_ ? -1.0 : 1.0;
+        ch_.follow(m->crank, way * m->sprocket[0], way * m->sprocket[1], begins);
+    } else {
+        ch_.followEnd();
+        mirrored_ = false;
+    }
     // steering clutch fill (sequence.Steer)
-    if (in.steer != steerCmd_) {
-        emit(o, 0, Ev::SteerValve, in.steer != Steer::None ? 1.0 : 0.6);
-        steerCmd_ = in.steer;
+    Steer steer = in.steer;
+    if (mirrored_) {                         // left and right change places with the direction of travel
+        static const Steer other[5] = {Steer::None, Steer::LB, Steer::RB, Steer::LC, Steer::RC};
+        steer = other[int(steer)];
+    }
+    if (steer != steerCmd_) {
+        emit(o, 0, Ev::SteerValve, steer != Steer::None ? 1.0 : 0.6);
+        steerCmd_ = steer;
     }
     {
         static const Steer order[4] = {Steer::RB, Steer::LB, Steer::RC, Steer::LC};
@@ -531,7 +612,7 @@ void DrivetrainSim::processBlock(const DriverInput& in, DrivetrainBlock& o) {
                            state_ == St::Sync || state_ == St::DogIn || state_ == St::Bite ||
                            state_ == St::Engage) && !reverseLever_;
     if (shifting && in.liftInShift && state_ != St::Engage) thr = 0.0;
-    {
+    if (!m) {                                // the host's engine has its own way through the shift
         double goal = shifting ? P.feederOpening : 0.0;
         double step = dt / P.feederTime * P.feederOpening;
         feeder_ += std::min(std::max(goal - feeder_, -step), step);
@@ -546,9 +627,11 @@ void DrivetrainSim::processBlock(const DriverInput& in, DrivetrainBlock& o) {
     c[C_SYNC] = sync_;
     c[C_DOGREQ] = dogReq_;
     c[C_DOGREL] = dogRel_;
-    if (first_) { std::memcpy(cPrev_, c, sizeof c); first_ = false; }
+    if (first_ || (begins && m->jump)) { std::memcpy(cPrev_, c, sizeof c); first_ = false; }
     ch_.run(cPrev_, c, BLOCK, o.rec);
     std::memcpy(cPrev_, c, sizeof c);
+    if (mirrored_)
+        for (int k = 0; k < BLOCK; ++k) { o.rec.v[R_VX][k] = -o.rec.v[R_VX][k]; o.rec.v[R_WPSI][k] = -o.rec.v[R_WPSI][k]; }
     o.hyd = hyd_;
     o.gear = ch_.dogOn() ? gear_ : 0;
     o.arr = ch_.arrangement();
@@ -855,9 +938,9 @@ void DrivetrainSound::init(const DrivetrainParams& P, uint64_t seed) {
         LooseGear& g = loose_[q];
         g.te.load(TE[std::to_string(210 + q)]);
         g.k = kR; g.bl = gn["rattle_backlash"].num(); g.drag = gn["loose_gear_drag"].num(); g.sub = 4;
-        for (int a = -1; a <= 8; ++a) {
+        for (int a = -4; a <= 8; ++a) {
             const Json& t = PT[std::to_string(a != 0 ? a : 1)][size_t(q)];
-            PairState& s = pair_[a + 1][q];
+            PairState& s = pair_[DrivetrainParams::at(a)][q];
             s.loaded = t[0].num(); s.cIn = t[1].num(); s.cOut = t[2].num(); s.torque = t[3].num();
             s.looseM = t[4].num(); s.looseR = t[5].num();
             s.looseC = 2 * 0.05 * std::sqrt(kR * s.looseM);
@@ -1091,7 +1174,7 @@ void DrivetrainSound::processD(const DrivetrainBlock& blk, double* const* out, i
 
     // all six gear pairs always turn; the arrangement decides which carry the torque
     // (only while the dogs are in; in neutral every pair is unloaded)
-    const PairState* ps = pair_[blk.arr + 1];
+    const PairState* ps = pair_[DrivetrainParams::at(blk.arr)];
     double loaded[NPAIR];
     for (int q = 0; q < NPAIR; ++q) loaded[q] = blk.gear != 0 ? ps[q].loaded : 0.0;
     if (!pairsStarted_) {

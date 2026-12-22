@@ -81,6 +81,7 @@ namespace TankVehicleSound
 			long long FiredCount = 0;
 		};
 		const FState& State() const { return Heard; }
+		// With tanksnd_vehicle_follow(Get(), motion) before every block the host moves the vehicle (DriveSound.h).
 
 	private:
 		void SetError(const char* Text);

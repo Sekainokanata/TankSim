@@ -45,6 +45,16 @@ struct ModeTable {
 struct TrackInput {
     const double* speed = nullptr;               // m/s per sample (track speed relative to hull), required
     const double* road[8] = {nullptr};           // ground height under station i (m) per sample, optional (bumps)
+    const struct Suspension* suspension = nullptr;   // the host's own suspension, instead of road (API 7)
+};
+
+// API 7: what the wheels of a vehicle that the host moves do, values at the END of the block.
+struct Suspension {
+    double rise[8] = {};          // of the wheel over its place at rest, against the hull (m)
+    double rate[8] = {};          // m/s
+    double load[8] = {};          // ground force over that at rest: 0 = in the air
+    double stopForce[8] = {};     // N, on the bump stop
+    bool jump = false;            // no way from the last values to these
 };
 
 class TrackSide {
@@ -103,11 +113,13 @@ private:
         double prevYd = 0;
         OverlapAdd strike, strikeHf, knock;
         Sos flowFilt;
+        double contact = 1, stop0 = 0;          // with Suspension: load factor of the wheel, stop force before
     };
 
     void initStream(Stream& st, double offset, const PulseBank* bank, double amp, bool wear, double jt, double hf);
     void eventsAt(Stream& st, double sOld, double sNew, int i, const double* v, int n);
     void place(Stream& st, double t, long long k, double vi);
+    void damper(Station& S, int q, int i, std::array<double, BLOCK>* flow);
 
     int side_ = 0, ground_ = 0;
     bool grouped_ = false;
@@ -143,7 +155,9 @@ private:
     ModalBank mSprLink_, mSprTooth_, mIdlLink_, mIdlRim_, mTouch_, mWheelW_[8], mWheelL_[8], mTopW_[6], mTopL_[6],
               mSlapL_, mSlapW_, mRub_, mHull_, mBumpArm_[8], mBumpHull_[8], mHt90Hull_[2],
               mGrpW_[3], mGrpLc_[3], mGrpLo_[3];
+    static constexpr double WHEEL_AMP = 3.0;
     double maxTravel_ = 0;
+    bool followed_ = false;                     // the last block had a Suspension
     // scratch (no allocation in process)
     std::array<double, BLOCK> f_{}, g_{}, acc_{};
     std::array<std::array<double, BLOCK>, 8> stationF_{};   // N, last block

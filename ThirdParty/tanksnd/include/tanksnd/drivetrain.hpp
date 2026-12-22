@@ -69,14 +69,17 @@ enum S { S_TH = 0, S_OM = 9, S_ZMC = 18, S_ZST = 19, S_ZBL = 23, S_ZBR = 24,
 
 struct DrivetrainParams {
     std::array<double, NPAR> pBase{};          // chain.build_params(1)
-    double J2[10] = {};                        // input group inertia per arrangement -1..8 -> J2[arr + 1]
+    // per gear or arrangement -4..8 (-2..-4 since API 7), index g + 4
+    static constexpr int NGEAR = 13;
+    static int at(int g) { return (g < -4 ? -4 : g > 8 ? 8 : g) + 4; }
+    double J2[NGEAR] = {};                     // input group inertia
     // cooling fan crank torque coefficient K_AUX_FAN for fan stage 1 / 2 (chain.aux_load_coeffs);
     // pBase holds the default stage's (review v4: the stage can be switched while running)
     double auxFanK[2] = {0, 0};
     int auxFanStageDefault = 1;
     std::vector<double> tqRpm, tqNm;
     std::array<double, 12> rngCyl{};
-    double ratio[10] = {};                     // gear -1..8 -> ratio[g + 1]
+    double ratio[NGEAR] = {};
     // shift timing (drivetrain.yaml shift.*)
     double leverTime = 0, valveDelay = 0, releaseTime = 0, dogOutTime = 0, syncTimeout = 0, dogInTime = 0,
            biteTime = 0, engageTime = 0, biteFraction = 0, feederOpening = 0, feederTime = 0.08, reverseLeverTime = 0, steerFill = 0;
@@ -88,7 +91,7 @@ struct DrivetrainParams {
     double v1LoadFromTorque(double rpm, double T) const;   // v1 load_from_torque (0..1)
     Json root;                                  // the whole baked file (sound layer reads it too)
     void load(const Json& j);
-    double gearRatio(int g) const { return ratio[g + 1]; }
+    double gearRatio(int g) const { return ratio[at(g)]; }
 };
 
 struct ChainRecord {                           // structure of arrays, one block
@@ -98,12 +101,21 @@ struct ChainRecord {                           // structure of arrays, one block
 
 class DrivetrainChain {
 public:
-    // arr = arrangement: the gear whose claw rings are set, -1 or 1..8 (gearset.ARRS)
+    // arr = arrangement: the gear whose claw rings are set, -4..-1 or 1..8 (gearset.ARR)
     void init(const DrivetrainParams& P, double rpm0, int arr);
     void setArrangement(int arr);              // chain.Chain.set_arrangement
     void setFanStage(int stage);               // chain.Chain.set_fan_stage (K_AUX_FAN only)
     int fanStage() const { return fanStage_; }
     void run(const double* c0, const double* c1, int n, ChainRecord& rec);
+    // API 7: motion given from outside, from the next run on. Crank (rad/s) and the two sprockets
+    // (rad/s, + = the way the gear drives) reach these speeds at the end of the run. The hull end
+    // of the tracks then moves with the sprockets instead of the hull's mass, the crank is drawn to
+    // its speed by a soft torque, and C_THR is the part of the full torque curve that the engine
+    // gives (governor and idling included). Everything between, clutch, gears, shafts, backlash,
+    // brakes, stays this chain's own. at once: put the speeds there now, without a jolt.
+    void follow(double crank, double left, double right, bool atOnce);
+    void followEnd() { follow_ = false; }
+    void mirror();                             // the other direction of travel (reverse gears drive "forward" here)
     double w(int i) const { return st[S_OM + i]; }
     bool dogOn() const { return st[S_DOGON] > 0.5; }
     int arrangement() const { return arr_; }
@@ -113,6 +125,8 @@ private:
     const DrivetrainParams* P_ = nullptr;
     int arr_ = 1;
     int fanStage_ = 1;
+    bool follow_ = false;
+    double fNow_[3] = {}, fTo_[3] = {};        // crank, hull end of the tracks as speed (m/s) and yaw rate (rad/s)
 };
 
 // ---- events -----------------------------------------------------------------
@@ -138,11 +152,20 @@ struct DriverInput {
     bool liftInShift = false;
 };
 
+// API 7: the motion of a vehicle that the host moves (its own physics), values at the END of the
+// block. DriverInput::throttle is then the part of the full torque curve the host's engine gives.
+struct Motion {
+    double crank = 0;             // rad/s
+    double sprocket[2] = {0, 0};  // rad/s, left and right, + = vehicle forward
+    int gear = 0;                 // wanted gear -4..8; the shift runs here as after requestGear
+    bool jump = false;            // the vehicle was put somewhere else
+};
+
 struct DrivetrainBlock {
     ChainRecord rec;
     double hyd = 1;          // hydraulic clutch factor after this block's update
     int gear = 0;            // engaged gear (0 while the dogs are out)
-    int arr = 1;             // gear whose claw rings are set (-1, 1..8); stays in neutral
+    int arr = 1;             // gear whose claw rings are set (-4..-1, 1..8); stays in neutral
     double steerFrac[4] = {0, 0, 0, 0};
     // Load 0..1 for engine sound v1 (HL230 component's Load), per sample:
     // v1's load_from_torque(rpm, T_eng low-passed at 10 Hz), as the interior
@@ -156,8 +179,9 @@ struct DrivetrainBlock {
 class DrivetrainSim {
 public:
     void init(const DrivetrainParams& P, int gear0 = 0, double rpm0 = 800.0);
-    void requestGear(int gear);              // -1 reverse, 0 neutral, 1..8 (queued like Olvar.request)
-    void processBlock(const DriverInput& in, DrivetrainBlock& out);
+    void requestGear(int gear);              // -4..-1 reverse, 0 neutral, 1..8 (queued like Olvar.request)
+    // motion: null = the chain moves its own vehicle
+    void processBlock(const DriverInput& in, DrivetrainBlock& out, const Motion* motion = nullptr);
     // Cooling fan stage 1 / 2 for the auxiliaries' crank torque. Any thread; taken at the start of
     // the next processBlock (review v4). Give AuxSound::setFanStage the same stage.
     void setFanStage(int stage) { pendingFan_.store(stage == 2 ? 2 : 1); }
@@ -172,8 +196,11 @@ private:
     enum class St { Idle, Lever, Valve, Release, DogOut, Sync, DogIn, Bite, Engage };
     void olvarUpdate(double t, DrivetrainBlock& o);
     void emit(DrivetrainBlock& o, int sample, Ev e, double v);
+    void engageNow(int gear);
+    double syncOff() const, syncWindow() const;
     const DrivetrainParams* P_ = nullptr;
     DrivetrainChain ch_;
+    bool following_ = false, mirrored_ = false;
     std::atomic<int> pendingFan_{0};
     St state_ = St::Idle;
     double tState_ = 0, hyd_ = 1, sync_ = 0, dogReq_ = 0, dogRel_ = 0;
@@ -303,10 +330,10 @@ private:
     const DrivetrainParams* P_ = nullptr;
     // geometry
     // OLVAR gear pairs 1-2, 3-4, 5-6, 7-8, 5-9, 8-10 (gearset.PAIRS), in constant mesh; what each
-    // does per arrangement (gearset.PairState, index arr + 1)
+    // does per arrangement (gearset.PairState, index DrivetrainParams::at(arr))
     static constexpr int NPAIR = 6;
     struct PairState { double loaded = 0, cIn = 0, cOut = 0, torque = 0, looseM = 1, looseR = 1, looseC = 0; };
-    PairState pair_[10][NPAIR];
+    PairState pair_[DrivetrainParams::NGEAR][NPAIR];
     double ifd_ = 1, ibev_ = 1, dogR_ = 0.054;
     double steerRing_ = 0.25, fdRing_ = 1;                       // ring gear torque per planet / shaft torque
     double aSoft04_ = 0, aSoft01_ = 0, soft_[NPAIR] = {}, cIn_[NPAIR] = {}, cOut_[NPAIR] = {}, thRef_[NPAIR] = {};

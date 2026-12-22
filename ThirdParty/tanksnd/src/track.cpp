@@ -192,7 +192,7 @@ void TrackSide::init(const Json& J, int side, uint64_t seed) {
     initStream(sTouch_, 0.61 * pitch_, &bGround_[0], 1.0, true, 0.4e-3, 0.0);
     for (int i = 0; i < 8; ++i) {
         double off = std::fmod(-stationsX_[i], pitch_); if (off < 0) off += pitch_;
-        initStream(sWheel_[i], off, &bWheel_, 3.0, true, 0.2e-3, 0.0);
+        initStream(sWheel_[i], off, &bWheel_, WHEEL_AMP, true, 0.2e-3, 0.0);
         if (i >= 1 && i <= 6) {
             double o2 = std::fmod(off + 0.5 * pitch_, pitch_);
             initStream(sTop_[i - 1], o2, &bTop_, 1.0, true, 0.4e-3, 0.0);
@@ -356,6 +356,24 @@ void TrackSide::eventsAt(Stream& st, double sOld, double sNew, int i, const doub
     }
 }
 
+void TrackSide::damper(Station& S, int q, int i, std::array<double, BLOCK>* flow) {
+    int k = (q == 0) ? 0 : 1;
+    flow[k][i] += S.flowFilt.tick(rng_.normal()) * std::pow(std::fabs(S.yd), 1.5) * 0.05 * dampFlowGain_;
+    // knock at a reversal of the damper velocity, evaluated 48 samples later
+    S.ydHist[S.histPos] = S.yd;
+    double ydm48 = S.ydHist[(S.histPos - 48) & 127], ydm47 = S.ydHist[(S.histPos - 47) & 127];
+    double ydm96 = S.ydHist[(S.histPos - 96) & 127];
+    auto sgn = [](double x) { return (x > 0) - (x < 0); };
+    if (sgn(ydm48) != sgn(ydm47)) {
+        double a = std::fabs((S.yd - ydm96) * FS / 96);
+        if (a > 2.0) {
+            const auto& p = bKnock_.pick(std::min(a * 0.01, 1.0));
+            S.knock.add(p.data(), p.size(), double(i - 48 + LATENCY), 1.0);
+        }
+    }
+    S.histPos = (S.histPos + 1) & 127;
+}
+
 void TrackSide::process(const TrackInput& in, int n, float* const* out) {
     ScopedNoDenormals ftz_;
     if (n > BLOCK) throw std::runtime_error("TrackSide::process: n > BLOCK");
@@ -368,6 +386,22 @@ void TrackSide::process(const TrackInput& in, int n, float* const* out) {
     sTouch_.hfLevel = (g == int(Ground::Concrete)) ? 1e-6 * radNorm_ : 0.0;
     for (auto& o : outD_) std::fill(o.begin(), o.begin() + n, 0.0);
     double* rubIn = acc_.data();
+    double rate0[8] = {}, stop1[8] = {};
+    sTouch_.amp = 1.0;
+    for (int q = 0; q < 8; ++q) {
+        Station& S = st_[q];
+        S.contact = 1.0;
+        if (in.suspension) {
+            const Suspension& U = *in.suspension;
+            if (U.jump || !followed_) { S.rPrev = U.rise[q]; S.yd = U.rate[q]; S.stop0 = U.stopForce[q]; S.ydHist.fill(S.yd); }
+            rate0[q] = S.yd;
+            stop1[q] = U.stopForce[q];
+            // a knock over a joint does not grow with the load on the wheel, but is not there in the air
+            S.contact = std::clamp(U.load[q], 0.0, 1.0);
+        }
+        sWheel_[q].amp = WHEEL_AMP * S.contact;
+    }
+    if (in.suspension) sTouch_.amp = st_[0].contact;
     std::array<double, BLOCK> flow[2];
     for (auto& f : flow) std::fill(f.begin(), f.begin() + n, 0.0);
 
@@ -444,6 +478,17 @@ void TrackSide::process(const TrackInput& in, int n, float* const* out) {
         // bump stations
         for (int q = 0; q < 8; ++q) {
             Station& S = st_[q];
+            if (in.suspension) {             // the travel is known: only the shock absorber is left to do
+                if (S.hasDamper) {
+                    // cubic between the ends of the block
+                    const double T = n / FS, u = (i + 1.0) / n, y0 = S.rPrev, y1 = in.suspension->rise[q];
+                    const double m0 = rate0[q] * T, m1 = in.suspension->rate[q] * T;
+                    S.y = y0 + u * (m0 + u * (3 * (y1 - y0) - 2 * m0 - m1 + u * (2 * (y0 - y1) + m0 + m1)));
+                    S.yd = (m0 + u * (2 * (3 * (y1 - y0) - 2 * m0 - m1) + 3 * u * (2 * (y0 - y1) + m0 + m1))) / T;
+                    damper(S, q, i, flow);
+                }
+                continue;
+            }
             const double r = in.road[q] ? in.road[q][i] : 0.0;
             if (!in.road[q] && S.y == 0 && S.yd == 0 && S.rPrev == 0) {
                 S.ydHist[S.histPos] = 0; S.histPos = (S.histPos + 1) & 127; continue;
@@ -468,26 +513,12 @@ void TrackSide::process(const TrackInput& in, int n, float* const* out) {
                 S.inStop = false;
             }
             if (S.y > maxTravel_) maxTravel_ = S.y;
-            if (S.hasDamper) {
-                int k = (q == 0) ? 0 : 1;
-                flow[k][i] += S.flowFilt.tick(rng_.normal()) * std::pow(std::fabs(S.yd), 1.5) * 0.05 * dampFlowGain_;
-                // knock at a reversal of the damper velocity, evaluated 48 samples later
-                S.ydHist[S.histPos] = S.yd;
-                double ydm48 = S.ydHist[(S.histPos - 48) & 127], ydm47 = S.ydHist[(S.histPos - 47) & 127];
-                double ydm96 = S.ydHist[(S.histPos - 96) & 127];
-                auto sgn = [](double x) { return (x > 0) - (x < 0); };
-                if (sgn(ydm48) != sgn(ydm47)) {
-                    double a = std::fabs((S.yd - ydm96) * FS / 96);
-                    if (a > 2.0) {
-                        const auto& p = bKnock_.pick(std::min(a * 0.01, 1.0));
-                        S.knock.add(p.data(), p.size(), double(i - 48 + LATENCY), 1.0);
-                    }
-                }
-                S.histPos = (S.histPos + 1) & 127;
-            }
+            if (S.hasDamper) damper(S, q, i, flow);
         }
         s_ = sNew;
     }
+    if (in.suspension) for (int q = 0; q < 8; ++q) { st_[q].rPrev = in.suspension->rise[q]; st_[q].yd = in.suspension->rate[q]; }
+    followed_ = in.suspension != nullptr;
 
     // ---- forces -> modes -> outputs
     double* f = f_.data();
@@ -556,6 +587,10 @@ void TrackSide::process(const TrackInput& in, int n, float* const* out) {
     for (int q = 0; q < 8; ++q) {
         Station& S = st_[q];
         S.strike.read(f, n);
+        if (in.suspension) {                 // rubber stop: the force itself, no metal contact
+            for (int j = 0; j < n; ++j) f[j] += S.stop0 + (stop1[q] - S.stop0) * (j + 1) / n;
+            S.stop0 = stop1[q];
+        }
         mBumpArm_[q].process(f, outD_[BumpStop1 + q].data(), n);
         mBumpHull_[q].process(f, outD_[BumpStop1 + q].data(), n);    // scale 0.3 is in the bank
         S.strikeHf.read(outD_[BumpStop1 + q].data(), n, true);

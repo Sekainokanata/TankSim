@@ -1,0 +1,73 @@
+"""Does the sound follow the driving model?  (numpy only, about a minute)
+
+    python sound/drive_check/check.py <drive_sound_check program> <drive.txt> [out folder]
+
+Runs four scenes side by side and compares what the sound's drivetrain did with what the driving model gave.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+DATA = HERE.parents[1] / "ThirdParty" / "tanksnd" / "data"
+START = "gear=1 auto=1 hold=1 t=1 throttle=1 "
+SCENES = {
+    "course": ("course", START + "t=26 end=1"),
+    "brake": ("flat", START + "t=9 throttle=0 t=9.5 brake=1 t=12 brake=0 throttle=1 t=16 home=1 t=18 end=1"),
+    "turn": ("flat", "gear=1 hold=1 t=1 throttle=1 t=4 steer=1 t=6 steer=4 t=8 steer=0 throttle=0 brake=1 t=10 gear=-1 brake=0 throttle=1 "
+             "t=13 steer=2 t=15 steer=0 gear=-2 t=18 gear=-3 t=21 end=1"),
+    "uneven": ("flat", "fps=30 jitter=0.8 " + START + "t=12 end=1"),       # frames of 7 to 60 ms
+}
+
+
+def main() -> int:
+    program, drive = (str(Path(p).resolve()) for p in sys.argv[1:3])
+    out = Path(sys.argv[3] if len(sys.argv) > 3 else tempfile.mkdtemp())
+    out.mkdir(parents=True, exist_ok=True)
+    runs = {n: subprocess.Popen([program, drive, str(DATA), "-", str(out / n), g, *e.split()]) for n, (g, e) in SCENES.items()}
+    bad = 0
+
+    def check(ok: bool, text: str) -> None:
+        nonlocal bad
+        bad += not ok
+        print("ok  " if ok else "BAD ", text)
+
+    for name, run in runs.items():
+        if run.wait():
+            check(False, f"{name}: the program stopped")
+            continue
+        d = np.genfromtxt(out / f"{name}.csv", delimiter=",", names=True)
+        raw = np.fromfile(out / f"{name}.wav", "<f4", offset=44).reshape(-1, 2)
+        t, off = d["t"], d["rpm"] - d["game_rpm"]
+        check(bool(np.isfinite(raw).all()) and 1 < np.abs(raw).max() < 100, f"{name}: highest pressure {np.abs(raw).max():.1f} Pa")
+        check(np.sqrt((off**2).mean()) < 40 and np.abs(off).max() < 200,
+              f"{name}: engine speed off by {np.sqrt((off**2).mean()):.0f} rpm rms, {np.abs(off).max():.0f} at most")
+        check(np.abs(d["speed"] - d["game_speed"]).max() < 0.01, f"{name}: track speed off by {np.abs(d['speed'] - d['game_speed']).max():.4f} m/s at most")
+        late = t - d["game_t"]
+        check(late[200:].max() < 0.08, f"{name}: the sound is {1000 * late[200:].mean():.0f} ms behind the game, {1000 * late[200:].max():.0f} at most (without the blocks ahead)")
+        waits = []
+        for k in np.flatnonzero(np.diff(d["game_gear"])) + 1:
+            hit = np.flatnonzero(d["gear"][k:] == d["game_gear"][k])
+            if t[-1] - t[k] > 1:
+                waits.append(t[k + hit[0]] - t[k] if len(hit) else 99)
+        check(max(waits) < 0.8, f"{name}: {len(waits)} shifts, claws in after {max(waits):.2f} s at most")
+        # after "home" the sound has to come from the new place first
+        jumps = t[np.flatnonzero(np.abs(np.diff(d["x"])) > 1)]
+        quiet = np.array([np.sqrt((raw[i:i + 480] ** 2).mean()) for i in range(48000 // 4, len(raw) - 480, 480)
+                          if not any(-0.02 < i / 48000 - j < 0.1 for j in jumps)])
+        check(quiet.min() > 1e-3, f"{name}: no hole (quietest 10 ms: {20 * np.log10(quiet.min() / 2e-5):.0f} dB)")
+        # the engine's load follows the throttle while the clutch is closed
+        pulls = (d["clutch"] > 0.99) & (d["fuel"] > 0.95)
+        if pulls.sum() > 50:
+            check(d["load"][pulls].mean() > 0.85, f"{name}: engine load {d['load'][pulls].mean():.2f} at full throttle")
+    print("all ok" if not bad else f"{bad} bad", "-", out)
+    return bad != 0
+
+
+if __name__ == "__main__":
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    raise SystemExit(main())

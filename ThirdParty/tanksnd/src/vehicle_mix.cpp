@@ -211,6 +211,8 @@ struct tanksnd_vehicle {
     tanksnd_interior* interior = nullptr;
     double inside = 0;                      // 0 outside .. 1 inside
     bool started = false, restart = true, jump = true, hold = false;
+    bool follow = false;                    // motion comes from the host (API 7)
+    tanksnd_vehicle_motion motion{};
     Buf outE[2]{}, inE[2]{};
 
     int source(const std::string& part, const std::string& name) const {      // index into Frame::sig, -1 unknown
@@ -390,13 +392,14 @@ struct tanksnd_vehicle {
     }
 
     void begin(Frame& f, const tanksnd_vehicle_input& in) {
-        tanksnd_drivetrain_process(drive.get(), &in.driver, f.drv.data());
+        tanksnd_drivetrain_process_follow(drive.get(), &in.driver, follow ? &motion.drive : nullptr, f.drv.data());
+        if (follow && motion.drive.jump) jump = true;
         const double* vx = tanksnd_drivetrain_vehicle_speed(drive.get());
         const double* yr = tanksnd_drivetrain_yaw_rate(drive.get());
         for (int k = 0; k < N; ++k) {
             v[0][size_t(k)] = std::fabs(vx[k] - yr[k] * trackY);
             v[1][size_t(k)] = std::fabs(vx[k] + yr[k] * trackY);
-            if (!hold) {
+            if (!hold && !follow) {
                 pose[0] += vx[k] * std::cos(pose[2]) / FS;
                 pose[1] += vx[k] * std::sin(pose[2]) / FS;
                 pose[2] += yr[k] / FS;
@@ -405,7 +408,12 @@ struct tanksnd_vehicle {
             pedalBuf[size_t(k)] = pedal;
             smokeBuf[size_t(k)] = in.smoke_fan ? 1.0 : 0.0;
         }
-        for (int s = 0; s < 2; ++s) tanksnd_track_process(track[s].get(), v[s].data(), nullptr, N, f.trk[s].data());
+        if (follow) std::copy_n(motion.pose, 3, pose);
+        for (int s = 0; s < 2; ++s) {
+            if (follow) tanksnd_track_process_follow(track[s].get(), v[s].data(), motion.wheel_rise[s], motion.wheel_rate[s],
+                                                     motion.wheel_load[s], motion.stop_force[s], motion.drive.jump, N, f.trk[s].data());
+            else tanksnd_track_process(track[s].get(), v[s].data(), nullptr, N, f.trk[s].data());
+        }
         tanksnd_aux_input ai{};
         std::copy_n(tanksnd_drivetrain_engine_omega(drive.get()), N, f.omega.begin());
         std::copy_n(tanksnd_drivetrain_v1_load(drive.get()), N, f.load.begin());
@@ -574,6 +582,10 @@ void tanksnd_vehicle_set_pose(tanksnd_vehicle* v, const double pose[3]) {
 }
 void tanksnd_vehicle_hold_pose(tanksnd_vehicle* v, int on) { v->hold = on != 0; }
 void tanksnd_vehicle_pose(const tanksnd_vehicle* v, double pose[3]) { for (int i = 0; i < 3; ++i) pose[i] = v->pose[i]; }
+void tanksnd_vehicle_follow(tanksnd_vehicle* v, const tanksnd_vehicle_motion* m) {
+    v->follow = m != nullptr;
+    if (m) v->motion = *m;
+}
 void tanksnd_vehicle_begin(tanksnd_vehicle* v, int frame, const tanksnd_vehicle_input* in) { v->begin(v->frames[frame], *in); }
 const double* tanksnd_vehicle_engine_omega(const tanksnd_vehicle* v, int frame) { return v->frames[frame].omega.data(); }
 const double* tanksnd_vehicle_v1_load(const tanksnd_vehicle* v, int frame) { return v->frames[frame].load.data(); }

@@ -26,7 +26,8 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 6   /* 6 (2026-12-22): structure-borne forces for the interior (track stations,
+#define TANKSND_API_VERSION 7   /* 7 (2026-12-23): follows a vehicle the host moves (tanksnd_vehicle_follow), reverse gears -2..-4;
+                                 * 6 (2026-12-22): structure-borne forces for the interior (track stations,
                                  * sprocket, gearbox mounts) and the engine torque; 5 (2026-12-18): cooling fan stage while running; 4: aux smoke fan, interior crews / thread */
 
 int tanksnd_api_version(void);
@@ -61,6 +62,11 @@ void tanksnd_track_set_grouped(tanksnd_track* t, int on);
  * (an entry may be NULL to drop that source). n <= TANKSND_BLOCK. */
 void tanksnd_track_process(tanksnd_track* t, const double* speed, const double* const* road, int n,
                            float* const* out);
+/* API 7: the same for a vehicle with its own suspension. Per road wheel 1..8, at the END of these n
+ * samples: rise over the place at rest [m, against the hull], rate [m/s], load = ground force over
+ * that at rest (0 = in the air) and the force on the bump stop [N]. jump: no way from the last values. */
+void tanksnd_track_process_follow(tanksnd_track* t, const double* speed, const double* rise, const double* rate, const double* load,
+                                  const double* stop_force, int jump, int n, float* const* out);
 /* API 6: contact forces of the last block [N], n doubles, valid until the next process: station
  * 0..7 = road wheel plus the top run on it, and the sprocket. The hull path is not in them: the
  * interior low-passes them and applies its shares (tank_interior_sound sources.track). */
@@ -119,7 +125,7 @@ typedef struct tanksnd_driver_input {
     double brake_l, brake_r;/* 0..1 */
     int steer;              /* TANKSND_STEER_*: B = small radius, C = large radius */
 } tanksnd_driver_input;
-/* gear0: -1 reverse, 0 neutral, 1..8. The chain keeps a stand-in crank
+/* gear0: -4..-1 reverse, 0 neutral, 1..8. The chain keeps a stand-in crank
  * (DOF 0) with the v1 full-load torque curve; the v1 engine sound is driven
  * from engine_omega and v1_load below. See INTEGRATION.md. */
 tanksnd_drivetrain* tanksnd_drivetrain_create(const tanksnd_data* d, int gear0, double rpm0, uint64_t seed);
@@ -136,6 +142,19 @@ void tanksnd_drivetrain_set_fan_stage(tanksnd_drivetrain* t, int stage);
 int tanksnd_drivetrain_fan_stage(const tanksnd_drivetrain* t);   /* stage in use (after the last process) */
 /* Runs one block of TANKSND_BLOCK samples. out: source_count arrays. */
 void tanksnd_drivetrain_process(tanksnd_drivetrain* t, const tanksnd_driver_input* in, float* const* out);
+/* API 7: the same behind a vehicle that the host moves. Crank and sprockets have these speeds at the
+ * END of the block; what lies between them (clutch, gears, shafts with their backlash, brakes) is
+ * computed here, so its sounds have the host's speeds and loads. in->throttle is then the part of the
+ * full torque curve the host's engine gives, with its governor and idling; clutch_pedal, brakes and
+ * steer as the host has them. m NULL: as tanksnd_drivetrain_process. */
+typedef struct tanksnd_drivetrain_motion {
+    double crank;           /* rad/s */
+    double sprocket[2];     /* rad/s, left and right, + = forward */
+    int gear;               /* wanted gear -4..8; a change runs through the OLVAR's sequence here */
+    int jump;               /* the vehicle was put somewhere else: take the speeds and the gear at once */
+} tanksnd_drivetrain_motion;
+void tanksnd_drivetrain_process_follow(tanksnd_drivetrain* t, const tanksnd_driver_input* in, const tanksnd_drivetrain_motion* m,
+                                       float* const* out);
 int tanksnd_drivetrain_gear(const tanksnd_drivetrain* t);
 /* per-sample values of the last block (TANKSND_BLOCK doubles each) */
 const double* tanksnd_drivetrain_engine_omega(const tanksnd_drivetrain* t);   /* rad/s */
@@ -385,6 +404,17 @@ void tanksnd_vehicle_set_groups(tanksnd_vehicle* v, int mask);   /* TANKSND_GROU
 void tanksnd_vehicle_set_pose(tanksnd_vehicle* v, const double pose[3]);
 void tanksnd_vehicle_hold_pose(tanksnd_vehicle* v, int on);   /* 1: stays where it is while the tracks run (test bench) */
 void tanksnd_vehicle_pose(const tanksnd_vehicle* v, double pose[3]);
+/* API 7: the host moves the vehicle. Give this before every begin, values at the END of that block;
+ * NULL = back to the vehicle of the drivetrain here. Pose, speeds, gear and suspension come from
+ * these values (request_gear and hold_pose do nothing then), the pedals from the input of begin
+ * (see tanksnd_drivetrain_process_follow). The outdoor world is flat: give the listener's height over the
+ * ground at the vehicle. */
+typedef struct tanksnd_vehicle_motion {
+    tanksnd_drivetrain_motion drive;
+    double pose[3];              /* vehicle origin x, y [m] and yaw [rad, + = left] */
+    double wheel_rise[2][8], wheel_rate[2][8], wheel_load[2][8], stop_force[2][8];   /* [left, right], see tanksnd_track_process_follow */
+} tanksnd_vehicle_motion;
+void tanksnd_vehicle_follow(tanksnd_vehicle* v, const tanksnd_vehicle_motion* m);
 void tanksnd_vehicle_begin(tanksnd_vehicle* v, int frame, const tanksnd_vehicle_input* in);
 const double* tanksnd_vehicle_engine_omega(const tanksnd_vehicle* v, int frame);
 const double* tanksnd_vehicle_v1_load(const tanksnd_vehicle* v, int frame);

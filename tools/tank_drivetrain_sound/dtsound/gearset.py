@@ -24,6 +24,7 @@ GB = TEETH["gearbox"]
 WHEEL = GB["wheels"]
 KM = P("gear_noise", "mesh_stiffness_per_m") * P("gear_noise", "mesh_series_factor")
 ARRS = (-1, 1, 2, 3, 4, 5, 6, 7, 8)
+MORE_REVERSE = (-4, -3, -2)    # the rings of gears 4, 3, 2 with the hand lever in reverse; only for the C++ library
 # the first wheel is the reference wheel (its angle x teeth = mesh phase)
 PAIRS = ((1, 2), (3, 4), (5, 6), (7, 8), (5, 9), (8, 10))
 PAIR_NAMES = tuple(f"mesh_{a}_{b}" for a, b in PAIRS)
@@ -36,9 +37,9 @@ J_BODY["OUT"] = P("gearbox", "output_shaft_inertia")
 
 def joined(arr: int):
     """Bodies locked together by the claw rings."""
-    c1, c2, c3 = GB["gears"][GB["reverse_as_gear"] if arr == -1 else arr]
+    c1, c2, c3 = GB["gears"][GB["reverse_as_gear"] - arr - 1 if arr < 0 else arr]
     return [("U2", "U4") if c1 == "G" else ("L1", "L3"), ("U4", "U6") if c2 == "G" else ("L3", "L5"),
-            ("OUT", "U8") if c3 == "G" else ("OUT", "U6"), ("R9", "R10") if arr == -1 else ("L5", "L7")]
+            ("OUT", "U8") if c3 == "G" else ("OUT", "U6"), ("R9", "R10") if arr < 0 else ("L5", "L7")]
 
 
 def _open_ring(arr: int):
@@ -97,8 +98,8 @@ def _arrangement(arr):
     return 1.0 / w["OUT"], pairs, sum(J_BODY[n] * s * s for n, s in by_in.items())
 
 
-ARR = {a: _arrangement(a) for a in ARRS}
-RATIO = {0: 0.0, **{a: ARR[a][0] for a in ARRS}}
+ARR = {a: _arrangement(a) for a in MORE_REVERSE + ARRS}
+RATIO = {0: 0.0, **{a: ARR[a][0] for a in ARR}}
 
 
 def input_group_inertia(arr: int) -> float:

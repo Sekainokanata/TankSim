@@ -509,6 +509,13 @@ namespace TigerDrive
 		return P.CurveNm[N - 1];
 	}
 
+	double FDrive::FuelToTurn(double Rpm, int FanStage) const
+	{
+		const double Loss = P.EngineFriction + P.EngineFrictionPerRpm * Rpm, Turns = Rpm / P.FanRefRpm;
+		const double Aux = Rpm > 10 ? P.FanPower[FanStage == 2 ? 1 : 0] * Turns * Turns * Turns / (Rpm / ToRpm) : 0;
+		return (Loss + Aux) / (Curve(Rpm) + Loss);
+	}
+
 	void FDrive::Drivetrain(double Dt, const FInput& In, const double Roll[2])
 	{
 		const int Gear = In.Gear < -4 ? -4 : In.Gear > 8 ? 8 : In.Gear;
@@ -546,6 +553,7 @@ namespace TigerDrive
 		Throttle = Throttle > Idle ? Throttle : Idle;
 		Throttle *= Clamp((P.GovernorRpm + 100 - Rpm) / 100, 0, 1);
 		EngineTorque = Throttle * (Full + Loss) - Loss - Aux;
+		Fuel = Throttle;
 
 		// steering clutches: the old pair opens at once, the new one fills
 		if (Steer != SteerNow)
@@ -572,19 +580,19 @@ namespace TigerDrive
 		const double* S = P.SupportPerSide;
 		const double Rows[4][3] = {{1, -Ratio[0], -Ratio[1]}, {-P.SteerRatio[Steer], S[0], S[1]}, {0, 1, 0}, {0, 0, 1}};
 		const double SteerMost = P.SteerCapacity * SteerGrip * std::fabs(P.OutPerSprocket / (S[0] - S[1]));
-		double Foot = Clamp(In.Brake, 0, 1);
+		Braking = Clamp(In.Brake, 0, 1);
 		if (In.bHold && Gear != 0)
 		{
 			const double Way = Gear > 0 ? 1 : -1;
 			const double Uphill = P.Mass * G * Slope * Way, Pull = P.ClutchCapacity * Clutch * std::fabs(Ratio[0] + Ratio[1]) / BeltRadius;
 			if (Uphill > 0.01 * P.Mass * G && Pull < Uphill && ForwardSpeed() * Way < 0.02)
 			{
-				Foot = 1;
+				Braking = 1;
 			}
 			const double Fast = Clamp((std::fabs(InputRpm) - P.GovernorRpm - 80) / 250, 0, 1);
-			Foot = Foot > Fast ? Foot : Fast;
+			Braking = Braking > Fast ? Braking : Fast;
 		}
-		const double Brake = P.BrakeCapacity * Foot;
+		const double Brake = P.BrakeCapacity * Braking;
 		const double Most[4] = {Gear != 0 && !In.bShifting ? P.ClutchCapacity * Clutch * Dt : 0, SteerMost * Dt,
 			(Brake + P.Rolling * Roll[0] * BeltRadius) * Dt, (Brake + P.Rolling * Roll[1] * BeltRadius) * Dt};
 		double Back[4][3], Mass[4];

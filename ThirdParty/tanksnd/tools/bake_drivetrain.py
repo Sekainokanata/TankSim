@@ -84,7 +84,7 @@ def main():
         "params": L(CH.build_params(1)),
         "param_index": {n: getattr(CH, n) for n in names},
         "torque_curve_rpm": L(CH.TQ_RPM), "torque_curve_nm": L(CH.TQ_NM),
-        "J2": {str(a): float(GS.input_group_inertia(a) + P("main_clutch", "driven_inertia")) for a in GS.ARRS},
+        "J2": {str(a): float(GS.input_group_inertia(a) + P("main_clutch", "driven_inertia")) for a in GS.ARR},
     }
     # cooling fan stage switched while running (review v4): Kf for stage 1 and 2; params holds
     # the yaml default stage (aux_load.fan_stage)
@@ -93,10 +93,10 @@ def main():
     rng = np.random.default_rng(3)
     chain["rng_cyl"] = L(np.concatenate([rng.normal(0, 1, 6), rng.uniform(0, 2 * np.pi, 6)]))
     gearsets = {
-        "ratio": {str(g): float(GS.RATIO[g]) for g in range(-1, 9)},
+        "ratio": {str(g): float(GS.RATIO[g]) for g in range(-4, 9)},
         # per arrangement and pair (gearset.PAIRS): loaded, c_in, c_out, torque, loose_m, loose_r (gearset.PairState)
         "pairs": {str(a): [[float(s.loaded), s.c_in, s.c_out, s.torque, s.loose_m, s.loose_r]
-                           for s in GS.pair_table(a)] for a in GS.ARRS},
+                           for s in GS.pair_table(a)] for a in GS.ARR},
         "steering_planetary": {k: int(GS.ST["planetary"][k]) for k in ("sun", "ring", "planets")},
         "final_drive": {**{k: int(GS.FD["planetary"][k]) for k in ("sun", "ring", "planets")},
                         **{k: int(GS.FD["spur"][k]) for k in ("pinion", "wheel")}},

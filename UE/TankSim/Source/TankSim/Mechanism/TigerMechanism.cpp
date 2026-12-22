@@ -1,5 +1,8 @@
 #include "TigerMechanism.h"
 
+#include "../VehicleSound/DriveSound.h"
+#include "../VehicleSound/TankVehicleSoundComponent.h"
+
 #include "Camera/CameraComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/PrimitiveComponent.h"
@@ -101,6 +104,14 @@ ATigerMechanism::ATigerMechanism()
 	Camera->SetUsingAbsoluteLocation(true);
 	Camera->SetUsingAbsoluteRotation(true);
 	Camera->SetFieldOfView(60.f);
+	Sound = CreateDefaultSubobject<UTankVehicleSoundComponent>(TEXT("Sound"));
+	Sound->SetupAttachment(RootComponent);
+	Sound->bFollowVehicle = true;
+	Sound->bShowDebug = false;
+	Sound->bLoadAllHatchStates = false;
+	Sound->BlocksAhead = 6;
+	Sound->OutsideFullScalePa = 30.f;           // about 110 dB with peaks to 35 Pa at 25 km/h, 11 m away
+	Sound->Ground = ETankSoundGround::Soil;
 }
 
 // ---------------------------------------------------------------- data ----
@@ -793,6 +804,7 @@ void ATigerMechanism::ResetPose()
 	RingsFrom = RingsTo;
 	Shift = 1.0;
 	RecoilClock = -1.0;
+	bSoundJump = true;
 	bGearChange = false;
 	if (bOnGround)
 	{
@@ -875,10 +887,70 @@ void ATigerMechanism::Tick(float DeltaSeconds)
 	DriveKeys(DeltaSeconds);
 	Advance(DeltaSeconds);
 	MoveCamera(DeltaSeconds);
+	SendSound(DeltaSeconds);
 	if (bShowStatus)
 	{
 		ShowStatus();
 	}
+}
+
+/** The state of this frame for the sound; without it the sound fades out. */
+void ATigerMechanism::SendSound(float Seconds)
+{
+	SoundClock += Seconds;
+	const APlayerController* Player = GetWorld()->IsGameWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!Player || !bLoaded || Hearing == ETigerHearing::Off || TimeScale < 0.999f)
+	{
+		return;
+	}
+	DriveSound::FMoment M;
+	M.Time = SoundClock;
+	double Floor = VehicleStart.GetLocation().Z;                      // cm, the ground at the vehicle
+	if (bOnGround)
+	{
+		DriveSound::Read(Drive, Pedals(), M);
+		Floor = ToTransform(Drive.Origin(), Drive.Rotation()).TransformPosition(FVector(-160.0, 0.0, 0.0)).Z;
+	}
+	else
+	{
+		const FVector At = VehicleStart.GetLocation() / 100.0;
+		M.Motion.pose[0] = At.X;
+		M.Motion.pose[1] = -At.Y;
+		M.Motion.pose[2] = -FMath::DegreesToRadians(VehicleStart.Rotator().Yaw);
+		M.Motion.drive.crank = EffectiveRpm() * UE_DOUBLE_PI / 30.0;
+		M.Motion.drive.sprocket[0] = Sides.X * M.Motion.drive.crank;
+		M.Motion.drive.sprocket[1] = Sides.Y * M.Motion.drive.crank;
+		M.Motion.drive.gear = ShownGear;
+		for (int32 K = 0; K < TigerDrive::Stations; ++K)
+		{
+			M.Motion.wheel_load[0][K] = M.Motion.wheel_load[1][K] = 1.0;
+		}
+		M.Input.driver.throttle = Drive.FuelToTurn(EffectiveRpm(), FanStage);
+		M.Input.driver.clutch_pedal = bGearChange && Shift < 1.0 ? 1.0 : 0.0;
+		M.Input.driver.steer = DriveSound::SteerOf(static_cast<int32>(ShownSteer));
+		M.FanStage = FanStage;
+	}
+	M.Motion.drive.jump = bSoundJump ? 1 : 0;
+	bSoundJump = false;
+	M.Input.traverse_pedal = TraverseRate / TraverseMax;
+	M.Input.turret_azimuth = FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand]);
+
+	FVector Ear, Front, Right;
+	Player->GetAudioListenerPosition(Ear, Front, Right);
+	if (bVehicleView)                                                // of this frame, not of the last one
+	{
+		Ear = Camera->GetComponentLocation();
+		Right = Camera->GetRightVector();
+	}
+	M.bListenerFollows = bVehicleView;
+	M.Listener.inside = Hearing == ETigerHearing::Driver ? 1 : 0;
+	M.Listener.pos[0] = Ear.X / 100.0;
+	M.Listener.pos[1] = -Ear.Y / 100.0;
+	M.Listener.pos[2] = (Ear.Z - Floor) / 100.0;
+	M.Listener.left[0] = -Right.X;
+	M.Listener.left[1] = Right.Y;
+	M.Listener.left[2] = -Right.Z;
+	Sound->FollowVehicle(M);
 }
 
 #if WITH_EDITOR
@@ -1057,6 +1129,11 @@ void ATigerMechanism::Bindings()
 	Hold(EKeys::K, ElevationRate, -2.f);
 	On(EKeys::F, IE_Pressed, [this] { Fire(); });
 	On(EKeys::B, IE_Pressed, [this] { FanStage = FanStage == 1 ? 2 : 1; });
+	On(EKeys::M, IE_Pressed, [this]
+	{
+		Hearing = Hearing == ETigerHearing::Off ? ETigerHearing::Outside
+			: Hearing == ETigerHearing::Outside && Sound->bHasInterior ? ETigerHearing::Driver : ETigerHearing::Off;
+	});
 	On(EKeys::T, IE_Pressed, [this] { TimeScale = TimeScale > 0.5f ? 0.1f : TimeScale > 0.05f ? 0.01f : 1.f; });
 	On(EKeys::H, IE_Pressed, [this] { SetCover(static_cast<ETigerCover>((static_cast<int32>(CoverNow) + 1) % 3)); });
 }
@@ -1077,8 +1154,11 @@ void ATigerMechanism::ShowStatus() const
 	const FString Pedals = !bOnGround ? FString(TEXT("on the stand")) : FString::Printf(TEXT("throttle %.0f %%  brake %.0f %%  clutch %.0f %%%s"),
 		100.f * FMath::Max3(Throttle, KeyThrottle, HandThrottle), 100.f * FMath::Max(Brake, KeyBrake), 100.0 * Drive.Clutch,
 		bAutoShift ? TEXT("  shifts by itself") : TEXT(""));
+	const FString Heard = Hearing == ETigerHearing::Off ? FString(TEXT("off")) : TimeScale < 0.999f ? FString(TEXT("off in slow motion"))
+		: !Sound->bReady ? FString(TEXT("loading"))
+		: FString::Printf(TEXT("%s %.0f dB"), Hearing == ETigerHearing::Driver ? TEXT("driver's seat") : TEXT("outside"), Sound->LevelDb);
 	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 0.f, FColor::Yellow, FString::Printf(
-		TEXT("engine %.0f rpm   gear %s   %s   %.1f km/h   sprockets L %.1f  R %.1f rpm   %s   turret %.1f deg   gun %.1f deg   fan stage %d   time x%g"),
+		TEXT("engine %.0f rpm   gear %s   %s   %.1f km/h   sprockets L %.1f  R %.1f rpm   %s   turret %.1f deg   gun %.1f deg   fan stage %d   time x%g   sound %s"),
 		Rpm, *GearText, SteerText[static_cast<int32>(ShownSteer)], GetSpeedKmh(), Left, Right, *Pedals,
-		Channels[ChOil] + Channels[ChHand], Channels[ChElevation], FMath::Clamp(FanStage, 1, 2), TimeScale));
+		Channels[ChOil] + Channels[ChHand], Channels[ChElevation], FMath::Clamp(FanStage, 1, 2), TimeScale, *Heard));
 }

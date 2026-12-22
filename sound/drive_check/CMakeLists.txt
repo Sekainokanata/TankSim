@@ -1,0 +1,21 @@
+# The driving model (Mechanism/TigerDrive) with the sound of the vehicle behind it, without UE.
+#   cmake -S sound/drive_check -B sound/out/drive_check && cmake --build sound/out/drive_check --config Release
+cmake_minimum_required(VERSION 3.16)
+project(drive_sound_check CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+set(REPO ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+set(UE ${REPO}/UE/TankSim/Source/TankSim)
+add_subdirectory(${REPO}/ThirdParty/tanksnd tanksnd EXCLUDE_FROM_ALL)
+add_executable(drive_sound_check main.cpp ${UE}/VehicleSound/DriveSound.cpp ${UE}/VehicleSound/TankVehicleSound.cpp ${UE}/Mechanism/TigerDrive.cpp
+  ${UE}/EngineSound/HL230ExhaustModel.cpp ${UE}/EngineSound/HL230IntakeModel.cpp ${UE}/EngineSound/HL230SoundParams.cpp)
+if(MSVC)
+  target_compile_options(drive_sound_check PRIVATE /W4 /utf-8)
+else()
+  target_compile_options(drive_sound_check PRIVATE -Wall -Wextra -Wshadow)
+endif()
+target_include_directories(drive_sound_check PRIVATE ${UE}/VehicleSound ${UE}/Mechanism)
+target_link_libraries(drive_sound_check tanksnd)

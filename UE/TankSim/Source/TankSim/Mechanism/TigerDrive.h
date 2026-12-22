@@ -144,6 +144,9 @@ namespace TigerDrive
 		FVec Origin() const;
 		FQuatD Rotation() const { return Turn; }
 		double ForwardSpeed() const;         // m/s
+		double RestLoadOf(int Station) const { return RestLoad[Station]; }   // N
+		/** The part of the full torque curve that keeps the engine at this speed without load. */
+		double FuelToTurn(double Rpm, int FanStage) const;
 		double YawRate() const { return Spin.Z; }
 
 		double Crank = 0;                    // rad/s
@@ -151,6 +154,8 @@ namespace TigerDrive
 		double CrankAngle = 0, SideAngle[2] = {};
 		double Clutch = 0;                   // 0..1, how far the main clutch is closed
 		double EngineTorque = 0;             // N m
+		double Fuel = 0;                     // 0..1 of the full torque curve, with governor and idling
+		double Braking = 0;                  // 0..1, both brakes, with what the driver does by himself
 		double Traction[2] = {};             // forward force of the ground on each track (N)
 		FWheel Wheels[2][Stations];
 		const FParams& Params() const { return P; }

@@ -350,3 +350,8 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
 - 2026-12-22: 音源・耳・車体の形を砲塔・駆動系・車体の CAD に合わせた(`tools/tank_common/作業メモ_2026-12-22_CADに合わせた位置.md`)。
   `data/*.json` の全部と車体の回り込みの表が変わった。`data/interior` は各 PC で `tools/tank_hull_model/cad/build_hull.py`(空洞の STL)→
   `tools/tank_weapon_sound/scripts/make_interior_sources.py`(武装の WAV)→ `tools/bake_interior.py` の順に焼き直す。C の窓口は同じ。
+- 2026-12-23(API 7): ホストが動かす車両に追従できるようにした(`tanksnd_vehicle_follow`)。毎ブロック、ブロックの終わりのクランクと左右の起動輪の回転数、
+  段(-4〜8)、位置、転輪の上下・速さ・荷重・止めの力を渡す。運転の入力(`tanksnd_driver_input`)の `throttle` は、調速機とアイドルを含めた「全開トルク曲線に対する割合」になる。
+  音の側では、履帯の車体側の端を起動輪と同じ速さで動かし、クランクを 15 ms の弱い力で引き寄せる。間のクラッチ・つめ・軸のねじれとガタ・ブレーキは音の駆動系が解くので、負荷はホストの走行から決まる。
+  変速は音の側の手順(油圧、同期、つめ)で進み、後退では回転の向きと操向の左右を入れ替えて解く。使わなければ、音は API 6 と1標本も違わない。
+  後退2〜4速の歯車の表を `data/drivetrain.json` に足したので、ライブラリと data は同じコミットでそろえる。

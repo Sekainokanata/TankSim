@@ -1,5 +1,6 @@
 #include "TankVehicleSoundComponent.h"
 
+#include "DriveSound.h"
 #include "TankVehicleSound.h"
 #include "VehicleScene.h"
 
@@ -101,6 +102,7 @@ public:
 		double StartRpm = 800.0;
 		int32 BlocksAhead = 10;
 		double Pose[3] = {0.0, 0.0, 0.0};
+		bool bFollow = false;                    // the game moves the vehicle
 	};
 	struct FStatus
 	{
@@ -148,6 +150,18 @@ public:
 		FScopeLock Lock(&ControlLock);
 		Controls = In;
 	}
+	void AddMoment(const DriveSound::FMoment& Moment)
+	{
+		FScopeLock Lock(&ControlLock);
+		if (NewMoments.Num() < 64)               // nobody takes them while the data are loaded
+		{
+			NewMoments.Add(Moment);
+		}
+		else
+		{
+			NewMoments.Last() = Moment;
+		}
+	}
 	FStatus GetStatus() const
 	{
 		FScopeLock Lock(&ControlLock);
@@ -177,6 +191,7 @@ public:
 	std::atomic<float> FullScalePa{20.f};
 	std::atomic<int64> MissingFrames{0};
 	std::atomic<float> PlayedDb{0.f};
+	std::atomic<float> Peak{0.f};                // of the full scale, since it was last taken
 
 	// ---- audio thread
 	void Read(float* Out, int32 NumFrames)
@@ -190,6 +205,7 @@ public:
 			Gain = Target;
 		}
 		double Sum = 0.0;
+		float Highest = Peak.load();
 		for (int32 I = 0; I < Num; ++I)
 		{
 			Gain += (Target - Gain) * (1.f / (0.1f * TANKSND_SAMPLE_RATE));
@@ -198,9 +214,11 @@ public:
 			{
 				const float P = Ring[At + C];
 				Sum += static_cast<double>(P) * P;
+				Highest = FMath::Max(Highest, FMath::Abs(P * Gain));
 				Out[2 * I + C] = Limit(P * Gain);
 			}
 		}
+		Peak = Highest;
 		for (int32 I = Num * 2; I < NumFrames * 2; ++I)
 		{
 			Out[I] = 0.f;
@@ -254,17 +272,28 @@ public:
 		float Left[BlockSize], Right[BlockSize];
 		double WorkSum = 0.0, WorkWorst = 0.0;
 		int32 WorkCount = 0;
+		DriveSound::FTimeline Timeline(FTankVehicleSound::ParallelLatencyBlocks);
+		DriveSound::FMoment Moment;
+		TArray<DriveSound::FMoment> Taken;
+		float Fade = 0.f, FadeTo = 0.f;
+		bool bAsleep = true;
 		while (!bStop && Sound)
 		{
 			{
 				FScopeLock Lock(&ControlLock);
 				Now = Controls;
+				Swap(Taken, NewMoments);
 				if (PendingScene)
 				{
 					Scene = MoveTemp(PendingScene);
 					SceneName = PendingSceneName;
 				}
 			}
+			for (const DriveSound::FMoment& M : Taken)
+			{
+				Timeline.Add(M);
+			}
+			Taken.Reset();
 			if (!SceneName.IsEmpty())
 			{
 				// fresh model, run-up without sound, then the clip in real time
@@ -285,9 +314,30 @@ public:
 				Wake->Wait(5);
 				continue;
 			}
+			const bool bFollows = Config.bFollow && !Scene;
+			if (bFollows)
+			{
+				// silence before the game gives something and when it stops
+				const bool bPlay = Timeline.Next(Moment) && Timeline.Waiting() < 0.25;
+				FadeTo = bPlay ? 1.f : 0.f;
+				if (!bPlay && Fade <= 0.f)
+				{
+					FMemory::Memzero(Left);
+					FMemory::Memzero(Right);
+					Push(Left, Right, BlockSize);
+					bAsleep = true;
+					continue;
+				}
+				if (bAsleep)
+				{
+					Moment.Motion.drive.jump = 1;
+					bAsleep = false;
+				}
+			}
 			const double T0 = FPlatformTime::Seconds();
 			if (Scene)
 			{
+				tanksnd_vehicle_follow(Sound->Get(), nullptr);
 				if (!Scene->Next(*Sound, Input, Listener))
 				{
 					Scene.Reset();                 // back to the controls, from the state the scene ended in
@@ -301,6 +351,14 @@ public:
 					SceneCapture.Reset();
 				}
 			}
+			else if (bFollows)
+			{
+				Now.FanStage = Moment.FanStage;
+				Apply(*Sound, Now);
+				tanksnd_vehicle_follow(Sound->Get(), &Moment.Motion);
+				Input = Moment.Input;
+				Listener = Moment.Listener;
+			}
 			else
 			{
 				Apply(*Sound, Now);
@@ -308,6 +366,16 @@ public:
 				Smooth(Listener, Now.Listener);
 			}
 			Sound->ProcessBlockParallel(Input, Listener, Left, Right, &RunThree, nullptr);
+			if (bFollows)
+			{
+				constexpr float Step = 1.f / (0.1f * TANKSND_SAMPLE_RATE);
+				for (int32 I = 0; I < BlockSize; ++I)
+				{
+					Fade = FMath::Clamp(FadeTo, Fade - Step, Fade + Step);
+					Left[I] *= Fade;
+					Right[I] *= Fade;
+				}
+			}
 			Push(Left, Right, BlockSize);
 			bPlaying = true;
 
@@ -397,7 +465,7 @@ private:
 	void Apply(TankVehicleSound::FTankVehicleSound& Sound, const FControls& C)
 	{
 		tanksnd_vehicle* V = Sound.Get();
-		if (Applied.Gear != C.Gear)
+		if (!Config.bFollow && Applied.Gear != C.Gear)
 		{
 			tanksnd_vehicle_request_gear(V, C.Gear);
 			Applied.Gear = C.Gear;
@@ -494,6 +562,7 @@ private:
 	FStatus Status;
 	TUniquePtr<TankVehicleSound::FVehicleScene> PendingScene;
 	FString PendingSceneName;
+	TArray<DriveSound::FMoment> NewMoments;
 
 	FApplied Applied;
 	FString SceneCapture;
@@ -575,6 +644,7 @@ void UTankVehicleSoundComponent::BeginPlay()
 	Config.Crew = CrewNames[FMath::Clamp(static_cast<int32>(Crew), 0, 4)];
 	Config.bAllHatchStates = bLoadAllHatchStates;
 	Config.StartRpm = StartRpm;
+	Config.bFollow = bFollowVehicle;
 	Config.BlocksAhead = FMath::Clamp(BlocksAhead, 3, 40);
 	Config.Pose[0] = StartLocation.X / 100.0;
 	Config.Pose[1] = -StartLocation.Y / 100.0;
@@ -595,6 +665,15 @@ void UTankVehicleSoundComponent::EndPlay(const EEndPlayReason::Type EndPlayReaso
 		Worker.Reset();
 	}
 	Super::EndPlay(EndPlayReason);
+}
+
+void UTankVehicleSoundComponent::FollowVehicle(const DriveSound::FMoment& Moment)
+{
+	if (Worker)
+	{
+		bInsideNow = Moment.Listener.inside != 0;
+		Worker->AddMoment(Moment);
+	}
 }
 
 void UTankVehicleSoundComponent::StartCapture(float Seconds, const FString& Name)
@@ -657,7 +736,7 @@ void UTankVehicleSoundComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	C.Hatches = static_cast<int32>(Hatches);
 	C.bHeadset = bHeadset;
 	C.bHold = !bMoveActor;
-	const bool bInside = Get(Inside, bListenerInside ? 1.f : 0.f) > 0.5f;
+	const bool bInside = bFollowVehicle ? bInsideNow : Get(Inside, bListenerInside ? 1.f : 0.f) > 0.5f;
 	C.Listener.inside = bInside ? 1 : 0;
 	C.Listener.left[1] = 1.0;
 	const APlayerController* Player = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
@@ -681,7 +760,18 @@ void UTankVehicleSoundComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	EngineLoad = static_cast<float>(S.State.Load);
 	SpeedKmh = static_cast<float>(S.State.Speed * 3.6);
 	CurrentGear = S.State.Gear;
-	if (bMoveActor && S.Blocks > 2 && GetOwner())
+	LevelDb = Worker->PlayedDb;
+	MissingSamples = Worker->MissingFrames;
+	WorkShare = S.WorkMs * TANKSND_SAMPLE_RATE / (1000.f * TANKSND_BLOCK);
+	bReady = S.bReady;
+	bHasInterior = S.bInterior;
+	PeakTime += DeltaTime;
+	if (PeakTime >= 1.f)
+	{
+		PeakTime = 0.f;
+		PeakOfFullScale = Worker->Peak.exchange(0.f);
+	}
+	if (bMoveActor && !bFollowVehicle && S.Blocks > 2 && GetOwner())
 	{
 		FRotator Rotation = GetOwner()->GetActorRotation();
 		Rotation.Yaw = -FMath::RadiansToDegrees(S.State.Pose[2]);

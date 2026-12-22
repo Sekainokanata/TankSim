@@ -1,5 +1,6 @@
 // The whole vehicle (tanksnd_vehicle_*): sounds outside and inside, the fan stage goes to both parts,
 // three frames give the same samples as one, no allocation while running.
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -107,6 +108,56 @@ int main() {
             tanksnd_vehicle_render(V, 0, h.a.data(), h.b.data(), h.c.data(), &out, &l[size_t(b * N)], &r[size_t(b * N)]);
         }
         CHECK(rms(l, 5000) > 1.1 * rms(r, 5000), "the ear on the tank's side is louder (%.3g / %.3g)", rms(l, 5000), rms(r, 5000));
+    }
+
+    // the host moves the vehicle: crank, tracks, gear and pose are the host's, also in reverse and after a jump
+    {
+        tanksnd_vehicle* F = tanksnd_vehicle_create(D, 0, 800, 7, err, sizeof err);
+        tanksnd_vehicle_motion m{};
+        tanksnd_vehicle_input fi{};
+        fi.driver.throttle = 0.6;
+        for (int s = 0; s < 2; ++s) for (int i = 0; i < 8; ++i) m.wheel_load[s][i] = 1;
+        out.inside = 0;
+        std::vector<float> l(N), r(N);
+        double worstRpm = 0, worstV = 0; bool ok = true;
+        const tanksnd_drivetrain* T = tanksnd_vehicle_drivetrain(F);
+        const double step = double(N) / TANKSND_SAMPLE_RATE;
+        auto drive = [&](int gear, double ratio, double v, int blocks) {
+            for (int b = 0; b < blocks; ++b) {
+                const double w = v / 0.4138;
+                m.drive.gear = gear; m.drive.sprocket[0] = m.drive.sprocket[1] = w;
+                m.drive.crank = std::fabs(w) * ratio * 1.41663125 * 10.737;
+                m.pose[0] += v * step;
+                fi.driver.clutch_pedal = b < 200 ? 1 : 0;
+                tanksnd_vehicle_follow(F, &m);
+                tanksnd_vehicle_begin(F, 0, &fi);
+                h.run(tanksnd_vehicle_engine_omega(F, 0));
+                tanksnd_vehicle_render(F, 0, h.a.data(), h.b.data(), h.c.data(), &out, l.data(), r.data());
+                for (float x : l) ok = ok && std::isfinite(x) && std::fabs(x) < 200;
+                m.drive.jump = 0;
+                if (b > 300) {
+                    worstRpm = std::max(worstRpm, std::fabs(tanksnd_drivetrain_engine_omega(T)[N - 1] - m.drive.crank) * 9.549);
+                    worstV = std::max(worstV, std::fabs(tanksnd_drivetrain_vehicle_speed(T)[N - 1] - v));
+                }
+            }
+            CHECK(tanksnd_drivetrain_gear(T) == gear, "gear %d, wanted %d", tanksnd_drivetrain_gear(T), gear);
+        };
+        m.drive.jump = 1;
+        const long f0 = g_allocs.load();
+        drive(3, 5.069090909, 2.5, 400);
+        drive(4, 3.4, 3.5, 500);
+        m.drive.jump = 1;
+        drive(-2, 5.603293245, -2.0, 400);
+        const long f1 = g_allocs.load();
+        drive(-3, 3.847077922, -2.5, 500);
+        double at[3];
+        tanksnd_vehicle_pose(F, at);
+        CHECK(f1 == f0, "no allocation while following (%ld)", f1 - f0);
+        CHECK(ok, "following: samples in range");
+        CHECK(worstRpm < 60 && worstV < 1e-6, "following: engine off by %.1f rpm, tracks by %.2g m/s", worstRpm, worstV);
+        CHECK(at[0] == m.pose[0], "following: pose");
+        REPORT("following a host: engine within %.1f rpm", worstRpm);
+        tanksnd_vehicle_destroy(F);
     }
 
     // inside without a bank stays outside; the forces are there for the interior's points

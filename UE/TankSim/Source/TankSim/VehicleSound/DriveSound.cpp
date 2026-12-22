@@ -1,0 +1,199 @@
+#include "DriveSound.h"
+
+#include "../Mechanism/TigerDrive.h"
+
+#include <cmath>
+
+namespace DriveSound
+{
+	namespace
+	{
+		constexpr double Pi = 3.14159265358979323846;
+		constexpr double Block = static_cast<double>(TANKSND_BLOCK) / TANKSND_SAMPLE_RATE;
+		double Clamp(double X, double A, double B) { return X < A ? A : X > B ? B : X; }
+		double Mix(double A, double B, double U) { return A + (B - A) * U; }
+	}
+
+	int SteerOf(int Steer)
+	{
+		static const int Of[5] = {TANKSND_STEER_NONE, TANKSND_STEER_LC, TANKSND_STEER_LB, TANKSND_STEER_RC, TANKSND_STEER_RB};
+		return Steer < 0 || Steer > 4 ? TANKSND_STEER_NONE : Of[Steer];
+	}
+
+	void Read(const TigerDrive::FDrive& Drive, const TigerDrive::FInput& In, FMoment& Out)
+	{
+		const TigerDrive::FParams& P = Drive.Params();
+		const TigerDrive::FVec O = Drive.Origin(), X = Drive.Rotation().Rotate({1, 0, 0});
+		tanksnd_vehicle_motion& M = Out.Motion;
+		M.pose[0] = O.X;
+		M.pose[1] = O.Y;
+		M.pose[2] = std::atan2(X.Y, X.X);
+		M.drive.crank = Drive.Crank;
+		M.drive.gear = In.Gear;
+		for (int Side = 0; Side < 2; ++Side)
+		{
+			M.drive.sprocket[Side] = Drive.Side[Side];
+			for (int K = 0; K < TigerDrive::Stations; ++K)
+			{
+				const TigerDrive::FWheel& W = Drive.Wheels[Side][K];
+				const bool bStop = (K == 0 || K == TigerDrive::Stations - 1) && W.Rise > P.BumpTravel;
+				M.wheel_rise[Side][K] = W.Rise;
+				M.wheel_rate[Side][K] = W.Rate;
+				M.wheel_load[Side][K] = W.Load / Drive.RestLoadOf(K);
+				M.stop_force[Side][K] = bStop ? P.BumpStiffness * (W.Rise - P.BumpTravel) : 0;
+			}
+		}
+		Out.Input.driver.throttle = Drive.Fuel;
+		Out.Input.driver.clutch_pedal = 1 - Drive.Clutch;
+		Out.Input.driver.brake_l = Out.Input.driver.brake_r = Drive.Braking;
+		Out.Input.driver.steer = SteerOf(In.Steer);
+		Out.FanStage = In.FanStage;
+	}
+
+	void FTimeline::Add(const FMoment& Moment)
+	{
+		if (Num > 0 && Moment.Time <= At(Num - 1).Time)
+		{
+			return;
+		}
+		const bool bNew = Num == 0 || Moment.Time - At(Num - 1).Time > Gap;
+		FMoment& M = Moments[Num % Size];
+		M = Moment;
+		M.Motion.drive.jump = M.Motion.drive.jump || bNew ? 1 : 0;
+		++Num;
+		SinceAdd = 0;
+		if (Index >= 0 && Num - Index >= Size)
+		{
+			Index = -1;                       // nobody has read for a long time
+		}
+	}
+
+	void FTimeline::Between(const FMoment& A, const FMoment& B, double U, FMoment& Out) const
+	{
+		Out = A;                              // gear, steering, fan stage: as they were
+		const double T = B.Time - A.Time;
+		const tanksnd_vehicle_motion &Ma = A.Motion, &Mb = B.Motion;
+		tanksnd_vehicle_motion& M = Out.Motion;
+		M.drive.jump = 0;
+		M.drive.crank = Mix(Ma.drive.crank, Mb.drive.crank, U);
+		M.pose[0] = Mix(Ma.pose[0], Mb.pose[0], U);
+		M.pose[1] = Mix(Ma.pose[1], Mb.pose[1], U);
+		M.pose[2] = Ma.pose[2] + U * std::remainder(Mb.pose[2] - Ma.pose[2], 2 * Pi);
+		for (int S = 0; S < 2; ++S)
+		{
+			M.drive.sprocket[S] = Mix(Ma.drive.sprocket[S], Mb.drive.sprocket[S], U);
+			for (int K = 0; K < 8; ++K)
+			{
+				// cubic with the rates at both ends
+				const double Y0 = Ma.wheel_rise[S][K], Y1 = Mb.wheel_rise[S][K], R0 = Ma.wheel_rate[S][K] * T, R1 = Mb.wheel_rate[S][K] * T;
+				const double C2 = 3 * (Y1 - Y0) - 2 * R0 - R1, C3 = 2 * (Y0 - Y1) + R0 + R1;
+				M.wheel_rise[S][K] = Y0 + U * (R0 + U * (C2 + U * C3));
+				M.wheel_rate[S][K] = (R0 + U * (2 * C2 + 3 * U * C3)) / T;
+				M.wheel_load[S][K] = Mix(Ma.wheel_load[S][K], Mb.wheel_load[S][K], U);
+				M.stop_force[S][K] = Mix(Ma.stop_force[S][K], Mb.stop_force[S][K], U);
+			}
+		}
+		const tanksnd_vehicle_input &Ia = A.Input, &Ib = B.Input;
+		Out.Input.driver.throttle = Mix(Ia.driver.throttle, Ib.driver.throttle, U);
+		Out.Input.driver.clutch_pedal = Mix(Ia.driver.clutch_pedal, Ib.driver.clutch_pedal, U);
+		Out.Input.driver.brake_l = Mix(Ia.driver.brake_l, Ib.driver.brake_l, U);
+		Out.Input.driver.brake_r = Mix(Ia.driver.brake_r, Ib.driver.brake_r, U);
+		Out.Input.traverse_pedal = Mix(Ia.traverse_pedal, Ib.traverse_pedal, U);
+		Out.Input.turret_azimuth = Mix(Ia.turret_azimuth, Ib.turret_azimuth, U);
+		for (int K = 0; K < 3; ++K)
+		{
+			Out.Listener.pos[K] = Mix(A.Listener.pos[K], B.Listener.pos[K], U);
+			Out.Listener.left[K] = Mix(A.Listener.left[K], B.Listener.left[K], U);
+		}
+	}
+
+	bool FTimeline::Next(FMoment& Out)
+	{
+		if (Num == 0)
+		{
+			return false;
+		}
+		SinceAdd += Block;
+		const double Last = At(Num - 1).Time;
+		bool bJump = false;
+		if (Index < 0)                        // start at the oldest moment that is not too old
+		{
+			Index = Num - 1;
+			Now = Last;
+			bJump = true;
+		}
+		else
+		{
+			// runs with the sound; the distance to the last moment is drawn gently to what it should be
+			Now += Block * Clamp(1 + 2 * (Last - Behind - Now), 0.5, 1.5);
+			Now = Now < Last ? Now : Last;
+			while (Index + 1 < Num && At(Index + 1).Time <= Now)
+			{
+				++Index;
+				bJump = bJump || At(Index).Motion.drive.jump != 0;
+			}
+			if (Index + 1 < Num && At(Index + 1).Motion.drive.jump && At(Index + 1).Time - At(Index).Time > Gap)
+			{
+				++Index;                      // nothing happened in the hole: do not play it
+				Now = At(Index).Time;
+				bJump = true;
+			}
+		}
+		const FMoment& A = At(Index);
+		if (Index + 1 < Num && !At(Index + 1).Motion.drive.jump)
+		{
+			const FMoment& B = At(Index + 1);
+			Between(A, B, Clamp((Now - A.Time) / (B.Time - A.Time), 0, 1), Out);
+		}
+		else
+		{
+			Out = A;
+		}
+		Out.Motion.drive.jump = bJump ? 1 : 0;
+		Out.Time = Now;
+		PlaceListener(Out, bJump);
+		return true;
+	}
+
+	void FTimeline::PlaceListener(FMoment& M, bool bCut)
+	{
+		tanksnd_vehicle_listener& L = M.Listener;
+		if (M.bListenerFollows)
+		{
+			// Turning such a camera is no motion, and neither is the wheel of the mouse: only the distance
+			// from the middle of the vehicle counts for the ear, and that changes slowly
+			const double C[3] = {M.Motion.pose[0] - 1.6 * std::cos(M.Motion.pose[2]), M.Motion.pose[1] - 1.6 * std::sin(M.Motion.pose[2]), 1.3};
+			const double D[3] = {L.pos[0] - C[0], L.pos[1] - C[1], L.pos[2] - C[2]};
+			const double R = std::sqrt(D[0] * D[0] + D[1] * D[1] + D[2] * D[2]);
+			const double Step = 5.0 * Block;
+			Distance = bCut || Distance < 0 ? R : Distance + Clamp(R - Distance, -Step, Step);
+			const double S = R > 0.1 ? Distance / R : 1;
+			for (int K = 0; K < 3; ++K)
+			{
+				L.pos[K] = C[K] + S * D[K];
+			}
+		}
+		else
+		{
+			Distance = -1;
+		}
+		L.pos[2] = L.pos[2] > 0.1 ? L.pos[2] : 0.1;
+		const double N = std::sqrt(L.left[0] * L.left[0] + L.left[1] * L.left[1] + L.left[2] * L.left[2]);
+		for (double& X : L.left)
+		{
+			X = N > 1e-6 ? X / N : 0;
+		}
+		// the listener of some blocks ago
+		if (bCut)
+		{
+			LateNum = 0;
+		}
+		for (int K = MaxLag; K > 0; --K)
+		{
+			Late[K] = Late[K - 1];
+		}
+		Late[0] = L;
+		LateNum = LateNum <= MaxLag ? LateNum + 1 : LateNum;
+		L = Late[LateNum > ListenerLag ? ListenerLag : LateNum - 1];
+	}
+}

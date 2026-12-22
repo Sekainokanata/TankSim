@@ -192,7 +192,21 @@ void tanksnd_drivetrain_source_position(int s, double xyz[3]) { dt::DrivetrainSo
 void tanksnd_drivetrain_request_gear(tanksnd_drivetrain* t, int g) { t->sim.requestGear(g); }
 void tanksnd_drivetrain_set_fan_stage(tanksnd_drivetrain* t, int stage) { if (t) t->sim.setFanStage(stage); }
 int tanksnd_drivetrain_fan_stage(const tanksnd_drivetrain* t) { return t ? t->sim.fanStage() : 0; }
+void tanksnd_track_process_follow(tanksnd_track* t, const double* speed, const double* rise, const double* rate, const double* load,
+                                  const double* stop_force, int jump, int n, float* const* out) {
+    Suspension u;
+    for (size_t i = 0; i < 8; ++i) { u.rise[i] = rise[i]; u.rate[i] = rate[i]; u.load[i] = load[i]; u.stopForce[i] = stop_force[i]; }
+    u.jump = jump != 0;
+    TrackInput in;
+    in.speed = speed;
+    in.suspension = &u;
+    t->t.process(in, n, out);
+}
 void tanksnd_drivetrain_process(tanksnd_drivetrain* t, const tanksnd_driver_input* c, float* const* out) {
+    tanksnd_drivetrain_process_follow(t, c, nullptr, out);
+}
+void tanksnd_drivetrain_process_follow(tanksnd_drivetrain* t, const tanksnd_driver_input* c, const tanksnd_drivetrain_motion* m,
+                                       float* const* out) {
     dt::DriverInput in;
     in.throttle = c->throttle; in.pedal = c->clutch_pedal; in.brakeL = c->brake_l; in.brakeR = c->brake_r;
     switch (c->steer) {
@@ -202,7 +216,12 @@ void tanksnd_drivetrain_process(tanksnd_drivetrain* t, const tanksnd_driver_inpu
         case TANKSND_STEER_LC: in.steer = dt::Steer::LC; break;
         default: in.steer = dt::Steer::None;
     }
-    t->sim.processBlock(in, t->blk);
+    dt::Motion motion;
+    if (m) {
+        motion.crank = m->crank; motion.sprocket[0] = m->sprocket[0]; motion.sprocket[1] = m->sprocket[1];
+        motion.gear = m->gear; motion.jump = m->jump != 0;
+    }
+    t->sim.processBlock(in, t->blk, m ? &motion : nullptr);
     t->snd.process(t->blk, out);
 }
 int tanksnd_drivetrain_gear(const tanksnd_drivetrain* t) { return t->blk.gear; }

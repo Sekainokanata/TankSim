@@ -9,7 +9,10 @@
 // attenuation, Doppler and reverb are not used: distance, ground, air, hull shadow, head and the room
 // inside the tank are in the model. Two full scales (outside / inside) set the loudness.
 //
-// The drivetrain drives the tank: the actor below follows its speed and yaw rate when bMoveActor is on.
+// Who drives: either the drivetrain of the sound itself (the actor below follows its speed and yaw rate
+// when bMoveActor is on), or, with bFollowVehicle, the game: it calls FollowVehicle once per frame with
+// the state of its own driving model (DriveSound.h), and the sound has those speeds, loads, gears and
+// wheel movements. Without new calls it fades out.
 //
 // Console (also usable without a possessed tank):
 //   TankSim.VehicleSound.Throttle <0..1>, .Clutch <0..1>, .Gear <-1..8>, .FanStage <1|2>,
@@ -28,6 +31,7 @@
 #include "TankVehicleSoundComponent.generated.h"
 
 class FVehicleSoundWorker;
+namespace DriveSound { struct FMoment; }
 
 UENUM(BlueprintType)
 enum class ETankSoundCrew : uint8 { Commander, Gunner, Loader, Driver, RadioOperator };
@@ -49,6 +53,13 @@ class TANKSIM_API UTankVehicleSoundComponent : public USynthComponent
 
 public:
 	UTankVehicleSoundComponent(const FObjectInitializer& ObjectInitializer);
+
+	/** The game moves the vehicle and calls FollowVehicle; everything under Driver is then unused. Read when the sound starts. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tank Sound|Running")
+	bool bFollowVehicle = false;
+
+	/** The state of this frame, from the game thread. Time has to run on; a hole of more than 0.3 s is a new start. */
+	void FollowVehicle(const DriveSound::FMoment& Moment);
 
 	// ---- driver
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tank Sound|Driver", meta = (ClampMin = "0", ClampMax = "1"))
@@ -129,6 +140,21 @@ public:
 	float SpeedKmh = 0.f;
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Tank Sound|State")
 	int32 CurrentGear = 0;
+	/** Unweighted level at the ears (dB re 20 uPa), and the highest pressure of the last second over the full scale. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Tank Sound|State")
+	float LevelDb = 0.f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Tank Sound|State")
+	float PeakOfFullScale = 0.f;
+	/** Samples the audio thread did not get in time, since the start. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Tank Sound|State")
+	int64 MissingSamples = 0;
+	/** Time to make a block over its length, mean of the last second. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Tank Sound|State")
+	float WorkShare = 0.f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Tank Sound|State")
+	bool bReady = false;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Tank Sound|State")
+	bool bHasInterior = false;
 
 	void PlayScene(const FString& File);
 	void StartCapture(float Seconds, const FString& Name);
@@ -143,8 +169,9 @@ protected:
 
 private:
 	TSharedPtr<FVehicleSoundWorker, ESPMode::ThreadSafe> Worker;
+	bool bInsideNow = false;
 	FVector StartLocation = FVector::ZeroVector;
-	float StatTime = 0.f;
+	float StatTime = 0.f, PeakTime = 0.f;
 };
 
 /** A tank to place in a level: origin at the first road wheels' axle on the ground, on the centreline
