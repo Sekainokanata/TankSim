@@ -1,0 +1,106 @@
+# Tiger 131 変速機 Maybach OLVAR OG 40 12 16 A
+#
+# 単位 mm。軸方向の位置 d_* は前のフランジ面から後ろへの距離。
+# 出典の略号: D21 = D 656/21(PDF 頁。p.64 = 図 160 771/1 外形 1:10、p.66 = 図 160 832/0 歯車図、
+#   p.70 = 図 160 921/0)、H60 = Heft 60 部品表(PDF 頁)、H60P = Heft 60 図版の写真
+#
+# 歯数は史料に記載がない。写真で数えた値(Rad 8 = 51、Rad 6 = 33、Rad 9 = 34、Rad 10 = 14〜15)と
+# D21 p.66 の段ごとの比(11 / 7.38 / 5.05 / 3.4 / 2.2 / 1.495 / 1.025 / 0.687、後進 8.35)の
+# 両方に合う組を選んだ。
+
+teeth:
+  z1:  {value: 31, unit: "", status: estimated, source: "z2/z1 = 2.22〜2.226(5速と、1速・2速の比)。写真のピッチから z1 31〜35、z2 69〜71"}
+  z2:  {value: 69, unit: "", status: estimated, source: "同上"}
+  z3:  {value: 40, unit: "", status: estimated, source: "z4/z3 = 1.025(7速)で 5-6 と同じ歯数和 81"}
+  z4:  {value: 41, unit: "", status: estimated, source: "同上"}
+  z5:  {value: 48, unit: "", status: estimated, source: "z6 33 と 8速 1.455 : 1 から 48"}
+  z6:  {value: 33, unit: "", status: estimated, source: "H60P Tafel 35 #9 で数えて 33"}
+  z7:  {value: 15, unit: "", status: estimated, source: "4速 3.4 = 51/15"}
+  z8:  {value: 51, unit: "", status: estimated, source: "H60P Tafel 35 #1 で数えて 51"}
+  z9:  {value: 34, unit: "", status: estimated, source: "H60P Tafel 33 #37 で数えて 34"}
+  z10: {value: 14, unit: "", status: estimated, source: "H60P Tafel 33 #25 の歯の間隔から 14〜15。後進 8.35 は 34/33 × 51/14 × 69/31 = 8.354"}
+
+gear_data:
+  spur_module:      {value: 5.5,  unit: mm, status: estimated, source: "軸間 181 ± 3(D21 p.64 をかさ歯車の径で縮尺化)と z7 + z8 = 66。Rad 10 の写真の外径/軸径(65)とも一致"}
+  helical_normal_module_a: {value: 4.25, unit: mm, status: estimated, source: "3-4、5-6、5-9 の組。軸間と歯数和 81 から正面モジュール 4.481、β 18.5°"}
+  helical_normal_module_b: {value: 3.5,  unit: mm, status: estimated, source: "1-2 の組。歯数和 100 から正面モジュール 3.63、β 15.4°(写真の角度 約 17°)"}
+  helical:          {value: "1,2,3,4,5,6,9", unit: "", status: confirmed, source: "Hamby: 出力歯車とそれにかむ歯車(7, 10)以外は単はすば。写真と一致"}
+  w1:  {value: 42, unit: mm, status: estimated, source: "H60P の写真の比と重量"}
+  w2:  {value: 42, unit: mm, status: estimated, source: "同上"}
+  w3:  {value: 31, unit: mm, status: estimated, source: "同上"}
+  w4:  {value: 31, unit: mm, status: estimated, source: "同上"}
+  w5:  {value: 48, unit: mm, status: estimated, source: "同上"}
+  w6:  {value: 46, unit: mm, status: estimated, source: "同上"}
+  w7:  {value: 86, unit: mm, status: estimated, source: "同上"}
+  w8:  {value: 84, unit: mm, status: estimated, source: "同上"}
+  w9:  {value: 44, unit: mm, status: estimated, source: "同上"}
+  w10: {value: 88, unit: mm, status: estimated, source: "同上"}
+
+stations:
+  apex_forward:     {value: 177,  unit: mm, status: estimated, source: "かさ歯車の頂点から前フランジ面まで。D21 p.64 の計測。p.53 の組立寸法 175 mm(ピニオン前縁)と同程度"}
+  d_78:             {value: 215,  unit: mm, status: estimated, source: "D21 p.66 と p.64 の対応から"}
+  d_56:             {value: 417,  unit: mm, status: estimated, source: "同上"}
+  d_34:             {value: 583,  unit: mm, status: estimated, source: "同上"}
+  d_12:             {value: 700,  unit: mm, status: estimated, source: "同上"}
+  d_clutch:         {value: 826,  unit: mm, status: estimated, source: "同上"}
+  d_brake1:         {value: 915,  unit: mm, status: estimated, source: "同上"}
+  d_accelerator:    {value: 985,  unit: mm, status: estimated, source: "同上"}
+  d_rear_wall:      {value: 1021, unit: mm, status: estimated, source: "同上"}
+  d_rear_end:       {value: 1210, unit: mm, status: estimated, source: "同上"}
+  shift_travel:     {value: 27.5, unit: mm, status: confirmed, source: "D21 p.52〜55: シフト行程 27.15〜27.7"}
+
+dog_clutch:
+  claws:            {value: 12,   unit: "", status: estimated, source: "H60P Tafel 35 #1 では 14 前後、他の環は 12 前後"}
+  outer_diameter:   {value: 128,  unit: mm, status: estimated, source: "H60P Tafel 35"}
+  inner_diameter:   {value: 88,   unit: mm, status: estimated, source: "同上"}
+
+main_clutch:
+  lined_plates:     {value: 6,    unit: "", status: confirmed, source: "H60 p.91: Lamellenscheiben vollst. 6"}
+  steel_plates:     {value: 5,    unit: "", status: conflict, source: "H60 p.91: Innenlamellen は 375 号機まで 4、376 号機から 5。D21 p.66 の略図は黒い板 4 枚"}
+  springs:          {value: 10,   unit: "", status: confirmed, source: "H60 p.91"}
+  drum_diameter:    {value: 300,  unit: mm, status: estimated, source: "D21 p.64 の膨らみ(下軸から下へ約 193)に収まる径"}
+  plate_outer:      {value: 280,  unit: mm, status: estimated, source: "鋼板 1 枚 2.0 kg、厚さ 6 から"}
+  plate_inner:      {value: 160,  unit: mm, status: estimated, source: "同上"}
+
+sync:               # 同期用の円すい(爪の回転を合わせる)
+  brake1_input_teeth: {value: 36, unit: "", status: estimated, source: "D21 p.66 の図の径の比 約 1.9 から。歯数の記載なし"}
+  brake1_idler_teeth: {value: 23, unit: "", status: estimated, source: "中間歯車 22(D21 p.45)。歯数の記載なし"}
+  brake1_bell_teeth:  {value: 63, unit: "", status: estimated, source: "図の径の比"}
+  accel_input_teeth:  {value: 62, unit: "", status: estimated, source: "図の径の比 約 1.04"}
+  accel_bell_teeth:   {value: 59, unit: "", status: estimated, source: "同上"}
+  module:             {value: 3,  unit: mm, status: estimated, source: "軸間 181.5 = 3 × 121 / 2"}
+
+case:
+  top:              {value: 176,  unit: mm, status: estimated, source: "上軸から。D21 p.64"}
+  bottom:           {value: 140,  unit: mm, status: estimated, source: "下軸から。同上"}
+  left:             {value: 155,  unit: mm, status: estimated, source: "同上"}
+  right:            {value: 281,  unit: mm, status: estimated, source: "同上。後進軸は右側"}
+  clutch_radius:    {value: 193,  unit: mm, status: estimated, source: "同上。下軸からの膨らみ"}
+  wall:             {value: 8,    unit: mm, status: estimated, source: "Gehäuse 200 kg(H60 p.73)に近くなる厚さ"}
+
+bearings:
+  rad8:             {value: "110x170x28", unit: mm, status: confirmed, source: "H60 p.86: 6022 を2個"}
+  output:           {value: "90x160x30",  unit: mm, status: confirmed, source: "H60 p.84〜85: RNUM 90 / RNIL 90 / 3318"}
+  rad7:             {value: "70x125x24",  unit: mm, status: confirmed, source: "H60 p.94: NIL 70 を2個(37 号機から)"}
+  rad5:             {value: "75x130x25",  unit: mm, status: confirmed, source: "H60 p.89: 6215"}
+  rad1:             {value: "65x140x33",  unit: mm, status: confirmed, source: "H60 p.90: 6313"}
+  rad2:             {value: "60x130x31",  unit: mm, status: confirmed, source: "H60 p.87: 6312"}
+  brake1:           {value: "55x100x21",  unit: mm, status: confirmed, source: "H60 p.87〜88: 6211 を2個"}
+  reverse:          {value: "65x120x23",  unit: mm, status: confirmed, source: "H60 p.79〜81: 6213"}
+
+reference_mass:     # H60 p.73〜94
+  ol_rad1:   {value: 4.85, unit: kg, status: confirmed, source: "K 601 975"}
+  ol_rad2:   {value: 9.2,  unit: kg, status: confirmed, source: "K 601 905"}
+  ol_rad3:   {value: 6.4,  unit: kg, status: confirmed, source: "K 601 970(制動機 II の胴 0.6 kg は別)"}
+  ol_rad4:   {value: 3.75, unit: kg, status: confirmed, source: "K 601 895"}
+  ol_rad5:   {value: 7.6,  unit: kg, status: confirmed, source: "K 601 963"}
+  ol_rad6:   {value: 6.3,  unit: kg, status: confirmed, source: "K 601 890"}
+  ol_rad7:   {value: 2.7,  unit: kg, status: confirmed, source: "K 602 097"}
+  ol_rad8:   {value: 18,   unit: kg, status: confirmed, source: "K 601 855"}
+  ol_rad9:   {value: 4,    unit: kg, status: confirmed, source: "K 601 735"}
+  ol_rad10:  {value: 2.6,  unit: kg, status: confirmed, source: "K 601 710"}
+  ol_steer_shaft: {value: 5.2, unit: kg, status: confirmed, source: "K 602 115 Abtriebswelle für Lenkgetriebe"}
+  ol_clutch_drum: {value: 7.1, unit: kg, status: confirmed, source: "K 602 000 Aussentrommel"}
+  ol_plate_steel: {value: 2,   unit: kg, status: confirmed, source: "K 602 011 Innenlamelle"}
+  ol_plate_lined: {value: 0.5, unit: kg, status: confirmed, source: "K 602 009 Lamellenscheibe"}
+  ol_case:   {value: 200,  unit: kg, status: confirmed, source: "K 601 505 Gehäuse"}

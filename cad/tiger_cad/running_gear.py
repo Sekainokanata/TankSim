@@ -1,7 +1,8 @@
 """Running gear parts of Tiger 131 (first pilot).
 
 Units are millimetres. Local axes of each part:
-  * wheels (sprocket, road wheel): rotation axis = Z, wheel centre at origin
+  * wheels (sprocket, road wheel): rotation axis = Z, wheel centre at origin;
+    sprocket: +Z = outer side, the hollow for the final drive faces -Z
   * track link: X = direction of travel (pitch), Y = across the track
     (+Y = outer side, away from the hull), Z = up; the wheel path is the
     top face (z = 0), grousers point to -Z. The link is asymmetric: guide
@@ -35,7 +36,13 @@ from build123d import (
 from .params import load
 
 P = load("running_gear")
+FD = load("final_drive")["output_spline"]
 TR, SP, RW, SU = P["track"], P["sprocket"], P["road_wheel"], P["suspension"]
+
+
+def _rev(*rz):
+    """Solid of revolution about Z from a closed (r, z) polygon."""
+    return revolve(Plane.XZ * Polygon(*rz, align=None), Axis.Z)
 
 
 def track_centre_offset() -> float:
@@ -73,7 +80,7 @@ def sprocket() -> Part:
     r_tip = SP.outer_diameter / 2
     r_pitch = sprocket_pitch_radius()
     seat_r = 36.0  # radius of the tooth gap where the link bar sits (estimated)
-    r_inner = r_pitch - seat_r - 50.0
+    r_inner = r_tip * SP.ring_inner_ratio
     step = 2 * pi / n
 
     ring2d = Circle(r_tip) - Circle(r_inner)
@@ -92,20 +99,34 @@ def sprocket() -> Part:
     half = SP.ring_spacing / 2
     body = Pos(0, 0, half) * ring + Pos(0, 0, -half) * ring
 
-    # Carrier discs with spokes, one behind each toothed ring
-    r_hub = SP.hub_diameter / 2
-    disc2d = Circle(r_inner + 40) - Circle(r_hub - 5)
+    # Hourglass body (Heft 60 plate 19): closed cone on the hull side, open to
+    # take the final drive housing; ten windows on the outer side (+Z)
+    t, rw = SP.body_wall, SP.waist_diameter / 2
+    zf = half - SP.ring_thickness / 2             # inner faces of the toothed rings
+    rf = r_inner + 38                             # bolting flange
+    r_fl = r_inner - 14
+    r_g = 281.0                                   # clears the guide horns (r 286, z -130..-100)
+    outer = [(rf, -zf), (rf, -zf + 14), (r_fl + t, -zf + 18), (r_g, -138), (r_g, -92), (240, -58),
+             (rw + 6, -15),
+             (rw, 20), (rw + 14, 80), (r_fl - 32, zf - 34), (r_fl + 6, zf - 14), (rf, zf - 14), (rf, zf)]
+    inner = [(r_fl, zf), (r_fl - 44, zf - 34), (rw + 14 - t, 80), (rw - t, 20), (rw + 6 - t, -15),
+             (240 - t, -58), (r_g - t, -92), (r_g - t, -138), (r_fl, -zf + 18), (r_fl, -zf)]
+    shell = _rev(*outer, *inner)
     spokes = int(SP.spokes)
     for k in range(spokes):
-        a = (k + 0.5) * 2 * pi / spokes
-        rm = (r_hub + r_inner) / 2
-        disc2d -= Pos(rm * cos(a), rm * sin(a)) * Circle((r_inner - r_hub) * 0.28)
-    disc = extrude(disc2d, amount=9, both=True)
-    z_disc = half - SP.ring_thickness / 2 - 9
-    body += Pos(0, 0, z_disc) * disc + Pos(0, 0, -z_disc) * disc
-
-    hub = Cylinder(r_hub, SP.ring_spacing + 20) - Cylinder(r_hub - 25, SP.ring_spacing + 40)
-    return body + hub
+        a = (k + 0.5) * 360 / spokes
+        shell -= Rot(0, 0, a) * Pos((rw + r_inner) / 2, 0, 133) * extrude(
+            Plane.YZ * Polygon((-32, -38), (32, -38), (58, 42), (-58, 42), align=None),
+            amount=110, both=True)
+    r_hub, r_spl = SP.hub_diameter / 2, FD.outer_diameter / 2
+    hub = _rev((r_spl - 6, 14), (r_hub, 14), (r_hub, 36), (rw - 3, 28), (rw - 3, 46),
+               (r_hub, 56), (r_hub, 136), (r_spl - 6, 136))
+    grooves, w = None, pi * (r_spl - 3) / FD.teeth + 0.4
+    for k in range(int(FD.teeth)):
+        g = Rot(0, 0, 360 * k / FD.teeth) * Pos(r_spl - 4, 0, 75) * Box(9, w, 140)
+        grooves = g if grooves is None else grooves + g
+    hub -= grooves + Pos(0, 0, 75) * Cylinder(r_spl - 5.7, 140)
+    return body + shell + hub
 
 
 # --------------------------------------------------------------------------

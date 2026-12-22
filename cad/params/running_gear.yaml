@@ -36,7 +36,10 @@ sprocket:
   ring_spacing: {value: 476, unit: mm, status: estimated, source: "歯穴の間隔(2 × 238)に合わせる"}
   ring_thickness: {value: 28, unit: mm, status: estimated, source: "転輪の通らない帯(約 35 mm)に収まる厚さ"}
   bolts_per_ring:   {value: 20,    unit: "", status: confirmed, source: "Byrden: 各歯の下にボルト穴1個"}
-  hub_diameter:     {value: 300,   unit: mm, status: estimated, source: "写真から推定"}
+  ring_inner_ratio: {value: 0.742, unit: "", status: estimated, source: "Heft 60 図版 Tafel 19 #3: 歯付きリングの内径 / 歯先径"}
+  waist_diameter:   {value: 406,   unit: mm, status: estimated, source: "Heft 60 図版 Tafel 19 #2: 胴のくびれの径。車体側は最終減速機の箱がはまる中空のつづみ形"}
+  body_wall:        {value: 14,    unit: mm, status: estimated, source: "鋳物の厚さの推定"}
+  hub_diameter:     {value: 216,   unit: mm, status: estimated, source: "最終減速機の出力スプライン(外径 155)に肉厚を足す"}
   center_height: {value: 699, unit: mm, status: conflict, source: "TTT34: 地面から起動輪中心まで 2 ft 3.5 in。Byrden 図面からの読み取り(バー軸線の 202 mm 上 = 797)とは差異。D 656/21 S.71 の上側履帯の支持(第2〜7転輪)で96枚を閉合すると、699 では誘導輪が図面位置と 15 mm 差、最前転輪の上のすき間 92 mm(手のひら幅)で整合。797 では 45 mm 差・137 mm"}
 road_wheel:
   diameter:         {value: 800,   unit: mm, status: confirmed, source: "Hamby"}

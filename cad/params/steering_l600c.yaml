@@ -1,0 +1,119 @@
+# Tiger 131 操向装置 Henschel L 600 C と制動機、中間軸
+#
+# 単位 mm。歯数・モジュール・歯幅は D 656/21 PDF p.42 Abb.72
+# 「Lenkgetriebe-Schema L 600 C mit O.G. 401216 im VK 45.01」(HSK J 3008)に記載。
+# 図は上から見た図で、左が車体の左。図の「Lenkkupplung rechts」は「右へ曲がるための
+# クラッチ」で、車体の左側にある(部品表の左右の重量 8 kg / 6 kg と、回転方向の計算が一致)。
+# 出典の略号: D21 = D 656/21(PDF 頁)、H60 = Heft 60 部品表(PDF 頁)、
+#   H60P = Heft 60 図版。軸受の外径を物差しにした写真の計測
+# 軸方向の位置 y_* は車体中心線から、左が +。
+
+main_bevel:
+  pinion_teeth:     {value: 16,      unit: "", status: confirmed, source: "D21 p.42。変速機の出力軸の先"}
+  gear_teeth:       {value: 17,      unit: "", status: confirmed, source: "同上。本文 p.87 の 1.06 : 1"}
+  module:           {value: 13.0588, unit: mm, status: confirmed, source: "同上 ms"}
+  normal_module:    {value: 8,       unit: mm, status: confirmed, source: "同上 mn(Klingelnberg)"}
+  width:            {value: 47,      unit: mm, status: confirmed, source: "同上 B"}
+  spiral:           {value: 43.6,    unit: deg, status: estimated, source: "mn 8 が一定とし、歯幅の中央の ms 11.04 から acos(8/11.04)"}
+
+planetary:
+  sun:              {value: 24,   unit: "", status: confirmed, source: "D21 p.42 (Dt 84)"}
+  planet:           {value: 24,   unit: "", status: confirmed, source: "同上"}
+  ring:             {value: 72,   unit: "", status: confirmed, source: "同上 (Dt 252)"}
+  planets:          {value: 3,    unit: "", status: confirmed, source: "同上: 3 Planeten"}
+  module:           {value: 3.5,  unit: mm, status: confirmed, source: "同上"}
+  width:            {value: 40,   unit: mm, status: confirmed, source: "同上 B"}
+
+support_train:      # 太陽 - Stützwelle(Nullwelle)- Lenkkupplung
+  module:           {value: 3,       unit: mm, status: confirmed, source: "D21 p.42"}
+  sun_gear_left:    {value: 116,     unit: "", status: confirmed, source: "同上 (Dt 348)。H60 p.64 の左 8 kg"}
+  sun_gear_right:   {value: 101,     unit: "", status: confirmed, source: "同上 (Dt 303)。右 6 kg"}
+  pinion_left:      {value: 30,      unit: "", status: confirmed, source: "同上 (Dt 90)"}
+  pinion_right:     {value: 26,      unit: "", status: confirmed, source: "同上 (Dt 78)。中間歯車を介す"}
+  width:            {value: 25,      unit: mm, status: confirmed, source: "同上 B"}
+  idler:            {value: 45,      unit: "", status: estimated, source: "図に歯数なし。H60P Tafel 26 #4 の外径 約 142(6308 の 90 を物差し)"}
+  helical_module:   {value: 2.6563,  unit: mm, status: confirmed, source: "同上 ms (mn 2.5)"}
+  helical_normal_module: {value: 2.5, unit: mm, status: confirmed, source: "同上"}
+  helix:            {value: 19.7472, unit: deg, status: confirmed, source: "同上 β 19°44'50\""}
+  gear_left:        {value: 67,      unit: "", status: confirmed, source: "同上 (Dt 177.97)"}
+  gear_right:       {value: 56,      unit: "", status: confirmed, source: "同上 (Dt 148.75)。中間歯車を介す"}
+  clutch_left:      {value: 61,      unit: "", status: confirmed, source: "同上 (Dt 162.03)。右へ曲がるクラッチ"}
+  clutch_right:     {value: 51,      unit: "", status: confirmed, source: "同上 (Dt 135.47)。左へ曲がるクラッチ"}
+  helical_idler:    {value: 47,      unit: "", status: estimated, source: "図に歯数なし。H60P Tafel 26 #8 の外径 約 131(6207 の 72 を物差し)"}
+  helical_width:    {value: 24,      unit: mm, status: confirmed, source: "同上 B"}
+
+radius_train:       # 小さい半径と大きい半径
+  module:           {value: 2.5,  unit: mm, status: confirmed, source: "D21 p.42"}
+  bevel_gear:       {value: 53,   unit: "", status: confirmed, source: "同上 (Dt 132.5)。Kegelradwelle の平歯車"}
+  countershaft_big: {value: 71,   unit: "", status: confirmed, source: "同上 (Dt 177.5)"}
+  countershaft_small: {value: 36, unit: "", status: confirmed, source: "同上 (Dt 90)"}
+  clutch_small_radius: {value: 65, unit: "", status: confirmed, source: "同上 (Dt 162.5)"}
+  clutch_large_radius: {value: 100, unit: "", status: confirmed, source: "同上 (Dt 250)"}
+  width:            {value: 15,   unit: mm, status: confirmed, source: "同上 B"}
+
+drive_bevel:        # エンジン回転 → Kegelradwelle(直歯)
+  pinion_teeth:     {value: 27,   unit: "", status: confirmed, source: "D21 p.42 Lenkantriebswelle"}
+  gear_teeth:       {value: 49,   unit: "", status: confirmed, source: "同上 Kegelradwelle"}
+  module:           {value: 3.5,  unit: mm, status: estimated, source: "図に記載なし。H60P Tafel 23 #6 の外径 約 175(NM 45 の外径 100 を物差し)"}
+  width:            {value: 26,   unit: mm, status: estimated, source: "Tafel 23 #6, #10"}
+
+layout:
+  bevel_shaft_x:    {value: 60,   unit: mm, status: estimated, source: "Hauptwelle から前へ。D21 p.108 Abb.23 で小かさ歯車が分割面より前に出る。高さは変速機の下軸と同じ"}
+  main_to_clutch:   {value: 300,  unit: mm, status: estimated, source: "Hauptwelle と Kupplungswelle の軸間。クラッチの胴が 116 歯の歯車と遊星段に当たらない最小に近い値。軸の並び(上から Kupplungswelle、Stützwelle、Kegelradwelle)は D21 p.85 Abb.8"}
+  y_sun_gears:      {value: 290,  unit: mm, status: estimated, source: "D21 p.108 Abb.23 の大歯車の間隔 約 580"}
+  y_planets:        {value: 250,  unit: mm, status: estimated, source: "図の並び"}
+  y_helical:        {value: 322,  unit: mm, status: estimated, source: "H60P Tafel 27 #2: 30 歯のすぐ外側に 67 歯"}
+  y_radius_gears:   {value: 130,  unit: mm, status: estimated, source: "H60P Tafel 26 #24"}
+  y_inner_clutch:   {value: 172,  unit: mm, status: estimated, source: "同上"}
+  y_outer_clutch:   {value: 370,  unit: mm, status: estimated, source: "H60P Tafel 27 #9, #10"}
+  y_output_flange:  {value: 424,  unit: mm, status: estimated, source: "D21 p.108 Abb.23"}
+
+clutch:
+  drum_diameter:    {value: 260,  unit: mm, status: estimated, source: "H60P Tafel 26 #24: 100 歯の歯車(外径 255)とほぼ同じ"}
+  drum_width:       {value: 60,   unit: mm, status: estimated, source: "同上"}
+  plate_outer:      {value: 244,  unit: mm, status: estimated, source: "H60P Tafel 26 #37, #38"}
+  plate_inner:      {value: 164,  unit: mm, status: estimated, source: "同上"}
+  lined_plates:     {value: 4,    unit: "", status: confirmed, source: "H60 p.63: 1個に Lamellen vollst. 4、Lamellen 3。4個とも同じ(D21 p.87)"}
+  steel_plates:     {value: 3,    unit: "", status: confirmed, source: "同上"}
+  springs:          {value: 6,    unit: "", status: confirmed, source: "同上: Federn 6"}
+  piston_diameter:  {value: 175,  unit: mm, status: confirmed, source: "H60 p.63: Kolbenring B 175x5"}
+
+bearings:
+  main:             {value: "100x180x34", unit: mm, status: confirmed, source: "H60 p.61: NL 100 / QA 100"}
+  carrier:          {value: "70x125x24",  unit: mm, status: confirmed, source: "H60 p.64: 6214"}
+  support:          {value: "45x100x25",  unit: mm, status: confirmed, source: "H60 p.61: 6309"}
+  countershaft:     {value: "45x100x25",  unit: mm, status: confirmed, source: "H60 p.65: 6309 / NM 45"}
+  clutch_shaft:     {value: "50x110x27",  unit: mm, status: confirmed, source: "H60 p.62: 6310"}
+  release:          {value: "85x150x28",  unit: mm, status: confirmed, source: "H60 p.63: 6217"}
+  idler_a:          {value: "40x90x23",   unit: mm, status: confirmed, source: "H60 p.65: 6308 と 6208"}
+  idler_b:          {value: "35x72x17",   unit: mm, status: confirmed, source: "H60 p.65: 6207 を2個"}
+  bevel_shaft:      {value: "45x100x25",  unit: mm, status: confirmed, source: "H60 p.59: NM 45、p.60: QB 45"}
+  bevel_pinion:     {value: "45x85x19",   unit: mm, status: confirmed, source: "H60 p.60: 6209(もう一方は RNUM 40)"}
+
+brake:              # Argus FB 650.4。最終減速機の入力軸(8 溝)に載る
+  diameter:         {value: 550,  unit: mm, status: confirmed, source: "Hamby: 55 cm"}
+  lining_gap:       {value: 65,   unit: mm, status: confirmed, source: "D21 p.109: ライニング間 65 ± 0.4、すき間 0.4 mm/側"}
+  disc_thickness:   {value: 12,   unit: mm, status: estimated, source: "写真 D21 p.108 Abb.21, 22"}
+  case_width:       {value: 125,  unit: mm, status: estimated, source: "同上"}
+  y:                {value: 715,  unit: mm, status: estimated, source: "車体側壁の内面(880)と最終減速機の筒の内側"}
+  spline_teeth:     {value: 8,    unit: "", status: estimated, source: "D21 p.108 Abb.21, 22 で溝 8、Tafel 18 #9"}
+
+housing:
+  wall:             {value: 7,   unit: mm, status: estimated, source: "Gehäuse 140 kg(H60 p.57)に近くなる厚さ"}
+
+reference_mass:     # H60 p.57〜65
+  st_main_bevel_gear: {value: 6,  unit: kg, status: estimated, source: "Kegelradpaar 24 kg(軸つきピニオンと一組)から配分"}
+  st_ring_gear:     {value: 5.5,  unit: kg, status: confirmed, source: "K 601 098 Zahnkranz"}
+  st_planet:        {value: 1.8,  unit: kg, status: confirmed, source: "K 601 217 Räder"}
+  st_sun:           {value: 1.5,  unit: kg, status: confirmed, source: "K 601 223 Rad"}
+  st_gear_116:      {value: 8,    unit: kg, status: confirmed, source: "K 601 226 Rad f. Radsatz li."}
+  st_gear_101:      {value: 6,    unit: kg, status: confirmed, source: "K 601 225 Rad f. Radsatz re."}
+  st_gear_67:       {value: 3.5,  unit: kg, status: confirmed, source: "K 601 131"}
+  st_gear_56:       {value: 2,    unit: kg, status: confirmed, source: "K 601 130"}
+  st_gear_100:      {value: 3.5,  unit: kg, status: confirmed, source: "K 601 167"}
+  st_gear_65:       {value: 2,    unit: kg, status: confirmed, source: "K 601 168"}
+  st_drive_bevel_gear: {value: 2, unit: kg, status: confirmed, source: "K 601 058 Kegelrad"}
+  st_clutch_drum:   {value: 3.1,  unit: kg, status: confirmed, source: "K 601 170 Trommel"}
+  st_clutch_hub:    {value: 5.1,  unit: kg, status: confirmed, source: "K 601 173 Lamellenträger"}
+  st_plate_steel:   {value: 0.9,  unit: kg, status: confirmed, source: "K 601 176 Lamelle"}
+  st_case:          {value: 140,  unit: kg, status: confirmed, source: "K 601 030 Gehäuse"}
