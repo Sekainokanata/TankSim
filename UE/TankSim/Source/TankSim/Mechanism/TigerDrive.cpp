@@ -166,6 +166,7 @@ namespace TigerDrive
 		CrankAngle = SideAngle[0] = SideAngle[1] = 0;
 		SteerNow = 0;
 		SteerGrip = 1;
+		Slope = Turn.Rotate({1, 0, 0}).Z;
 		for (double& L : Lambda) { L = 0; }
 		for (int Sd = 0; Sd < 2; ++Sd)
 		{
@@ -482,6 +483,7 @@ namespace TigerDrive
 		const double L = std::sqrt(Turn.W * Turn.W + Turn.X * Turn.X + Turn.Y * Turn.Y + Turn.Z * Turn.Z);
 		Turn = {Turn.W / L, Turn.X / L, Turn.Y / L, Turn.Z / L};
 
+		Slope += (Turn.Rotate({1, 0, 0}).Z - Slope) * Dt / 0.4;
 		CrankAngle += Crank * Dt;
 		SideAngle[0] += Side[0] * Dt;
 		SideAngle[1] += Side[1] * Dt;
@@ -569,7 +571,8 @@ namespace TigerDrive
 		const double* S = P.SupportPerSide;
 		const double Rows[4][3] = {{1, -Ratio[0], -Ratio[1]}, {-P.SteerRatio[Steer], S[0], S[1]}, {0, 1, 0}, {0, 0, 1}};
 		const double SteerMost = P.SteerCapacity * SteerGrip * std::fabs(P.OutPerSprocket / (S[0] - S[1]));
-		const double Brake = P.BrakeCapacity * Clamp(In.Brake, 0, 1);
+		const bool bRollsBack = In.bHold && Gear != 0 && Clutch < 0.6 && ForwardSpeed() * Gear < 0.02 * std::fabs(double(Gear));
+		const double Brake = P.BrakeCapacity * (bRollsBack ? 1.0 : Clamp(In.Brake, 0, 1));
 		const double Most[4] = {Gear != 0 && !In.bShifting ? P.ClutchCapacity * Clutch * Dt : 0, SteerMost * Dt,
 			(Brake + P.Rolling * Roll[0] * Radius) * Dt, (Brake + P.Rolling * Roll[1] * Radius) * Dt};
 		double Back[4][3], Mass[4];
@@ -596,6 +599,46 @@ namespace TigerDrive
 		Crank = W[0] > 0 ? W[0] : 0;
 		Side[0] = W[1];
 		Side[1] = W[2];
+	}
+
+	int FDrive::ChooseGear(int Gear, const FInput& In) const
+	{
+		if (Gear < 1 || Gear > 8 || In.bShifting)
+		{
+			return Gear;
+		}
+		const double Radius = P.Pitch * P.SprocketTeeth / (2 * Pi);
+		const double Resist = P.Mass * G * (Slope + P.Rolling), Speed = ForwardSpeed();
+		const double Later = Speed - (Resist > 0 ? Resist : 0) / P.Mass * 0.9;       // after a shift without drive
+		auto Ratio = [&](int K) { return P.GearRatio[K + 4] * (P.MainPerSide[0] + P.MainPerSide[1]); };
+		auto RpmAt = [&](int K, double V) { return V / Radius * Ratio(K) * ToRpm; };
+		auto Pull = [&](int K, double Rpm)
+		{
+			const double Turns = Rpm / P.FanRefRpm, W = Rpm / ToRpm;
+			return (Curve(Rpm) - P.FanPower[In.FanStage == 2 ? 1 : 0] * Turns * Turns * Turns / W) * Ratio(K) / Radius;
+		};
+		const double Rpm = RpmAt(Gear, Speed);
+		const bool bPulling = In.Throttle > 0.3 && In.Brake < 0.05;
+		if (bPulling && Gear < 8 && Rpm > 2400 && Clutch > 0.9)
+		{
+			const double Next = RpmAt(Gear + 1, Later);
+			// the clutch slips up to about 1300 rpm; below 500 the vehicle has almost stopped during the shift
+			return Next > 500 && Pull(Gear + 1, Next > 1300 ? Next : 1300) > 1.2 * Resist ? Gear + 1 : Gear;
+		}
+		const bool bWeak = bPulling && Rpm < 2200 && Pull(Gear, Rpm > 1000 ? Rpm : 1000) < 1.05 * Resist;
+		if (Gear > 1 && (Rpm < 1200 || bWeak))
+		{
+			int Best = Gear;
+			for (int K = Gear - 1; K >= 1; --K)
+			{
+				const double Next = RpmAt(K, Later);
+				if (Next > 2400) { break; }
+				Best = K;
+				if (Pull(K, Next > 1300 ? Next : 1300) > 1.3 * Resist && Next > 1300) { break; }
+			}
+			return Best;
+		}
+		return Gear;
 	}
 
 	// -------------------------------------------------------- track shape ----

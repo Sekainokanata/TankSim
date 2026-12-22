@@ -613,16 +613,22 @@ bool ATigerMechanism::BeginDrive()
 	return true;
 }
 
-void ATigerMechanism::StepDrive(double Seconds)
+TigerDrive::FInput ATigerMechanism::Pedals() const
 {
 	TigerDrive::FInput In;
-	In.Throttle = FMath::Clamp(FMath::Max3(Throttle, KeyThrottle, HandThrottle), 0.f, 1.f);
 	In.Brake = FMath::Clamp(FMath::Max(Brake, KeyBrake), 0.f, 1.f);
-	In.Throttle *= 1.0 - In.Brake;
+	In.Throttle = FMath::Clamp(FMath::Max3(Throttle, KeyThrottle, HandThrottle), 0.f, 1.f) * (1.0 - In.Brake);
 	In.Gear = ShownGear;
 	In.Steer = static_cast<int32>(ShownSteer);
 	In.bShifting = bGearChange && Shift < 1.0;
+	In.bHold = bAutoShift;
 	In.FanStage = FanStage;
+	return In;
+}
+
+void ATigerMechanism::StepDrive(double Seconds)
+{
+	TigerDrive::FInput In = Pedals();
 	if (RecoilClock >= 0.0 && RecoilClock < RecoilSeconds)
 	{
 		const double Traverse = FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand]);
@@ -641,27 +647,6 @@ void ATigerMechanism::StepDrive(double Seconds)
 		{
 			Channels[Tracks[Side].Arms[K]] = FMath::RadiansToDegrees(Drive.Wheels[Side][K].Arm);
 		}
-	}
-}
-
-/** The next gear by the speed the engine has, or would have with the clutch closed. */
-void ATigerMechanism::AutoShift(double Seconds)
-{
-	SinceShift += Shift < 1.0 ? 0.0 : Seconds;
-	const double PerCrank = SidesTo.X + SidesTo.Y;
-	if (!bAutoShift || Gear < 1 || Gear != ShownGear || SinceShift < 0.4 || FMath::Abs(PerCrank) < 1e-9)
-	{
-		return;
-	}
-	const double Rpm = (Drive.Side[0] + Drive.Side[1]) / PerCrank * 30.0 / UE_DOUBLE_PI;
-	const bool bPull = FMath::Max3(Throttle, KeyThrottle, HandThrottle) > 0.3f && FMath::Max(Brake, KeyBrake) < 0.05f;
-	if (Rpm > 2450.0 && bPull && Gear < Gears.Last() && Drive.Clutch > 0.9)
-	{
-		++Gear;
-	}
-	else if (Rpm < 1250.0 && Gear > 1)
-	{
-		--Gear;
 	}
 }
 
@@ -691,7 +676,11 @@ void ATigerMechanism::Advance(float Seconds)
 	}
 	if (bOnGround)
 	{
-		AutoShift(Dt);
+		SinceShift += Shift < 1.0 ? 0.0 : Dt;
+		if (bAutoShift && Gear == ShownGear && SinceShift > 0.4)
+		{
+			Gear = Drive.ChooseGear(Gear, Pedals());
+		}
 	}
 	const int32 WantGear = FMath::Clamp(Gear, Gears[0], Gears.Last());
 	if (WantGear != ShownGear || Steer != ShownSteer)

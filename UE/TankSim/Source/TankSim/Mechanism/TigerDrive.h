@@ -98,6 +98,7 @@ namespace TigerDrive
 		int Gear = 0;                        // -4..8
 		int Steer = 0;                       // 0 straight, 1 left large, 2 left small, 3 right large, 4 right small
 		bool bShifting = false;              // rings are out: no drive
+		bool bHold = false;                  // the driver brakes when the vehicle would roll against the gear
 		int FanStage = 1;
 		FVec GunForce;                       // on the trunnions, vehicle frame
 		FVec GunPoint;
@@ -120,6 +121,13 @@ namespace TigerDrive
 		/** Put the vehicle down at rest: origin of the vehicle frame above (X, Y), heading Yaw. */
 		void Place(double X, double Y, double Yaw, IGround& Ground);
 		void Step(double Seconds, const FInput& In, IGround& Ground);
+
+		/**
+		 * The gear a driver would choose now (1..8, from forward gears only): up at high engine speed when
+		 * the next gear can still pull the slope, down when the engine is slow or too weak, over several
+		 * gears at once if need be (the OLVAR can preselect any).
+		 */
+		int ChooseGear(int Gear, const FInput& In) const;
 
 		/** Origin of the vehicle frame in the world. */
 		FVec Origin() const;
@@ -155,6 +163,7 @@ namespace TigerDrive
 		double TrackLength = 0;
 		FVec Force, Moment;                  // of the step, world and vehicle frame
 		FVec Acceleration, SpinRate;         // of the last step, vehicle frame (without gravity)
+		double Slope = 0;                    // sine, + = uphill, smoothed
 		double SteerGrip = 1;
 		int SteerNow = 0;
 		double Lambda[4] = {};

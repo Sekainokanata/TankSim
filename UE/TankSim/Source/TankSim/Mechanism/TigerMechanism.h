@@ -62,7 +62,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "0", ClampMax = "1"))
 	float Brake = 0.f;
 
-	/** Shift between the forward gears by engine speed. */
+	/** Shift between the forward gears by engine speed and slope, and hold the vehicle with the brakes when it would roll back. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
 	bool bAutoShift = true;
 
@@ -233,7 +233,7 @@ private:
 	void SetRow(int32 InGear, ETigerSteer InSteer, TArray<double>& OutMotion, FVector2D& OutSides, TArray<double>& OutRings) const;
 	void StartShift(int32 InGear);
 	void StepDrive(double Seconds);
-	void AutoShift(double Seconds);
+	TigerDrive::FInput Pedals() const;
 	void DriveKeys(float Seconds);
 	void MoveCamera(float Seconds);
 	void SetView(bool bAtVehicle);
