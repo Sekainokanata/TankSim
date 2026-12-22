@@ -519,7 +519,9 @@ def check_drive(seconds: float = 45.0) -> dict:
             actor.set_editor_property(k, v)
         actor.reset_pose()
     out["home_cm"] = worst(set(parts))
-    ok = out["standing_cm"][0] < 0.1 and out["home_cm"][0] < 0.01
+    # right after loading the level the ground is not yet there for the traces: the vehicle then misses the hill (4 m)
+    out["felt_the_course"] = out["course"]["highest"] > 3.5
+    ok = out["standing_cm"][0] < 0.1 and out["home_cm"][0] < 0.01 and out["felt_the_course"]
     out["ok"] = ok
     (unreal.log if ok else unreal.log_error)(f"[tiger131] drive {out}")
     return out

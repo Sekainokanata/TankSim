@@ -621,7 +621,7 @@ namespace TigerDrive
 		}
 		const double Radius = P.Pitch * P.SprocketTeeth / (2 * Pi);
 		const double Resist = P.Mass * G * (Slope + P.Rolling), Speed = ForwardSpeed();
-		const double Later = Speed - (Resist > 0 ? Resist : 0) / P.Mass * 0.9;       // after a shift without drive
+		const double Later = Speed - Resist / P.Mass * 0.9;       // after a shift without drive; downhill it gets faster
 		auto Ratio = [&](int K) { return P.GearRatio[K + 4] * (P.MainPerSide[0] + P.MainPerSide[1]); };
 		auto RpmAt = [&](int K, double V) { return V / Radius * Ratio(K) * ToRpm; };
 		auto Pull = [&](int K, double Rpm)
