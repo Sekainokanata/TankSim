@@ -26,7 +26,7 @@ namespace TigerDrive
 {
 	constexpr int Stations = 8;
 	constexpr int Links = 96;
-	constexpr int MaxPoints = 2400;          // polygon of one track
+	constexpr int MaxPoints = 3200;          // polygon of one track
 	constexpr int CurvePoints = 16;
 
 	struct FVec
@@ -98,7 +98,7 @@ namespace TigerDrive
 		int Gear = 0;                        // -4..8
 		int Steer = 0;                       // 0 straight, 1 left large, 2 left small, 3 right large, 4 right small
 		bool bShifting = false;              // rings are out: no drive
-		bool bHold = false;                  // the driver brakes when the vehicle would roll against the gear
+		bool bHold = false;                  // the driver brakes when the vehicle would roll back or the engine would turn too fast
 		int FanStage = 1;
 		FVec GunForce;                       // on the trunnions, vehicle frame
 		FVec GunPoint;
@@ -111,6 +111,14 @@ namespace TigerDrive
 		double Load = 0;                     // from the ground (N)
 		double Slip[2] = {};                 // stretch of the grip along and across the track (m)
 		double AxleX = 0, AxleZ = 0;         // vehicle frame
+	};
+
+	/** The ground along one track in the vehicle frame, from the front to the rear. */
+	struct FProfile
+	{
+		static constexpr int Count = 72;
+		double X[Count] = {}, Z[Count] = {};
+		double Read(double AtX) const;
 	};
 
 	class FDrive
@@ -128,6 +136,9 @@ namespace TigerDrive
 		 * gears at once if need be (the OLVAR can preselect any).
 		 */
 		int ChooseGear(int Gear, const FInput& In) const;
+
+		/** The ground under one track (0 left, 1 right), for the shape of the track. */
+		void GroundUnder(int InSide, IGround& Ground, FProfile& Out) const;
 
 		/** Origin of the vehicle frame in the world. */
 		FVec Origin() const;
@@ -176,21 +187,25 @@ namespace TigerDrive
 		/**
 		 * Rises of the road wheel axles (their X from the arm angle) and the turn of the sprocket since the
 		 * CAD position (rad, + = forward) -> Pins[k], the first pin of link k (from 0), and Pins[Links]=Pins[0].
+		 * Where Ground stands higher than the lower run, it pushes the links up between the wheels.
 		 * False when the track cannot be closed (it then keeps the last shape).
 		 */
-		bool Update(const FParams& P, const FWheel* Wheels, double SprocketAngle);
+		bool Update(const FParams& P, const FWheel* Wheels, double SprocketAngle, const FProfile* Ground = nullptr);
 		double Pins[Links + 1][2] = {};
 		double PitchUsed = 0;                // m; the difference to the real pitch is the stretch
 		double SagNow = 0;                   // curvature of the hanging part, weight over tension (1/m)
 
 	private:
 		static constexpr double MostSag = 8.0;
-		void Polygon(const FParams& P, const FWheel* Wheels);
+		void Polygon(const FParams& P, const FWheel* Wheels, const FProfile* Ground);
+		void PushUp(const FParams& P, const FWheel* Wheels, const FProfile& Ground);
 		void Add(double X, double Z);
 		void Arc(const double C[2], double R, const double From[2], const double To[2]);
 		double Walk(const FParams& P, double Pitch, const double Start[2]);
 		double Poly[MaxPoints][2] = {};
 		double Raw[Links + 1][2] = {};
+		struct FMove { double X, Z, By, Room; };
+		FMove Moves[MaxPoints] = {};
 		int Count = 0;
 	};
 }

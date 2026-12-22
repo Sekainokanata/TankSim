@@ -221,6 +221,7 @@ private:
 		TArray<TWeakObjectPtr<USceneComponent>> Links;
 		int32 Arms[TigerDrive::Stations] = {};        // channels
 		TigerDrive::FTrackShape Shape;
+		TigerDrive::FProfile Under;
 		double RestPins[TigerDrive::Links + 1][2] = {};
 		double Inputs[TigerDrive::Stations + 1] = {}; // what the links were last set to
 	};

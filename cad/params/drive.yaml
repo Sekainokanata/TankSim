@@ -22,8 +22,8 @@ suspension:
 contact:
   wheel_stiffness:  {value: 6.0e6, unit: N/m, status: estimated, source: "1軸のゴムタイヤ3枚と履板・硬い地面の直列。静荷重 35 kN で約 6 mm"}
   wheel_damping:    {value: 18000, unit: N s/m, status: estimated, source: "減衰比 約 0.2"}
-  belt_stiffness:   {value: 1.5e6, unit: N/m, status: estimated, source: "転輪の前後で張っている履帯が障害物に当たるときのばね(1点あたり)"}
-  belt_damping:     {value: 25000, unit: N s/m, status: estimated, source: "推定"}
+  belt_stiffness:   {value: 4.0e6, unit: N/m, status: estimated, source: "転輪の前後で張っている履帯が障害物に当たるときのばね(1点あたり)。30° の坂を約 17 km/h で下りきったとき、固い地面に 10 cm 以上沈まない値"}
+  belt_damping:     {value: 60000, unit: N s/m, status: estimated, source: "推定"}
   track_stiffness:  {value: 2.0e6, unit: N/m, status: estimated, source: "張り切った履帯1周のばね(ピン97本のたわみと誘導輪のアーム)。ゆるんでいる間は 0"}
   track_damping:    {value: 15000, unit: N s/m, status: estimated, source: "推定"}
   friction_long:    {value: 0.75, unit: "", status: estimated, source: "乾いた締まった土での履帯の粘着係数。一般に 0.7〜0.9"}

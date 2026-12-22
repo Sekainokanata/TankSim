@@ -468,9 +468,18 @@ def check_drive(seconds: float = 45.0) -> dict:
     keep = {k: actor.get_editor_property(k) for k in ("gear", "steer", "time_scale", "throttle", "brake", "auto_shift", "fan_stage",
                                                       "traverse_rate", "hand_traverse_rate", "elevation_rate")}
     step, out = 1 / 60, {}
+    # what the engine turns while the vehicle stands: by its joints, or below a node that it turns
+    rig = json.loads(RIG.read_text(encoding="utf-8"))
+    neutral = rig["motion"][rig["gears"].index(0) * len(rig["steers"])]
+    turning = {"crank", "fan"} | {n for k, n in enumerate(rig["motion_channels"]) if neutral[3 * k]}
 
-    def worst():
-        err = {i["name"]: _error(parts[i["name"]], i["matrix"]) for i in data["instances"]}
+    def runs(name, node):
+        joints = rig["movers"].get(name, {"joints": []})["joints"]
+        return any(turning & set(j["terms"]) for j in joints) or (node and runs(node, data["nodes"][node]["parent"]))
+    still = {i["name"] for i in data["instances"] if not runs(i["name"], i["node"])}
+
+    def worst(names):
+        err = {i["name"]: _error(parts[i["name"]], i["matrix"]) for i in data["instances"] if i["name"] in names}
         n = max(err, key=lambda k: err[k][0])
         return round(err[n][0], 4), n
 
@@ -492,7 +501,8 @@ def check_drive(seconds: float = 45.0) -> dict:
         if not actor.begin_drive():
             raise RuntimeError("the vehicle cannot drive, see the output log")
         run(2.0)
-        out["standing_cm"] = worst()
+        out["standing_parts"] = len(still)
+        out["standing_cm"] = worst(still)
         actor.set_editor_property("gear", 1)
         actor.set_editor_property("throttle", 0.6)
         out["x_after_8_s"] = round(run(8.0)[-1][0], 4)          # sim/drive_check gives the same on flat ground
@@ -508,7 +518,7 @@ def check_drive(seconds: float = 45.0) -> dict:
         for k, v in keep.items():
             actor.set_editor_property(k, v)
         actor.reset_pose()
-    out["home_cm"] = worst()
+    out["home_cm"] = worst(set(parts))
     ok = out["standing_cm"][0] < 0.1 and out["home_cm"][0] < 0.01
     out["ok"] = ok
     (unreal.log if ok else unreal.log_error)(f"[tiger131] drive {out}")

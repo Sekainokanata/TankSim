@@ -5,7 +5,7 @@
 //
 // ground: flat | slope:<deg> (up along X from 10 m) | step:<x>:<height> | side:<deg> (left side higher) |
 //         waves:<length>:<height> | one:<x>:<length>:<height> (bumps under the left track only)
-// events: t=<s> with any of throttle= brake= gear= steer= fan= fire=1 end=1, for example
+// events: t=<s> with any of throttle= brake= gear= steer= fan= hold= auto= fire=1 end=1, for example
 //         t=0 gear=1 throttle=1 t=3 gear=2 t=10 end=1
 // Output: CSV, 50 lines per second.
 
@@ -80,11 +80,13 @@ int main(int Argc, char** Argv)
 		return 0;
 	}
 
+	FProfile Under[2];
 	FInput Input;
 	double Shift = 0, End = Argc > 3 ? 1e9 : 10, FireTime = -1, Next = 0, Busy = 0, BusyTrack = 0;
 	int Event = 3, Frames = 0;
-	bool bOpen = true;
-	std::printf("t,x,y,z,roll,pitch,yaw,speed,yaw_rate,rpm,torque,clutch,side_l,side_r,traction_l,traction_r,track_ok,pitch_l,sag_l,low_l");
+	bool bOpen = true, bAuto = false;
+	double Since = 0;
+	std::printf("t,x,y,z,roll,pitch,yaw,speed,yaw_rate,rpm,torque,clutch,side_l,side_r,traction_l,traction_r,track_ok,pitch_l,sag_l,low_l,gear");
 	for (int Sd = 0; Sd < 2; ++Sd) { for (int I = 1; I <= Stations; ++I) { std::printf(",rise_%c%d,load_%c%d", "lr"[Sd], I, "lr"[Sd], I); } }
 	std::printf("\n");
 	const double Dt = 1.0 / 60;
@@ -106,6 +108,8 @@ int main(int Argc, char** Argv)
 			else if (Key == "steer") { Input.Steer = static_cast<int>(X); }
 			else if (Key == "fan") { Input.FanStage = static_cast<int>(X); }
 			else if (Key == "gear") { Input.Gear = static_cast<int>(X); Shift = 0.8; }
+			else if (Key == "hold") { Input.bHold = X != 0; }
+			else if (Key == "auto") { bAuto = X != 0; }
 			else if (Key == "fire") { FireTime = 0; }
 			else if (Key == "end") { End = T; bOpen = false; }
 			else { std::fprintf(stderr, "bad event %s\n", E); return 2; }
@@ -113,6 +117,12 @@ int main(int Argc, char** Argv)
 		}
 		if (!bOpen) { break; }
 		if (Event >= Argc && End > 1e8) { End = T + 5; }          // no end given
+		Since = Shift > 0 ? 0 : Since + Dt;
+		if (bAuto && Since > 0.4)
+		{
+			const int Wanted = Drive->ChooseGear(Input.Gear, Input);
+			if (Wanted != Input.Gear) { Input.Gear = Wanted; Shift = 0.8; }
+		}
 		Input.bShifting = Shift > 0;
 		Shift -= Dt;
 		Input.GunForce = FVec();
@@ -125,7 +135,9 @@ int main(int Argc, char** Argv)
 		const auto A = std::chrono::steady_clock::now();
 		Drive->Step(Dt, Input, Ground);
 		const auto B = std::chrono::steady_clock::now();
-		const bool bOk = Left->Update(P, Drive->Wheels[0], Drive->SideAngle[0]) && Right->Update(P, Drive->Wheels[1], Drive->SideAngle[1]);
+		Drive->GroundUnder(0, Ground, Under[0]);
+		Drive->GroundUnder(1, Ground, Under[1]);
+		const bool bOk = Left->Update(P, Drive->Wheels[0], Drive->SideAngle[0], &Under[0]) && Right->Update(P, Drive->Wheels[1], Drive->SideAngle[1], &Under[1]);
 		const auto C = std::chrono::steady_clock::now();
 		Busy += std::chrono::duration<double>(B - A).count();
 		BusyTrack += std::chrono::duration<double>(C - B).count();
@@ -138,9 +150,9 @@ int main(int Argc, char** Argv)
 			const FVec X = Q.Rotate({1, 0, 0}), Y = Q.Rotate({0, 1, 0});
 			double Low = 1e9;
 			for (const auto& Pin : Left->Pins) { Low = Pin[1] < Low ? Pin[1] : Low; }
-			std::printf("%.3f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.2f,%.1f,%.3f,%.4f,%.4f,%.0f,%.0f,%d,%.6f,%.4f,%.4f", T, O.X, O.Y, O.Z,
+			std::printf("%.3f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.2f,%.1f,%.3f,%.4f,%.4f,%.0f,%.0f,%d,%.6f,%.4f,%.4f,%d", T, O.X, O.Y, O.Z,
 				std::asin(Y.Z), std::asin(-X.Z), std::atan2(X.Y, X.X), Drive->ForwardSpeed(), Drive->YawRate(), Drive->Crank * 30 / 3.14159265358979,
-				Drive->EngineTorque, Drive->Clutch, Drive->Side[0], Drive->Side[1], Drive->Traction[0], Drive->Traction[1], bOk, Left->PitchUsed, Left->SagNow, Low);
+				Drive->EngineTorque, Drive->Clutch, Drive->Side[0], Drive->Side[1], Drive->Traction[0], Drive->Traction[1], bOk, Left->PitchUsed, Left->SagNow, Low, Input.Gear);
 			for (int Sd = 0; Sd < 2; ++Sd) { for (const FWheel& W : Drive->Wheels[Sd]) { std::printf(",%.5f,%.0f", W.Rise, W.Load); } }
 			std::printf("\n");
 		}

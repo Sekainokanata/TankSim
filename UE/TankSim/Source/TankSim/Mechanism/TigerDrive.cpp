@@ -524,7 +524,8 @@ namespace TigerDrive
 		{
 			const double Bite = Clamp((Rpm - P.BiteRpm) / (P.FullRpm - P.BiteRpm), 0, 1);
 			Want = In.Throttle > 0.02 ? Bite * Bite : 0;
-			const double Rolling = Clamp((InputRpm - P.BiteRpm + 50) / 100, 0, 1);
+			// with the foot off the throttle the clutch opens before the engine has to pull at idling speed
+			const double Rolling = Clamp((InputRpm - (In.Throttle > 0.02 ? P.BiteRpm - 50 : P.IdleRpm + 100)) / 100, 0, 1);
 			Want = Want > Rolling ? Want : Rolling;
 		}
 		Clutch += Clamp(Want - Clutch, -Dt / 0.1, Dt / 0.4);
@@ -563,18 +564,29 @@ namespace TigerDrive
 		};
 		const double Det = J(0, 0) * J(1, 1) - J(0, 1) * J(0, 1);
 		const double Ie = 1 / P.EngineInertia, Il = J(1, 1) / Det, Ir = J(0, 0) / Det, Ib = -J(0, 1) / Det;
-		const double Radius = P.Pitch * P.SprocketTeeth / (2 * Pi);
-		const double T[3] = {EngineTorque * Dt, -Traction[0] * Radius * Dt, -Traction[1] * Radius * Dt};
+		const double BeltRadius = P.Pitch * P.SprocketTeeth / (2 * Pi);
+		const double T[3] = {EngineTorque * Dt, -Traction[0] * BeltRadius * Dt, -Traction[1] * BeltRadius * Dt};
 		double W[3] = {Crank + Ie * T[0], Side[0] + Il * T[1] + Ib * T[2], Side[1] + Ib * T[1] + Ir * T[2]};
 
 		// clutches and brakes as limited constraints between the three speeds
 		const double* S = P.SupportPerSide;
 		const double Rows[4][3] = {{1, -Ratio[0], -Ratio[1]}, {-P.SteerRatio[Steer], S[0], S[1]}, {0, 1, 0}, {0, 0, 1}};
 		const double SteerMost = P.SteerCapacity * SteerGrip * std::fabs(P.OutPerSprocket / (S[0] - S[1]));
-		const bool bRollsBack = In.bHold && Gear != 0 && Clutch < 0.6 && ForwardSpeed() * Gear < 0.02 * std::fabs(double(Gear));
-		const double Brake = P.BrakeCapacity * (bRollsBack ? 1.0 : Clamp(In.Brake, 0, 1));
+		double Foot = Clamp(In.Brake, 0, 1);
+		if (In.bHold && Gear != 0)
+		{
+			const double Way = Gear > 0 ? 1 : -1;
+			const double Uphill = P.Mass * G * Slope * Way, Pull = P.ClutchCapacity * Clutch * std::fabs(Ratio[0] + Ratio[1]) / BeltRadius;
+			if (Uphill > 0.01 * P.Mass * G && Pull < Uphill && ForwardSpeed() * Way < 0.02)
+			{
+				Foot = 1;
+			}
+			const double Fast = Clamp((std::fabs(InputRpm) - P.GovernorRpm - 80) / 250, 0, 1);
+			Foot = Foot > Fast ? Foot : Fast;
+		}
+		const double Brake = P.BrakeCapacity * Foot;
 		const double Most[4] = {Gear != 0 && !In.bShifting ? P.ClutchCapacity * Clutch * Dt : 0, SteerMost * Dt,
-			(Brake + P.Rolling * Roll[0] * Radius) * Dt, (Brake + P.Rolling * Roll[1] * Radius) * Dt};
+			(Brake + P.Rolling * Roll[0] * BeltRadius) * Dt, (Brake + P.Rolling * Roll[1] * BeltRadius) * Dt};
 		double Back[4][3], Mass[4];
 		for (int K = 0; K < 4; ++K)
 		{
@@ -617,16 +629,18 @@ namespace TigerDrive
 			const double Turns = Rpm / P.FanRefRpm, W = Rpm / ToRpm;
 			return (Curve(Rpm) - P.FanPower[In.FanStage == 2 ? 1 : 0] * Turns * Turns * Turns / W) * Ratio(K) / Radius;
 		};
+		// can move off in this gear, the clutch slipping up to about 1300 rpm
+		auto Starts = [&](int K) { return K <= 3 && Pull(K, 1300) > 1.3 * Resist + 2.0 * P.Mass; };
 		const double Rpm = RpmAt(Gear, Speed);
 		const bool bPulling = In.Throttle > 0.3 && In.Brake < 0.05;
-		if (bPulling && Gear < 8 && Rpm > 2400 && Clutch > 0.9)
+		if (bPulling && Gear < 8 && Rpm > 2400 && Clutch > 0.9 && Slope > -0.12)       // steep down: keep the engine braking
 		{
 			const double Next = RpmAt(Gear + 1, Later);
-			// the clutch slips up to about 1300 rpm; below 500 the vehicle has almost stopped during the shift
-			return Next > 500 && Pull(Gear + 1, Next > 1300 ? Next : 1300) > 1.2 * Resist ? Gear + 1 : Gear;
+			// below 500 the vehicle has almost stopped during the shift
+			return Starts(Gear + 1) || (Next > 500 && Pull(Gear + 1, Next > 1300 ? Next : 1300) > 1.2 * Resist) ? Gear + 1 : Gear;
 		}
 		const bool bWeak = bPulling && Rpm < 2200 && Pull(Gear, Rpm > 1000 ? Rpm : 1000) < 1.05 * Resist;
-		if (Gear > 1 && (Rpm < 1200 || bWeak))
+		if (Gear > 1 && !Starts(Gear) && (Rpm < 1200 || bWeak))
 		{
 			int Best = Gear;
 			for (int K = Gear - 1; K >= 1; --K)
@@ -634,7 +648,7 @@ namespace TigerDrive
 				const double Next = RpmAt(K, Later);
 				if (Next > 2400) { break; }
 				Best = K;
-				if (Pull(K, Next > 1300 ? Next : 1300) > 1.3 * Resist && Next > 1300) { break; }
+				if (Starts(K) || (Next > 1300 && Pull(K, Next) > 1.3 * Resist)) { break; }
 			}
 			return Best;
 		}
@@ -642,6 +656,37 @@ namespace TigerDrive
 	}
 
 	// -------------------------------------------------------- track shape ----
+
+	void FDrive::GroundUnder(int InSide, IGround& Ground, FProfile& Out) const
+	{
+		const FVec O = Origin();
+		const double Front = P.SprocketX + 0.7, Rear = P.IdlerX - 0.7, Y = InSide == 0 ? P.TrackY : -P.TrackY;
+		for (int K = 0; K < FProfile::Count; ++K)
+		{
+			const FVec R(Front + (Rear - Front) * K / (FProfile::Count - 1), Y, 0);
+			FVec Sum;
+			for (int J = -1; J <= 1; ++J)
+			{
+				FVec W = O + Turn.Rotate(R + FVec(0, 0.24 * J, 0));
+				W.Z = Ground.Height(W.X, W.Y);
+				Sum = Sum + Turn.Unrotate(W - O) * (1.0 / 3);
+			}
+			Out.X[K] = Sum.X;
+			Out.Z[K] = Sum.Z;
+		}
+	}
+
+	double FProfile::Read(double AtX) const
+	{
+		const double U = Clamp((AtX - X[0]) / (X[Count - 1] - X[0]) * (Count - 1), 0, Count - 1);
+		int K = static_cast<int>(U);
+		// a tilted vehicle sees the samples a little out of their even steps
+		while (K > 0 && X[K] < AtX) { --K; }
+		while (K < Count - 2 && X[K + 1] > AtX) { ++K; }
+		K = K > Count - 2 ? Count - 2 : K;
+		const double D = X[K + 1] - X[K];
+		return Z[K] + (Z[K + 1] - Z[K]) * (D < -1e-9 ? Clamp((AtX - X[K]) / D, 0, 1) : 0);
+	}
 
 	void FTrackShape::Add(double X, double Z)
 	{
@@ -693,7 +738,7 @@ namespace TigerDrive
 		}
 	}
 
-	void FTrackShape::Polygon(const FParams& P, const FWheel* Wheels)
+	void FTrackShape::Polygon(const FParams& P, const FWheel* Wheels, const FProfile* Ground)
 	{
 		Count = 0;
 		const double Rw = P.WheelRadius + P.PinOffset;
@@ -724,10 +769,21 @@ namespace TigerDrive
 				}
 			}
 		}
+		auto Straight = [&](const double* A, const double* B)
+		{
+			const int N = Ground ? 1 + static_cast<int>(std::hypot(B[0] - A[0], B[1] - A[1]) / 0.04) : 1;
+			for (int K = 0; K <= N; ++K) { Add(A[0] + (B[0] - A[0]) * K / N, A[1] + (B[1] - A[1]) * K / N); }
+		};
+		Straight(Leave[0], Reach[1]);
 		for (int I = 1; I <= Stations; ++I)
 		{
 			if (Run[I].R > 0) { Arc(Run[I].C, Run[I].R, Reach[I], Leave[I]); }
 			else { Add(Run[I].C[0], Run[I].C[1]); }
+			Straight(Leave[I], Reach[I + 1]);
+		}
+		if (Ground)
+		{
+			PushUp(P, Wheels, *Ground);
 		}
 
 		// upper run, see _upper_run in cad/tiger_cad/layout.py: a chain with the curvature SagNow that lies on the wheels
@@ -780,6 +836,73 @@ namespace TigerDrive
 		Arc(Ends[1].C, Ends[1].R, E[1], Leave[0]);
 	}
 
+	/**
+	 * Where links of the lower run would stand in the ground, moves them square to the run until they lie on it, but not
+	 * into a wheel. A link does not bend, so the points beside them move as well.
+	 */
+	void FTrackShape::PushUp(const FParams& P, const FWheel* Wheels, const FProfile& Ground)
+	{
+		constexpr double Allowed = 0.01, Most = 0.2, Step = 0.005, Steepest = 0.6;
+		const double Out = P.Grouser - Allowed, Rw = P.WheelRadius + P.PinOffset - 0.003;
+		const int N = Count;
+		double Last[2] = {Poly[0][0], Poly[0][1]};
+		bool bAny = false;
+		for (int K = 0; K < N; ++K)
+		{
+			const double* Here = Poly[K];
+			const double* Next = Poly[K + 1 < N ? K + 1 : K];
+			const double Dx = Next[0] - Last[0], Dz = Next[1] - Last[1], L = std::sqrt(Dx * Dx + Dz * Dz);
+			Last[0] = Here[0];
+			Last[1] = Here[1];
+			FMove& M = Moves[K];
+			M.X = -Dz / L;                                   // to the inside of the track
+			M.Z = Dx / L;
+			// how far to the nearest wheel
+			M.Room = Most;
+			auto Keep = [&](double Cx, double Cz, double R)
+			{
+				const double Ax = Cx - Here[0], Az = Cz - Here[1], Along = Ax * M.X + Az * M.Z, Off = Ax * Ax + Az * Az - Along * Along;
+				if (Along > 0 && Off < R * R)
+				{
+					const double Free = Along - std::sqrt(R * R - Off);
+					M.Room = Free < M.Room ? (Free > 0 ? Free : 0) : M.Room;
+				}
+			};
+			for (int I = 0; I < Stations; ++I) { Keep(Wheels[I].AxleX, Wheels[I].AxleZ, Rw); }
+			Keep(P.SprocketX, P.SprocketZ, P.SprocketRadius - 0.003);
+			Keep(P.IdlerX, P.IdlerZ, P.IdlerRadius - 0.003);
+
+			auto Gap = [&](double T) { return Here[1] + M.Z * (T - Out) - Ground.Read(Here[0] + M.X * (T - Out)); };
+			M.By = 0;
+			double Before = Gap(0);
+			for (double T = Step; Before < 0 && T < Most + Step; T += Step)
+			{
+				const double Now = Gap(T);
+				M.By = Now >= 0 ? T - Step * Now / (Now - Before) : T;
+				Before = Now;
+			}
+			M.By = M.By < M.Room ? M.By : M.Room;
+			bAny |= M.By > 0;
+		}
+		if (!bAny)
+		{
+			return;
+		}
+		auto Pull = [&](int K, int From)
+		{
+			const double Least = Moves[From].By - Steepest * std::hypot(Poly[K][0] - Poly[From][0], Poly[K][1] - Poly[From][1]);
+			FMove& M = Moves[K];
+			if (M.By < Least) { M.By = Least < M.Room ? Least : M.Room; }
+		};
+		for (int K = 1; K < N; ++K) { Pull(K, K - 1); }
+		for (int K = N - 2; K >= 0; --K) { Pull(K, K + 1); }
+		for (int K = 0; K < N; ++K)
+		{
+			Poly[K][0] += Moves[K].X * Moves[K].By;
+			Poly[K][1] += Moves[K].Z * Moves[K].By;
+		}
+	}
+
 	/** Pins from Start on, each PitchNow (straight) from the one before; how far the last one falls short of Start (m, + = beyond). */
 	double FTrackShape::Walk(const FParams& P, double PitchNow, const double Start[2])
 	{
@@ -820,7 +943,7 @@ namespace TigerDrive
 		return ((Cur[0] - Start[0]) * -Rz + (Cur[1] - Start[1]) * Rx) / R;
 	}
 
-	bool FTrackShape::Update(const FParams& P, const FWheel* Wheels, double SprocketAngle)
+	bool FTrackShape::Update(const FParams& P, const FWheel* Wheels, double SprocketAngle, const FProfile* Ground)
 	{
 		// links run against their numbers when the tank goes forward
 		const double Travel = -SprocketAngle * P.SprocketTeeth / (2 * Pi);       // pitches
@@ -830,7 +953,7 @@ namespace TigerDrive
 		const double Start[2] = {P.SprocketX + std::cos(A) * Dx - std::sin(A) * Dz, P.SprocketZ + std::sin(A) * Dx + std::cos(A) * Dz};
 
 		// the sag that closes the loop; more sag = longer line = the last pin falls short (negative)
-		auto Try = [&](double SagIn) { SagNow = SagIn; Polygon(P, Wheels); return Walk(P, P.Pitch, Start); };
+		auto Try = [&](double SagIn) { SagNow = SagIn; Polygon(P, Wheels, Ground); return Walk(P, P.Pitch, Start); };
 		if (SagNow <= 0) { SagNow = P.RestSag; }
 		double Low = 0, High = MostSag;
 		double X = SagNow, F = Try(X), Slope = 0;
@@ -864,7 +987,7 @@ namespace TigerDrive
 			if (std::fabs(F) > 1e-3)
 			{
 				SagNow = P.RestSag;
-				return false;
+				return Ground ? Update(P, Wheels, SprocketAngle) : false;
 			}
 			PitchUsed = Pitch;
 			if (bTight) { SagNow = 1e-3; }

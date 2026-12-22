@@ -245,9 +245,9 @@ def swing_arm(stub_length: float = 380.0) -> Part:
     the axle stub continues outwards (+Y) by stub_length. The static angle
     is applied when the suspension is assembled."""
     L, T = SU.arm_length, SU.arm_thickness
-    boss = Pos(0, T / 2, 0) * Rot(90, 0, 0) * Cylinder(75, T)
+    boss = Pos(0, T / 2, 0) * Rot(90, 0, 0) * Cylinder(SU.arm_pivot_boss_radius, T)
     beam = Pos(L / 2, T / 2, 0) * Box(L, T * 0.65, 110)
-    axle_boss = Pos(L, T / 2, 0) * Rot(90, 0, 0) * Cylinder(70, T)
+    axle_boss = Pos(L, T / 2, 0) * Rot(90, 0, 0) * Cylinder(SU.arm_axle_boss_radius, T)
     axle = Pos(L, T + stub_length / 2, 0) * Rot(90, 0, 0) * Cylinder(45, stub_length)
     arm = boss + beam + axle_boss + axle
     arm -= Pos(0, T / 2, 0) * Rot(90, 0, 0) * Cylinder(SU.spline_arm_end_od / 2, T + 20)

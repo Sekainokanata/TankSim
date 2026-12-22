@@ -546,7 +546,7 @@ void ATigerMechanism::PoseTrack(FTrack& T, int32 Side, bool bAll)
 	}
 	FMemory::Memcpy(T.Inputs, Inputs, sizeof(Inputs));
 	// links run against their numbers when the sprocket turns forward
-	T.Shape.Update(Values, Row, -Inputs[Stations] * UE_DOUBLE_TWO_PI / Values.SprocketTeeth);
+	T.Shape.Update(Values, Row, -Inputs[Stations] * UE_DOUBLE_TWO_PI / Values.SprocketTeeth, bOnGround ? &T.Under : nullptr);
 	for (int32 K = 0; K < T.Links.Num(); ++K)
 	{
 		USceneComponent* Component = T.Links[K].Get();
@@ -607,6 +607,10 @@ bool ATigerMechanism::BeginDrive()
 	// from here on the actor on top gets the place of the vehicle; keep what it was turned or scaled besides
 	VehicleHome = VehicleStart;
 	VehicleStart = FTransform(FQuat::Identity, FVector::ZeroVector, VehicleHome.GetScale3D());
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		Drive.GroundUnder(Side, *Ground, Tracks[Side].Under);
+	}
 	bOnGround = true;
 	SinceShift = 0.0;
 	Pose(true);
@@ -643,6 +647,7 @@ void ATigerMechanism::StepDrive(double Seconds)
 	Drive.Step(Seconds, In, *Ground);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
+		Drive.GroundUnder(Side, *Ground, Tracks[Side].Under);
 		for (int32 K = 0; K < TigerDrive::Stations; ++K)
 		{
 			Channels[Tracks[Side].Arms[K]] = FMath::RadiansToDegrees(Drive.Wheels[Side][K].Arm);
@@ -946,7 +951,11 @@ void ATigerMechanism::MoveCamera(float Seconds)
 	if (Player->GetViewTarget() != this)               // the pawn came later and took the view
 	{
 		Player->SetViewTarget(this);
-		if (APawn* Pawn = Player->GetPawn()) { Pawn->DisableInput(Player); }
+		if (APawn* Pawn = Player->GetPawn())
+		{
+			Pawn->DisableInput(Player);
+			Pawn->SetActorHiddenInGame(true);       // the grey ball of the default pawn
+		}
 	}
 	float X = 0.f, Y = 0.f;
 	Player->GetInputMouseDelta(X, Y);
@@ -1015,7 +1024,7 @@ void ATigerMechanism::Bindings()
 		const bool bWasOnGround = bOnGround;
 		ResetPose();
 		HandThrottle = 0.f;
-		if (bWasOnGround) { BeginDrive(); }
+		if (bWasOnGround && BeginDrive() && bAutoShift) { Gear = 1; }
 	});
 	On(EKeys::N, IE_Pressed, [this] { Gear = 0; });
 	On(EKeys::R, IE_Pressed, [this] { Gear = Gear < 0 && Gear > -4 ? Gear - 1 : -1; });

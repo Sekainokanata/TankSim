@@ -84,6 +84,29 @@ def place(shape, m: np.ndarray):
     return shape.moved(Location(plane))
 
 
+def arm_sweep(lays: dict, arms: dict) -> dict:
+    """Largest overlap (mm3) of neighbouring arms, each with its wheel between 100 mm down and 230 mm up."""
+    angle0, length = np.radians(rg.SU.arm_static_angle), rg.SU.arm_length
+    rises = [-100, -40, 0, 40, 80, 119, 160, 200, 230]
+    out = {}
+    for side, lay in lays.items():
+        inst = {i.name: i for i in lay.instances if i.part.startswith("swing_arm")}
+
+        def at(k, rise):
+            i = inst[f"arm_{side}{k + 1}"]
+            lead = 1.0 if lo.arm_pivot(k, side)[0] < lo.station_x(k) else -1.0
+            a = lead * (np.arcsin(np.sin(angle0) - rise / length) - angle0)      # turn about +Y
+            m = np.array([[np.cos(a), 0, np.sin(a), 0], [0, 1, 0, 0], [-np.sin(a), 0, np.cos(a), 0], [0, 0, 0, 1.0]])
+            c = np.eye(4)
+            c[0, 3], c[2, 3] = lo.arm_pivot(k, side)
+            return place(arms[i.part], c @ m @ np.linalg.inv(c) @ np.asarray(i.matrix))
+        for k in range(len(inst) - 1):
+            out[f"{side}{k + 1}", f"{side}{k + 2}"] = max(
+                [(at(k, r) & at(k + 1, 0)).volume for r in rises] + [(at(k, 0) & at(k + 1, r)).volume for r in rises] +
+                [(at(k, r) & at(k + 1, q)).volume for r, q in ((-100, 119), (119, -100), (230, 119), (119, 230))])
+    return out
+
+
 def main(out_dir: Path, check: bool = True) -> None:
     parts_dir, prev_dir = out_dir / "parts", out_dir / "previews"
     parts_dir.mkdir(parents=True, exist_ok=True)
@@ -186,6 +209,8 @@ def main(out_dir: Path, check: bool = True) -> None:
                 if na.split("_")[-1][1:] == nb.split("_")[-1][1:] and na[-2] == nb[-2]:
                     continue  # an arm and its own bar are splined together
                 cross.append((na, nb, (sa & sb).volume))
+        swept = arm_sweep(lays, {k: v[0] for k, v in meshes.items() if k.startswith("swing_arm")})
+        print("arms against their neighbours over the wheel travel:", [(*k, round(v)) for k, v in swept.items() if v > 1], flush=True)
         gap = min(abs(i.matrix[0, 3] - j.matrix[0, 3]) for i in lays["L"].instances
                   for j in lays["R"].instances
                   if i.part.startswith("torsion_bar") and j.part.startswith("torsion_bar"))

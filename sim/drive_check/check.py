@@ -117,8 +117,26 @@ def shot():
         f"nose rises {np.degrees(-r['pitch'].min()):.2f} deg, rolls back {-r['x'].min() * 1000:.0f} mm"
 
 
+def gentle():
+    r = run("flat", "t=0 hold=1 auto=1 gear=1 throttle=0.2 t=8 end=1")
+    return "moving off with little throttle", r["x"][-1] > 1.5, f"{r['x'][-1]:.1f} m in 8 s"
+
+
+def hill_start():
+    r = run("slope:20", "t=0 hold=1 auto=1 gear=1 throttle=1 t=20 throttle=0 t=27 throttle=0.7 t=35 end=1")
+    at = [np.searchsorted(r["t"], t) for t in (22, 26.9, 34.9)]
+    x = r["x"][at]
+    return "stop and start on 20 deg by itself", abs(x[1] - x[0]) < 0.05 and x[2] > x[1] + 2 and x[0] > 13, \
+        f"at x = {x[0]:.1f} m rolls {1000 * (x[1] - x[0]):.0f} mm in 5 s, then {x[2] - x[1]:.1f} m in 8 s in gear {r['gear'][-1]:.0f}"
+
+
+def downhill():
+    r = run("slope:-20", "t=0 hold=1 auto=1 gear=1 throttle=1 t=25 end=1")
+    return "20 deg down with full throttle", r["rpm"].max() < 3000, f"engine at most {r['rpm'].max():.0f} rpm, {r['speed'].max() * 3.6:.1f} km/h"
+
+
 if __name__ == "__main__":
-    jobs = [belt, rest, top, neutral, step, one_side, shot, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
+    jobs = [belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, downhill, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
     turns = [(g, s) for g in range(1, 9) for s in (1, 2)]
     with ThreadPoolExecutor(3) as pool:
         for r in pool.map(lambda f: f(), jobs):
