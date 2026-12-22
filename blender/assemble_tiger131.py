@@ -153,6 +153,11 @@ def main() -> dict:
 
     (DEST / "export").mkdir(parents=True, exist_ok=True)
     blend, glb = DEST / "tiger131.blend", DEST / "export" / "tiger131.glb"
+    # file browsers of the start-up layout remember the home folder of the user: not for a public file
+    for area in (a for screen in bpy.data.screens for a in screen.areas):
+        for space in area.spaces:
+            if space.type == "FILE_BROWSER" and space.params:
+                space.params.directory = b"//"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend), compress=True)
     # The glTF exporter reads bpy.context.active_object, which a script run through the
     # Blender MCP (no window in its context) does not have: give it the first window.

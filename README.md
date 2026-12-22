@@ -50,7 +50,7 @@ CAD を変えたら同じ順にやり直せばよい。UE の Outliner では `T
 エンジン、変速機、操向装置、最終減速機、履帯、砲塔の歯車は、CAD の歯数とリンクの寸法のとおりに一緒に動く。車両は履帯が地面をつかむ力で走り、転輪16軸がトーションバーで上下する。
 1. `cad/` で `python build_rig.py out` … CAD の計算から動きの表 `out/vehicle/rig.json` を作り、任意の状態で CAD と比べる(`build_vehicle.py` のあとに実行)。走行の値(質量、ばね、摩擦、制動)は `params/drive.yaml` と `tools/tank_drivetrain_sound/params/drivetrain.yaml` から入る。
 2. `cad/` で `python build_course.py out` … 試験場(波形路、片側の起伏、段差 0.5 m と 0.79 m、20° と 30° の坂、横に傾いた路面)を作る。
-3. UE の Python で `ue_tiger131.py` の `mechanism()` と `course()` … レベルにアクター `Mechanism`(`Source/TankSim/Mechanism/TigerMechanism.h`)と試験場を置く。`build()` は自動でこれも行う。`check_mechanism()` で全部品の位置と全段・全操向の回転比、`check_drive()` で走行を、再生せずに検査する。
+3. UE の Python で `ue_tiger131.py` の `mechanism()` と `course()` … レベルにアクター `Mechanism`(`Source/TankSim/Mechanism/TigerMechanism.h`)と試験場を置く(試験場の Nanite は切っておく。入れると当たり判定が粗くなり、地面が最大 13 cm 下がる)。`build()` は自動でこれも行う。`check_mechanism()` で全部品の位置と全段・全操向の回転比、`check_drive()` で走行を、再生せずに検査する。
 
 走行の計算 `TigerDrive.cpp` は UE なしでも検査できる(加速、最高速度、段ごとの旋回半径、坂、段差、履帯の形):
 `cmake -S sim/drive_check -B sim/out`、`cmake --build sim/out --config Release`、`python sim/drive_check/check.py <drive_check の実行ファイル> cad/out/vehicle/drive.txt`
@@ -61,4 +61,4 @@ CAD を変えたら同じ順にやり直せばよい。UE の Outliner では `T
 - 砲塔: `J`/`L` 油圧旋回、`,`/`.` 手回し旋回、`I`/`K` 俯仰、`F` 発砲。`B` はファンの段。
 - `Mechanism` の `Drive` を切ると、前と同じく台の上でその場で回る。エディタのまま動かすときは `Preview In Editor` を入れる。
 
-推定の値: 変速にかかる時間、後座と復座の時間、砲塔の油圧ポンプの回転比 0.38、摩擦係数、緩衝器とゴムのばね、スイングアームの厚さ 80 mm。まだ計算しないもの: 土の沈みこみ、駆動力で張った履帯が転輪を押す力、砲塔の向きによる重心の移動。走行の音とはまだつながっていない。
+推定の値: 変速にかかる時間、後座と復座の時間、砲塔の油圧ポンプの回転比 0.38、摩擦係数、緩衝器とゴムのばね、スイングアームの厚さ 80 mm。地面は固いものとして計算し、土の沈みこみはまだない。地面は 10 cm 間隔で読むので、段差の角では履板が 7〜8 cm、30° の坂を全開で下りきった瞬間には約 12 cm 食い込む。ほかにまだ計算しないもの: 駆動力で張った履帯が転輪を押す力、砲塔の向きによる重心の移動。走行の音とはまだつながっていない。
