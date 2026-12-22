@@ -468,10 +468,15 @@ void TraverseMechanics::step(double wPump, double pedal, double manual, double t
     const double w_m = w_w * i_sp;
     const double Qp = Vp * (e_ / e_max) * wPump / (2.0 * PI);
     const double Qm = hyd ? Vm * w_m / (2.0 * PI) : 0.0;
+    // leak and relief implicit: the relief valve is much stiffer than the oil
     double Qrv = 0.0;
-    if (p_ > p_set) Qrv = K_rv * (p_ - p_set);
-    else if (p_ < -p_set) Qrv = K_rv * (p_ + p_set);
-    p_ += dt * beta2V * (Qp - Qm - C_leak * p_ - Qrv);
+    const double kb = dt * beta2V, p0 = p_ + kb * (Qp - Qm);
+    p_ = p0 / (1.0 + kb * C_leak);
+    if (std::fabs(p_) > p_set) {
+        const double ps = p_ > 0.0 ? p_set : -p_set;
+        p_ = (p0 + kb * K_rv * ps) / (1.0 + kb * (C_leak + K_rv));
+        Qrv = K_rv * (p_ - ps);
+    }
     double T_drive = 0.0;
     if (hyd) {
         T_drive = eta_m * p_ * Vm / (2.0 * PI) * i_sp;
@@ -530,10 +535,10 @@ void TraverseMechanics::step(double wPump, double pedal, double manual, double t
 // ---------------------------------------------------------- traverse sound
 namespace {
 const char* TRAV_PTS[13] = {"turret/pinion", "turret/race_a", "turret/race_b", "turret/race_c",
-                            "pump_housing/cam", "pump_housing/relief", "basket_floor/mount",
-                            "traverse_gearbox/motor", "traverse_gearbox/spur", "traverse_gearbox/worm",
+                            "pump_housing/cam", "pump_housing/relief", "pump_housing/motor",
+                            "basket_floor/mount", "traverse_gearbox/spur", "traverse_gearbox/worm",
                             "traverse_gearbox/chain", "handwheel_case/chain", "handwheel_case/detent"};
-enum { F_PIN, F_RA, F_RB, F_RC, F_CAM, F_REL, F_MOUNT, F_MOTOR, F_SPUR, F_WORM, F_GCHAIN, F_HCHAIN, F_DETENT, F_N };
+enum { F_PIN, F_RA, F_RB, F_RC, F_CAM, F_REL, F_MOTOR, F_MOUNT, F_SPUR, F_WORM, F_GCHAIN, F_HCHAIN, F_DETENT, F_N };
 }  // namespace
 
 void TraverseSound::init(const AuxParams& P, uint64_t seed) {
@@ -549,21 +554,23 @@ void TraverseSound::init(const AuxParams& P, uint64_t seed) {
     eMax_ = P.p("turret", "max_eccentricity");
     rippleKin_ = P.p("turret", "ripple_kin");
     bulk_ = P.p("turret", "bulk_modulus");
-    qmax_ = pumpVmax_ * P.p("turret", "rate_ref_engine_rpm") / 60;
-    reliefK_ = P.p("turret", "relief_noise") * P.p("turret", "relief_pressure") * 3e-5;
+    qmax_ = pumpVmax_ * P.p("turret", "rate_ref_engine_rpm") * pumpRatio_ / 60;
+    reliefK_ = P.p("turret", "relief_noise") * P.p("turret", "relief_pressure") * P.p("turret", "relief_seat_area");
     poppet_ = P.p("turret", "poppet_hz");
     motorV_ = P.p("turret", "motor_v");
     std::vector<double> sp = P.pa("turret", "motor_spur");
     iSpur_ = sp[1] / sp[0];
     spur0_ = sp[0];
+    spurR_ = P.p("turret", "spur_module") * spur0_ / 2;
     spurFloor_ = P.p("turret", "spur_stiffness") * P.p("turret", "spur_te") * 1e-6 * 0.05;
     const double ringT = P.p("turret", "ring_teeth");
-    iWr_ = P.p("turret", "wheel_teeth") * ringT / P.p("turret", "pinion_teeth");
+    iWr_ = P.p("turret", "differential") * P.p("turret", "wheel_teeth") / P.p("turret", "worm_starts") * ringT /
+           P.p("turret", "pinion_teeth");
     rWorm_ = P.p("turret", "worm_radius");
     cosLead_ = std::cos(std::atan(P.p("turret", "worm_lead_tan")));
     rPitch_ = P.p("turret", "ring_module") * ringT / 2;
     raceR_ = P.p("turret", "race_radius");
-    nBalls_ = P.p("turret", "bearing_balls");
+    nBalls_ = P.p("turret", "bearing_load_balls");
     gritPerM_ = P.p("turret", "grit_per_m");
     std::vector<double> gf = P.pa("turret", "grit_force");
     gritLo_ = std::log(gf[0]); gritHi_ = std::log(gf[1]);
@@ -578,8 +585,12 @@ void TraverseSound::init(const AuxParams& P, uint64_t seed) {
     snapF_ = P.p("manual", "snap_force");
     zv_ = int(P.p("turret", "pump_vanes"));
     zm_ = int(P.p("turret", "motor_vanes"));
-    rPump_ = Ripple(); rMotor_ = Ripple(); rLine_ = Ripple(); rLine_.nh = 3;
-    for (Ripple* r : {&rPump_, &rMotor_, &rLine_})
+    rPump_ = Ripple(); rMotor_ = Ripple();
+    for (int k = 0; k < 6; ++k) {
+        flowDec_[k] = std::pow(k + 1.0, -P.p("turret", "ripple_decay"));
+        contactDec_[k] = std::pow(k + 1.0, -0.8);
+    }
+    for (Ripple* r : {&rPump_, &rMotor_})
         for (int k = 0; k < r->nh; ++k) r->pe[k] = rng_.uniform(0, TWO_PI);
     phW_ = phM_ = thHand_ = 0;
     nhPrev_ = 0; c1Prev_ = c2Prev_ = c3Prev_ = 0; firstX_ = true;
@@ -594,9 +605,9 @@ void TraverseSound::init(const AuxParams& P, uint64_t seed) {
     const double sc = P.rhoC * 0.5;
     bankInitGroups(bRing_, P.bank("turret"), {"pinion", "race_a", "race_b", "race_c"}, sc, 0, 0);
     bankInitGroups(bTurret_, P.bank("turret"), {"pinion", "race_a", "race_b", "race_c"}, sc, 1, 4);
-    bankInit(bPump_, P.bank("pump"), {"cam", "relief"}, sc);
+    bankInit(bPump_, P.bank("pump"), {"cam", "relief", "motor"}, sc);
     bankInit(bFloor_, P.bank("floor"), {"mount"}, sc);
-    bankInit(bGear_, P.bank("traverse_gearbox"), {"motor", "spur", "worm", "chain"}, sc);
+    bankInit(bGear_, P.bank("traverse_gearbox"), {"spur", "worm", "chain"}, sc);
     bankInit(bHand_, P.bank("hand"), {"chain", "detent"}, sc);
     for (int i = 0; i < F_N; ++i) { fs_[i] = ForceStat(); fs_[i].name = TRAV_PTS[i]; }
     nGrit_ = 0;
@@ -612,8 +623,9 @@ void TraverseSound::process(const AuxInput& in, double* const* out) {
         r.sum += nRev;
         const double ph = r.sum / FS * Z * 2 * PI;
         double F = 0;
-        const double a0 = Z0_ * dQ * area_ + contact;
-        for (int k = 1; k <= r.nh; ++k) F += a0 / std::pow(double(k), 0.8) * std::cos(k * ph + r.pe[k - 1]);
+        const double a0 = Z0_ * dQ * area_;
+        for (int k = 1; k <= r.nh; ++k)
+            F += (a0 * flowDec_[k - 1] + contact * contactDec_[k - 1]) * std::cos(k * ph + r.pe[k - 1]);
         return F;
     };
     for (int k = 0; k < n; ++k) {
@@ -644,16 +656,14 @@ void TraverseSound::process(const AuxInput& in, double* const* out) {
         const double Fflow = 0.004 * std::sqrt(std::fabs(Qp * p)) * bpFlow_.tick(rng_.normal());
         F_[F_CAM][k] = Fpump + whistle;
         F_[F_REL][k] = hiss + Fflow;
-        F_[F_MOUNT][k] = floorLp_.tick(Fpump + whistle + hiss) * 0.3;
-        // ---- motor + spur + worm
+        // ---- motor (in the pump's casing) + bevel gears + worm
         const double nW = ww / (2 * PI);
         const double nM = std::fabs(nW) * iSpur_ * (hyd ? 1.0 : 0.0);
         const double dQm = rippleKin_ * (motorV_ * nM);
-        double Fmotor = ripple(rMotor_, nM, zm_, dQm, 0.5 * vaneContact_ * (nM > 0.5 ? 1.0 : 0.0));
-        Fmotor += 0.5 * ripple(rLine_, nP, zv_, dQ, 0.0);
-        const double rSp = 0.0025 * spur0_ / 2;
+        const double Fmotor = ripple(rMotor_, nM, zm_, dQm, 0.5 * vaneContact_ * (nM > 0.5 ? 1.0 : 0.0));
+        F_[F_MOUNT][k] = floorLp_.tick(Fpump + Fmotor + whistle + hiss) * 0.3;
         const double Tm = std::fabs(mo[TraverseMechanics::T_DRIVE]) / iSpur_ * (hyd ? 1.0 : 0.0);
-        const double Fdyn = 0.10 * (Tm / rSp) + spurFloor_ * (nM > 0.2 ? 1.0 : 0.0);
+        const double Fdyn = 0.10 * (Tm / spurR_) + spurFloor_ * (nM > 0.2 ? 1.0 : 0.0);
         phM_ += nM;
         const double phm = phM_ / FS * 2 * PI * spur0_;
         F_[F_MOTOR][k] = Fmotor;
@@ -703,12 +713,12 @@ void TraverseSound::process(const AuxInput& in, double* const* out) {
     const double* ft[4] = {F_[F_PIN], F_[F_RA], F_[F_RB], F_[F_RC]};
     bRing_.process(ft, 4, out[TurretRing], n);
     bTurret_.process(ft, 4, out[TurretShell], n);
-    const double* fp[2] = {F_[F_CAM], F_[F_REL]};
-    bPump_.process(fp, 2, out[TraversePump], n);
+    const double* fp[3] = {F_[F_CAM], F_[F_REL], F_[F_MOTOR]};
+    bPump_.process(fp, 3, out[TraversePump], n);
     const double* ff[1] = {F_[F_MOUNT]};
     bFloor_.process(ff, 1, out[TraversePump], n);
-    const double* fg[4] = {F_[F_MOTOR], F_[F_SPUR], F_[F_WORM], F_[F_GCHAIN]};
-    bGear_.process(fg, 4, out[TraverseGearbox], n);
+    const double* fg[3] = {F_[F_SPUR], F_[F_WORM], F_[F_GCHAIN]};
+    bGear_.process(fg, 3, out[TraverseGearbox], n);
     const double* fh[2] = {F_[F_HCHAIN], F_[F_DETENT]};
     bHand_.process(fh, 2, out[Handwheel], n);
 }

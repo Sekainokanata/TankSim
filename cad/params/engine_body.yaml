@@ -1,0 +1,208 @@
+# Maybach HL 230 P 45 (Tiger 131) クランク機構以外のエンジン本体の寸法
+#   クランクケース・シリンダー、ヘッド、カム軸と弁の機構、歯車列、吸排気マニホールド
+#
+# 座標系(mm)
+#   エンジン座標: engine.yaml と同じ。X = クランク軸(+X = はずみ車から離れる向き)、Z = 上、
+#     +Y = 気筒 1〜6 の側(Ölbehälterseite)。
+#   バンク座標 (x, t, h): 原点 = ボア軸とデッキ面(ヘッドの合わせ面)の交点。x = エンジンの X、
+#     t = V の外向き、h = ボア軸に沿って上。
+# 値の形式は running_gear.yaml と同じ(value / unit / status / source)。
+# status: confirmed = 一次資料の数値、conflict = 食い違い、estimated = 図からの読み取り・推定。
+#
+# 主な出典 D 655/31c = Panther 用 HL 230 P 30 整備書(1944-05-01)、D 656/21 = Tiger E 取扱書(1943-03)。
+#   D 655/31c 本文 p.26〜29 の P 45 → P 30 改造部品表に載るのは、オイルクーラー、オイルタンク、燃料管、
+#   ファン操作レバー、エンジン支持、水の出口管、排気管のふた、エアフィルターなど。クランクケース、ヘッド、
+#   カム軸、歯車、吸気管、排気管の本体は載らないので、P 45 と P 30 で共通とみなす。
+# 「断面図」= D 655/31c 本文 p.17(PDF p.10)の横断面図。縮尺はボア 130 = 横 1.14 mm/画素、縦横比の
+#   ゆがみは主軸受の輪(横 251・縦 243 画素)で補正。同じ縮尺でクランク半径は約 75(実際は 72.5)と出るので、
+#   読み取りの幅は ±4 % 程度。「縦断面図」= 同 p.16。
+
+bank:
+  deck_height:      {value: 430.5, unit: mm, status: estimated, source: "断面図でクランク軸からヘッドの合わせ面まで 429(読み取りの幅は数 mm)。ピストン上端の上死点 424.5(engine.yaml)と圧縮比 6.8(確定)に立体の体積が合うよう 1.5 だけ高くした(report.md の圧縮比)"}
+  deck_inner:       {value: 92,   unit: mm, status: estimated, source: "断面図: 合わせ面の V 内側の端 t = -90"}
+  deck_outer:       {value: 103,  unit: mm, status: estimated, source: "断面図: 合わせ面の外側の端 t = +103"}
+
+liner:
+  type:             {value: "wet", unit: "", status: confirmed, source: "D 655/31c 本文 p.9、D 656/21 PDF p.4: 交換式の湿式ライナー、ねずみ鋳鉄。上はゴム輪 1、下はゴム輪 2、つばの上に銅の輪"}
+  wall:             {value: 4.0,  unit: mm, status: estimated, source: "気筒間隔 141 − ボア 130 = 11 mm に 2 枚の壁と水の通り道が入る条件。縦断面図の壁は約 4 画素 = 4.4"}
+  collar_od:        {value: 140.0, unit: mm, status: estimated, source: "つばの外径。気筒間隔 141 で隣と当たらない上限"}
+  collar_height:    {value: 10,   unit: mm, status: estimated, source: "D 655/31c 本文 p.31 の写真(上端の少し下に段)からの推定"}
+  bottom_height:    {value: 162,  unit: mm, status: estimated, source: "断面図: クランク軸からライナー下端まで 162(ボア軸に沿って)"}
+
+block:
+  material:         {value: "grey cast iron", unit: "", status: confirmed, source: "D 655/31c 本文 p.9: HL 230 はねずみ鋳鉄の一体鋳物(シリンダーブロック + クランクケース)"}
+  half_width:       {value: 195,  unit: mm, status: estimated, source: "断面図: オイルタンク側の壁までクランク軸から 193"}
+  gallery_bulge:    {value: 245,  unit: mm, status: estimated, source: "断面図: オイルクーラー側は油の通路とポンプの張り出しで 240〜250"}
+  bottom_z:         {value: -183, unit: mm, status: estimated, source: "断面図: オイルパンの合わせ面はクランク軸の下 183"}
+  pan_flange_half:  {value: 225,  unit: mm, status: estimated, source: "断面図のオイルパンの幅からの推定"}
+  wall:             {value: 9,    unit: mm, status: estimated, source: "断面図・縦断面図の白い断面の厚さ 7〜9 画素"}
+  web:              {value: 10,   unit: mm, status: estimated, source: "縦断面図: 主軸受の隔壁の厚さ 8 画素 = 9"}
+  valley_top_z:     {value: 418,  unit: mm, status: estimated, source: "断面図: V の上の板の上面(吸気管が載る面)410〜419"}
+  valley_floor_z:   {value: 338,  unit: mm, status: estimated, source: "断面図: V の中の水室の床 338〜349"}
+  tunnel_bore:      {value: 265,  unit: mm, status: estimated, source: "断面図: 主軸受の外輪の外径(軸受の輪の内側)約 264。トンネル式(D 656/21 PDF p.4、確定)"}
+  tunnel_ring_od:   {value: 286,  unit: mm, status: estimated, source: "断面図: 軸受を支える輪の外径、横 251 画素 = 286"}
+  bearing_width:    {value: 42,   unit: mm, status: estimated, source: "縦断面図: ころ軸受の幅 38 画素 = 42"}
+  gallery_y:        {value: 198,  unit: mm, status: estimated, source: "断面図: 縦に並ぶ 3 本の油の通路の中心(オイルクーラー側)"}
+  gallery_bore:     {value: 23,   unit: mm, status: estimated, source: "断面図: 通路の内径 20 画素"}
+  case_length:      {value: 63,   unit: mm, status: estimated, source: "縦断面図: ダンパー側の主軸受の外側の歯車室の長さ(壁を含む)"}
+  bolt_diameter:    {value: 16,   unit: mm, status: estimated, source: "締付け 20 m·kg(D 655/31c 本文 p.74、確定)から M16 と推定"}
+  bolts_per_head:   {value: 14,   unit: "", status: confirmed, source: "D 655/31c 本文 p.74 の締付け順の図: 7 本 × 2 列"}
+  bolt_t:           {value: 80,   unit: mm, status: estimated, source: "ボルトは気筒の間(主軸受の面)の上。ボア軸からの距離はデッキ幅からの推定"}
+
+bearing:
+  roller_diameter:  {value: 16,   unit: mm, status: estimated, source: "軌道の内径 215(engine.yaml のディスク)と外輪の外径 265 の間に、ころと外輪が収まる条件から推定"}
+  roller_count:     {value: 34,   unit: "", status: estimated, source: "推定(資料に数値なし)"}
+  roller_length:    {value: 24,   unit: mm, status: estimated, source: "縦断面図: ころの長さ 約 20 画素"}
+
+pan:
+  depth:            {value: 26,   unit: mm, status: estimated, source: "断面図: 合わせ面の下 約 22〜30。ドライサンプ(D 655/31c 本文 p.10、確定)なので浅い"}
+  wall:             {value: 5,    unit: mm, status: estimated, source: "推定"}
+
+head:
+  material:         {value: "grey cast iron", unit: "", status: confirmed, source: "D 656/21 PDF p.4: Zylinderköpfe aus Grauguß"}
+  gasket_plane:     {value: 93,   unit: mm, status: estimated, source: "断面図: カバーの合わせ面はデッキの上 89〜99、デッキとほぼ平行"}
+  floor:            {value: 76,   unit: mm, status: estimated, source: "弁室の床。吸排気ポートの上端 約 70 の上"}
+  cover_inner_t:    {value: -114, unit: mm, status: estimated, source: "断面図 -106 に、吸気弁のばね受けとのすき間を足した"}
+  cover_outer_t:    {value: 141,  unit: mm, status: estimated, source: "断面図: カバーの合わせ面の外側の端 140"}
+  wall:             {value: 8,    unit: mm, status: estimated, source: "断面図の壁の厚さ 5〜8 画素"}
+  dome_height:      {value: 37.7, unit: mm, status: estimated, source: "断面図: 燃焼室の天井はデッキの上 約 37。圧縮比 6.8(確定)に合うよう deck_height とあわせて調整"}
+  chamber_diameter: {value: 130,  unit: mm, status: estimated, source: "D 655/31c 本文 p.80 の写真: 燃焼室はボアと同じ径の丸天井"}
+  intake_flange_t:  {value: -98.5, unit: mm, status: estimated, source: "断面図: 吸気管の合わせ面の中心"}
+  intake_flange_h:  {value: 42.6, unit: mm, status: estimated, source: "同上"}
+  intake_flange_tilt: {value: 16, unit: deg, status: estimated, source: "断面図: 合わせ面はボア軸から 15.9° 傾く"}
+  intake_port_width: {value: 90,  unit: mm, status: estimated, source: "D 655/31c 本文 p.86〜87 の写真: 吸気管の口は横長の長円。幅は気筒間隔の約 2/3"}
+  intake_port_height: {value: 44, unit: mm, status: estimated, source: "断面図: 合わせ面の口の高さ 約 40〜47"}
+  exhaust_flange_t: {value: 107.5, unit: mm, status: estimated, source: "断面図: 排気管の合わせ面の中心"}
+  exhaust_flange_h: {value: 28,   unit: mm, status: estimated, source: "断面図 26.4"}
+  exhaust_flange_tilt: {value: 9, unit: deg, status: estimated, source: "断面図: 合わせ面はボア軸から 8.8° 傾く"}
+  exhaust_port_width: {value: 76, unit: mm, status: estimated, source: "D 655/31c 本文 p.92〜93 の写真: 口は横長の四角。間隔 141 の約 0.6 倍、フランジとの比から"}
+  exhaust_port_height: {value: 36, unit: mm, status: estimated, source: "断面図の口の高さ 約 40 と写真の比"}
+  plug_x:           {value: 30,   unit: mm, status: estimated, source: "点火プラグとその筒が吸気弁・排気弁・ばね受けをよける位置。資料に数値なし"}
+  plug_t:           {value: 8,   unit: mm, status: estimated, source: "断面図: プラグの筒はほぼ鉛直にカバーの上まで抜ける。燃焼室側の出口は図の筒の延長(約 14)から、排気ロッカーのローラーが開いたときに当たらない位置へ 6 だけ寄せた"}
+  plug_tube_od:     {value: 24,   unit: mm, status: estimated, source: "断面図の筒の幅 約 20〜25。プラグは M14(14-225 DIN 72502、確定)"}
+  cover_thickness:  {value: 4,    unit: mm, status: estimated, source: "推定"}
+
+valve:
+  intake_axis:      {value: -28.3, unit: deg, status: estimated, source: "断面図: 吸気弁の軸はほぼ鉛直。ボア軸から V の内側へ 28.3°"}
+  exhaust_axis:     {value: 29.4, unit: deg, status: estimated, source: "断面図: 排気弁の軸はボア軸から外側へ 29.4°"}
+  intake_tip_t:     {value: -82.5, unit: mm, status: estimated, source: "断面図: 吸気弁の軸端"}
+  intake_tip_h:     {value: 153.5, unit: mm, status: estimated, source: "同上"}
+  exhaust_tip_t:    {value: 106.3, unit: mm, status: estimated, source: "断面図: 排気弁の軸端"}
+  exhaust_tip_h:    {value: 134.6, unit: mm, status: estimated, source: "同上"}
+  intake_length:    {value: 143,  unit: mm, status: estimated, source: "断面図: 軸端から傘の面まで 141〜143"}
+  exhaust_length:   {value: 137,  unit: mm, status: estimated, source: "断面図: 同 136〜138"}
+  intake_head:      {value: 57,   unit: mm, status: estimated, source: "断面図の傘の幅 約 51 画素 = 58。上死点の前後で排気弁と触れないよう 1 だけ小さくした。吸気弁は排気弁より大きい(D 655/31c 本文 p.9、確定)。engine_sound.yaml は 55 と推定"}
+  exhaust_head:     {value: 52,   unit: mm, status: estimated, source: "断面図の傘の幅 約 45〜48 画素 = 52〜54。engine_sound.yaml は 50 と推定"}
+  intake_stem:      {value: 11,   unit: mm, status: estimated, source: "D 655/31c 本文 p.78: 弁案内の掃除ブラシが 11 mm と 14 mm の 2 種。細い方を吸気と読んだ"}
+  exhaust_stem:     {value: 14,   unit: mm, status: estimated, source: "同上。排気弁は中空でナトリウム(塩)冷却(D 655/31c 本文 p.9、確定)なので太い方"}
+  seat_angle:       {value: 45,   unit: deg, status: confirmed, source: "D 655/31c 本文 p.80: Ventilkegelwinkel 45°"}
+  seat_width:       {value: 3.5,  unit: mm, status: estimated, source: "推定"}
+  max_lift:         {value: 14.0, unit: mm, status: estimated, source: "弁ばねの点検値の長さの差(外 49→35、内 47→33)= 14。engine_sound.yaml と同じ"}
+  lift_law:         {value: "sin^2", unit: "", status: estimated, source: "開き期間 240° の sin²。下死点の排気弁の開き 4.32 mm が D 655/31c の点検値 4.2〜4.6 mm に入る。engine_sound.yaml と同じ"}
+  intake_open:      {value: 10,   unit: deg, status: confirmed, source: "D 656/21 PDF p.3: 上死点前 10°"}
+  intake_close:     {value: 50,   unit: deg, status: confirmed, source: "同上: 下死点後 50°"}
+  exhaust_open:     {value: 45,   unit: deg, status: confirmed, source: "同上: 下死点前 45°"}
+  exhaust_close:    {value: 15,   unit: deg, status: confirmed, source: "同上: 上死点後 15°"}
+  clearance:        {value: 0.25, unit: mm, status: conflict, source: "D 656/21 PDF p.3(Tiger): 吸排気とも 0.25。D 655/31c 本文 p.8(Panther P 30)は 0.35。Tiger の値を採用"}
+  guide_od_intake:  {value: 18,   unit: mm, status: estimated, source: "推定。交換式のねずみ鋳鉄の案内(D 655/31c 本文 p.9、確定)"}
+  guide_od_exhaust: {value: 21,   unit: mm, status: estimated, source: "推定。内ばねの内径 22.5 の内側"}
+
+spring:
+  outer_free:       {value: 58,   unit: mm, status: confirmed, source: "D 655/31c 本文 p.80"}
+  outer_closed:     {value: 49,   unit: mm, status: confirmed, source: "同: 39 kg で 49。弁が閉じたときの長さと読んだ"}
+  outer_open:       {value: 35,   unit: mm, status: confirmed, source: "同: 100 kg で 35。最大リフトの長さと読んだ"}
+  outer_mean_diameter: {value: 36, unit: mm, status: estimated, source: "断面図の外径 約 36 画素 = 41 から線径を引いた"}
+  outer_wire:       {value: 5.3,  unit: mm, status: estimated, source: "点検値のばね定数 4.34 kg/mm = 42.6 N/mm と平均径 36、有効巻数 4 から計算(G = 81.5 GPa)"}
+  outer_turns:      {value: 5.5,  unit: "", status: estimated, source: "有効 4 + 座巻 1.5。密着長 29 < 35"}
+  inner_free:       {value: 56,   unit: mm, status: confirmed, source: "D 655/31c 本文 p.80"}
+  inner_closed:     {value: 47,   unit: mm, status: confirmed, source: "同: 15.5 kg で 47"}
+  inner_open:       {value: 33,   unit: mm, status: confirmed, source: "同: 40 kg で 33"}
+  inner_mean_diameter: {value: 26, unit: mm, status: estimated, source: "外ばねの内側に収まる径"}
+  inner_wire:       {value: 3.5,  unit: mm, status: estimated, source: "ばね定数 1.74 kg/mm = 17.1 N/mm と平均径 26、有効巻数 5 から計算"}
+  inner_turns:      {value: 6.5,  unit: "", status: estimated, source: "有効 5 + 座巻 1.5"}
+  retainer_od:      {value: 41,   unit: mm, status: estimated, source: "外ばねの外径に合わせた"}
+
+camshaft:
+  t:                {value: 33.2, unit: mm, status: estimated, source: "断面図: カム軸の中心"}
+  h:                {value: 114.1, unit: mm, status: estimated, source: "同上"}
+  journal_diameter: {value: 43,   unit: mm, status: estimated, source: "断面図 38 画素 = 43。D 655/31c 本文 p.75: 25〜50 mm のマイクロメータで測る範囲に入る"}
+  bearings:         {value: 7,    unit: "", status: confirmed, source: "D 655/31c 本文 p.9、D 656/21 PDF p.5: 7 個の軸受、ホワイトメタル。二つ割りのロッカー軸台に入る"}
+  shaft_diameter:   {value: 33,   unit: mm, status: estimated, source: "断面図: 軸の円 28 画素 = 32〜33"}
+  base_radius:      {value: 28.2, unit: mm, status: estimated, source: "カム軸とローラーの中心間 44.2(断面図)− ローラー半径 16"}
+  lobe_width:       {value: 14,   unit: mm, status: estimated, source: "縦断面図: ローラーの幅 12〜14 画素 = 13〜15"}
+  bearing_clearance: {value: 0.08, unit: mm, status: confirmed, source: "D 655/31c 本文 p.75: 0.07〜0.09"}
+  ramp_angle:       {value: 30,   unit: deg, status: estimated, source: "弁すきまを詰める緩い部分の長さ(クランク角)。推定"}
+
+rocker:
+  shaft_t:          {value: 20.4, unit: mm, status: estimated, source: "断面図: ロッカー軸の中心(吸気・排気で共通の 1 本)"}
+  shaft_h:          {value: 186.1, unit: mm, status: estimated, source: "同上"}
+  shaft_diameter:   {value: 31,   unit: mm, status: estimated, source: "断面図 27 画素 = 31"}
+  shaft_bore:       {value: 22,   unit: mm, status: estimated, source: "断面図 20 画素 = 23。中空で端はふた(D 655/31c 本文 p.82、確定)"}
+  hub_od:           {value: 46,   unit: mm, status: estimated, source: "断面図 40 画素 = 46"}
+  bush_od:          {value: 37,   unit: mm, status: estimated, source: "偏心ブッシュ(弁すきまの調整用、D 655/31c 本文 p.9、確定)の外径。推定"}
+  bush_eccentricity: {value: 1.0, unit: mm, status: estimated, source: "推定。調整の幅は資料になし"}
+  roller_diameter:  {value: 32,   unit: mm, status: estimated, source: "断面図 27 画素 = 31。「大きなローラー」(D 656/21 PDF p.5)"}
+  exhaust_roller_t: {value: -9.4, unit: mm, status: estimated, source: "断面図: 排気ロッカーのローラーの中心"}
+  exhaust_roller_h: {value: 125.9, unit: mm, status: estimated, source: "同上"}
+  intake_roller_angle: {value: 115.6, unit: deg, status: estimated, source: "D 655/31c 本文 p.82 の写真の吸気ロッカーの 2 本の腕の角度。排気は同じ測り方で 91.5°、断面図では 85〜90°"}
+  intake_roller_arm: {value: 71,  unit: mm, status: estimated, source: "同じ写真の腕の比 0.68 × 弁側の腕 108 = 73。カムとの中心間 44.2 に合うよう調整"}
+  x_offset:         {value: 40,   unit: mm, status: estimated, source: "縦断面図: ローラーは気筒の中心から 40〜45 ずれる。吸気と排気は同じ軸の上に並ぶ"}
+  hub_width:        {value: 36,   unit: mm, status: estimated, source: "推定"}
+  pad_radius:       {value: 12,   unit: mm, status: estimated, source: "推定(弁の軸端に当たる面の丸み)"}
+  pedestal_width:   {value: 20,   unit: mm, status: estimated, source: "縦断面図: 軸台の柱 約 18〜25"}
+
+gears:
+  crank_bore:       {value: 106.74, unit: mm, status: confirmed, source: "D 655/31c 本文 p.68: Kurbelwellenrad-Durchmesser HL 230 = 106,74。180〜200℃ に熱して軸にはめる指示と一緒に書かれているので、はめ合いの穴の径と読む(歯車の外径ではない)"}
+  module_crank:     {value: 2.5,  unit: mm, status: estimated, source: "中間歯車の歯数の読み取り 176 と、軸の高さ 283・大きさから"}
+  crank_teeth:      {value: 50,   unit: "", status: estimated, source: "穴 106.74 が歯底に収まり、軸間 281 と比 1/2 に合う歯数"}
+  idler_teeth:      {value: 175,  unit: "", status: estimated, source: "大中間歯車。D 655/31c 本文 p.39 の写真の歯の間隔から 176 ± 4"}
+  idler_z:          {value: 283,  unit: mm, status: estimated, source: "断面図: 中間歯車の軸の高さ 283。モデルでは歯数から決まる軸間 281.25 を使う"}
+  module_cam:       {value: 2.5,  unit: mm, status: estimated, source: "推定。大中間歯車の 2 本目の歯輪、カム中間歯車、カム歯車"}
+  idler_cam_teeth:  {value: 147,  unit: "", status: estimated, source: "2 本目の歯輪(歯輪が複数あることは D 655/31c 本文 p.39〜40、確定)。カムがクランクの 1/2 になる歯数"}
+  cam_idler_teeth:  {value: 57,   unit: "", status: estimated, source: "カム中間歯車(HL 230 だけにある、D 655/31c 本文 p.46、確定)。同ページの写真の歯の間隔から 57 ± 2"}
+  cam_teeth:        {value: 84,   unit: "", status: estimated, source: "カム歯車。D 655/31c 本文 p.76 の写真の歯の間隔から 82 ± 3"}
+  width:            {value: 14,   unit: mm, status: estimated, source: "縦断面図の歯幅 約 12〜16 画素"}
+  pressure_angle:   {value: 20,   unit: deg, status: estimated, source: "推定"}
+  backlash:         {value: 0.25, unit: mm, status: confirmed, source: "D 655/31c 本文 p.77: 0.2〜0.3(カム中間歯車と大中間歯車)"}
+  x_crank_plane:    {value: 47,   unit: mm, status: estimated, source: "縦断面図: ダンパー側の主軸受の中心から歯車の列まで 約 41 画素。歯輪はダンパー寄り(D 655/31c 本文 p.68、確定)"}
+  x_cam_plane:      {value: 32,   unit: mm, status: estimated, source: "2 本目の歯輪の面。1 本目より主軸受寄り(本文 p.46 の写真で大中間歯車がカム中間歯車の手前にある)"}
+
+flywheel:
+  diameter:         {value: 460,  unit: mm, status: estimated, source: "縦断面図: 半径 約 197 画素 × 1.17 = 230"}
+  thickness:        {value: 62,   unit: mm, status: estimated, source: "縦断面図: 約 55〜60 画素"}
+  x_face:           {value: -42,  unit: mm, status: estimated, source: "縦断面図: 主軸受の中心からはずみ車の内側の面まで"}
+  web:              {value: 16,   unit: mm, status: estimated, source: "推定"}
+
+damper:
+  diameter:         {value: 440,  unit: mm, status: estimated, source: "縦断面図: 半径 約 188〜198 画素 × 1.17。ふたを含めて約 460"}
+  thickness:        {value: 44,   unit: mm, status: estimated, source: "縦断面図: 約 42 画素"}
+  flange_gap:       {value: 50,   unit: mm, status: confirmed, source: "D 655/31c 本文 p.68: クランク歯車とダンパーのフランジの間は 50 mm"}
+
+intake:
+  channel_y:        {value: 78,   unit: mm, status: estimated, source: "断面図: 左右の通路の中心"}
+  channel_width:    {value: 66,   unit: mm, status: estimated, source: "断面図: 通路の幅 60 画素 = 68"}
+  channel_height:   {value: 44,   unit: mm, status: estimated, source: "断面図: 通路の高さ 40 画素 × 1.18 = 47"}
+  wall:             {value: 5,    unit: mm, status: estimated, source: "断面図の壁 約 4〜6 画素"}
+  carb_x1:          {value: 224,  unit: mm, status: estimated, source: "縦断面図: 気化器の位置(はずみ車側)"}
+  carb_x2:          {value: 639,  unit: mm, status: estimated, source: "同(ダンパー側)"}
+  carb_flange_z:    {value: 494,  unit: mm, status: estimated, source: "断面図: 気化器の取付面"}
+  carb_height:      {value: 165,  unit: mm, status: estimated, source: "断面図: 140 画素 × 1.18"}
+  carb_length:      {value: 157,  unit: mm, status: estimated, source: "縦断面図: 143 画素 × 1.10"}
+  carb_width:       {value: 125,  unit: mm, status: estimated, source: "断面図: 115 画素 × 1.14 = 131"}
+  carb_count:       {value: 4,    unit: "", status: confirmed, source: "D 655/31c 本文 p.8: Solex 52 FFJ II D(複式下向き)4 個"}
+  carb_bore:        {value: 52,   unit: mm, status: confirmed, source: "同: 型式の 52 = 口径 52 mm。1 個に 2 本"}
+  carb_bore_spacing: {value: 76,  unit: mm, status: estimated, source: "推定"}
+
+exhaust:
+  pipe_t:           {value: 209,  unit: mm, status: estimated, source: "断面図: 集合管の中心"}
+  pipe_h:           {value: 104,  unit: mm, status: estimated, source: "同上"}
+  pipe_bore:        {value: 80,   unit: mm, status: estimated, source: "断面図 72 画素 = 82。engine_sound.yaml の 80 に合わせた"}
+  wall:             {value: 4.5,  unit: mm, status: estimated, source: "断面図 約 4 画素。鋳物"}
+  closed_end:       {value: 80,   unit: mm, status: estimated, source: "第 1(7)気筒の枝から閉じた端まで。engine_sound.yaml と同じ"}
+  tail:             {value: 200,  unit: mm, status: estimated, source: "第 6(12)気筒の枝から出口まで。engine_sound.yaml と同じ。出口がダンパー側なのは D 655/31c 本文 p.14 の写真(確定)"}
+  halves:           {value: 2,    unit: "", status: confirmed, source: "D 655/31c 本文 p.92〜93: 3 気筒ずつの 2 分割、はめ込みに鋳鉄の輪 3 本"}
+
+materials:
+  iron_density:     {value: 7200, unit: kg/m3, status: estimated, source: "ねずみ鋳鉄の一般値"}
+  steel_density:    {value: 7850, unit: kg/m3, status: estimated, source: "鋼の一般値"}
+  aluminium_density: {value: 2750, unit: kg/m3, status: estimated, source: "鋳造アルミ合金の一般値。カバー、吸気管、気化器に使用(材質は推定)"}

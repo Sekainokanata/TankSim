@@ -2,11 +2,16 @@
 pump driven from the engine, fixed motor, relief valves) and manual
 (handwheel -> chain -> worm). One mechanical model serves both:
 
-  worm shaft (J_w) --worm/wheel/pinion, backlash, mesh stiffness--> turret (J_t)
+  worm shaft (J_w) --worm/wheel/differential/pinion, backlash, mesh stiffness--> turret (J_t)
 
-  hydraulic: motor -> spur 17:51 -> worm shaft; pump flow set by the
+  hydraulic: motor -> bevel gears 1:1 -> worm shaft; pump flow set by the
              eccentricity e (gunner's pedal through a servo) x pump speed
-  manual   : handwheel -> chain 16:18 -> worm shaft (motor declutched)
+  manual   : handwheel -> chain 1:1 -> worm shaft
+
+2026-12-22, from the turret CAD (cad/params/turret.yaml): 204 ring teeth, two-start worms
+on 53-tooth wheels, a differential that halves one wheel's speed, pump and motor in one
+casing on the turret floor. The real gear has one worm for each drive and the differential
+adds them; one worm shaft stands here for the one that turns (the other holds).
 
 Worm friction follows the Coulomb worm law (torque factor
 tan(gamma +- rho)/tan(gamma)) with a speed-dependent mu, so at low speed the
@@ -33,10 +38,10 @@ RING = int(P("turret", "ring_teeth"))
 Z_PIN = int(P("turret", "pinion_teeth"))
 Z_WHEEL = int(P("turret", "wheel_teeth"))
 SPUR = P("turret", "motor_spur")
-I_SPUR = SPUR[1] / SPUR[0]                    # motor turns per worm turn (3)
-I_WR = Z_WHEEL * RING / Z_PIN                  # worm turns per turret turn (640)
+I_SPUR = SPUR[1] / SPUR[0]                    # motor turns per worm turn (1)
+I_WR = P("turret", "differential") * Z_WHEEL / P("turret", "worm_starts") * RING / Z_PIN   # worm turns per turret turn (720.8)
 CHAIN = P("manual", "chain_teeth")
-I_HW = CHAIN[1] / CHAIN[0]                     # handwheel turns per worm turn (1.125)
+I_HW = CHAIN[1] / CHAIN[0]                     # handwheel turns per worm turn (1)
 W_MAX = math.radians(P("turret", "max_rate"))
 R_PITCH = P("turret", "ring_module") * RING / 2
 
@@ -100,12 +105,15 @@ def _mech(w_pump, pedal, manual, th_hand, prm):
         w_m = w_w * i_sp
         Qp = Vp * (e / e_max) * w_pump[i] / (2.0 * math.pi)
         Qm = Vm * w_m / (2.0 * math.pi) if hyd else 0.0
+        # leak and relief implicit: the relief valve is much stiffer than the oil
         Qrv = 0.0
-        if p > p_set:
-            Qrv = K_rv * (p - p_set)
-        elif p < -p_set:
-            Qrv = K_rv * (p + p_set)
-        p += dt * beta2V * (Qp - Qm - C_leak * p - Qrv)
+        kb = dt * beta2V
+        p0 = p + kb * (Qp - Qm)
+        p = p0 / (1.0 + kb * C_leak)
+        if abs(p) > p_set:
+            ps = p_set if p > 0.0 else -p_set
+            p = (p0 + kb * K_rv * ps) / (1.0 + kb * (C_leak + K_rv))
+            Qrv = K_rv * (p - ps)
         T_drive = 0.0
         if hyd:
             T_drive = eta_m * p * Vm / (2.0 * math.pi) * i_sp
@@ -204,21 +212,23 @@ def banks():
     turret = Bank.assemble("turret", [(ring[0], ring[1], ring[2], 0.03)] +
                            [(w[0], w[1], w[2], 0.01) for w in walls] +
                            [(roof[0], roof[1], roof[2], 0.02)], seed=42)
-    pump = Bank.box("pump_housing", (0.20, 0.16, 0.15), 0.010, 0.02, seed=43, f_max=9000)
+    pump = Bank.box("pump_housing", (0.304, 0.242, 0.292), 0.014, 0.02, seed=43, f_max=9000)
     floor = Bank.assemble("basket_floor", [plate_modes(1.4, 1.4, 0.008, 6000, 60, rng) + (0.02,)], seed=44)
-    gearbox = Bank.box("traverse_gearbox", (0.28, 0.20, 0.18), 0.008, 0.02, seed=45, f_max=9000)
+    gearbox = Bank.box("traverse_gearbox", (0.35, 0.23, 0.23), 0.014, 0.02, seed=45, f_max=9000)
     hand = Bank.box("handwheel_case", (0.16, 0.12, 0.10), 0.005, 0.03, seed=46, f_max=10000)
     return {"turret": turret, "pump": pump, "floor": floor, "gearbox": gearbox, "hand": hand}
 
 
 def _ripple_force(n_rev, Z, dQ1, Z0, area, contact, rng, n_h=6):
     """Pressure ripple (Z0 * flow ripple) on the port area + vane tip contact;
-    harmonics of Z x shaft rate."""
+    harmonics of Z x shaft rate. At well under 1 MPa the oil trapped between two vanes
+    hardly compresses, so the ripple is the kinematic one (|sin|-like, about 1/k^2)."""
+    dec = P("turret", "ripple_decay")
     ph = np.cumsum(n_rev) / FS * Z * 2 * np.pi
     F = np.zeros_like(n_rev)
     pe = rng.uniform(0, 2 * np.pi, n_h)
     for k in range(1, n_h + 1):
-        a = (Z0 * dQ1 * area + contact) / k ** 0.8
+        a = Z0 * dQ1 * area / k ** dec + contact / k ** 0.8
         F += a * np.cos(k * ph + pe[k - 1])
     return F
 
@@ -240,9 +250,9 @@ def render(w_engine, pedal, manual, th_hand, detent_events=(), seed=21):
     dQ = P("turret", "ripple_kin") * Qp + Qp * np.abs(sim["p"]) / P("turret", "bulk_modulus")
     Zv = int(P("turret", "pump_vanes"))
     F_pump = _ripple_force(n_p, Zv, dQ, Z0, P("turret", "ripple_port_area"), P("turret", "vane_contact") * run, rng)
-    qmax = P("turret", "pump_vmax") * P("turret", "rate_ref_engine_rpm") / 60
+    qmax = P("turret", "pump_vmax") * P("turret", "rate_ref_engine_rpm") * P("turret", "pump_ratio") / 60
     qr = np.abs(sim["q_relief"]) / qmax
-    a_seat = 3e-5
+    a_seat = P("turret", "relief_seat_area")
     F_rv = P("turret", "relief_noise") * P("turret", "relief_pressure") * a_seat * np.sqrt(np.clip(qr, 0, 2))
     f_whistle = P("turret", "poppet_hz") * (1 + 0.05 * qr)
     ph_w = np.cumsum(f_whistle) / FS * 2 * np.pi
@@ -251,19 +261,18 @@ def render(w_engine, pedal, manual, th_hand, detent_events=(), seed=21):
     hiss = F_rv * dsp.bandpass(rng.standard_normal(n), 1500, 11000) * 1.2
     F_flow = 0.004 * np.sqrt(np.abs(Qp * sim["p"])) * dsp.bandpass(rng.standard_normal(n), 300, 6000)
     pump_in = {"cam": F_pump + whistle, "relief": hiss + F_flow}
-    p_pump = B["pump"].respond(pump_in, n)
-    p_floor = B["floor"].respond({"mount": dsp.onepole_lp(F_pump + whistle + hiss, 1200.0) * 0.3}, n)
 
-    # ---- motor + spur gear + worm in the traverse gearbox
+    # ---- motor (in the pump's casing) + bevel gears + worm in the traverse gearbox
     n_w = sim["w_w"] / (2 * np.pi)
     n_m = np.abs(n_w) * I_SPUR * hyd
     Qm = P("turret", "motor_v") * n_m
     dQm = P("turret", "ripple_kin") * Qm
     F_motor = _ripple_force(n_m, int(P("turret", "motor_vanes")), dQm, Z0, P("turret", "ripple_port_area"),
                             0.5 * P("turret", "vane_contact") * (n_m > 0.5), rng)
-    # line ripple from the pump also reaches the motor ports (half)
-    F_motor += 0.5 * _ripple_force(n_p, Zv, dQ, Z0, P("turret", "ripple_port_area"), 0.0, rng, 3)
-    r_sp = 0.0025 * SPUR[0] / 2
+    pump_in["motor"] = F_motor
+    p_pump = B["pump"].respond(pump_in, n)
+    p_floor = B["floor"].respond({"mount": dsp.onepole_lp(F_pump + F_motor + whistle + hiss, 1200.0) * 0.3}, n)
+    r_sp = P("turret", "spur_module") * SPUR[0] / 2
     T_m = np.abs(sim["T_drive"]) / I_SPUR * hyd
     Fs_stat = T_m / r_sp
     F_dyn = 0.10 * Fs_stat + P("turret", "spur_stiffness") * P("turret", "spur_te") * 1e-6 * 0.05 * (n_m > 0.2)
@@ -274,12 +283,12 @@ def render(w_engine, pedal, manual, th_hand, detent_events=(), seed=21):
     v_s = np.abs(sim["w_w"]) * P("turret", "worm_radius") / math.cos(math.atan(P("turret", "worm_lead_tan")))
     rough = dsp.bandpass(rng.standard_normal(n), 200, 6000)
     F_worm = 0.02 * 0.08 * N_w * rough * np.clip(v_s / 0.3, 0, 1.5)
-    gear_in = {"motor": F_motor, "spur": F_spur, "worm": F_worm}
+    gear_in = {"spur": F_spur, "worm": F_worm}
 
     # ---- ring: dynamic part of the pinion/ring contact + bearing
     F_ring = dsp.highpass(sim["T_c"], 15.0) / R_PITCH
     v_ball = np.abs(sim["w_t"]) * P("turret", "race_radius") / 2
-    nb = int(P("turret", "bearing_balls"))
+    nb = int(P("turret", "bearing_load_balls"))
     rate = nb * v_ball * P("turret", "grit_per_m")
     ev = rng.random(n) < rate / FS
     t_ev = np.nonzero(ev)[0] / FS

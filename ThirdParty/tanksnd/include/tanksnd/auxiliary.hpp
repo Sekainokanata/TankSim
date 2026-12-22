@@ -200,14 +200,15 @@ private:
     Rng rng_;
     TraverseMechanics M_;
     double pumpRatio_ = 1, Z0_ = 0, area_ = 0, vaneContact_ = 0, pumpVmax_ = 0, eMax_ = 0, rippleKin_ = 0, bulk_ = 0;
-    double qmax_ = 0, reliefK_ = 0, poppet_ = 0, motorV_ = 0, iSpur_ = 3, spur0_ = 17, spurFloor_ = 0;
+    double qmax_ = 0, reliefK_ = 0, poppet_ = 0, motorV_ = 0, iSpur_ = 1, spur0_ = 20, spurR_ = 0.03, spurFloor_ = 0;
     double iWr_ = 640, rWorm_ = 0, cosLead_ = 1, rPitch_ = 0, raceR_ = 0, nBalls_ = 0, gritPerM_ = 0;
     double gritLo_ = 0, gritHi_ = 0, rollRms_ = 0, wMax_ = 0, iHw_ = 1.125, chain0_ = 16, chain1_ = 18;
     double holes_ = 40, chainImpact_ = 0, tickF_ = 0, snapF_ = 0;
     int zv_ = 9, zm_ = 9;
     // ripple generators: phase sum + random phases
     struct Ripple { double sum = 0, pe[6] = {}; int nh = 6; };
-    Ripple rPump_, rMotor_, rLine_;
+    Ripple rPump_, rMotor_;
+    double flowDec_[6] = {}, contactDec_[6] = {};     // harmonics of the flow ripple and of the vane contact
     double phW_ = 0, phM_ = 0, thHand_ = 0;
     double ngPrev_ = 0, nhPrev_ = 0;   // for crossing interpolation
     double c1Prev_ = 0, c2Prev_ = 0, c3Prev_ = 0;

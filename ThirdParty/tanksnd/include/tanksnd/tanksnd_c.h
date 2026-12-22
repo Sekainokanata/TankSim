@@ -26,14 +26,15 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 5   /* 5 (2026-12-18): cooling fan stage while running; 4: aux smoke fan, interior crews / thread */
+#define TANKSND_API_VERSION 6   /* 6 (2026-12-22): structure-borne forces for the interior (track stations,
+                                 * sprocket, gearbox mounts) and the engine torque; 5 (2026-12-18): cooling fan stage while running; 4: aux smoke fan, interior crews / thread */
 
 int tanksnd_api_version(void);
 
 /* ---- data: all baked parameter files (the JSON files in data/) ----------- */
 typedef struct tanksnd_data tanksnd_data;
 /* data_dir holds track.json, engine_start.json, drivetrain.json and
- * auxiliary.json (required) and propagation.json, hull.json (optional: the
+ * auxiliary.json (required) and propagation.json, hull.json, vehicle_mix.json (optional: the
  * matching *_create returns NULL without them). The interior bank
  * (data/interior/, large) and the weapons (data/weapons.json) have their own
  * loaders below.
@@ -60,6 +61,11 @@ void tanksnd_track_set_grouped(tanksnd_track* t, int on);
  * (an entry may be NULL to drop that source). n <= TANKSND_BLOCK. */
 void tanksnd_track_process(tanksnd_track* t, const double* speed, const double* const* road, int n,
                            float* const* out);
+/* API 6: contact forces of the last block [N], n doubles, valid until the next process: station
+ * 0..7 = road wheel plus the top run on it, and the sprocket. The hull path is not in them: the
+ * interior low-passes them and applies its shares (tank_interior_sound sources.track). */
+const double* tanksnd_track_station_force(const tanksnd_track* t, int station);   /* NULL if out of range */
+const double* tanksnd_track_sprocket_force(const tanksnd_track* t);
 
 /* ---- engine values for the intake / starter sound ------------------------ */
 /* One block of engine values. Fill it from the host's engine model, or let
@@ -141,6 +147,11 @@ const double* tanksnd_drivetrain_yaw_rate(const tanksnd_drivetrain* t);       /*
 const double* tanksnd_drivetrain_v1_load(const tanksnd_drivetrain* t);
 /* propeller-shaft torque, engine side (N m): the load torque on the crank */
 const double* tanksnd_drivetrain_propshaft_torque(const tanksnd_drivetrain* t);
+/* API 6: engine torque with its firing pulsation (N m), for the engine mount forces, and the force
+ * on the gearbox / steering mounts (N, input of the hull front plate; the interior puts 0.25 of it
+ * into each of its 4 mount points) */
+const double* tanksnd_drivetrain_engine_torque(const tanksnd_drivetrain* t);
+const double* tanksnd_drivetrain_mount_force(const tanksnd_drivetrain* t);
 /* events of the last block (lever, valve, clutch, dogs, synchro ...) */
 int tanksnd_drivetrain_event_count(const tanksnd_drivetrain* t);
 void tanksnd_drivetrain_event(const tanksnd_drivetrain* t, int i, int* sample, const char** name, double* value);
@@ -316,6 +327,76 @@ typedef struct {
     double v_recoil, max_x_m, t_recoil_end_s, t_battery_s, v_battery;   /* t_battery_s < 0: not back in battery */
 } tanksnd_recoil_info;
 void tanksnd_weapons_recoil(const tanksnd_weapons* w, int ammo, tanksnd_recoil_info* out);
+
+/* ---- the whole vehicle: one block of every part, heard outside or inside (API 6) --------
+ * Puts the parts above together the way the Python scenes do (tprop.sources, isound.sources),
+ * with the settings of data/vehicle_mix.json (tools/bake_vehicle_mix.py). The engine sound v1
+ * stays in the host (UE HL230 models), so a block has three steps:
+ *
+ *   tanksnd_vehicle_begin(v, 0, &in);                 drivetrain, tracks, auxiliaries
+ *   rpm  = tanksnd_vehicle_engine_omega(v, 0)[k] * 60 / 2 pi,  load = tanksnd_vehicle_v1_load(v, 0)[k]
+ *        -> host: exhaust left / right (Pa*m), intake (Pa*m), 256 samples each
+ *   tanksnd_vehicle_render(v, 0, exhaust_L, exhaust_R, intake, &listener, left, right);
+ *
+ * render gives the pressure at the two ears (Pa). Outside: about 20 emitters, each through its own
+ * tanksnd_prop path, then a simple head (ear delay and head shadow, tprop.ear) for headphones;
+ * inside: the baked interior of the crew position given with tanksnd_vehicle_set_interior,
+ * including the forces that travel through the hull (engine and gearbox mounts, suspension arms,
+ * torsion bars, sprocket) and the engine block in its bay. Only the side that is heard is
+ * computed; a change of listener->inside is a 0.3 s cross-fade. No allocation in begin / render.
+ * Threads: it need not be the audio thread (render ahead into a ring buffer). A block passes from
+ * begin to render in a frame (0 .. TANKSND_VEHICLE_FRAMES - 1). With one frame everything runs in
+ * turn on one thread; with three, begin of block b, the host's engine of block b - 1 and render of
+ * block b - 2 may run at the same time (each function on one thread at a time, each on its own
+ * frame, joined before the frames move on). The set functions go between the blocks. */
+#define TANKSND_VEHICLE_FRAMES 3
+typedef struct tanksnd_vehicle tanksnd_vehicle;
+typedef struct tanksnd_vehicle_input {
+    tanksnd_driver_input driver;
+    double traverse_pedal;       /* gunner's pedal -1..1 (smoothed here, 0.05 s) */
+    double turret_azimuth;       /* rad, + = left */
+    int smoke_fan;               /* turret smoke extractor on / off */
+} tanksnd_vehicle_input;
+typedef struct tanksnd_vehicle_listener {
+    int inside;                  /* 1 = at the crew position of the interior (if one is set) */
+    double pos[3];               /* outside: head centre, tanksnd world frame (m, z up) */
+    double left[3];              /* unit vector out of the left ear */
+} tanksnd_vehicle_listener;
+enum { TANKSND_GROUP_ENGINE = 1, TANKSND_GROUP_TRACK = 2, TANKSND_GROUP_DRIVETRAIN = 4, TANKSND_GROUP_AUX = 8,
+       TANKSND_GROUP_ALL = 15 };
+/* d must stay alive while the vehicle is used. Needs propagation.json and vehicle_mix.json. */
+tanksnd_vehicle* tanksnd_vehicle_create(const tanksnd_data* d, int gear0, double rpm0, uint64_t seed, char* err, int err_len);
+void tanksnd_vehicle_destroy(tanksnd_vehicle* v);
+/* L: an interior listener made from b (not with TANKSND_INTERIOR_THREAD when blocks are rendered
+ * ahead in bursts); both stay the caller's. NULL, NULL takes it away. Returns the number of
+ * interior points that found a source, -1 on error. Not while render runs. */
+int tanksnd_vehicle_set_interior(tanksnd_vehicle* v, tanksnd_interior* L, const tanksnd_interior_bank* b);
+void tanksnd_vehicle_request_gear(tanksnd_vehicle* v, int gear);
+/* cooling fan stage 1 / 2: the crank load (drivetrain) and the fan sound (auxiliaries) together */
+void tanksnd_vehicle_set_fan_stage(tanksnd_vehicle* v, int stage);
+int tanksnd_vehicle_fan_stage(const tanksnd_vehicle* v);         /* 0 if the two parts differ */
+/* TANKSND_PROP_GROUND_*: tracks (grass and snow sound as soil there) and outdoor reflection */
+void tanksnd_vehicle_set_ground(tanksnd_vehicle* v, int ground);
+/* hull: use the BEM directivity below 250..500 Hz (default 1). reflection: ground (default 1) */
+void tanksnd_vehicle_set_outdoor(tanksnd_vehicle* v, int hull, int reflection);
+void tanksnd_vehicle_set_groups(tanksnd_vehicle* v, int mask);   /* TANKSND_GROUP_*, for listening checks */
+/* pose of the vehicle origin in the world: x, y, yaw (rad, + = left). begin moves it with the
+ * drivetrain's speed and yaw rate; set_pose puts it somewhere else (the outdoor paths restart). */
+void tanksnd_vehicle_set_pose(tanksnd_vehicle* v, const double pose[3]);
+void tanksnd_vehicle_hold_pose(tanksnd_vehicle* v, int on);   /* 1: stays where it is while the tracks run (test bench) */
+void tanksnd_vehicle_pose(const tanksnd_vehicle* v, double pose[3]);
+void tanksnd_vehicle_begin(tanksnd_vehicle* v, int frame, const tanksnd_vehicle_input* in);
+const double* tanksnd_vehicle_engine_omega(const tanksnd_vehicle* v, int frame);
+const double* tanksnd_vehicle_v1_load(const tanksnd_vehicle* v, int frame);
+void tanksnd_vehicle_render(tanksnd_vehicle* v, int frame, const float* exhaust_l, const float* exhaust_r,
+                            const float* intake, const tanksnd_vehicle_listener* listener, float* left, float* right);
+const tanksnd_drivetrain* tanksnd_vehicle_drivetrain(const tanksnd_vehicle* v);   /* gear, speed, events ... */
+int tanksnd_vehicle_emitter_count(const tanksnd_vehicle* v);
+const char* tanksnd_vehicle_emitter_name(const tanksnd_vehicle* v, int i);
+void tanksnd_vehicle_emitter_position(const tanksnd_vehicle* v, int i, double xyz[3]);
+const float* tanksnd_vehicle_emitter_dry(const tanksnd_vehicle* v, int i);   /* last block, Pa*m at 1 m */
+/* the dry signal of an interior point in the last block (NULL: no such route), for checks */
+const float* tanksnd_vehicle_interior_dry(const tanksnd_vehicle* v, const char* rep);
 
 #ifdef __cplusplus
 }

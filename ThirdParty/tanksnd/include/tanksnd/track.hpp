@@ -77,6 +77,12 @@ public:
     std::array<double, 3> sourcePosition(int s) const;
     void reset();
     double maxTravel() const { return maxTravel_; }
+    // API 6: the contact forces of the last block [N], for the structure-borne interior
+    // sources (tank_interior_sound sources._track_forces). station 0..7 = the wheel plus the
+    // top run on it (stations 2..7); no exterior trim, no hull transmissibility. Same latency
+    // as the sound (LATENCY).
+    const double* stationForce(int station) const { return stationF_[size_t(station)].data(); }
+    const double* sprocketForce() const { return sprocketF_.data(); }
 
 private:
     struct Stream {
@@ -140,6 +146,8 @@ private:
     double maxTravel_ = 0;
     // scratch (no allocation in process)
     std::array<double, BLOCK> f_{}, g_{}, acc_{};
+    std::array<std::array<double, BLOCK>, 8> stationF_{};   // N, last block
+    std::array<double, BLOCK> sprocketF_{};
     std::array<std::array<double, BLOCK>, COUNT> outD_{};
     std::vector<double> scratch_, scrapeGrain_;
 };
