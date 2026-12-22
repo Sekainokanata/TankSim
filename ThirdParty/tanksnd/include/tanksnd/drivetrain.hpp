@@ -164,6 +164,7 @@ struct Motion {
 struct DrivetrainBlock {
     ChainRecord rec;
     double hyd = 1;          // hydraulic clutch factor after this block's update
+    bool jump = false;       // the host put the vehicle somewhere else: the speeds have stepped
     int gear = 0;            // engaged gear (0 while the dogs are out)
     int arr = 1;             // gear whose claw rings are set (-4..-1, 1..8); stays in neutral
     double steerFrac[4] = {0, 0, 0, 0};

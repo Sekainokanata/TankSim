@@ -60,6 +60,12 @@ def main() -> int:
         quiet = np.array([np.sqrt((raw[i:i + 480] ** 2).mean()) for i in range(48000 // 4, len(raw) - 480, 480)
                           if not any(-0.02 < i / 48000 - j < 0.1 for j in jumps)])
         check(quiet.min() > 1e-3, f"{name}: no hole (quietest 10 ms: {20 * np.log10(quiet.min() / 2e-5):.0f} dB)")
+        # while the clutch closes the engine pushes the vehicle, not the other way round (50 ms means: the
+        # backlash lets the shaft swing back for some milliseconds)
+        closing = (d["clutch"] > 0.2) & (d["clutch"] < 0.9) & (d["fuel"] > 0.95) & (d["gear"] == d["game_gear"]) & (d["gear"] > 0)
+        if closing.sum() > 50:
+            push = np.convolve(d["prop_torque"], np.ones(10) / 10, "same")[closing]
+            check(push.min() > 0, f"{name}: the shaft pushes with {push.mean():.0f} N m while the clutch closes, {push.min():.0f} at least")
         # the engine's load follows the throttle while the clutch is closed
         pulls = (d["clutch"] > 0.99) & (d["fuel"] > 0.95)
         if pulls.sum() > 50:

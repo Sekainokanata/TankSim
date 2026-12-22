@@ -199,6 +199,13 @@ void DrivetrainChain::follow(double crank, double left, double right, bool atOnc
         om[2] = st[S_DOGON] > 0.5 ? om[3] * st[S_DOGRATIO] : wasIn;
         for (int z = S_ZMC; z <= S_ZBR; ++z) st[z] = 0.0;
         st[S_IDLEI] = 0.0;
+        // no wind-up left in the shafts and tracks: it would let go with a bang
+        double* th = st + S_TH;
+        th[1] = th[0] - p[K_CARDAN] * std::sin(2.0 * th[0]);
+        th[5] = (th[3] / p[K_IBS] + th[4]) / ifd;
+        th[6] = (th[3] / p[K_IBS] - th[4]) / ifd;
+        th[7] = rs * (th[5] + th[6]) / 2;
+        th[8] = rs * (th[6] - th[5]) / (2 * bh);
     }
     if (atOnce || !follow_) { fNow_[0] = om[0]; fNow_[1] = om[7]; fNow_[2] = om[8]; }
     follow_ = true;
@@ -560,6 +567,7 @@ void DrivetrainSim::processBlock(const DriverInput& in, DrivetrainBlock& o, cons
     const double dt = BLOCK / 48000.0;
     const double t = b_ * dt;
     o.nEv = 0;
+    o.jump = m && m->jump;
     if (const int fs = pendingFan_.exchange(0)) ch_.setFanStage(fs);   // fan stage at the block boundary
     const bool begins = m && (!following_ || m->jump);
     if (begins) {
@@ -620,7 +628,8 @@ void DrivetrainSim::processBlock(const DriverInput& in, DrivetrainBlock& o, cons
     }
     double c[NCMD];
     c[C_THR] = thr;
-    c[C_MC] = hyd_ * (1.0 - in.pedal);
+    // the host's clutch has its own way through the shift: the oil pressure here only keeps it open until the claws are in
+    c[C_MC] = m ? std::min(hyd_, 1.0 - in.pedal) : hyd_ * (1.0 - in.pedal);
     for (int j = 0; j < 4; ++j) c[C_ST0 + j] = frac_[j];
     c[C_BRL] = in.brakeL;
     c[C_BRR] = in.brakeR;
@@ -1177,6 +1186,10 @@ void DrivetrainSound::processD(const DrivetrainBlock& blk, double* const* out, i
     const PairState* ps = pair_[DrivetrainParams::at(blk.arr)];
     double loaded[NPAIR];
     for (int q = 0; q < NPAIR; ++q) loaded[q] = blk.gear != 0 ? ps[q].loaded : 0.0;
+    if (blk.jump && from == 0) {               // loose gears start with the new speeds, they do not fly against the old ones
+        for (auto& g : loose_) g.reset();
+        pairsStarted_ = false;
+    }
     if (!pairsStarted_) {
         for (int q = 0; q < NPAIR; ++q) { cIn_[q] = ps[q].cIn; cOut_[q] = ps[q].cOut; }
         pairsStarted_ = true;

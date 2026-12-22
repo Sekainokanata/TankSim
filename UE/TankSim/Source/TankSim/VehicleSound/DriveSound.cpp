@@ -44,7 +44,7 @@ namespace DriveSound
 			}
 		}
 		Out.Input.driver.throttle = Drive.Fuel;
-		Out.Input.driver.clutch_pedal = 1 - Drive.Clutch;
+		Out.Input.driver.clutch_pedal = In.bShifting || In.Gear == 0 ? 1 : 1 - Drive.Clutch;       // the model lets go at once
 		Out.Input.driver.brake_l = Out.Input.driver.brake_r = Drive.Braking;
 		Out.Input.driver.steer = SteerOf(In.Steer);
 		Out.FanStage = In.FanStage;
@@ -95,7 +95,7 @@ namespace DriveSound
 		}
 		const tanksnd_vehicle_input &Ia = A.Input, &Ib = B.Input;
 		Out.Input.driver.throttle = Mix(Ia.driver.throttle, Ib.driver.throttle, U);
-		Out.Input.driver.clutch_pedal = Mix(Ia.driver.clutch_pedal, Ib.driver.clutch_pedal, U);
+		Out.Input.driver.clutch_pedal = Ib.driver.clutch_pedal;        // the speeds on the way to B come from B's clutch
 		Out.Input.driver.brake_l = Mix(Ia.driver.brake_l, Ib.driver.brake_l, U);
 		Out.Input.driver.brake_r = Mix(Ia.driver.brake_r, Ib.driver.brake_r, U);
 		Out.Input.traverse_pedal = Mix(Ia.traverse_pedal, Ib.traverse_pedal, U);

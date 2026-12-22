@@ -111,6 +111,7 @@ ATigerMechanism::ATigerMechanism()
 	Sound->bLoadAllHatchStates = false;
 	Sound->BlocksAhead = 6;
 	Sound->OutsideFullScalePa = 50.f;           // 11 m away: peaks of 35 Pa at 25 km/h, 52 Pa (115 dB) at 38 km/h
+	Sound->InsideFullScalePa = 200.f;           // driver's seat: 10-20 Pa rolling, up to 170 Pa in gear changes, more over steps
 	Sound->Ground = ETankSoundGround::Soil;
 }
 
