@@ -74,16 +74,22 @@ def lower_profile():
 
 
 def sponson_profile():
-    zr, zs = OV.hull_height, SS.sponson_floor_z
+    """Side profile of the parts over the tracks, CCW: the floor line (superstructure.
+    sponson_floor, front to rear) from the rear plate to the front plate, then the roof."""
+    zr = OV.hull_height
     pts_l, _, _ = lower_profile()
     xf, zf = pts_l[4]
-    x_front = xf + (zf - zs) * tan(radians(SS.front_angle))
-    xrt = LH.rear_plate_top_x
-    x_rear = xrt + (zr - zs) * tan(radians(LH.rear_angle))
-    pts = [(x_rear, zs), (x_front, zs), pts_l[5], (xrt, zr)]
-    th = [SS.sponson_floor_thickness, SS.front_thickness, SS.roof_thickness,
-          LH.rear_thickness]
-    return pts, th, ["sponson_floor", "front_plate", "roof", "rear_plate"]
+    floor = [tuple(p) for p in SS.sponson_floor]
+    z0, (xa, za), (xb, zb) = floor[0][1], floor[-2], floor[-1]
+    x_front = xf + (zf - z0) * tan(radians(SS.front_angle))
+    ta, slope = tan(radians(LH.rear_angle)), (za - zb) / (xa - xb)
+    xrt = LH.rear_plate_top_x                  # the floor line carried on to the rear plate
+    x_rear = (xrt + (zr - zb + slope * xb) * ta) / (1 + slope * ta)
+    pts = [(x_rear, zb + slope * (x_rear - xb))] + floor[-2:0:-1] + [(x_front, z0), pts_l[5], (xrt, zr)]
+    k = len(floor) - 1
+    th = [SS.sponson_floor_thickness] * k + [SS.front_thickness, SS.roof_thickness, LH.rear_thickness]
+    names = [f"sponson_floor_{i + 1}" for i in range(k)] + ["front_plate", "roof", "rear_plate"]
+    return pts, th, names
 
 
 def _extrude_xz(pts, half_width) -> Part:
@@ -136,9 +142,9 @@ def hull_cavity_parts() -> dict[str, Part]:
     front = inner & (Pos(xf + big / 2, 0, 1000) * Box(big, 8000, 8000))
     fight = inner & (Pos((xf + xw + t / 2) / 2, 0, 1000) * Box(xf - xw - t / 2, 8000, 8000))
     engine = inner & (Pos(xw - t / 2 - big / 2, 0, 1000) * Box(big, 8000, 8000))
-    w, d = SS.firewall_recess                      # the middle of the firewall is set back
-    fight += inner & (Pos(xw + t / 2 - d / 2, 0, 1000) * Box(d, w, 8000))
-    engine -= Pos(xw - d / 2, 0, 1000) * Box(d + t, w + 2 * t, 8000)
+    w, d, zt = SS.firewall_recess                  # the lower middle of the firewall is set back
+    fight += inner & (Pos(xw + t / 2 - d / 2, 0, zt / 2) * Box(d, w, zt))
+    engine -= Pos(xw - d / 2, 0, zt / 2) * Box(d + t, w + 2 * t, zt + 2 * t)
     return {"driver_compartment": front, "fighting_compartment": fight,
             "engine_compartment": engine}
 
@@ -245,21 +251,15 @@ def place_turret(parts: dict[str, Part], angle_deg: float) -> dict[str, Part]:
 # --------------------------------------------------------------------------
 # Mufflers and running-gear blocks (for the acoustic envelope)
 # --------------------------------------------------------------------------
-def muffler_axis_x() -> float:
-    xrt = LH.rear_plate_top_x
-    z_mid = OV.hull_height - EX.muffler_length / 2
-    x_plate = xrt + (OV.hull_height - z_mid) * tan(radians(LH.rear_angle))
-    return x_plate - EX.muffler_diameter / 2 - 20
-
-
 def mufflers() -> Part:
-    x = muffler_axis_x()
+    x = EX.muffler_x
     z_top = OV.hull_height + 20
     z_mid = z_top - EX.muffler_length / 2
     out = None
     for s in (1, -1):
         m = Pos(x, s * EX.muffler_y, z_mid) * Cylinder(EX.muffler_diameter / 2, EX.muffler_length)
-        m += Pos(x, s * EX.muffler_y, EX.outlet_z - 20) * Cylinder(50, 40)
+        h = EX.outlet_z - z_top + 20                       # outlet pipe, 20 mm into the drum
+        m += Pos(x, s * EX.muffler_y, EX.outlet_z - h / 2) * Cylinder(50, h)
         out = m if out is None else out + m
     return out
 
@@ -271,8 +271,8 @@ def running_gear_block(side: int, mirror_ground: bool) -> Part:
     to the outer edge of the track. With mirror_ground the outline is joined to
     its mirror image below Z = 0 (rigid-ground image model for the BEM)."""
     import numpy as np
-    rs, xs, zs = 457 + 76, 690.0, 699.0
-    ri, xi, zi = 350 + 76, -4250.1, 670.0
+    rs, xs, zs = 457 + 76, 690.0, 797.0
+    ri, xi, zi = 350 + 76, -4220.1, 670.0
     z_run = 952.0
     upper = [(xs + rs * cos(radians(a)), zs + rs * sin(radians(a))) for a in np.linspace(-90, 90, 13)]
     upper += [(-515.0, z_run), (-3090.0, z_run)]

@@ -131,7 +131,7 @@ def _panels(md):
         for m in range(1, 80):
             for n in range(1, 80):
                 fmn = np.pi / 2 * c * ((m / pn.a) ** 2 + (n / pn.b) ** 2)
-                if fmn <= fmax:
+                if fmn <= fmax or m == n == 1:       # small thick plates: at least the fundamental
                     mm.append((m, n, fmn))
         mm = np.array(mm)
         pn.mn = mm[:, :2].astype(int)

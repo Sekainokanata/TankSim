@@ -35,7 +35,7 @@ def turret_point(local_xyz, az_deg):
 
 def sources(az_deg: float = 0.0) -> dict:
     deck = P["overall"].hull_height
-    mx = H.muffler_axis_x()
+    mx = P["exhaust"].muffler_x
     my = P["exhaust"].muffler_y
     oz = P["exhaust"].outlet_z
     yo = 1411 + 362.5  # outer edge of the 725 mm track
@@ -58,17 +58,17 @@ def sources(az_deg: float = 0.0) -> dict:
             raise ValueError(f"fan ({x}, {y}) in vehicle_frame.yaml is not a fan of hull.yaml")
         _same((x, y, z), (x, y, deck + 60), "fan")
         side = "L" if y > 0 else "R"
-        tag = "front" if x > -3500 else "rear"
+        tag = "front" if abs(y) < 1030 else "rear"          # inner / outer fan of the side
         s[f"fan_{side}_{tag}"] = ((x, y, z), "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)")
     for side, sg in (("L", 1), ("R", -1)):
-        s[f"sprocket_{side}"] = ((690 + 457 + 76 + 60, sg * 1411, 699), "起動輪に巻いた履帯の前端の 60 mm 前(噛合い・最終減速機の代表点)")
-        s[f"idler_{side}"] = ((-4250.1 - 350 - 76 - 60, sg * 1411, 670), "誘導輪に巻いた履帯の後端の 60 mm 後ろ")
+        s[f"sprocket_{side}"] = ((690 + 457 + 76 + 60, sg * 1411, 797), "起動輪に巻いた履帯の前端の 60 mm 前(噛合い・最終減速機の代表点)")
+        s[f"idler_{side}"] = ((-4220.1 - 350 - 76 - 60, sg * 1411, 670), "誘導輪に巻いた履帯の後端の 60 mm 後ろ")
         s[f"track_side_{side}"] = ((-1800, sg * (yo + 60), 500), "履帯・転輪の外側面の中央(第4〜5転輪の間)の 60 mm 外")
         s[f"track_ground_{side}"] = ((-1800, sg * (yo + 60), 60), "接地部の外縁の 60 mm 外・地面から 60 mm")
     (xf, zf), (xn, zn) = H.lower_profile()[0][4], H.lower_profile()[0][3]
     s["transmission_front"] = ((round((xf + xn) / 2 + 10), 0, round((zf + zn) / 2 + 60)),
                                "グラシスの中央の 60 mm 上(変速機・操向装置の前板からの放射の代表点)")
-    s["hull_mg"] = ((955, -550, 1500), "車体機銃の球形銃架の 60 mm 前")
+    s["hull_mg"] = ((P["hull_mg"].ball_mount[0] + 60, *P["hull_mg"].ball_mount[1:]), "車体機銃の球形銃架の 60 mm 前")
     tip = P["gun"].muzzle_tip_x_turret_forward - P["turret_ring"].axis_x
     s["muzzle"] = (turret_point((tip - P["muzzle_brake"].vent_centre_from_tip, 0, P["overall"].line_of_fire), az_deg),
                    "砲口制退器の左右の窓の中央。砲塔の向きで動く")

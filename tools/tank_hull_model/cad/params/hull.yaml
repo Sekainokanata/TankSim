@@ -55,7 +55,7 @@ lower_hull:   # 履帯の間の車体(下部車体)。側面は 60 mm
 superstructure:   # 履帯の上に張り出した上部車体(スポンソン)
   outer_half_width:   {value: 1570, unit: mm, status: confirmed, source: "上部車体の外幅 3,140(B Hull-dims-1、D 656/21 p.72)"}
   side_thickness:     {value: 80,   unit: mm, status: confirmed, source: "R 3章 車体上部側面 80 mm 0°"}
-  sponson_floor_z:    {value: 1250, unit: mm, status: estimated, source: "張り出しの下面。起動輪(軸 X 690・Z 699、外径 914)に巻き付いた履帯の上端 699 + 457 + 76 = 1232 が張り出しの下に入るので、その 18 mm 上。中間では上側の履帯(転輪上端 876 + 約 76 = 952)との間に約 300 mm の隙間ができ、側面写真の見え方と合う。上部側面板の高さは 1780 - 1250 = 530"}
+  sponson_floor:      {value: [[383, 1313], [-93, 1313], [-1911, 1184], [-4576, 1098]], unit: mm, status: confirmed, source: "張り出しの下面 = 上部側面板の下縁の折れ線 (X, Z)。tiger1.info の側面図の計測 ±5(車体 CAD のスレッド、2026-12-22)。旧 1,250 で水平"}
   sponson_floor_thickness: {value: 25, unit: mm, status: estimated, source: "天板・底板と同じ 25 mm と仮定"}
   roof_thickness:     {value: 25,   unit: mm, status: confirmed, source: "R 3章 車体上面 25 mm、B Turret-seating-ring"}
   front_angle:        {value: 9,   unit: deg, status: confirmed, source: "前面板の下端 (383, 1,425) と上端 (315, 1,855) から。R 3章 9〜10°"}
@@ -63,8 +63,8 @@ superstructure:   # 履帯の上に張り出した上部車体(スポンソン)
   front_plate_base:   {value: [383, 1425], unit: mm, status: confirmed, source: "上部前面板の下端(グラシスとの継ぎ目)。ノーズ上端から glacis_depth と 80° で決まる。車体 CAD のスレッドの読み(tiger1.info Hull-dims、D 656/21 p.72)。2026-12-22 に変更、旧 [950, 1283]"}
   firewall_x:         {value: -2927, unit: mm, status: estimated, source: "隔壁の主板(厚さ 10)。図の読み ±10(B HullLevel1/2)。中央の幅 約 1,000 の凹みは 130 後ろ。旧 -2,560"}
   firewall_thickness: {value: 10,   unit: mm, status: estimated, source: "隔壁は装甲ではない鋼板と仮定"}
-  firewall_recess:    {value: [1000, 130], unit: mm, status: estimated, source: "隔壁の中央の凹み(幅、後ろへの深さ)。エンジンの前の冷却用の空間(B Firewall)。車体 CAD のスレッドの図の読み"}
-  front_bulkhead_x:   {value: 150, unit: mm, status: estimated, source: "操縦手・無線手の区画と戦闘室の境(実車には壁はなく、変速機の後端の目安)。車内音のフォルダで区画分けに使う"}
+  firewall_recess:    {value: [1010, 130, 1320], unit: mm, status: estimated, source: "隔壁の中央の下側の凹み(幅、後ろへの深さ、上端の Z)。エンジンの前のファンの空間(B Firewall)。車体 CAD のスレッドの読み"}
+  front_bulkhead_x:   {value: -735, unit: mm, status: estimated, source: "操縦手・無線手の区画と戦闘室の境(実車には壁はない)= 変速機の箱の後端。旧 150"}
 
 turret_ring:
   axis_x:             {value: -1928, unit: mm, status: confirmed, source: "旋回軸。B Suspension-7 の記入寸法(操向装置の出力軸 X 520 から 2,448)、Hull-dims-7(天板後端の切欠き X -4,643 から 2,715 前)。旧 -1,300 は写真の比率"}
@@ -115,26 +115,27 @@ muzzle_brake:   # 二重バッフル(D 7.1)。CFD(2026-12-16・17)を計算し�
   recoil_share:       {value: 0.70, unit: "", status: conflict, source: "D 11章(Tigerfibel): 後座の 70% を砲口制退器が受け持つ(エネルギーの分担、修正依頼 6)。2026-12-17 の CFD は 40° で約 45%(作業メモ_2026-12-17_修正.md)。本拠の回答(review_2026-12-17_v2 (3)): 音には 0.70 を使い、CFD の 45.1 % は参考値として残す"}
 
 exhaust:
-  muffler_y:          {value: 861,  unit: mm, status: estimated, source: "伝搬のフォルダ(Y_snd -0.55 → 車体中心から 0.861)と同じ。写真の比率"}
-  muffler_diameter:   {value: 300,  unit: mm, status: estimated, source: "写真の比率。長さ 850(D 11章、tiger1.info)"}
+  muffler_x:          {value: -4840, unit: mm, status: estimated, source: "マフラーの中心。車体 CAD のスレッドの読み ±50"}
+  muffler_y:          {value: 375,  unit: mm, status: confirmed, source: "マフラーの中心。車体 CAD のスレッドの読み。2026-12-22 に変更、旧 861(写真の比率)"}
+  muffler_diameter:   {value: 240,  unit: mm, status: estimated, source: "車体 CAD のスレッドの読み。2026-12-22 に変更、旧 300"}
   muffler_length:     {value: 850,  unit: mm, status: confirmed, source: "D 11章 マフラー長さ 850 mm、重さ 32 kg"}
-  outlet_z:           {value: 1820, unit: mm, status: estimated, source: "上向きの出口。車体天板の少し上(写真)"}
+  outlet_z:           {value: 1920, unit: mm, status: estimated, source: "上向きの出口。±50。車体 CAD のスレッドの読み。2026-12-22 に変更、旧 1,820"}
 
 engine_deck:
-  fan_positions:      {value: [[-3200, 1151], [-3950, 1151], [-3200, -1151], [-3950, -1151]], unit: mm, status: estimated, source: "冷却ファン4基の中心 (X, Y)。補機のフォルダ aux.yaml と同じ位置(Y_snd -0.26 → 1.151)。高さは天板 1780"}
+  fan_positions:      {value: [[-4405, 804], [-4405, 1260], [-4405, -804], [-4405, -1260]], unit: mm, status: estimated, source: "冷却ファン 4 基の空気の出口(後ろの格子)の (X, Y)。片側 2 基が左右に並ぶ。±30(車体 CAD のスレッド)。旧 X -3,200 と -3,950、Y ±1,151"}
   fan_diameter:       {value: 445,  unit: mm, status: confirmed, source: "D 11章 直径約 445 mm(17.5 in)"}
   intake_grille:      {value: [-3500, 0], unit: mm, status: estimated, source: "機関室デッキ中央の吸気格子。伝搬のフォルダと同じ"}
 
 crew:   # 耳の位置。driver・radio_operator は車体座標 (X, Y, Z)、砲塔の 3 人は砲塔座標(旋回軸から前、左、地面からの高さ)。乗車姿勢の推定
-  driver:   {value: [560, 550, 1470], unit: mm, status: estimated, source: "左前。上部前面板の内面(X 約 860)から 300 mm 後ろ、視察窓の高さ"}
-  radio_operator: {value: [560, -550, 1450], unit: mm, status: estimated, source: "右前。前方機銃の後ろ"}
+  driver:   {value: [-350, 550, 1550], unit: mm, status: estimated, source: "左前。ハッチ(X -300)の真下あたり、視察口(Z 1,550)の高さ。座席の X の資料はなく仮置き。旧 [560, 550, 1470]"}
+  radio_operator: {value: [-350, -550, 1530], unit: mm, status: estimated, source: "右前。同上。旧 [560, -550, 1450]"}
   gunner:   {value: [450, 480, 2050], unit: mm, status: estimated, source: "砲の左、照準器 TZF 9b(孔は砲身の左 480)の接眼部の少し後ろ。砲塔座標。旧 [450, 520, 2050]"}
   commander: {value: [-420, 540, 2380], unit: mm, status: estimated, source: "左後方のキューポラの真下、座った姿勢。砲塔座標。旧 [-560, 560, 2380]"}
   loader:   {value: [-200, -650, 2250], unit: mm, status: estimated, source: "砲の右、立った姿勢。砲塔座標(値は旧と同じ)"}
 
 hull_mg:
-  ball_mount: {value: [895, -550, 1500], unit: mm, status: estimated, source: "上部前面板の右(無線手の前)の球形銃架。写真の比率"}
+  ball_mount: {value: [357, -460, 1590], unit: mm, status: estimated, source: "上部前面板の右(無線手の前)の球形銃架。Y, Z は Tiger 131 の 1943 年の写真の逆算 ±50、X は前面板の外面。旧 [895, -550, 1500]"}
 
 hatches:
-  driver:          {value: [300, 550, 1780, 600], unit: mm, status: estimated, source: "車体天板の操縦手ハッチ (X, Y, Z, 直径)。写真の比率"}
-  radio_operator:  {value: [300, -550, 1780, 600], unit: mm, status: estimated, source: "同上、右"}
+  driver:          {value: [-300, 900, 1800, 560], unit: mm, status: estimated, source: "車体天板の操縦手ハッチ (X, Y, Z, 直径)。Y と直径は確定(B Hull-crew-hatches)、X は写真の逆算 ±50。旧 [300, 550, 1780, 600]"}
+  radio_operator:  {value: [-300, -900, 1800, 560], unit: mm, status: estimated, source: "同上、右"}

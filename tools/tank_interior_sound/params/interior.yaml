@@ -35,9 +35,9 @@ geometry:
       gearbox:          {centre: gearbox_case, size: [1.05, 0.44, 0.50]}      # 中心は vehicle_frame.yaml の drivetrain 節、大きさは CAD
       steering_gear:    {centre: steering_case, size: [0.40, 0.72, 0.63]}
       gun_breech:       {attach: turret, box: [[-0.04, 1.18], [-0.21, 0.21], [2.03, 2.36]]}   # 砲塔座標(旋回軸から前、左、高さ)。砲尾の後端から砲耳まで
-      ammo_left:        [[-2.56, -0.96], [1.321, 1.561], [1.12, 1.60]]
-      ammo_right:       [[-2.56, -0.96], [-1.559, -1.319], [1.12, 1.60]]
-      radio_set:        [[0.20, 0.70], [-1.139, -0.739], [1.15, 1.50]]
+      ammo_left:        [[-2.56, -0.96], [1.321, 1.561], [1.22, 1.62]]
+      ammo_right:       [[-2.56, -0.96], [-1.559, -1.319], [1.22, 1.62]]
+      radio_set:        [[-0.45, 0.05], [-0.25, 0.15], [1.17, 1.52]]   # 変速機の上の棚(推定)
     unit: m
     status: estimated
     source: "変速機と操向装置の箱(2026-12-22 に CAD の位置と大きさで 2 つに分けた。docs/drivetrain_cad_2026-12-22.md)、主砲の閉鎖機と揺架(cad/params/turret.yaml)、張り出しの弾薬架(隔壁との間隔を保って一緒に動かした)、無線機 FuG 5。x, y, z の範囲。配置は写真と配置図から"
@@ -71,15 +71,15 @@ modes:
 panels:              # 車内に面した装甲板。単純支持の長方形板として扱う(仮)。normal は車内へ向く向き。tol = 面からこの距離までのボクセルの面を板とみなす(斜めの板の階段を拾う)
   value:
     floor:          {plane: [z, 0.495], u: [x, -2.555, 0.55], v: [y, -0.9, 0.9], h: 0.025, normal: +z}
-    side_low_L:     {plane: [y, 0.9], u: [x, -2.555, 0.95], v: [z, 0.495, 1.275], h: 0.060, normal: -y}
-    side_low_R:     {plane: [y, -0.9], u: [x, -2.555, 0.95], v: [z, 0.495, 1.275], h: 0.060, normal: +y}
-    sponson_bot_L:  {plane: [z, 1.275], u: [x, -2.555, 0.28], v: [y, 0.9, 1.49], h: 0.025, normal: +z}
-    sponson_bot_R:  {plane: [z, 1.275], u: [x, -2.555, 0.28], v: [y, -1.49, -0.9], h: 0.025, normal: +z}
-    side_up_L:      {plane: [y, 1.49], u: [x, -2.555, 0.28], v: [z, 1.275, 1.755], h: 0.080, normal: -y}
-    side_up_R:      {plane: [y, -1.49], u: [x, -2.555, 0.28], v: [z, 1.275, 1.755], h: 0.080, normal: +y}
+    side_low_L:     {plane: [y, 0.9], u: [x, -2.555, 0.95], v: [z, 0.495, 1.21], h: 0.060, normal: -y}
+    side_low_R:     {plane: [y, -0.9], u: [x, -2.555, 0.95], v: [z, 0.495, 1.21], h: 0.060, normal: +y}
+    sponson_bot_L:  {plane: [z, 1.23], tol: 0.16, u: [x, -2.555, 0.28], v: [y, 0.9, 1.49], h: 0.025, normal: +z}
+    sponson_bot_R:  {plane: [z, 1.23], tol: 0.16, u: [x, -2.555, 0.28], v: [y, -1.49, -0.9], h: 0.025, normal: +z}
+    side_up_L:      {plane: [y, 1.49], u: [x, -2.555, 0.28], v: [z, 1.21, 1.755], h: 0.080, normal: -y}
+    side_up_R:      {plane: [y, -1.49], u: [x, -2.555, 0.28], v: [z, 1.21, 1.755], h: 0.080, normal: +y}
     front:          {plane: [x, 0.95], tol: 0.25, u: [y, -0.9, 0.9], v: [z, 0.495, 1.25], h: 0.100, normal: -x}      # 上部ノーズ板(履帯の間)
     glacis:         {plane: [z, 1.31], tol: 0.12, u: [x, 0.36, 1.06], v: [y, -0.9, 0.9], h: 0.060, normal: -z}
-    front_upper:    {plane: [x, 0.27], tol: 0.12, u: [y, -1.49, 1.49], v: [z, 1.275, 1.755], h: 0.100, normal: -x}     # 操縦手の前の板
+    front_upper:    {plane: [x, 0.27], tol: 0.12, u: [y, -1.49, 1.49], v: [z, 1.34, 1.755], h: 0.100, normal: -x}     # 操縦手の前の板
     firewall:       {plane: [x, -2.555], tol: 0.17, u: [y, -1.49, 1.49], v: [z, 0.495, 1.755], h: 0.010, normal: +x}
     roof:           {plane: [z, 1.755], u: [x, -2.555, 0.25], v: [y, -1.49, 1.49], h: 0.025, normal: -z}
     turret_roof:    {plane: [z, 2.55], tol: 0.10, u: [x, -2.59, -0.34], v: [y, -1.289, 1.291], h: 0.025, normal: -z}
@@ -117,13 +117,13 @@ engine_bay:          # 防火壁の後ろの空間(空気伝搬で防火壁を�
 
 openings:            # 開口部。area は全開の面積、l_eff は首の長さ(板厚 + 端補正 1.7a)
   value:
-    commander_hatch: {pos: [-1.88, 0.561, 2.865], area: 0.25, thick: 0.03, normal: +z, baffle: 2.0}
-    loader_hatch:    {pos: [-1.70, -0.54, 2.625], area: 0.24, thick: 0.025, normal: +z, baffle: 2.0}   # 2026-12-17 v2: 武装の interior_layout(vehicle_frame.yaml 基準、砲塔の天板 2.625)。旧 [-1.40, -0.539, 2.55]
-    driver_hatch:    {pos: [0.45, 0.55, 1.755], area: 0.22, thick: 0.025, normal: +z, baffle: 2.0}
-    radio_hatch:     {pos: [0.45, -0.55, 1.755], area: 0.22, thick: 0.025, normal: +z, baffle: 2.0}
-    escape_hatch:    {pos: [-2.05, -0.839, 2.10], area: 0.16, thick: 0.08, normal: -y, baffle: 2.0}
-    ring_gap:        {pos: [-1.30, 0, 1.78], area: 0.012, thick: 0.05, normal: +z, baffle: 2.0, always: 1.0, tau: 0.2}
-    vision_slits:    {pos: [0.80, 0.55, 1.55], area: 0.0015, thick: 0.10, normal: +x, baffle: 2.0, always: 1.0, tau: 0.3}
+    commander_hatch: {pos: [-2.348, 0.540, 2.870], area: 0.166, thick: 0.03, normal: +z, baffle: 2.0}
+    loader_hatch:    {pos: [-2.028, -0.650, 2.625], area: 0.166, thick: 0.025, normal: +z, baffle: 2.0}   # 2026-12-17 v2: 武装の interior_layout(vehicle_frame.yaml 基準、砲塔の天板 2.625)。旧 [-1.40, -0.539, 2.55]
+    driver_hatch:    {pos: [-0.30, 0.90, 1.775], area: 0.246, thick: 0.025, normal: +z, baffle: 2.0}
+    radio_hatch:     {pos: [-0.30, -0.90, 1.775], area: 0.246, thick: 0.025, normal: +z, baffle: 2.0}
+    escape_hatch:    {pos: [-2.748, -0.820, 2.270], area: 0.189, thick: 0.08, normal: -y, baffle: 2.0}
+    ring_gap:        {pos: [-1.928, 0, 1.80], area: 0.012, thick: 0.05, normal: +z, baffle: 2.0, always: 1.0, tau: 0.2}
+    vision_slits:    {pos: [0.262, 0.60, 1.55], area: 0.0015, thick: 0.10, normal: +x, baffle: 2.0, always: 1.0, tau: 0.3}
   unit: "m, m2"
   status: estimated
   source: "2026-12-18 v4: pos と normal は実行時に vehicle_frame.yaml hatches から読む(ここは控え、値は同じ。砲塔の 3 つは砲塔 0°)。ハッチの面積は写真から(車長 約 0.55 m 径、装填手 約 0.5 × 0.48 m、操縦手・無線手 約 0.55 × 0.40 m、脱出口 約 0.45 m 径)。砲塔リングのすき間は周 5.8 m × 2 mm。視察スリットは防弾ガラスで塞がっているので、まわりのすき間 1.5 cm² だけ。baffle 2 = 大きな面の上の開口なので外の音圧が 2 倍。tau = 高い音(SEA の帯)の透過率: ハッチ 1、細く深いスリット 0.3、迷路状のリングのすき間 0.2(推定)"

@@ -62,7 +62,7 @@ hull:
   length_no_gun:   {value: 6.316, unit: m, status: confirmed, source: "R 2章 全長(車体のみ)"}
   length_with_gun: {value: 8.450, unit: m, status: confirmed, source: "R 2章 砲を前に向けたとき"}
   front_x:         {value: 1.167, unit: m, status: confirmed, source: "H overall.front_extreme_x = 鼻先(上部ノーズ板の上端)。車体 CAD のスレッドの読み(tiger1.info Hull-dims、D 656/21 p.72)。2026-12-22 に変更、旧 1.250"}
-  rear_x:          {value: -5.066, unit: m, status: derived, source: "front_x - length_no_gun(マフラーの後端)"}
+  rear_x:          {value: -4.960, unit: m, status: derived, source: "マフラーの後端 = 中心 X -4.840 − 直径 0.24 / 2。旧 -5.066"}
   rear_plate_x:    {value: -4.688, unit: m, status: confirmed, source: "H rear_plate_top_x。後面板の外面の、天板の高さでの位置(上端は Z 1.826 で -4.692)。車体 CAD のスレッドの読み(tiger1.info Hull-dims、D 656/21 p.72)。2026-12-22 に変更、旧 -4.740"}
   deck_z:          {value: 1.800, unit: m, status: derived, source: "地上高 0.470 + 底板 0.025 + 側板高 1.280 + 天板 0.025(tiger1.info Hull-dims-1・Overall-height-early)。砲塔天板 2.625 − 砲塔の高さ 0.815 − すき間 0.010 とも一致。2026-12-22 に旧 1.780(Hamby の車体高)から変更。機関室デッキもこの高さ"}
   roof_thickness:  {value: 0.025, unit: m, status: confirmed, source: "R 3章 車体上面 25 mm"}
@@ -70,15 +70,15 @@ hull:
   upper_half_width: {value: 1.570, unit: m, status: confirmed, source: "H superstructure.outer_half_width。上部車体の外幅 3.140(Hull-dims-1、D 656/21 p.72)"}
   lower_half_width: {value: 0.960, unit: m, status: confirmed, source: "H lower_hull.outer_half_width。下部の外幅 1.920(Hull-dims-1、D 656/21 p.72)"}
   firewall_x:      {value: -2.927, unit: m, status: estimated, source: "H superstructure.firewall_x。隔壁の主板(厚さ 0.010)。図の読み ±0.01(HullLevel1/2)。中央の幅 約 1.0 の凹みは 0.13 後ろ(-3.057)。旧 -2.560"}
-  sponson_floor_z: {value: 1.250, unit: m, status: estimated, source: "H upper_hull.sponson_floor_z"}
+  sponson_floor_z: {value: 1.184, unit: m, status: confirmed, source: "H superstructure.sponson_floor(折れ線)の X -1.911 での値。前(X -0.093 より前)は 1.313、後ろ(X -4.576)は 1.098。tiger1.info の側面図の計測。旧 1.250"}
 
 running_gear:
   wheel_spacing:   {value: 0.515, unit: m, status: confirmed, source: "L stations.spacing(Byrden、Spielberger、D 656/23 接地長 3,605 = 7 × 515)"}
   wheel_axle_x:    {value: [0.0, -0.515, -1.030, -1.545, -2.060, -2.575, -3.090, -3.605], unit: m, status: derived, source: "第 i 軸 X = -0.515·(i-1)(左右とも同じ X。アーム軸の位置だけ左右で食い違う)"}
   wheel_centre_z:  {value: 0.476, unit: m, status: estimated, source: "L report.md wheel_centre_height_mm 476.0(履帯厚 76 + 転輪半径 400)"}
   sprocket_x:      {value: 0.690, unit: m, status: confirmed, source: "L sprocket.x(Byrden 図面)"}
-  sprocket_z:      {value: 0.699, unit: m, status: conflict, source: "L running_gear.yaml sprocket.center_height(TTT34 の 699 と Byrden の図からの 797 で差異。履帯 96 枚の閉合で 699 を採用)"}
-  idler_x:         {value: -4.2501, unit: m, status: estimated, source: "L report.md idler_x_mm -4250.1(履帯 96 枚がぴったり一周する位置を計算。図面の -4,265 と 15 mm 差)。武装の旧値 -4.265 は図面値"}
+  sprocket_z:      {value: 0.797, unit: m, status: confirmed, source: "tiger1.info Suspension-7 の記入寸法 470 + 327(D 656/21 Abb.38 の写真も約 0.80)。旧 0.699(TTT34)"}
+  idler_x:         {value: -4.2201, unit: m, status: estimated, source: "履帯 96 枚がぴったり一周する位置(起動輪軸の高さ 0.797 で解き直し)。旧 -4.2501"}
   idler_z:         {value: 0.670, unit: m, status: estimated, source: "L idler.z"}
   arm_pivot_x_left:  {value: [-0.3701, -0.8851, -1.4001, -1.9151, -2.4301, -2.9451, -3.4601, -3.9751], unit: m, status: estimated, source: "L report.md(左は前向きアーム)"}
   arm_pivot_x_right: {value: [0.3701, -0.1449, -0.6599, -1.1749, -1.6899, -2.2049, -2.7199, -3.2349], unit: m, status: estimated, source: "L report.md(右は後ろ向きアーム)"}
@@ -125,8 +125,8 @@ sources_ref:
 engine_deck:
   grille_z:        {value: 1.860, unit: m, status: estimated, expr: "hull.deck_z + 0.060", source: "S の吸気・ファン格子の音源点(デッキの 60 mm 上)。上向きの面の放射の代表点"}
   intake_grille:   {value: [-3.500, 0.0, 1.870], unit: m, status: estimated, expr_z: "hull.deck_z + 0.070", source: "エンジンの吸気の出口 = 機関室の上の天板の吸気スリット(2026-12-17 本拠の回答 1-4、D 656/21 p.163)。Z = 天板 1.78 + 風よけフード 約 0.07(推定)。旧 1.840(S intake)。X, Y は S intake のまま。冷却の格子(grille_z)とは別"}
-  fan_outlets:     {value: [[-3.200, 1.151, 1.860], [-3.950, 1.151, 1.860], [-3.200, -1.151, 1.860], [-3.950, -1.151, 1.860]], unit: m, status: estimated, expr_z: "engine_deck.grille_z", source: "S fan_L_front, fan_L_rear, fan_R_front, fan_R_rear(冷却ファン4基の中心、車体中心から ±1.151)"}
-  exhaust_outlets: {value: [[-4.7907, 0.861, 1.880], [-4.7907, -0.861, 1.880]], unit: m, status: estimated, source: "S exhaust_L, exhaust_R(縦型マフラー上端の出口の 60 mm 上)"}
+  fan_outlets:     {value: [[-4.405, 0.804, 1.860], [-4.405, 1.260, 1.860], [-4.405, -0.804, 1.860], [-4.405, -1.260, 1.860]], unit: m, status: estimated, expr_z: "engine_deck.grille_z", source: "S fan_L_front, fan_L_rear, fan_R_front, fan_R_rear。片側 2 基は左右に並び(Y 0.804 と 1.260、中心 X -4.34・Z 1.62)、出口は後ろの格子(中心 X -4.405、Y ±1.030)。名前の front は内側、rear は外側のファン。±0.03(車体 CAD のスレッド)。旧 [-3.200 と -3.950, ±1.151]"}
+  exhaust_outlets: {value: [[-4.840, 0.375, 1.980], [-4.840, -0.375, 1.980]], unit: m, status: estimated, source: "S exhaust_L, exhaust_R(縦型マフラー上端の出口の 60 mm 上)。中心 Y ±0.375 は確定、X と出口の高さ 1.92 は推定 ±0.05(車体 CAD のスレッド)。旧 [-4.8427, ±0.861, 1.880]"}
 
 # ---------------------------------------------------------------- 駆動系の部品(2026-12-17 追加)
 # 値は tank_drivetrain_sound/params/drivetrain.yaml の positions(駆動系スレッドが共通座標に換算済み。
@@ -134,25 +134,25 @@ engine_deck:
 # これからはこの節を正とする。読み方: vframe.load().drivetrain("gearbox_case") / drivetrain_positions()。
 # hull_front は sources.json の transmission_front を正とする(ここは写し)。
 drivetrain:
-  gearbox_case:  {value: [-0.21, -0.05, 0.78], unit: m, status: estimated, source: "D OLVAR の箱の中心。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.15, 0.0, 0.55]"}
-  steering_case: {value: [0.65, 0.0, 0.83], unit: m, status: estimated, source: "D L 600 C の箱の中心(車体前部を横切る)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.60, 0.0, 0.65]"}
-  brake_L:       {value: [0.52, 0.79, 0.87], unit: m, status: estimated, source: "D Argus ブレーキ(左、車体の側板の内側)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.55, 1.211, 0.70]"}
-  brake_R:       {value: [0.52, -0.79, 0.87], unit: m, status: estimated, source: "D Argus ブレーキ(右)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.55, -1.211, 0.70]"}
-  linkage:       {value: [0.00, 0.461, 0.85], unit: m, status: estimated, source: "D 変速レバーと棒(操縦手の右手側)"}
-  hydraulics:    {value: [-0.06, -0.05, 1.03], unit: m, status: estimated, source: "D 変速の油圧の弁と配管。変速機の箱の上の前寄り(箱の中心から前 0.15、上 0.25 は旧値と同じ)。旧 [0.30, 0.0, 0.80]"}
-  main_clutch:   {value: [-0.49, 0.0, 0.69], unit: m, status: estimated, source: "D 主クラッチ。OLVAR の入口(推進軸の後、D 656/21 p.45/52/55)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [-0.30, 0.0, 0.55]"}
-  coupling_L:    {value: [0.52, 0.54, 0.87], unit: m, status: estimated, source: "D 中間軸のたる形歯車継手(D 656/21 p.112)の操向機側(車内)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.69, 0.80, 0.70]"}
-  coupling_R:    {value: [0.52, -0.54, 0.87], unit: m, status: estimated, source: "D 同上(右)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.69, -0.80, 0.70]"}
-  final_drive_L: {value: [0.69, 1.14, 0.70], unit: m, status: estimated, source: "D 車体の外の最終減速機の箱(側板 0.960 と起動輪の間)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.69, 1.661, 0.70]"}
-  final_drive_R: {value: [0.69, -1.14, 0.70], unit: m, status: estimated, source: "D 同上(右)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.69, -1.661, 0.70]"}
-  hull_front:    {value: [1.110, 0.0, 1.340], unit: m, status: estimated, source: "S transmission_front(前面板の放射の代表点)の写し。sources.json が変わったらそちらを正とする"}
+  gearbox_case:  {value: [-0.21, -0.05, 0.878], unit: m, status: estimated, source: "D OLVAR の箱の中心。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.15, 0.0, 0.55]。Z は起動輪軸の高さの直し(0.699 → 0.797)に合わせて +0.098"}
+  steering_case: {value: [0.65, 0.0, 0.928], unit: m, status: estimated, source: "D L 600 C の箱の中心(車体前部を横切る)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.60, 0.0, 0.65]。Z は起動輪軸の高さの直し(0.699 → 0.797)に合わせて +0.098"}
+  brake_L:       {value: [0.52, 0.79, 0.968], unit: m, status: estimated, source: "D Argus ブレーキ(左、車体の側板の内側)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.55, 1.211, 0.70]。Z は起動輪軸の高さの直し(0.699 → 0.797)に合わせて +0.098"}
+  brake_R:       {value: [0.52, -0.79, 0.968], unit: m, status: estimated, source: "D Argus ブレーキ(右)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.55, -1.211, 0.70]。Z は起動輪軸の高さの直し(0.699 → 0.797)に合わせて +0.098"}
+  linkage:       {value: [-0.10, 0.20, 1.10], unit: m, status: estimated, source: "D 変速レバーと棒。変速機の箱の左上、操縦手(X -0.35、Y 0.55)の右手の前(推定)。旧 [0.00, 0.461, 0.85]"}
+  hydraulics:    {value: [-0.06, -0.05, 1.128], unit: m, status: estimated, source: "D 変速の油圧の弁と配管。変速機の箱の上の前寄り(箱の中心から前 0.15、上 0.25 は旧値と同じ)。旧 [0.30, 0.0, 0.80]。Z は起動輪軸の高さの直し(0.699 → 0.797)に合わせて +0.098"}
+  main_clutch:   {value: [-0.49, 0.0, 0.788], unit: m, status: estimated, source: "D 主クラッチ。OLVAR の入口(推進軸の後、D 656/21 p.45/52/55)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [-0.30, 0.0, 0.55]。Z は起動輪軸の高さの直し(0.699 → 0.797)に合わせて +0.098"}
+  coupling_L:    {value: [0.52, 0.54, 0.968], unit: m, status: estimated, source: "D 中間軸のたる形歯車継手(D 656/21 p.112)の操向機側(車内)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.69, 0.80, 0.70]。Z は起動輪軸の高さの直し(0.699 → 0.797)に合わせて +0.098"}
+  coupling_R:    {value: [0.52, -0.54, 0.968], unit: m, status: estimated, source: "D 同上(右)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.69, -0.80, 0.70]。Z は起動輪軸の高さの直し(0.699 → 0.797)に合わせて +0.098"}
+  final_drive_L: {value: [0.69, 1.14, 0.797], unit: m, status: estimated, source: "D 車体の外の最終減速機の箱(側板 0.960 と起動輪の間)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.69, 1.661, 0.70]。Z は起動輪軸の高さの直し(0.699 → 0.797)に合わせて +0.098"}
+  final_drive_R: {value: [0.69, -1.14, 0.797], unit: m, status: estimated, source: "D 同上(右)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.69, -1.661, 0.70]。Z は起動輪軸の高さの直し(0.699 → 0.797)に合わせて +0.098"}
+  hull_front:    {value: [0.785, 0.0, 1.416], unit: m, status: estimated, source: "S transmission_front(前面板の放射の代表点)の写し。sources.json が変わったらそちらを正とする"}
 
 # ---------------------------------------------------------------- 補機(2026-12-17 追加、本拠レビュー v2 T1)
 # 値は tank_aux_sound/params/auxiliary.yaml にあった推定値(2026-12-17 に共通座標へ換算済み)をこちらへ移した。
 # これからはこの節を正とし、auxiliary.yaml は "@auxiliary.<名前>" で読む。
 # 砲塔の中の点(ポンプ・旋回機の箱・ハンドル)は砲塔 0° の値(今は砲塔と一緒に回さない)。
 auxiliary:
-  fan_inlets:       {value: [[-2.700, 1.151, 1.860], [-2.700, -1.151, 1.860]], unit: m, status: estimated, expr_z: "engine_deck.grille_z", source: "冷却室の前寄りの吸気格子(左右)。X は補機の旧値、Y はファンと同じ ±1.151、Z = engine_deck.grille_z。写真で要確認"}
+  fan_inlets:       {value: [[-3.350, 1.030, 1.860], [-3.350, -1.030, 1.860]], unit: m, status: estimated, expr_z: "engine_deck.grille_z", source: "冷却の空気が入る前の格子の中心(X -3.732〜-2.962、Y ±0.566〜±1.49)。旧 [-2.700, ±1.151]"}
   fan_gearbox:      {value: [-4.400, 0.0, 1.100], unit: m, status: estimated, source: "エンジン後端のファン駆動の変速機(補機の旧値 Y -1.411 = 車体中心)"}
   generator:        {value: [-3.267, 0.000, 1.200], unit: m, status: estimated, expr_x: "hull.firewall_x - 0.340", source: "発電機。エンジンの前上部(隔壁の 0.34 後ろ。隔壁との間隔は旧値と同じ)"}
   traverse_pump:    {value: [-1.928, 0.316, 1.173], unit: m, status: estimated, attach: turret, uvw: [0.0, 0.316, 1.173], source: "油圧の旋回装置の箱。旋回床(上面 0.998)の左、軸の高さは床の 0.175 上(砲塔 CAD(cad/params/turret.yaml、出典は docs/turret_findings_2026-12-22.md)。D 656/22 Bild 38・39、TurretFloor2)。旧 [-1.300, 0.211, 0.650]"}
@@ -209,7 +209,7 @@ interior:
   arm_bearing:      {value: {y: 0.900, z: 0.720}, unit: m, status: estimated, expr_y: "hull_inner.lower_half_width", source: "腕の軸受の力が入る点(下部側板の内面)。z は interior.yaml paths.arm_bearing_z"}
   torsion_bar_anchor: {value: {dx: 0.05, y: 0.900, z: 0.620}, unit: m, status: estimated, source: "反対側の側板のトーションバーの止め(車内 sources.py)。y = hull_inner.lower_half_width、dx は腕の軸受からの X のずれ"}
   track_force_x_range: {value: [-2.922, 0.900], unit: m, status: derived, expr: "[hull_inner.firewall_front_x, 0.900]", source: "車内 sources.py: この X の範囲の転輪の力だけ乗員区画の側板に入れる。後端 = 隔壁の前面(2026-12-18 車内のスレッドが −2.35(砲塔リングの後端)から −2.555 に直した。左の第5アーム軸 −2.430 は隔壁より前なので入る)。前の 0.90 は今の転輪の位置では効いていない"}
-  sprocket_mount:   {value: [0.850, 0.800, 0.800], unit: m, status: estimated, source: "起動輪と最終減速機の取付の力が前面下部の板に入る点。X, Z は interior.yaml paths.sprocket_point、Y ±0.80 は側板の内面(0.900)の少し内側。2026-12-22 に中間軸の継手の Y から切り離した(継手は CAD で 0.54 になり、力の入る点ではない)"}
+  sprocket_mount:   {value: [0.850, 0.800, 0.797], unit: m, status: estimated, source: "起動輪と最終減速機の取付の力が前面下部の板に入る点。X, Z は interior.yaml paths.sprocket_point、Y ±0.80 は側板の内面(0.900)の少し内側。2026-12-22 に中間軸の継手の Y から切り離した(継手は CAD で 0.54 になり、力の入る点ではない)"}
   firewall_center:  {value: [-2.927, 0.000, 1.135], unit: m, status: derived, expr: "[hull.firewall_x, 0.0, (hull_inner.floor_z + hull_inner.roof_underside_z) / 2]", source: "隔壁の中心(機関室の音が隔壁に当たる点)。車内 paths.py は z 1.1(25 mm 違う、影響はごく小さい)"}
   bow_edge:         {value: [0.8784, 0.668], unit: m, status: derived, expr: "[nose.bottom_x, nose.bottom_z]", source: "車体の下の音源が前へ回り込む縁(X, Z)= ノーズ板の下の角の外面。車内 paths.py は (1.05, 0.90)"}
   head_out:         {value: [-2.348, 0.540, 3.100], attach: turret, uvw: [-0.420, 0.540, 3.100], unit: m, status: estimated, source: "車長がキューポラから頭を出したときの耳。キューポラの中心は旋回軸の 0.420 後ろ・0.540 左(確定、砲塔 CAD)"}
@@ -220,17 +220,17 @@ mounts:
   engine_firewall:  {value: [[-2.922, 0.410, 0.620], [-2.922, -0.410, 0.620]], unit: m, status: estimated, expr_x: "hull_inner.firewall_front_x", source: "エンジンの取付から一番近い隔壁の下の角(interior.yaml mount_points_firewall)"}
   engine_floor:     {value: [[-2.847, 0.410, 0.495], [-2.847, -0.410, 0.495]], unit: m, status: estimated, expr_z: "hull_inner.floor_z", expr_x: "hull_inner.firewall_front_x + 0.075", source: "隔壁のすぐ前の床(interior.yaml mount_points_floor)"}
   engine_foot_spacing: {value: 0.900, unit: m, status: estimated, source: "エンジンの左右の支点の間隔(ロールのトルク / 間隔 = 取付の力)。力が乗員室へ入る点 engine_firewall・engine_floor(±0.410)とは別の量。D 655/31c p.14〜17: 前の支え(Vordere Motorlagerung)は振動ダンパーの下の横梁。縦断面のダンパーの外径 約 0.45 m(ボア 130 mm を縮尺に)と p.14・15 の写真の比(写真のダンパーに楕円を当て、梁の向きの直径を縮尺にした)から、梁の全長 約 0.72〜0.78 m、梁に載る足の中心の間隔 約 0.66 m(遠近の歪みは補正なし、目安 0.6〜0.75)。車体側のゴムの位置は分からないので 0.90 のまま。0.66 なら取付の力は +2.7 dB(2026-12-22)"}
-  gearbox:          {value: [[0.750, 0.300, 0.600], [0.750, -0.300, 0.600], [-0.500, 0.200, 0.495], [-0.500, -0.200, 0.495]], unit: m, status: estimated, source: "操向装置(前面下部の板)と変速機(床)の取付。箱の位置を CAD に合わせたのに伴って動かした(推定)。旧 前 [0.850, ±0.210, 0.550]、床 [0.400, ±0.410, 0.500]"}
+  gearbox:          {value: [[0.750, 0.300, 0.700], [0.750, -0.300, 0.700], [-0.500, 0.200, 0.495], [-0.500, -0.200, 0.495]], unit: m, status: estimated, source: "操向装置(前面下部の板)と変速機(床)の取付。箱の位置を CAD に合わせたのに伴って動かした(推定)。旧 前 [0.850, ±0.210, 0.550]、床 [0.400, ±0.410, 0.500]"}
 
 # 開口(ハッチなど)の位置と外向きの法線。面積・板厚・音響の係数は interior.yaml に残す。
 hatches:
   commander:   {value: [-2.348, 0.540, 2.870], attach: turret, uvw: [-0.420, 0.540, 2.870], uvw_expr: "[-0.420, 0.540, turret.cupola_top_z - 0.020]", normal: [0, 0, 1], unit: m, status: estimated, source: "車長ハッチ(キューポラの上の 20 mm 下)。中心は砲塔 CAD"}
   loader:      {value: [-2.028, -0.650, 2.625], attach: turret, uvw: [-0.100, -0.650, 2.625], uvw_expr: "[-0.100, -0.650, turret.roof_z]", normal: [0, 0, 1], unit: m, status: confirmed, source: "装填手ハッチ(砲塔天板の右。0.500 × 0.350 の角の丸い四角)。砲塔 CAD(tiger1.info EarlyLoadersHatch3)。weapon_interior.loader_hatch と同じ点。旧 uvw [-0.400, -0.540]"}
-  driver:      {value: [0.450, 0.550, 1.775], normal: [0, 0, 1], expr: "[0.450, 0.550, hull_inner.roof_underside_z]", unit: m, status: estimated, source: "操縦手ハッチ(車体天板の下面の高さ)。X, Y は interior.yaml"}
-  radio:       {value: [0.450, -0.550, 1.775], normal: [0, 0, 1], expr: "[0.450, -0.550, hull_inner.roof_underside_z]", unit: m, status: estimated, source: "無線手ハッチ(操縦手の鏡映)"}
+  driver:      {value: [-0.300, 0.900, 1.775], normal: [0, 0, 1], expr: "[-0.300, 0.900, hull_inner.roof_underside_z]", unit: m, status: estimated, source: "操縦手ハッチ(車体天板の下面の高さ)。Y 0.900 と直径 0.560 は確定(tiger1.info Hull-crew-hatches)、X は写真の逆算 ±0.05。旧 X 0.450・Y 0.550"}
+  radio:       {value: [-0.300, -0.900, 1.775], normal: [0, 0, 1], expr: "[-0.300, -0.900, hull_inner.roof_underside_z]", unit: m, status: estimated, source: "無線手ハッチ(操縦手の鏡映)"}
   escape:      {value: [-2.7482, -0.8202, 2.270], attach: turret, uvw: [-0.8202, -0.8202, 2.270], uvw_expr: "[-turret.rear_radius * cos(radians(45)), -turret.rear_radius * sin(radians(45)), turret.bottom_z + 0.460]", normal: [0, -1, 0], unit: m, status: estimated, source: "砲塔の右後ろ 45° の脱出ハッチ、中心は砲塔の底から 0.460(確定、砲塔 CAD)。法線は本当は斜め後ろ向きだが、開口の計算は軸に沿う向きだけなので -y のまま"}
   ring_gap:    {value: [-1.928, 0.000, 1.800], normal: [0, 0, 1], expr: "[turret.axis_x, turret.axis_y, hull.deck_z]", unit: m, status: derived, source: "砲塔リングと車体天板のすき間の代表点(旋回軸の上、デッキ高)"}
-  vision_slits: {value: [0.800, 0.550, 1.550], normal: [1, 0, 0], unit: m, status: estimated, source: "操縦手の視察口(上部前面板)。interior.yaml"}
+  vision_slits: {value: [0.262, 0.600, 1.550], normal: [1, 0, 0], unit: m, status: estimated, source: "操縦手の視察口(前面板の内面)。Y と Z は Tiger 131 の 1943 年の写真の逆算 ±0.05。旧 [0.800, 0.550, 1.550]"}
 
 # ---------------------------------------------------------------- 武装の車内の取付位置(2026-12-18 移設、本拠レビュー v4 の 1)
 # tank_weapon_sound/params/weapon.yaml の interior_layout をそのまま移した(書式も同じ。wsound/layout.py がこの節を読めば
@@ -245,8 +245,8 @@ weapon_interior:
   case_floor:    {value: {attach: turret, u: -0.70, v: -0.189, w: 0.998}, unit: m, status: estimated, source: "薬莢が落ちる旋回床(砲尾の後ろ、装填手側)。床の上面は地上 0.998(確定、砲塔 CAD)"}
   loader_hatch:  {value: {attach: turret, u: -0.10, v: -0.65, w_ref: roof, w: 0.0}, unit: m, status: estimated, source: "装填手ハッチ(hatches.loader と同じ点、砲塔 CAD)"}
   turret_fan:    {value: {attach: turret, u: -0.80, v: -0.45, w_ref: roof, w: 0.0}, unit: m, status: estimated, source: "砲塔の換気扇(排煙)。tiger1.info First kind of ventilator fan: 初期の砲塔では天板の右後ろ、12 m³/分、閉鎖機を開けたときの砲の煙を出すため。位置の数字は無く、装填手ハッチより後ろと推定。2026-12-22: 砲塔の外半径が 1.160 に縮んだので u を -0.95 から -0.80 へ(縁に掛からない位置、推定)"}
-  ammo_rack:     {value: {attach: hull, xyz: [-1.0, -0.95, 1.05]}, unit: m, status: estimated, source: "装填手が弾を抜く弾薬架(車体側、右の床の弾薬箱)。旧 gunmech.py の直書き [-1.0, -0.95, 1.05]"}
-  hull_mg_receiver: {value: {attach: hull, xyz: [0.40, -0.55, 1.45]}, unit: m, status: estimated, source: "車体機銃の機関部。sources.json の hull_mg(X 0.955)の 0.55 m 後ろ"}
+  ammo_rack:     {value: {attach: hull, xyz: [-1.63, -1.10, 1.35]}, unit: m, status: estimated, source: "装填手が弾を抜く弾薬箱(車体側、右の張り出しの中)。旋回軸からの前後の距離は旧値と同じ、張り出しの床(1.21)の上に載せた(推定)。旧 [-1.0, -0.95, 1.05]"}
+  hull_mg_receiver: {value: {attach: hull, xyz: [-0.13, -0.46, 1.57]}, unit: m, status: estimated, source: "車体機銃の機関部。sources.json の hull_mg(X 0.417)の 0.55 m 後ろ。旧 [0.40, -0.55, 1.45]"}
   # 砲塔の装甲 6 面の中心(turret_armor の pos はここから計算し直す)。normal は砲塔 0°・俯仰 0° の外向き法線
   armor_mantlet: {value: {attach: gun, ds: 0.20, v: 0.0, w: 0.0, normal: [1, 0, 0]}, unit: m, status: estimated, source: "砲防盾の中心。後面 0.172 と前面 0.262(砲耳から、砲塔 CAD)の中。砲の軸の高さ。俯仰で一緒に動く"}
   armor_front:   {value: {attach: turret, u_ref: front, u: 0.0, v: 0.0, w_ref: mid, w: 0.0, normal: [1, 0, 0]}, unit: m, status: estimated, source: "砲塔前面 100 mm。u = turret.front_x_offset、高さ = 砲塔の底と天板の中"}

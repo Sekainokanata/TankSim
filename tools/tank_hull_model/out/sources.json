@@ -6,17 +6,17 @@
    "sources": {
     "exhaust_L": {
      "hull_mm": [
-      -4790.7,
-      861.0,
-      1880.0
+      -4840.0,
+      375.0,
+      1980.0
      ],
      "note": "マフラー上端の出口の 60 mm 上(vehicle_frame engine_deck.exhaust_outlets)"
     },
     "exhaust_R": {
      "hull_mm": [
-      -4790.7,
-      -861.0,
-      1880.0
+      -4840.0,
+      -375.0,
+      1980.0
      ],
      "note": "同上、右"
     },
@@ -30,32 +30,32 @@
     },
     "fan_L_front": {
      "hull_mm": [
-      -3200.0,
-      1151.0,
+      -4405.0,
+      804.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
     },
     "fan_L_rear": {
      "hull_mm": [
-      -3950.0,
-      1151.0,
+      -4405.0,
+      1260.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
     },
     "fan_R_front": {
      "hull_mm": [
-      -3200.0,
-      -1151.0,
+      -4405.0,
+      -804.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
     },
     "fan_R_rear": {
      "hull_mm": [
-      -3950.0,
-      -1151.0,
+      -4405.0,
+      -1260.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
@@ -64,13 +64,13 @@
      "hull_mm": [
       1283,
       1411,
-      699
+      797
      ],
      "note": "起動輪に巻いた履帯の前端の 60 mm 前(噛合い・最終減速機の代表点)"
     },
     "idler_L": {
      "hull_mm": [
-      -4736.1,
+      -4706.1,
       1411,
       670
      ],
@@ -96,13 +96,13 @@
      "hull_mm": [
       1283,
       -1411,
-      699
+      797
      ],
      "note": "起動輪に巻いた履帯の前端の 60 mm 前(噛合い・最終減速機の代表点)"
     },
     "idler_R": {
      "hull_mm": [
-      -4736.1,
+      -4706.1,
       -1411,
       670
      ],
@@ -134,9 +134,9 @@
     },
     "hull_mg": {
      "hull_mm": [
-      955,
-      -550,
-      1500
+      417,
+      -460,
+      1590
      ],
      "note": "車体機銃の球形銃架の 60 mm 前"
     },
@@ -160,16 +160,16 @@
    "crew_ears": {
     "driver": {
      "hull_mm": [
-      560,
+      -350,
       550,
-      1470
+      1550
      ]
     },
     "radio_operator": {
      "hull_mm": [
-      560,
+      -350,
       -550,
-      1450
+      1530
      ]
     },
     "gunner": {
@@ -199,17 +199,17 @@
    "sources": {
     "exhaust_L": {
      "hull_mm": [
-      -4790.7,
-      861.0,
-      1880.0
+      -4840.0,
+      375.0,
+      1980.0
      ],
      "note": "マフラー上端の出口の 60 mm 上(vehicle_frame engine_deck.exhaust_outlets)"
     },
     "exhaust_R": {
      "hull_mm": [
-      -4790.7,
-      -861.0,
-      1880.0
+      -4840.0,
+      -375.0,
+      1980.0
      ],
      "note": "同上、右"
     },
@@ -223,32 +223,32 @@
     },
     "fan_L_front": {
      "hull_mm": [
-      -3200.0,
-      1151.0,
+      -4405.0,
+      804.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
     },
     "fan_L_rear": {
      "hull_mm": [
-      -3950.0,
-      1151.0,
+      -4405.0,
+      1260.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
     },
     "fan_R_front": {
      "hull_mm": [
-      -3200.0,
-      -1151.0,
+      -4405.0,
+      -804.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
     },
     "fan_R_rear": {
      "hull_mm": [
-      -3950.0,
-      -1151.0,
+      -4405.0,
+      -1260.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
@@ -257,13 +257,13 @@
      "hull_mm": [
       1283,
       1411,
-      699
+      797
      ],
      "note": "起動輪に巻いた履帯の前端の 60 mm 前(噛合い・最終減速機の代表点)"
     },
     "idler_L": {
      "hull_mm": [
-      -4736.1,
+      -4706.1,
       1411,
       670
      ],
@@ -289,13 +289,13 @@
      "hull_mm": [
       1283,
       -1411,
-      699
+      797
      ],
      "note": "起動輪に巻いた履帯の前端の 60 mm 前(噛合い・最終減速機の代表点)"
     },
     "idler_R": {
      "hull_mm": [
-      -4736.1,
+      -4706.1,
       -1411,
       670
      ],
@@ -327,9 +327,9 @@
     },
     "hull_mg": {
      "hull_mm": [
-      955,
-      -550,
-      1500
+      417,
+      -460,
+      1590
      ],
      "note": "車体機銃の球形銃架の 60 mm 前"
     },
@@ -353,16 +353,16 @@
    "crew_ears": {
     "driver": {
      "hull_mm": [
-      560,
+      -350,
       550,
-      1470
+      1550
      ]
     },
     "radio_operator": {
      "hull_mm": [
-      560,
+      -350,
       -550,
-      1450
+      1530
      ]
     },
     "gunner": {
@@ -392,17 +392,17 @@
    "sources": {
     "exhaust_L": {
      "hull_mm": [
-      -4790.7,
-      861.0,
-      1880.0
+      -4840.0,
+      375.0,
+      1980.0
      ],
      "note": "マフラー上端の出口の 60 mm 上(vehicle_frame engine_deck.exhaust_outlets)"
     },
     "exhaust_R": {
      "hull_mm": [
-      -4790.7,
-      -861.0,
-      1880.0
+      -4840.0,
+      -375.0,
+      1980.0
      ],
      "note": "同上、右"
     },
@@ -416,32 +416,32 @@
     },
     "fan_L_front": {
      "hull_mm": [
-      -3200.0,
-      1151.0,
+      -4405.0,
+      804.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
     },
     "fan_L_rear": {
      "hull_mm": [
-      -3950.0,
-      1151.0,
+      -4405.0,
+      1260.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
     },
     "fan_R_front": {
      "hull_mm": [
-      -3200.0,
-      -1151.0,
+      -4405.0,
+      -804.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
     },
     "fan_R_rear": {
      "hull_mm": [
-      -3950.0,
-      -1151.0,
+      -4405.0,
+      -1260.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
@@ -450,13 +450,13 @@
      "hull_mm": [
       1283,
       1411,
-      699
+      797
      ],
      "note": "起動輪に巻いた履帯の前端の 60 mm 前(噛合い・最終減速機の代表点)"
     },
     "idler_L": {
      "hull_mm": [
-      -4736.1,
+      -4706.1,
       1411,
       670
      ],
@@ -482,13 +482,13 @@
      "hull_mm": [
       1283,
       -1411,
-      699
+      797
      ],
      "note": "起動輪に巻いた履帯の前端の 60 mm 前(噛合い・最終減速機の代表点)"
     },
     "idler_R": {
      "hull_mm": [
-      -4736.1,
+      -4706.1,
       -1411,
       670
      ],
@@ -520,9 +520,9 @@
     },
     "hull_mg": {
      "hull_mm": [
-      955,
-      -550,
-      1500
+      417,
+      -460,
+      1590
      ],
      "note": "車体機銃の球形銃架の 60 mm 前"
     },
@@ -546,16 +546,16 @@
    "crew_ears": {
     "driver": {
      "hull_mm": [
-      560,
+      -350,
       550,
-      1470
+      1550
      ]
     },
     "radio_operator": {
      "hull_mm": [
-      560,
+      -350,
       -550,
-      1450
+      1530
      ]
     },
     "gunner": {
@@ -585,17 +585,17 @@
    "sources": {
     "exhaust_L": {
      "hull_mm": [
-      -4790.7,
-      861.0,
-      1880.0
+      -4840.0,
+      375.0,
+      1980.0
      ],
      "note": "マフラー上端の出口の 60 mm 上(vehicle_frame engine_deck.exhaust_outlets)"
     },
     "exhaust_R": {
      "hull_mm": [
-      -4790.7,
-      -861.0,
-      1880.0
+      -4840.0,
+      -375.0,
+      1980.0
      ],
      "note": "同上、右"
     },
@@ -609,32 +609,32 @@
     },
     "fan_L_front": {
      "hull_mm": [
-      -3200.0,
-      1151.0,
+      -4405.0,
+      804.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
     },
     "fan_L_rear": {
      "hull_mm": [
-      -3950.0,
-      1151.0,
+      -4405.0,
+      1260.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
     },
     "fan_R_front": {
      "hull_mm": [
-      -3200.0,
-      -1151.0,
+      -4405.0,
+      -804.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
     },
     "fan_R_rear": {
      "hull_mm": [
-      -3950.0,
-      -1151.0,
+      -4405.0,
+      -1260.0,
       1860.0
      ],
      "note": "冷却ファンの格子の 60 mm 上(vehicle_frame engine_deck.fan_outlets)"
@@ -643,13 +643,13 @@
      "hull_mm": [
       1283,
       1411,
-      699
+      797
      ],
      "note": "起動輪に巻いた履帯の前端の 60 mm 前(噛合い・最終減速機の代表点)"
     },
     "idler_L": {
      "hull_mm": [
-      -4736.1,
+      -4706.1,
       1411,
       670
      ],
@@ -675,13 +675,13 @@
      "hull_mm": [
       1283,
       -1411,
-      699
+      797
      ],
      "note": "起動輪に巻いた履帯の前端の 60 mm 前(噛合い・最終減速機の代表点)"
     },
     "idler_R": {
      "hull_mm": [
-      -4736.1,
+      -4706.1,
       -1411,
       670
      ],
@@ -713,9 +713,9 @@
     },
     "hull_mg": {
      "hull_mm": [
-      955,
-      -550,
-      1500
+      417,
+      -460,
+      1590
      ],
      "note": "車体機銃の球形銃架の 60 mm 前"
     },
@@ -739,16 +739,16 @@
    "crew_ears": {
     "driver": {
      "hull_mm": [
-      560,
+      -350,
       550,
-      1470
+      1550
      ]
     },
     "radio_operator": {
      "hull_mm": [
-      560,
+      -350,
       -550,
-      1450
+      1530
      ]
     },
     "gunner": {

@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "cad"))
-from build123d import Pos, Box, Location, Plane, mirror, export_step, scale  # noqa
+from build123d import Pos, Box, extrude, Location, Plane, mirror, export_step, scale  # noqa
 from tiger_hull import hull as H  # noqa
 import gmsh  # noqa
 
@@ -19,10 +19,17 @@ def envelope(az):
     x0 = TU.front_x_offset - 80
     x1 = TU.mantlet_front_x
     mant = Pos((x0 + x1) / 2, TU.mantlet_left_extra / 2, zt) * Box(x1 - x0, TU.mantlet_width, TU.mantlet_height)
-    t = H.place_turret({"t": tur["turret_outer"] + mant}, az)["t"]
+    # the 10 mm ring gap is closed: the bearing and the seal are behind it, and two large
+    # parallel faces 10 mm apart would only spoil the integrals
+    foot = Pos(0, 0, OV.hull_height - 5) * extrude(H._turret_plan(0), amount=OV.turret_hull_gap + 5)
+    t = H.place_turret({"t": tur["turret_outer"] + mant + foot}, az)["t"]
     body = H.hull_outer() + t + H.mufflers()
     for s in (1, -1):
         body = body + H.running_gear_block(s, True)
+        # the idler's track passes about 10 mm under the sponson floor: closed here (a slit
+        # that thin only spoils the mesh)
+        y0, y1 = H.LH.outer_half_width, H.SS.outer_half_width
+        body = body + Pos(-4200, s * (y0 + y1) / 2, 1060) * Box(400, y1 - y0, 160)
     full = body + mirror(body, about=Plane.XY)
     return scale(full, 1e-3)
 
