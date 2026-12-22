@@ -250,6 +250,45 @@ def place_pins(poly: np.ndarray, n: int, pitch: float, start: np.ndarray) -> np.
     return np.array(pins)
 
 
+def link_matrix(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Track link of the left side between two pins (x, z): centre between the pins, local Z
+    towards the inside of the loop, local Y = world +Y, link centre offset outwards."""
+    xd = np.array([b[0] - a[0], 0.0, b[1] - a[1]])
+    xd /= np.linalg.norm(xd)
+    zd = np.cross(xd, np.array([0.0, 1.0, 0.0]))  # inward for a counter-clockwise loop
+    mid = np.array([(a[0] + b[0]) / 2, -rg.track_centre_offset(), (a[1] + b[1]) / 2])
+    return frame(mid + zd * pin_line_offset(), xd, np.cross(zd, xd), zd)
+
+
+def track_phase(f: float, rest: tuple | None = None) -> np.ndarray:
+    """Pins of the running track after every link has moved on by the fraction f of a
+    pitch in the direction of the link numbers. The sprocket has then turned by exactly
+    f teeth, so the pins it carries stay in its gaps. The rest of the loop closes with a
+    pitch that differs from the real one by a few hundredths of a millimetre (the slack
+    a chain takes up in its sag). Same order as Layout.track_pins."""
+    ix, pins, _ = rest or solve_track()
+    n, c = len(pins), np.array([SPL.x, rg.SP.center_height])
+    r = rg.sprocket_pitch_radius()
+    on = [k for k in range(n) if abs(np.linalg.norm(pins[k] - c) - r) < 1e-3]
+    k0 = on[len(on) // 2]
+    a = f * 2 * pi / rg.SP.teeth
+    d = pins[k0] - c
+    start = c + np.array([cos(a) * d[0] - sin(a) * d[1], sin(a) * d[0] + cos(a) * d[1]])
+    poly = belt_polygon(ix)
+
+    def gap(pitch):
+        q = place_pins(poly, n, pitch, start)
+        back = q[n] - start
+        return float(back @ np.array([-sin(a) * d[0] - cos(a) * d[1], cos(a) * d[0] - sin(a) * d[1]])) / r, q
+    lo_, hi_ = rg.TR.pitch - 0.3, rg.TR.pitch + 0.3
+    for _ in range(40):
+        mid = (lo_ + hi_) / 2
+        lo_, hi_ = (mid, hi_) if gap(mid)[0] < 0 else (lo_, mid)
+    g, q = gap((lo_ + hi_) / 2)
+    assert abs(g) < 1e-3 and np.linalg.norm(q[n] - start) < 1e-2, (f, g)
+    return np.roll(q[:n], k0, axis=0)
+
+
 def solve_track(n_links: int | None = None):
     n = int(n_links or rg.TR.links_per_side)
     pitch = rg.TR.pitch
@@ -339,20 +378,9 @@ def build_layout(side: str = "L") -> Layout:
         inst.append(Instance(f"torsion_bar_L{i + 1}", bar, "steel",
                              translate(px, arm_y0 + rg.SU.arm_thickness - rg.SU.torsion_bar_length, pz)))
 
-    # track links: centre between consecutive pins, local Z towards the
-    # inside of the loop, local Y = world +Y, link centre offset outwards
     n = len(pins)
-    y_link = -rg.track_centre_offset()
     for k in range(n):
-        a, b = pins[k], pins[(k + 1) % n]
-        xd = np.array([b[0] - a[0], 0.0, b[1] - a[1]])
-        xd /= np.linalg.norm(xd)
-        yd = np.array([0.0, 1.0, 0.0])
-        zd = np.cross(xd, yd)  # inward for a counter-clockwise loop
-        mid = np.array([(a[0] + b[0]) / 2, y_link, (a[1] + b[1]) / 2])
-        origin = mid + zd * pin_line_offset()
-        inst.append(Instance(f"link_L{k + 1:02d}", "track_link", "track_steel",
-                             frame(origin, xd, np.cross(zd, xd), zd)))
+        inst.append(Instance(f"link_L{k + 1:02d}", "track_link", "track_steel", link_matrix(pins[k], pins[(k + 1) % n])))
 
     lay.notes = {
         "idler_x_mm": round(ix, 1),

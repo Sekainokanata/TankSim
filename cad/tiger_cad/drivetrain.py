@@ -78,29 +78,29 @@ STEER = {   # engaged clutches of the L 600 C
 }
 
 
-def speeds(gear: int | None, steer: str = "straight", reverse: bool = False,
-           engine: float = 1.0) -> dict[str, float]:
-    """Solve the linear system of meshes, planetary sets and closed clutches.
-    gear None = neutral, output shaft held (pivot turn)."""
+def equations(gear: int | None, steer: str, reverse: bool, engine: float):
+    """Meshes, planetary sets and closed clutches as rows * speeds = rhs:
+    (names, rows, rhs, True for the rows of clutches and brakes)."""
     names = ["IN", "L1", "L3", "L5", "L7", "U2", "U4", "U6", "U8", "OUT", "R9", "R10", "ACC", "BRK", "IDL",
              "main", "out_L", "out_R", "sun_L", "sun_R", "support", "counter", "clutch", "cl_61", "cl_51",
              "cl_65", "cl_100", "bevel", "idler_a", "idler_b",
              "pinion_L", "sunfd_L", "sprocket_L", "pinion_R", "sunfd_R", "sprocket_R"]
     ix = {n: k for k, n in enumerate(names)}
-    rows, rhs = [], []
+    rows, rhs, clutch = [], [], []
 
-    def eq(terms, value=0.0):
+    def eq(terms, value=0.0, closed=False):
         r = np.zeros(len(names))
         for n, c in terms:
             r[ix[n]] += c
         rows.append(r)
         rhs.append(value)
+        clutch.append(closed)
 
     def mesh(a, za, b, zb):                  # external gears on parallel shafts
         eq([(a, float(za)), (b, float(zb))])
 
     def lock(a, b):
-        eq([(a, 1.0), (b, -1.0)])
+        eq([(a, 1.0), (b, -1.0)], closed=True)
 
     z = {i: ol.W[i].z for i in ol.W}
     eq([("IN", 1.0)], engine)
@@ -111,7 +111,7 @@ def speeds(gear: int | None, steer: str = "straight", reverse: bool = False,
     mesh("IDL", ol.BR_IDLER.z, "BRK", ol.BR_BELL.z)
     mesh("ACC", ol.AC_BELL.z, "U2", ol.AC_GEAR.z)
     if gear is None:
-        eq([("OUT", 1.0)])
+        eq([("OUT", 1.0)], closed=True)
     else:
         lock("IN", "L1")                     # main clutch
         for a, b in ol.joined(gear, reverse):
@@ -132,20 +132,30 @@ def speeds(gear: int | None, steer: str = "straight", reverse: bool = False,
     mesh("counter", st.G36.z, "cl_100", st.G100.z)
     for c in STEER[steer]:
         if c == "hold":
-            eq([("support", 1.0)])
-            eq([("clutch", 1.0)])
+            eq([("support", 1.0)], closed=True)
+            eq([("clutch", 1.0)], closed=True)
         else:
             lock("clutch", c)
     for s in ("L", "R"):
-        lock(f"pinion_{s}", f"out_{s}")
+        eq([(f"pinion_{s}", 1.0), (f"out_{s}", -1.0)])
         mesh(f"pinion_{s}", fd.T.pinion, f"sunfd_{s}", fd.T.gear)
         eq([(f"sunfd_{s}", fd.T.sun), (f"sprocket_{s}", -(fd.T.sun + fd.T.ring))])
-    x, *_ = np.linalg.lstsq(np.array(rows), np.array(rhs), rcond=None)
-    err = np.abs(np.array(rows) @ x - rhs).max()
+    return names, np.array(rows), np.array(rhs), np.array(clutch)
+
+
+def speeds(gear: int | None, steer: str = "straight", reverse: bool = False,
+           engine: float = 1.0, idle_nan: bool = True) -> dict[str, float]:
+    """Solve the linear system of meshes, planetary sets and closed clutches.
+    gear None = neutral, output shaft held (pivot turn). Bodies that idle behind an
+    open clutch have no fixed speed: nan, or with idle_nan False the smallest speeds
+    that still keep every mesh."""
+    names, rows, rhs, _ = equations(gear, steer, reverse, engine)
+    x, *_ = np.linalg.lstsq(rows, rhs, rcond=None)
+    err = np.abs(rows @ x - rhs).max()
     if err > 1e-9:
         raise ValueError(f"locked gear train: {gear} {steer} reverse={reverse} ({err:.2e})")
-    free = null_bodies(np.array(rows), names)
-    return {n: (float("nan") if n in free else float(x[ix[n]])) for n in names}
+    free = null_bodies(rows, names) if idle_nan else ()
+    return {n: (float("nan") if n in free else float(x[names.index(n)])) for n in names}
 
 
 def null_bodies(a: np.ndarray, names: list[str]) -> set[str]:
@@ -182,10 +192,36 @@ def ring_shift(gear: int | None, reverse: bool = False) -> dict[str, float]:
     return out
 
 
-def body_speeds(gear: int | None, steer: str = "straight", reverse: bool = False) -> dict[str, float]:
+def body_speeds(gear: int | None, steer: str = "straight", reverse: bool = False,
+                idle_nan: bool = True) -> dict[str, float]:
     """speeds() for the body names of assembly(). Planets: absolute speed about
     their own axis; they also travel round with their carrier."""
-    v = speeds(gear, steer, reverse)
+    return _bodies(speeds(gear, steer, reverse, idle_nan=idle_nan))
+
+
+def claw_corrections(gear: int, reverse: bool = False) -> list[tuple[str, str, dict[str, float]]]:
+    """For every pair of bodies that the claw rings join in this gear: small turns
+    of all bodies that turn the first by 1 against the second, leave the other
+    pairs, the engine shaft and the vehicle where they are and keep every mesh.
+    The friction clutches slip. The synchronisers do this before a ring goes in."""
+    names, rows, _, clutch = equations(gear, "straight", reverse, 1.0)
+    pairs = ol.joined(gear, reverse)
+    unit = np.eye(len(names))
+    turn = [unit[names.index(a)] - unit[names.index(b)] for a, b in pairs]
+    hold = [unit[names.index(n)] for n in ("out_L", "out_R")]
+    a = np.vstack([rows[~clutch], turn, hold])        # the row IN = engine is among the first
+    out = []
+    for k, (one, other) in enumerate(pairs):
+        rhs = np.zeros(len(a))
+        rhs[(~clutch).sum() + k] = 1.0
+        x, *_ = np.linalg.lstsq(a, rhs, rcond=None)
+        if np.abs(a @ x - rhs).max() > 1e-9:
+            raise ValueError(f"claws of {one} and {other} cannot be lined up in gear {gear}")
+        out.append((f"ol_{one}", f"ol_{other}", _bodies(dict(zip(names, x.tolist())))))
+    return out
+
+
+def _bodies(v: dict[str, float]) -> dict[str, float]:
     out = {f"ol_{n}": v[n] for n in ("IN", "L1", "L3", "L5", "L7", "U2", "U4", "U6", "U8", "OUT", "R9", "R10",
                                      "ACC", "BRK", "IDL")}
     out |= {f"st_{n}": v[n] for n in ("main", "out_L", "out_R", "sun_L", "sun_R", "support", "counter", "clutch",

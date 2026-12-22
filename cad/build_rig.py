@@ -1,0 +1,602 @@
+"""Motion of the whole Tiger 131 from the tooth counts and linkages of the CAD, for Unreal.
+
+usage: python build_rig.py [output_dir]
+
+Run build_vehicle.py into the same output_dir first. Needs numpy only (and the
+parameters; no part is built).
+
+Writes output_dir/vehicle/rig.json (read by TigerMechanism.cpp in Unreal):
+  channels  the numbers that say where every mechanism stands: crank angle, angle of
+            every body of the drivetrain, turret, gun, recoil, claw rings (deg or mm)
+  cases     for every gear and steering position the speed of each channel over the
+            crank speed, and the target of each claw ring (mm)
+  claws     for every gear the pairs of bodies that rings join, and the small turns that line
+            up one pair before its ring goes in without disturbing any mesh
+  tables    periodic or limited functions of an angle: pistons, rods, valves, rockers ...
+  movers    every node or part instance that moves by itself: a chain of joints
+  paths     one round of a track link on each side, in steps of 1/16 pitch
+  covers    instances to hide: the shell of the vehicle, and everything that stands still
+and output_dir/vehicle/rig_samples.json: a few states with the matrix of every
+instance, to test the player in Unreal.
+
+A mover's matrix is  D(parent) * J1 * J2 ... * M(rest),  D(parent) being the motion
+of the nearest moving node above it. A joint turns about or slides along a fixed
+line of the vehicle frame at rest (right-hand rule, mm, deg) by
+    q = sum(coefficient * channel),  or  q = table(sum) - table(0).
+Joint "scale" stretches the part along its own Z by table(sum) / table(0) (springs).
+In the file joints, rest matrices and paths are given in the frame of the node the
+part hangs on, so that  J1 * J2 ... * rest  is its place under that node.
+
+Every joint is found from the assembly functions of the CAD (how far a part moves
+for a small turn) and the whole rig is then compared with them at random states.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from math import asin, degrees
+from pathlib import Path
+
+import numpy as np
+
+from tiger_cad import drivetrain as dt
+from tiger_cad import engine as en
+from tiger_cad import engine_aux as ea
+from tiger_cad import engine_body as eb
+from tiger_cad import layout as lo
+from tiger_cad import olvar as ol
+from tiger_cad import running_gear as rg
+from tiger_cad import turret as tu
+
+STEPS = 16                        # samples of the track path per pitch
+FAN_OVER_SHAFT = 124 / 110 * 70 / 66   # joint shaft > fan main shaft > fan, D 656/21 PDF p.82
+FAN_STAGES = (1.0, 1.5)           # engine > joint shaft, same place
+CLAW_PITCH = 360 / ol.D.claws
+PUMP_RATIO = 0.38                 # traverse pump over crank, estimated (tools/tank_aux_sound/params/auxiliary.yaml)
+STEERS = ["straight", "left_large", "left_small", "right_large", "right_small"]
+GEARS = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8]
+TURRET = ("oil", "hand", "elevation", "recoil")
+EPS = 1e-6
+
+
+# ------------------------------------------------------------- small maths --
+
+def rot(axis, deg) -> np.ndarray:
+    a, (x, y, z) = np.radians(deg), axis
+    c, s, v = np.cos(a), np.sin(a), 1 - np.cos(a)
+    return np.array([[c + x * x * v, x * y * v - z * s, x * z * v + y * s],
+                     [y * x * v + z * s, c + y * y * v, y * z * v - x * s],
+                     [z * x * v - y * s, z * y * v + x * s, c + z * z * v]])
+
+
+def turn(origin, axis, deg) -> np.ndarray:
+    m = np.eye(4)
+    m[:3, :3] = rot(axis, deg)
+    o = np.asarray(origin, float)
+    m[:3, 3] = o - m[:3, :3] @ o
+    return m
+
+
+def slide(axis, d) -> np.ndarray:
+    m = np.eye(4)
+    m[:3, 3] = np.asarray(axis, float) * d
+    return m
+
+
+def inv(m: np.ndarray) -> np.ndarray:
+    return np.linalg.inv(m)
+
+
+def axis_angle(r: np.ndarray) -> tuple[np.ndarray, float]:
+    v = np.array([r[2, 1] - r[1, 2], r[0, 2] - r[2, 0], r[1, 0] - r[0, 1]]) / 2
+    s = np.linalg.norm(v)
+    return (v / s if s > 0 else np.array([0, 0, 1.0])), degrees(np.arctan2(s, (np.trace(r[:3, :3]) - 1) / 2))
+
+
+def centre(d: np.ndarray, axis) -> np.ndarray:
+    """Point of the axis of a pure rotation nearest to the origin."""
+    a = np.eye(3) - d[:3, :3]
+    p = np.linalg.lstsq(np.vstack([a, np.asarray(axis)[None]]), np.append(d[:3, 3], 0.0), rcond=None)[0]
+    return p
+
+
+# -------------------------------------------------------------------- rig --
+
+class Rig:
+    def __init__(self, vehicle: dict):
+        self.nodes, self.inst = vehicle["nodes"], {i["name"]: i for i in vehicle["instances"]}
+        self.channels: list[str] = []
+        self.tables: dict[str, dict] = {}
+        self.movers: dict[str, list[dict]] = {}
+        self.paths: dict[str, dict] = {}
+
+    def channel(self, name: str) -> str:
+        if name not in self.channels:
+            self.channels.append(name)
+        return name
+
+    def table(self, name: str, start: float, step: float, values, period: float = 0.0) -> str:
+        """period 0: held at both ends. Equal tables are kept once."""
+        v = np.round(np.asarray(values, float), 6)
+        for k, t in self.tables.items():
+            if (t["start"], t["step"], t["period"]) == (start, step, period) and np.array_equal(t["values"], v):
+                return k
+        self.tables[name] = {"start": start, "step": step, "period": period, "values": v}
+        return name
+
+    def joint(self, kind: str, terms: dict, origin=(0, 0, 0), axis=(0, 0, 1), table: str | None = None) -> dict:
+        assert all(c in self.channels for c in terms), terms
+        return {"kind": kind, "origin": [float(v) for v in origin], "axis": [float(v) for v in axis],
+                "terms": {k: float(v) for k, v in terms.items()}, "table": table}
+
+    def move(self, name: str, *joints: dict) -> None:
+        assert name in self.nodes or name in self.inst, name
+        assert name not in self.movers, name
+        self.movers[name] = list(joints)
+
+    # ---- evaluation, the same rules as TigerMechanism.cpp
+    def read(self, name: str, x: float) -> float:
+        t = self.tables[name]
+        v, u = t["values"], x - t["start"]
+        if t["period"]:
+            u = (u % t["period"]) / t["step"]
+            i = int(u)
+            return v[i % len(v)] + (v[(i + 1) % len(v)] - v[i % len(v)]) * (u - i)
+        u = min(max(u / t["step"], 0.0), len(v) - 1.0)
+        i = min(int(u), len(v) - 2)
+        return v[i] + (v[i + 1] - v[i]) * (u - i)
+
+    def matrix(self, joints: list[dict], q: dict) -> tuple[np.ndarray, float]:
+        d, scale = np.eye(4), 1.0
+        for j in joints:
+            x = sum(c * q.get(k, 0.0) for k, c in j["terms"].items())
+            if j["kind"] == "scale":
+                scale = self.read(j["table"], x) / self.read(j["table"], 0.0)
+                continue
+            if j["table"]:
+                x = self.read(j["table"], x) - self.read(j["table"], 0.0)
+            d = d @ (turn(j["origin"], j["axis"], x) if j["kind"] == "rotate" else slide(j["axis"], x))
+        return d, scale
+
+    def pose(self, q: dict) -> dict[str, np.ndarray]:
+        """Matrix of every instance."""
+        motion = {}
+        for n, node in self.nodes.items():             # parents come first
+            up = motion[node["parent"]] if node["parent"] else np.eye(4)
+            motion[n] = up @ self.matrix(self.movers[n], q)[0] if n in self.movers else up
+        out = {}
+        for n, i in self.inst.items():
+            path = next((p for p in self.paths.values() if n in p["links"]), None)
+            if path:
+                u = (path["links"].index(n) * STEPS + STEPS * sum(c * q.get(k, 0) for k, c in path["terms"].items()))
+                u %= len(path["matrices"])
+                k, f = int(u), u - int(u)
+                a, b = path["matrices"][k], path["matrices"][(k + 1) % len(path["matrices"])]
+                m = a + (b - a) * f
+                x, z = m[:3, 0] / np.linalg.norm(m[:3, 0]), m[:3, 2]
+                z = z - (z @ x) * x
+                z /= np.linalg.norm(z)
+                m[:3, 0], m[:3, 1], m[:3, 2] = x, np.cross(z, x), z
+                out[n] = m
+                continue
+            m = np.array(i["matrix"])
+            if n in self.movers:
+                d, s = self.matrix(self.movers[n], q)
+                m = d @ m @ np.diag([1, 1, s, 1])
+            out[n] = motion[i["node"]] @ m
+        return out
+
+
+# ---------------------------------------------------------------- drivetrain --
+
+def drivetrain(rig: Rig, vehicle: dict) -> list[dict]:
+    bodies = list(dt.body_speeds(1))
+    for b in bodies:
+        node = vehicle["nodes"][f"body_{b}"]
+        m = np.array(node["matrix"])
+        rig.channel(b)
+        terms = {b: 1.0}
+        if node["parent"].startswith("body_"):         # planets: speed against their carrier
+            terms[rig.channel(node["parent"][5:])] = -1.0
+        rig.move(f"body_{b}", rig.joint("rotate", terms, m[:3, 3], m[:3, 2]))
+    rings = list(dt.ring_shift(None))
+    for r in rings:
+        rig.channel(r)
+        rig.move(f"drive_{r}", rig.joint("slide", {r: 1.0}, axis=(1, 0, 0)))
+    cases = []
+    for g in GEARS:
+        for s in STEERS:
+            v = dt.body_speeds(abs(g) or None, s, g < 0, idle_nan=False)
+            fixed = dt.body_speeds(abs(g) or None, s, g < 0)
+            for b in bodies:
+                assert np.isnan(fixed[b]) or abs(fixed[b] - v[b]) < 1e-9, (g, s, b)
+            cases.append({"gear": g, "steer": s, "speeds": v, "rings": dt.ring_shift(abs(g) or None, g < 0)})
+    return cases
+
+
+def running_gear(rig: Rig) -> None:
+    tooth = 360 / rg.SP.teeth
+    per_degree = rg.TR.pitch / tooth                    # track travel per degree of the sprocket, mm
+    wheel = per_degree / np.radians(rg.RW.diameter / 2)
+    pin_r = rg.P["idler"].diameter / 2 + lo.pin_line_offset()
+    idler = 2 * degrees(asin(rg.TR.pitch / 2 / pin_r)) / tooth
+    rest = lo.solve_track()
+    shift = np.eye(4)
+    shift[1, 3] = -lo.vehicle_centre_y()
+    for side, sign in (("L", 1.0), ("R", -1.0)):       # the final drive axes point outwards
+        body = f"fd_{side}_carrier"
+        for n, i in rig.inst.items():
+            ratio = {f"Drive_{side}": idler if "idler" in n else 1.0, f"RoadWheels_{side}": wheel}.get(i["node"])
+            if ratio:
+                rig.move(n, rig.joint("rotate", {body: sign * ratio}, np.array(i["matrix"])[:3, 3], (0, 1, 0)))
+        n = len(rest[1])
+        path = np.empty((n * STEPS, 4, 4))
+        for j in range(STEPS):
+            pins = lo.track_phase(j / STEPS, rest)
+            for k in range(n):
+                m = lo.link_matrix(pins[k], pins[(k + 1) % n])
+                if side == "R":
+                    m = lo.world_mirror() @ m @ lo.local_mirror("track_link")
+                path[k * STEPS + j] = shift @ m
+        links = [f"gear_link_{side}{k + 1:02d}" for k in range(n)]
+        assert all(x in rig.inst for x in links)
+        # driving forward the upper run goes forward, against the link numbers
+        rig.paths[f"track_{side}"] = {"links": links, "terms": {body: -sign / tooth}, "matrices": path}
+
+
+# -------------------------------------------------------------------- engine --
+
+def engine_pose(where: np.ndarray, theta: float) -> dict[str, np.ndarray]:
+    return {f"engine_{n}": where @ m for n, _, m in (*en.assembly(theta), *eb.assembly(theta), *ea.assembly(theta))}
+
+
+def one_dof(d: np.ndarray) -> tuple[str, np.ndarray, np.ndarray, np.ndarray] | None:
+    """A series of motions (n, 4, 4), the first one the identity, as one joint:
+    (kind, origin, axis, q). None when it is more than that."""
+    if np.abs(d[:, :3, :3] - np.eye(3)).max() < 1e-7:
+        t = d[:, :3, 3]
+        far = t[np.linalg.norm(t, axis=1).argmax()]
+        axis = far / np.linalg.norm(far)
+        q = t @ axis
+        return ("slide", np.zeros(3), axis, q) if np.abs(t - q[:, None] * axis).max() < 1e-4 else None
+    k = int(np.argmin(np.trace(d[:, :3, :3], axis1=1, axis2=2)))          # the largest angle
+    axis, _ = axis_angle(d[k])
+    o = centre(d[k], axis)
+    if np.abs(d[:, :3, :3] @ axis - axis).max() > 1e-6 or \
+            np.abs(d[:, :3, :3] @ o + d[:, :3, 3] - o).max() > 1e-3:
+        return None
+    x = np.cross(axis, [1.0, 0, 0] if abs(axis[0]) < 0.9 else [0, 1.0, 0])
+    x /= np.linalg.norm(x)
+    y = np.cross(axis, x)
+    v = d[:, :3, :3] @ x
+    return "rotate", o, axis, np.degrees(np.unwrap(np.arctan2(v @ y, v @ x)))
+
+
+def engine(rig: Rig, where: np.ndarray) -> None:
+    rig.channel("crank")
+    rig.channel("fan")
+    th = np.arange(0.0, 720.0, 1.0)
+    series = [engine_pose(where, t) for t in th]
+    names = list(series[0])
+    m = {n: np.array([s[n] for s in series]) for n in names}
+    crank = None
+
+    def fit(name, d, before=()):
+        """Joint for the motions d of the part, after the joints in `before`."""
+        for j in before:
+            back = np.array([inv(rig.matrix([j], {"crank": t})[0]) for t in th])
+            d = back @ d
+        got = one_dof(d)
+        if got is None:
+            return None
+        kind, o, axis, q = got
+        ratio = q[1] - q[0]
+        if kind == "rotate" and np.abs(q - q[0] - ratio * th).max() < 1e-5:
+            return [*before, rig.joint(kind, {"crank": ratio}, o, axis)]
+        turns = round((q[-1] - q[0]) / 360) / 2 if kind == "rotate" else 0      # whole turns per cycle of 720 deg
+        q = q - turns * th
+        assert abs(q[-1] - q[0]) < 0.2 + np.abs(np.diff(q)).max(), name
+        if turns:                                        # rods: back by one turn against the crank, and the swing
+            before = (*before, rig.joint(kind, {"crank": turns}, o, axis))
+        return [*before, rig.joint(kind, {"crank": 1.0}, o, axis, rig.table(name, 0.0, 1.0, q, 720.0))]
+
+    for n in names:
+        scale = np.linalg.norm(m[n][:, :3, 2], axis=1)
+        if np.ptp(scale) > 1e-9:                         # springs: fixed foot, scaled along the coil
+            assert np.ptp(m[n][:, :3, 3], axis=0).max() < 1e-9, n
+            rig.move(n, rig.joint("scale", {"crank": 1.0}, table=rig.table(n, 0.0, 1.0, scale, 720.0)))
+            continue
+        d = m[n] @ inv(m[n][0])
+        if np.abs(d - np.eye(4)).max() < EPS:
+            continue
+        if n == "engine_crankshaft":
+            crank = fit(n, d)
+            rig.move(n, *crank)
+        elif n.startswith("engine_rod_"):
+            rig.move(n, *fit(n, d, crank))
+        elif n.startswith("engine_rocker_roller_"):      # carried by the rocker, not turned with it
+            arm = rig.movers[n.replace("rocker_roller", "rocker")]
+            rig.move(n, *fit(n, d, arm))
+        elif n.startswith("engine_fuel_tappet_"):        # its cam turns with the oil pump shaft
+            turn_ = rig.movers["engine_oil_pump_shaft"][0]
+            a0, k = ea.shaft_angles(0.0)["oil_pump"], int(n[-1]) - 1
+            a = np.arange(0.0, 360.0)
+            # +1 deg of the joint is +1 deg about the axis found for the shaft
+            sg = np.sign((where[:3, :3] @ [1, 0, 0]) @ turn_["axis"])
+            lifts = [ea._fuel_lifts(a0 + sg * np.radians(v))[k] for v in a]
+            rig.move(n, rig.joint("slide", turn_["terms"], axis=where[:3, :3] @ [0, -1, 0],
+                                  table=rig.table(n, 0.0, 1.0, lifts, 360.0)))
+        else:
+            rig.move(n, *fit(n, d))
+        assert all(j is not None for j in rig.movers[n]), n
+    for n in ("engine_side_bevel_R", "engine_side_bevel_L"):       # behind the two-speed clutch
+        j = rig.movers[n][0]
+        j["terms"] = {"fan": j["terms"]["crank"]}
+    for n, i in rig.inst.items():
+        if i["mesh"] == "hull_fan":
+            f = np.array(i["matrix"])                     # Z = air flow; the blades push it when turning about -Z
+            rig.move(n, rig.joint("rotate", {"fan": -FAN_OVER_SHAFT}, f[:3, 3], f[:3, 2]))
+
+
+# -------------------------------------------------------------------- turret --
+
+def turret_pose(q: dict) -> dict[str, np.ndarray]:
+    oil, hand = q.get("oil", 0.0), q.get("hand", 0.0)
+    if abs(oil + hand) < 1e-9 and abs(hand) > 0:
+        raise ValueError("State has no pose for hand = -oil")
+    st = tu.State(oil + hand, q.get("elevation", 0.0), q.get("recoil", 0.0), hand)
+    return {f"turret_{n}": m for n, _, m, _ in tu.assembly(st)}
+
+
+def turret(rig: Rig, vehicle: dict) -> None:
+    for c in TURRET:
+        rig.channel(c)
+    node = {n: np.array(vehicle["nodes"][n]["matrix"]) for n in ("Turret", "Gun_elevating", "Gun_recoiling")}
+    jt = rig.joint("rotate", {"oil": 1.0, "hand": 1.0}, node["Turret"][:3, 3], node["Turret"][:3, 2])
+    je = rig.joint("rotate", {"elevation": 1.0}, node["Gun_elevating"][:3, 3], node["Gun_elevating"][:3, 2])
+    rig.move("Turret", jt)
+    rig.move("Gun_elevating", je)
+    rig.move("Gun_recoiling", rig.joint("slide", {"recoil": 1.0}, axis=node["Gun_recoiling"][:3, 2]))
+    rest = turret_pose({})
+    small = {"oil": 0.002, "hand": 0.002, "elevation": 0.01}
+    moved = {c: turret_pose({c: d}) for c, d in small.items()}
+    inside = [n for n in rest if rig.inst[n]["node"] == "Turret"]
+
+    def terms(n, before=()):
+        """Turn of the part against the turret for each channel, after the joints in `before`."""
+        out, line = {}, None
+        for c, d in small.items():
+            up = rig.matrix([jt, *before], {c: d})[0]
+            m = inv(up) @ moved[c][n] @ inv(rest[n])
+            if np.abs(m - np.eye(4)).max() < 1e-7:
+                continue
+            axis, deg = axis_angle(m)
+            o = centre(m, axis)
+            if line is None:
+                line = (o, axis)
+            sg = 1.0 if axis @ line[1] > 0 else -1.0
+            assert np.abs(axis * sg - line[1]).max() < 1e-4 and \
+                np.linalg.norm(np.cross(o - line[0], line[1])) < 2e-2, (n, c, o, axis, line)
+            out[c] = sg * deg / d
+        return out, line
+
+    special = ("turret_planet", "turret_balance", "turret_motor_vane", "turret_pump")
+    for n in inside:
+        if n.startswith(special):
+            continue
+        k, line = terms(n)
+        if k:
+            rig.move(n, rig.joint("rotate", k, *line))
+    pinion = rig.movers["turret_pinion_shaft"][0]
+    for n in ("turret_planet_1", "turret_planet_2"):     # carried by the cross of the pinion shaft
+        k, line = terms(n, [pinion])
+        rig.move(n, pinion, rig.joint("rotate", k, *line))
+
+    # balance linkage: driven by the arm on the gun
+    e = np.arange(tu.EL.min, tu.EL.max + 0.5, 0.5)
+    series = [turret_pose({"elevation": v}) for v in e]
+    for n, before in (("turret_balance_roof_arm", []), ("turret_balance_link", [je])):
+        d = np.array([inv(rig.matrix(before, {"elevation": v})[0]) @ s[n] @ inv(rest[n]) for v, s in zip(e, series)])
+        kind, o, axis, q = one_dof(d)
+        rig.move(n, *before, rig.joint(kind, {"elevation": 1.0}, o, axis, rig.table(n, float(e[0]), 0.5, q)))
+
+    # oil pump and motor: rotors, and vanes that follow the eccentric casing ring
+    motor = rig.movers["turret_motor_rotor"][0]
+    ax = np.array(rig.inst["turret_pump_rotor"]["matrix"])
+    pump = rig.joint("rotate", {"crank": PUMP_RATIO}, ax[:3, 3], ax[:3, 2])
+    rig.move("turret_pump_rotor", pump)
+    HY = tu.HY
+    for which, rotor in (("motor", motor), ("pump", pump)):
+        casing = np.array(rig.inst[f"turret_{which}_casing"]["matrix"])[:3, 3]
+        for i in range(HY.vanes):
+            n = f"turret_{which}_vane_{i + 1}"
+            m = np.array(rig.inst[n]["matrix"])
+            c, out = np.array(rotor["origin"]), m[:3, 0]
+            off = casing - c
+            reach = []
+            for a in range(360):
+                u = rot(rotor["axis"], a) @ out
+                reach.append(off @ u + np.sqrt(HY.casing_ring_inner ** 2 - HY.eccentricity ** 2 + (off @ u) ** 2))
+            rig.move(n, rotor, rig.joint("slide", rotor["terms"], axis=out, table=rig.table(n, 0.0, 1.0, reach, 360.0)))
+    for n, k in (("turret_bevel_1a", 1.0), ("turret_bevel_1b", -HY.input_large_teeth / HY.input_small_teeth)):
+        m = np.array(rig.inst[n]["matrix"])
+        # both axes point away from the common apex, so the two gears turn opposite ways about them
+        sg = np.sign(np.array(rig.inst["turret_bevel_1a"]["matrix"])[:3, 2] @ ax[:3, 2])
+        rig.move(n, rig.joint("rotate", {"crank": PUMP_RATIO * k * sg}, m[:3, 3], m[:3, 2]))
+
+
+# -------------------------------------------------------------------- check --
+
+# parts whose CAD function only gives the angle up to one tooth
+TOOTH = {"turret_elevation_handwheel": 360 / tu.HY.mitre_teeth}
+
+
+def difference(a: np.ndarray, b: np.ndarray, name: str) -> float:
+    """Largest distance (mm) between points 100 mm from the origin of the part."""
+    if name in TOOTH:
+        r = inv(b) @ a
+        deg = degrees(np.arctan2(r[1, 0], r[0, 0]))
+        a = a @ turn((0, 0, 0), (0, 0, 1), -round(deg / TOOTH[name]) * TOOTH[name])
+    return float(max(np.linalg.norm(a[:3, 3] - b[:3, 3]), 100 * np.abs(a[:3, :3] - b[:3, :3]).max()))
+
+
+def check(rig: Rig, where: np.ndarray, cases: list[dict]) -> dict:
+    rng = np.random.default_rng(131)
+    worst: dict[str, tuple] = {}
+
+    def note(key, value, what):
+        if value > worst.get(key, (-1,))[0]:
+            worst[key] = (round(value, 5), what)
+
+    for n, m in rig.pose({}).items():
+        note("rest", difference(m, np.array(rig.inst[n]["matrix"]), ""), n)
+    for _ in range(12):
+        t = float(rng.uniform(0, 5000))
+        got, want = rig.pose({"crank": t, "fan": t}), engine_pose(where, t)
+        for n, m in want.items():
+            note("engine", difference(got[n], m, n), (n, round(t, 1)))
+        q = {"oil": float(rng.uniform(-300, 300)), "hand": float(rng.uniform(-3, 3)),
+             "elevation": float(rng.uniform(tu.EL.min, tu.EL.max)), "recoil": float(rng.uniform(0, tu.GU.recoil_max))}
+        got, want = rig.pose(q), turret_pose(q)
+        for n, m in want.items():
+            if not n.startswith(("turret_pump", "turret_bevel_1")):
+                note("turret", difference(got[n], m, n), (n, {k: round(v, 2) for k, v in q.items()}))
+    rest = lo.solve_track()
+    shift = np.eye(4)
+    shift[1, 3] = -lo.vehicle_centre_y()
+    for f in rng.uniform(0, 1, 4):
+        pins = lo.track_phase(float(f), rest)
+        got = rig.pose({"fd_L_carrier": -float(f) * 360 / rg.SP.teeth})
+        for k in range(len(pins)):
+            m = shift @ lo.link_matrix(pins[k], pins[(k + 1) % len(pins)])
+            note("track", difference(got[f"gear_link_L{k + 1:02d}"], m, ""), k + 1)
+    # speeds of meshing gears against the tooth counts, in every gear: solved by drivetrain.speeds,
+    # so only the ratio of sprocket to engine is looked at again here
+    for c in cases:
+        if c["steer"] == "straight" and c["gear"] > 0:
+            v = c["speeds"]
+            note("sprockets apart, straight", abs(v["fd_L_carrier"] + v["fd_R_carrier"]), c["gear"])
+    return worst
+
+
+def local(rig: Rig, name: str) -> dict:
+    """The mover in the frame of the node above it."""
+    own = rig.nodes.get(name) or rig.inst[name]
+    up = inv(np.array(rig.nodes[own["parent"] if name in rig.nodes else own["node"]]["matrix"]))
+    joints = [j | {"origin": np.round((up @ [*j["origin"], 1.0])[:3], 7).tolist(),
+                   "axis": np.round(up[:3, :3] @ j["axis"], 12).tolist(),
+                   "terms": {k: round(v, 10) for k, v in j["terms"].items()}} for j in rig.movers[name]]
+    return {"rest": np.round((up @ np.array(own["matrix"]))[:3], 9).reshape(-1).tolist(), "joints": joints}
+
+
+def covers(rig: Rig) -> dict:
+    skin = ("roof", "engine_hatch", "rear_cover", "air_cap", "snorkel_cap", "intake_cap", "ventilator", "crew_hatch",
+            "inlet_grille", "outlet_grille", "radiator_cover", "filler_cap", "upper_side", "glacis", "front_plate",
+            "upper_nose", "visor", "mg_", "skirt", "front_mudguard")
+    linked = {n for p in rig.paths.values() for n in p["links"]}
+
+    def still(n):
+        node = rig.inst[n]["node"]
+        while node not in (None, "Turret"):            # the turret counts as standing still here
+            if node in rig.movers:
+                return False
+            node = rig.nodes[node]["parent"]
+        return n not in rig.movers and n not in linked
+    fixed = [n for n in rig.inst if still(n)]
+    shell = [n for n in fixed if n.startswith(tuple(f"hull_{s}" for s in skin)) or
+             rig.inst[n]["node"] in ("Turret", "Drivetrain_cases")]
+    return {"shell": shell, "fixed": fixed}
+
+
+def claws(vehicle: dict, gear: int) -> list[tuple]:
+    """(body a, body b, a - b with claws over gaps, turns that change a - b by 1 deg).
+    In the drawing the gears stand as their teeth mesh, so the claws of some rings are off."""
+    mats = {i["name"]: np.array(i["matrix"]) for i in vehicle["instances"]}
+
+    def lie(part):                                   # local X of the part about the vehicle's X
+        return degrees(np.arctan2(mats[part][2, 0], mats[part][1, 0]))
+    out = []
+    for a, b, turn_ in dt.claw_corrections(abs(gear), gear < 0) if gear else []:
+        for name, (_, own, partner, _, _) in ol.RINGS.items():
+            if {f"ol_{own}", f"ol_{partner}"} == {a, b}:
+                part = "drive_ol_" + ("rad" + partner[1:])
+                off = lie(part) - lie("drive_ol_dog_" + ("68" if name.startswith("68") else name))
+                out.append((a, b, (off if a == f"ol_{own}" else -off) % CLAW_PITCH, turn_))
+    assert len(out) == (4 if gear else 0), gear
+    return out
+
+
+def run(q: dict, vehicle: dict, cases: list[dict], gear: int, steer: str, crank: float) -> dict:
+    """Shift into the gear (ring speeds, then line up the claws, then the rings) and turn the crank."""
+    case = next(c for c in cases if c["gear"] == gear and c["steer"] == steer)
+    q = q | case["rings"]
+    for a, b, at, turn_ in claws(vehicle, gear):
+        off = q.get(a, 0.0) - q.get(b, 0.0) - at
+        off -= round(off / CLAW_PITCH) * CLAW_PITCH
+        q |= {n: q.get(n, 0.0) - off * v for n, v in turn_.items()}
+    q |= {n: q.get(n, 0.0) + v * crank for n, v in case["speeds"].items()}
+    return q | {"crank": q.get("crank", 0.0) + crank, "fan": q.get("fan", 0.0) + crank}
+
+
+def samples(rig: Rig, vehicle: dict, cases: list[dict]) -> list[dict]:
+    """States of one long run through some gears, for the test in Unreal."""
+    out, q = [], {}
+    for crank, gear, steer, extra in (
+            (37.3, 1, "straight", {}),
+            (123456.7, 4, "left_small", {"oil": 23.4, "elevation": 11.0, "recoil": 310.0}),
+            (3512.9, -1, "right_large", {"oil": -60.2, "hand": 1.7, "elevation": -6.5, "recoil": 580.0}),
+            (1e6, 8, "right_large", {"oil": 71.0, "hand": -20.3, "elevation": 3.0, "recoil": 0.0})):
+        q = run(q, vehicle, cases, gear, steer, crank) | extra
+        q = {n: float(q.get(n, 0.0)) for n in rig.channels}
+        pose = rig.pose(q)
+        out.append({"channels": [q[n] for n in rig.channels],
+                    "matrices": {n: np.round(m[:3], 5).reshape(-1).tolist() for n, m in pose.items()}})
+    return out
+
+
+def main(out: Path) -> None:
+    folder = out / "vehicle"
+    vehicle = json.loads((folder / "assembly_vehicle.json").read_text(encoding="utf-8"))
+    where = np.array(vehicle["nodes"]["Engine"]["matrix"])
+    rig = Rig(vehicle)
+    engine(rig, where)
+    cases = drivetrain(rig, vehicle)
+    running_gear(rig)
+    turret(rig, vehicle)
+    worst = check(rig, where, cases)
+    for k, v in worst.items():
+        print(f"  largest difference, {k}: {v[0]} mm at {v[1]}")
+    assert worst["rest"][0] < 0.02 and max(worst[k][0] for k in ("engine", "turret", "track")) < 0.05, worst
+
+    ch = rig.channels
+    data = {
+        "units": "mm, deg; vehicle frame of assembly_vehicle.json",
+        "channels": ch,
+        "gears": GEARS, "steers": STEERS, "fan_stages": FAN_STAGES,
+        "limits": {"elevation": [tu.EL.min, tu.EL.max], "recoil": [0, tu.GU.recoil_max],
+                   "traverse_deg_per_s": tu.TV.power_deg_per_s},
+        "track_mm_per_sprocket_deg": rg.TR.pitch * rg.SP.teeth / 360, "track_gauge": dt.TRACK_GAUGE,
+        # row per gear and steering position (gears first), column per channel; engine side channels are 0
+        "speeds": [[round(c["speeds"].get(n, 0.0), 12) for n in ch] for c in cases],
+        "ring_channels": [n for n in ch if n in cases[0]["rings"]],
+        "rings": [[c["rings"][n] for n in ch if n in c["rings"]] for c in cases],
+        "claw_pitch": CLAW_PITCH,
+        "claws": [[{"a": a, "b": b, "at": round(at, 9), "turn": {n: round(v, 12) for n, v in t.items() if abs(v) > 1e-12}}
+                   for a, b, at, t in claws(vehicle, g)] for g in GEARS],
+        "tables": {k: t | {"values": t["values"].tolist()} for k, t in rig.tables.items()},
+        "movers": {n: local(rig, n) for n in rig.movers},
+        "paths": {k: {"links": p["links"], "terms": p["terms"], "steps": STEPS,
+                      "matrices": np.round((inv(np.array(
+                          rig.nodes[rig.inst[p["links"][0]]["node"]]["matrix"])) @ p["matrices"])[:, :3], 6).reshape(len(p["matrices"]), 12).tolist()}
+                  for k, p in rig.paths.items()},
+        "covers": covers(rig),
+    }
+    path = folder / "rig.json"
+    path.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    (folder / "rig_samples.json").write_text(json.dumps(samples(rig, vehicle, cases), separators=(",", ":")), encoding="utf-8")
+    print(f"{path}: {len(ch)} channels, {len(rig.movers)} movers, {len(rig.tables)} tables, "
+          f"{sum(len(p['links']) for p in rig.paths.values())} track links, {path.stat().st_size / 1e6:.1f} MB")
+
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]) if len(sys.argv) > 1 else Path("out"))

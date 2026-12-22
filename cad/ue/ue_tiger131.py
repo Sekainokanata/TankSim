@@ -7,6 +7,8 @@ Run inside the Unreal Editor (Python), no play session running:
     t.build()            # level /Game/TankSim/Maps/Tiger131 from blender/export/tiger131.glb
     t.check()            # every part against assembly_vehicle.json and mesh_boxes.json
     t.check_pose()       # turret, gun and recoil against turret/poses.json, then back to 0
+    t.mechanism()        # the actor that moves all gears together (build() does this too when rig.json exists)
+    t.check_mechanism()  # every part in the states of rig_samples.json, all gears and steering positions
     t.view("front")      # hides what the view leaves out and places the camera; see VIEWS
     t.shot("front")      # writes blender/export/ue_tiger131_front.png a few frames later
     t.view(None)         # everything visible again
@@ -23,6 +25,7 @@ from __future__ import annotations
 
 import json
 import math
+import shutil
 from pathlib import Path
 
 import unreal
@@ -34,6 +37,9 @@ SHOTS = ROOT / "blender" / "export"
 LEVEL = "/Game/TankSim/Maps/Tiger131"
 CONTENT = "/Game/TankSim/Tiger131"
 TOP = "Tiger131"
+MECHANISM = "Mechanism"
+RIG = CAD / "vehicle" / "rig.json"                      # cad/build_rig.py
+RIG_COPY = ROOT / "UE" / "TankSim" / "Content" / "TankSim" / "Rig" / "tiger131_rig.json"
 SCENE = "Tiger131_scene"    # the glTF scene comes in as one more actor above the root node, with the same name
 
 _SKIN = [f"hull_{n}" for n in ("roof", "engine_hatch", "rear_cover", "air_cap", "snorkel_cap", "intake_cap",
@@ -197,6 +203,8 @@ def build(nanite: bool = True) -> dict:
     unreal.EditorAssetLibrary.save_directory(CONTENT)
     _levels().save_current_level()
     out = {"actors": len(new), "meshes": len(meshes)}
+    if RIG.exists():
+        out |= mechanism()
     unreal.log(f"[tiger131] {out}")
     return out
 
@@ -294,6 +302,84 @@ def check_pose() -> dict:
         for k, a in pivots.items():
             a.root_component.set_relative_transform(home[k], False, False)
     unreal.log(f"[tiger131] poses {out}")
+    return out
+
+
+# ---- mechanism ------------------------------------------------------------
+
+def mechanism() -> dict:
+    """Place the actor of TigerMechanism.h and give it the part actors."""
+    RIG_COPY.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(RIG, RIG_COPY)
+    have = _by_label().get(MECHANISM, [])
+    actor = have[0] if have else _actors().spawn_actor_from_class(unreal.TigerMechanism, unreal.Vector(0, 0, 0))
+    actor.set_actor_label(MECHANISM)
+    names = [str(n) for n in actor.get_part_names()]
+    if not names:
+        raise RuntimeError(f"cannot read {RIG_COPY}")
+    found = _find(names)
+    if not actor.bind(names, [found[n] for n in names]):
+        raise RuntimeError("the mechanism could not take all parts, see the output log")
+    actor.reset_pose()
+    _levels().save_current_level()
+    out = {"mechanism_parts": len(names)}
+    unreal.log(f"[tiger131] {out}")
+    return out
+
+
+def check_mechanism() -> dict:
+    """Every part against the matrices of build_rig.py; then the running of the gears by itself."""
+    rig = json.loads(RIG.read_text(encoding="utf-8"))
+    actor = _find([MECHANISM])[MECHANISM]
+    names = [str(n) for n in actor.get_channel_names()]
+    parts = _find([i["name"] for i in _data()["instances"]])
+    keep = {k: actor.get_editor_property(k) for k in ("engine_rpm", "gear", "steer", "time_scale", "fan_stage",
+                                                      "traverse_rate", "hand_traverse_rate", "elevation_rate")}
+    out, ok = {"poses": []}, names == rig["channels"]
+    try:
+        for s in json.loads((RIG.parent / "rig_samples.json").read_text(encoding="utf-8")):
+            actor.set_channels(s["channels"])
+            err = {n: _error(parts[n], [m[0:4], m[4:8], m[8:12]]) for n, m in s["matrices"].items()}
+            t, r = max(err, key=lambda n: err[n][0]), max(err, key=lambda n: err[n][1])
+            out["poses"].append({"parts": len(err), "location_cm": round(err[t][0], 5), "part": t,
+                                 "axes": round(err[r][1], 6), "axes_part": r})
+            ok &= len(err) == len(parts) and err[t][0] < 0.005 and err[r][1] < 1e-3
+
+        actor.reset_pose()
+        for k in ("traverse_rate", "hand_traverse_rate", "elevation_rate"):
+            actor.set_editor_property(k, 0.0)
+        actor.set_editor_property("time_scale", 1.0)
+        actor.set_editor_property("engine_rpm", 1700.0)
+        steers = [unreal.TigerSteer.STRAIGHT, unreal.TigerSteer.LEFT_LARGE, unreal.TigerSteer.LEFT_SMALL,
+                  unreal.TigerSteer.RIGHT_LARGE, unreal.TigerSteer.RIGHT_SMALL]
+        ix = {n: k for k, n in enumerate(names)}
+        rate_error, claw_error, speeds = 0.0, 0.0, {}
+        for g, gear in enumerate(rig["gears"]):
+            for s, steer in enumerate(steers):
+                actor.set_editor_property("gear", gear)
+                actor.set_editor_property("steer", steer)
+                for _ in range(100):                             # through the shift, in uneven frames
+                    actor.advance(0.0171)
+                a = actor.get_channels()
+                actor.advance(0.5)
+                b = actor.get_channels()
+                crank = b[ix["crank"]] - a[ix["crank"]]
+                row = rig["speeds"][g * len(steers) + s]
+                rate_error = max([rate_error] + [abs((b[k] - a[k]) / crank - row[k]) for n, k in ix.items()
+                                                 if n not in ("crank", "fan")])
+                for c in rig["claws"][g]:
+                    off = (b[ix[c["a"]]] - b[ix[c["b"]]] - c["at"]) / rig["claw_pitch"]
+                    claw_error = max(claw_error, abs(off - round(off)) * rig["claw_pitch"])
+                if s == 0:
+                    speeds[gear] = round(actor.get_speed_kmh(), 2)
+        out |= {"rate_error": rate_error, "claw_error_deg": claw_error, "kmh_at_1700_rpm": speeds}
+        ok &= rate_error < 1e-8 and claw_error < 1e-4
+    finally:
+        for k, v in keep.items():
+            actor.set_editor_property(k, v)
+        actor.reset_pose()
+    out["ok"] = ok
+    (unreal.log if ok else unreal.log_error)(f"[tiger131] mechanism {out}")
     return out
 
 
