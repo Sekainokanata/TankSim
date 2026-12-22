@@ -45,3 +45,12 @@ python build.py out
 3. UE エディタの Python で `cad/ue/ue_tiger131.py` … `build()` でレベル `/Game/TankSim/Maps/Tiger131` に取り込み、`check()` と `check_pose()` で全部品の位置を CAD と比べる。
 
 CAD を変えたら同じ順にやり直せばよい。UE の Outliner では `Turret`、`Gun_elevating`、`Gun_recoiling`、`body_*`(駆動系の回る物)がそれぞれの軸を原点に持ち、ローカル Z 軸で回る(`Gun_recoiling` はローカル Z に滑る)。
+
+### 機構の連動
+エンジン、変速機、操向装置、最終減速機、履帯、砲塔の歯車は、CAD の歯数とリンクの寸法のとおりに一緒に動く。
+1. `cad/` で `python build_rig.py out` … CAD の計算から動きの表 `out/vehicle/rig.json` を作り、任意の状態で CAD と比べる(`build_vehicle.py` のあとに実行)。
+2. UE の Python で `ue_tiger131.py` の `mechanism()` … レベルにアクター `Mechanism`(`Source/TankSim/Mechanism/TigerMechanism.h`)を置く。`build()` は自動でこれも行う。`check_mechanism()` で全部品の位置と全段・全操向の回転比を検査する。
+
+再生中のキー: `Page Up/Down` 回転数、`1`〜`8`・`N`・`R` 段、`U`/`O` 左右の操向(もう一度で小半径)、`J`/`L` 油圧旋回、`,`/`.` 手回し旋回、`I`/`K` 俯仰、`F` 発砲(後座だけ)、`B` ファンの段、`T` 時間 1・1/10・1/100、`H` 外板を隠す・動く部品だけ。エディタのまま動かすときは `Mechanism` の `Preview In Editor` を入れる。
+
+歯数にない値(変速にかかる時間、後座と復座の時間、砲塔の油圧ポンプの回転比 0.38)は推定。車両は地面の上を進まず、その場で履帯が回る。
