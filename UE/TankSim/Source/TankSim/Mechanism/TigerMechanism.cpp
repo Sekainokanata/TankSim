@@ -110,7 +110,7 @@ ATigerMechanism::ATigerMechanism()
 	Sound->bShowDebug = false;
 	Sound->bLoadAllHatchStates = false;
 	Sound->BlocksAhead = 6;
-	Sound->OutsideFullScalePa = 30.f;           // about 110 dB with peaks to 35 Pa at 25 km/h, 11 m away
+	Sound->OutsideFullScalePa = 50.f;           // 11 m away: peaks of 35 Pa at 25 km/h, 52 Pa (115 dB) at 38 km/h
 	Sound->Ground = ETankSoundGround::Soil;
 }
 
