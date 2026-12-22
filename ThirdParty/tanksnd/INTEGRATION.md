@@ -339,3 +339,6 @@ tank_weapon_sound の blast.py・shock.py・dsp.bl_event・gunmech.recoil_sim �
 
 確認(`sound/vehicle_check/`): `make_reference.py` で Python の基準を作り、`compare.py` で比べる。
 UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` で同じ場面を鳴らし、`Saved/VehicleSound/` に Pa の WAV を書く。
+
+- 2026-12-22: 旋回装置を砲塔の CAD に合わせた(リング 204 歯、油圧モーター 721 rpm、羽根 5 枚、モーターはポンプの箱)。C の窓口は同じ。
+  `data/auxiliary.json` の駆動点が変わったので、**ライブラリと data は同じコミットのものを使う**(片方だけ新しいと読み込みに失敗する)。

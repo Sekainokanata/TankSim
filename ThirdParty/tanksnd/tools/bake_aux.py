@@ -184,9 +184,9 @@ def main():
                                ["relay"]),
         "turret": bank_json(B["turret"], ["pinion", "race_a", "race_b", "race_c"],
                             {k: gp_ring for k in ("pinion", "race_a", "race_b", "race_c")}),
-        "pump": bank_json(B["pump"], ["cam", "relief"]),
+        "pump": bank_json(B["pump"], ["cam", "relief", "motor"]),
         "floor": bank_json(B["floor"], ["mount"]),
-        "traverse_gearbox": bank_json(B["gearbox"], ["motor", "spur", "worm", "chain"]),
+        "traverse_gearbox": bank_json(B["gearbox"], ["spur", "worm", "chain"]),
         "hand": bank_json(B["hand"], ["chain", "detent"]),
         # 2026-12-18: smoke extractor (smoke_fan.render builds the same boxes, same seeds)
         "smoke_fan_housing": bank_json(Bank.box("smoke_fan_housing", tuple(smoke_fan.P("smoke_fan", "housing")),

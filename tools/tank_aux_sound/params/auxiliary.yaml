@@ -70,48 +70,53 @@ turret:
   mass:             {value: 11000.0, unit: kg, status: estimated, source: "砲塔(砲・装備を含む)"}
   bearing_mu:       {value: 0.005, unit: "", status: estimated, source: "大径の玉軸受の転がり抵抗(グリースとシール込み)"}
   extra_friction:   {value: 250.0, unit: N m, status: estimated, source: "シール、電線の摺動など"}
-  ring_teeth:       {value: 240, unit: "", status: conflict, source: "D 656/22 は内歯 240、米軍報告・tiger1.info は 204。240 を使い、204 の場合は pinion_teeth を 12 のまま比が 17 になる"}
-  ring_teeth_alt:   {value: 204, unit: "", status: conflict, source: "同上"}
-  ring_module:      {value: 0.008, unit: m, status: estimated, source: "ピッチ円 1.92 m(玉軸受 外径 2,100 mm の内側)÷ 240"}
-  pinion_teeth:     {value: 12, unit: "", status: estimated, source: "旋回ピニオン"}
-  wheel_teeth:      {value: 32, unit: "", status: estimated, source: "ウォームホイール(1 条ウォーム)。手回し 0.5°/回転と合うように選んだ(下の chain)"}
-  motor_spur:       {value: [17, 51], unit: "", status: estimated, source: "油圧モーター → ウォーム軸の平歯車 1:3"}
-  worm_lead_tan:    {value: 0.10, unit: "", status: estimated, source: "1 条ウォーム、直径係数 q = 10(進み角 5.7°)"}
+  ring_teeth:       {value: 204, unit: "", status: conflict, source: "2026-12-22 砲塔 CAD(cad/params/turret.yaml、docs/turret_findings_2026-12-22.md): D 656/22 p.7 は 240 だが、モジュール 9 では基準円 2,160 mm が軸受の外径 2,100 mm を超える。204 なら断面図の歯底と 1 mm で合う。英軍の実車調査も 204"}
+  ring_module:      {value: 0.009, unit: "m", status: confirmed, source: "D 656/22 p.7「Durchmesserteilung 9 π」"}
+  pinion_teeth:     {value: 15, unit: "", status: estimated, source: "2026-12-22 砲塔 CAD(cad/params/turret.yaml、docs/turret_findings_2026-12-22.md): 軸の半径 850 mm = (204 − 15) × 9 / 2"}
+  wheel_teeth:      {value: 53, unit: "", status: estimated, source: "2026-12-22 砲塔 CAD(cad/params/turret.yaml、docs/turret_findings_2026-12-22.md): 2 条ウォーム × 53 枚と差動 1/2 で、手回し 1 回転 0.5°(D 656/22)に合う"}
+  worm_starts:      {value: 2, unit: "", status: estimated, source: "2026-12-22 砲塔 CAD(cad/params/turret.yaml、docs/turret_findings_2026-12-22.md)"}
+  differential:     {value: 2, unit: "", status: estimated, source: "2026-12-22 砲塔 CAD(cad/params/turret.yaml、docs/turret_findings_2026-12-22.md): 手動と油圧のウォームホイールの間の差動。片方だけ回すとピニオン軸はその 1/2(D 656/22 Bild 42)"}
+  motor_spur:       {value: [20, 20], unit: "", status: estimated, source: "2026-12-22 砲塔 CAD(cad/params/turret.yaml、docs/turret_findings_2026-12-22.md): 油圧モーター → 下のウォームは傘歯車(Kegeltrieb 2・3)1:1。旧値の平歯車 17:51 は無い。かみ合いの音はこの傘歯車 1 組として出す"}
+  spur_module:      {value: 0.003, unit: "m", status: estimated, source: "2026-12-22 砲塔 CAD(cad/params/turret.yaml、docs/turret_findings_2026-12-22.md): mitre_module"}
+  worm_lead_tan:    {value: 0.151, unit: "", status: estimated, source: "2026-12-22 砲塔 CAD(cad/params/turret.yaml、docs/turret_findings_2026-12-22.md): 2 条 × モジュール 4 / 基準円径 53 mm(進み角 8.6°)"}
   worm_mu:          {value: [0.05, 0.12, 0.3], unit: "[高速, 低速, 速度 m/s]", status: estimated, source: "鋼 × 青銅、グリース。μ = 0.05 + 0.07·exp(−v/0.3)。低速では自己ロック気味"}
-  worm_radius:      {value: 0.025, unit: m, status: estimated, source: "ウォームのピッチ円半径"}
-  worm_inertia:     {value: 0.006, unit: kg m2, status: estimated, source: "ウォーム軸 + モーターの回転子 × 3²"}
-  mesh_stiffness:   {value: 5.0e+7, unit: "N m/rad(砲塔の角度)", status: estimated, source: "ウォーム・ホイール・ピニオン・リングと軸のねじりの直列。砲塔で 約 10 Hz、駆動側と合わせて 約 25 Hz"}
+  worm_radius:      {value: 0.0265, unit: "m", status: estimated, source: "2026-12-22 砲塔 CAD(cad/params/turret.yaml、docs/turret_findings_2026-12-22.md): ウォームの基準円径 53 mm の半分"}
+  worm_inertia:     {value: 0.005, unit: "kg m2", status: estimated, source: "モーターの羽根車(R 48 × 50 mm の鋼、0.0033)+ 羽根・軸・傘歯車・ウォーム。1:1 なのでそのまま足す"}
+  mesh_stiffness:   {value: 5.0e+7, unit: "N m/rad(砲塔の角度)", status: estimated, source: "ウォーム・ホイール・ピニオン・リングと軸のねじりの直列(2026-12-22 の歯数の変更では変えていない)"}
   mesh_ripple:      {value: 0.12, unit: "", status: estimated, source: "1 枚かみ合い・2 枚かみ合いの剛性の変動(ピニオンとリング)"}
   backlash:         {value: 2.0e-4, unit: "rad(片側)", status: estimated, source: "リングのピッチ円で 0.2 mm + ウォーム 0.1 mm"}
   mesh_damping_ratio: {value: 0.08, unit: "", status: estimated, source: "歯の接触の減衰"}
   # 油圧(Boehringer-Sturm の可変容量ポンプ + 定容量モーター、形式は要確認)
-  pump_ratio:       {value: 1.0, unit: "", status: estimated, source: "プロペラ軸からの取り出し。エンジンと同じ回転と仮定"}
-  pump_vanes:       {value: 9, unit: "", status: estimated, source: "ベーン枚数は資料に無い(設計書 11章)。同時代の可変容量ベーンポンプの 7〜12 枚の中、奇数"}
-  motor_vanes:      {value: 9, unit: "", status: estimated, source: "モーターも同型と仮定"}
-  pump_vmax:        {value: 1.0e-5, unit: m3/rev, status: estimated, source: "6°/s の流量 + 漏れ。モーター 10 cm³ で砲塔 6°/s のときモーター 1,920 rpm"}
-  motor_v:          {value: 1.0e-5, unit: m3/rev, status: estimated, source: "同上"}
+  pump_ratio:       {value: 0.38, unit: "", status: estimated, source: "2026-12-22 砲塔 CAD(cad/params/turret.yaml、docs/turret_findings_2026-12-22.md): 床の傘歯車 16:36(0.444)× 変速機の副出力軸の比(資料に無い)。6°/s を rate_ref_engine_rpm で出すように全体を 0.38 に置いた"}
+  pump_vanes:       {value: 5, unit: "", status: estimated, source: "2026-12-22 砲塔 CAD(cad/params/turret.yaml、docs/turret_findings_2026-12-22.md): tiger1.info の油圧装置の図"}
+  motor_vanes:      {value: 5, unit: "", status: estimated, source: "同上(ポンプと同じ形)"}
+  pump_vmax:        {value: 2.0e-4, unit: "m3/rev", status: estimated, source: "2π × 環の内径 116 mm × 偏心 6 mm × 幅 50 mm − 羽根 5 枚(厚さ 6 mm)の分 = 約 200 cm³(D 656/22 Bild 38 の縮尺)。旧値の 10 cm³ は 1,920 rpm のモーターの仮定"}
+  motor_v:          {value: 2.0e-4, unit: "m3/rev", status: estimated, source: "同上。砲塔 6°/s でモーター 721 rpm、流量 144 L/min"}
   bulk_modulus:     {value: 1.2e+9, unit: Pa, status: estimated, source: "鉱物油 + ホースの膨らみ"}
-  line_volume:      {value: 4.0e-4, unit: m3, status: estimated, source: "ポンプ・回転継手・モーターの間の油 0.4 L(片側)"}
-  leak:             {value: 1.3e-11, unit: m3/(s Pa), status: estimated, source: "2 MPa で容積効率 92 %"}
-  relief_pressure:  {value: 4.0e+6, unit: Pa, status: estimated, source: "安全弁の設定。急停止でだけ開く値に置いた"}
-  relief_gain:      {value: 8.0e-10, unit: m3/(s Pa), status: estimated, source: "設定より 10 % 上がると最大流量を逃がす"}
+  line_volume:      {value: 2.5e-4, unit: "m3", status: estimated, source: "ポンプとモーターは床の同じ箱の中(D 656/22 Bild 38)。羽根室の片側と中央の軸の油路"}
+  leak:             {value: 6.0e-10, unit: "m3/(s Pa)", status: estimated, source: "0.2 MPa で容積効率 95 %"}
+  relief_pressure:  {value: 5.5e+5, unit: "Pa", status: estimated, source: "安全弁の設定。砲塔にかかる力(約 10 kN m)を旧値の 4 MPa と同じにした。押しのけ容積が大きいので圧力は低い"}
+  relief_gain:      {value: 4.4e-8, unit: "m3/(s Pa)", status: estimated, source: "設定より 10 % 上がると最大流量を逃がす"}
+  relief_seat_area: {value: 5.7e-4, unit: "m2", status: provisional, source: "安全弁の力 = relief_noise × relief_pressure × これ。流れの運動量(流量 144 L/min × 約 35 m/s)に旧モデルと同じ倍率を掛けた"}
   motor_eff:        {value: 0.85, unit: "", status: estimated, source: "モーターのトルク効率"}
   pedal_tau:        {value: 0.12, unit: s, status: estimated, source: "足踏みの操作 → 偏心量のサーボの遅れ"}
   stroke_rate:      {value: 0.04, unit: m/s, status: estimated, source: "偏心量の最大変化速度(0 → 6 mm 0.15 s)"}
   oil_density:      {value: 870.0, unit: kg/m3, status: estimated, source: "鉱物油"}
   oil_c:            {value: 1100.0, unit: m/s, status: estimated, source: "ホース中の音速"}
-  pipe_d:           {value: 0.012, unit: m, status: estimated, source: "管の内径"}
-  hose_factor:      {value: 0.35, unit: "", status: provisional, source: "ゴムホースと配管の柔らかさで実効の音響インピーダンスが鋼管の値より下がる分。鋼管の値のままだとモーターの圧力脈動が平均圧の 7 % になり、1 m で 88 dB と大きすぎた"}
-  ripple_kin:       {value: 0.015, unit: "", status: provisional, source: "ベーン通過の流量の脈動(平均流量に対する比、1 次)"}
+  pipe_d:           {value: 0.022, unit: "m", status: estimated, source: "ポンプとモーターをつなぐ中央の軸(Leitachse、外径 38 mm)の中の油路"}
+  hose_factor:      {value: 0.35, unit: "", status: provisional, source: "油路は短く、漏れとモーターの回転も脈動を吸うので、長い管の値(ρc/A)より下がる分。漏れの抵抗(約 1e9 Pa s/m3)と同じ程度になる"}
+  ripple_kin:       {value: 0.02, unit: "", status: provisional, source: "羽根 5 枚の理論値は約 5 % だが、そのままだと圧力の脈動が平均の圧力(約 0.06 MPa)を超える。ポートのすき間の分を引いて 2 %"}
+  ripple_decay:     {value: 2.0, unit: "", status: estimated, source: "流量の脈動の次数の落ち方(1/k^2)。圧力が低く、閉じ込めた油の圧縮による鋭い脈動が小さいので、幾何学的な脈動だけとみた。羽根の当たりは 1/k^0.8 のまま"}
   ripple_port_area: {value: 2.0e-3, unit: m2, status: estimated, source: "脈動圧が筐体を押す面積(カムリング・ポート)"}
   vane_contact:     {value: 4.0, unit: N, status: provisional, source: "偏心 0 でも回るときのベーン先端の当たり(ベーン 1 枚の通過ごと)"}
   poppet_hz:        {value: 620.0, unit: Hz, status: estimated, source: "安全弁のポペットとばねの共振(ばね 30 N/mm、可動部 2 g)。開いている間の「笛」"}
   relief_noise:     {value: 0.6, unit: "", status: provisional, source: "安全弁の流れの音の係数(流量 × 差圧に比例する広帯域)"}
-  spur_te:          {value: 1.5, unit: um, status: provisional, source: "モーター段の平歯車の伝達誤差"}
+  spur_te:          {value: 1.5, unit: "um", status: provisional, source: "傘歯車の伝達誤差"}
   spur_stiffness:   {value: 2.5e+8, unit: N/m, status: estimated, source: "歯幅 20 mm"}
-  bearing_balls:    {value: 113, unit: "", status: confirmed, source: "設計書 11章(D 656/22): 40 mm 球 113 個、外径 2,100 mm"}
+  bearing_balls:    {value: 158, unit: "", status: confirmed, source: "2026-12-22 砲塔 CAD(cad/params/turret.yaml、docs/turret_findings_2026-12-22.md): 初期型(最初の 200 両)は径 40 mm と 39 mm を 79 個ずつ交互。D 656/22 の 113 個は 1943 年 7 月以降の新砲塔"}
+  bearing_load_balls: {value: 79, unit: "", status: confirmed, source: "同上。荷重を受けるのは 40 mm の 79 個だけ(39 mm は間隔用)"}
   ball_d:           {value: 0.040, unit: m, status: confirmed, source: "同上"}
-  race_radius:      {value: 1.025, unit: m, status: estimated, source: "球の中心の半径(外径 2,100 mm から)"}
+  race_radius:      {value: 0.995, unit: "m", status: confirmed, source: "球の中心の円 1,990 mm(tiger1.info)"}
   grit_per_m:       {value: 15.0, unit: "1/m(球 1 個の走行あたり)", status: provisional, source: "軌道の砂・汚れの粒に乗り上げる頻度。屋外の戦車なので多め"}
   grit_force:       {value: [40.0, 400.0], unit: N, status: provisional, source: "粒の乗り上げの衝撃力の範囲(対数一様)"}
   roll_force_rms:   {value: 25.0, unit: "N(最高速で)", status: provisional, source: "軌道のうねりと粗さによる転がりの力。速度に比例"}
@@ -122,7 +127,7 @@ turret:
 
 manual:
   deg_per_turn:     {value: 0.5, unit: deg, status: confirmed, source: "設計書 11章(D 656/22): ハンドル 1 回転で 0.5°"}
-  chain_teeth:      {value: [16, 18], unit: "", status: estimated, source: "ハンドル側 16、ウォーム軸側 18。0.5°/回転 = 720 回転/1 周 = 1.125 × 32 × 20 から"}
+  chain_teeth:      {value: [16, 16], unit: "", status: estimated, source: "2026-12-22 砲塔 CAD(cad/params/turret.yaml、docs/turret_findings_2026-12-22.md): ハンドルから上のウォームまで 1:1(1 回転 0.4995°、D 656/22 の 0.5° と一致)"}
   chain_pitch:      {value: 0.0127, unit: m, status: estimated, source: "1/2 インチのローラーチェーン"}
   lock_holes:       {value: 40, unit: "", status: confirmed, source: "設計書 6章: ロックピン 40 穴"}
   lock_interpretation: {value: "ハンドルの割出し板", unit: "", status: provisional, source: "40 穴を「ハンドルの割出し板にばね付きピンが落ちる」と解釈した。回している間はピンが板の上を擦って穴ごとに軽く鳴り、止めると穴に落ちて大きく鳴る。砲塔リングの固定具の穴とも読めるので要確認"}
