@@ -17,3 +17,8 @@ python build.py out
 
 ## 現在の部品(走行装置の試作)
 起動輪、履帯リンク、転輪(初期型ゴムタイヤ)、サスペンションアーム、トーションバー。
+
+## HL 230 エンジン
+- `python build_engine.py out` クランク機構(クランク軸、連桿、ピストン)。寸法は `params/engine.yaml`。
+- `python build_engine_body.py out` エンジン本体(クランクケース・シリンダー、ライナー、主軸受、ヘッド、カム軸、弁とロッカー、歯車列、はずみ車、ダンパー、吸排気マニホールド)。寸法は `params/engine_body.yaml`。圧縮比と 720° ぶんの部品の重なりも検査し、`out/engine_body/report.md` に書く。
+- どちらも同じ座標系で、`assembly_*.json` の行列をそのまま重ねられる。弁の開きとロッカーの角度は `valve_train.csv`。

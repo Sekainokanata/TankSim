@@ -22,9 +22,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from build123d import export_gltf, export_step
-from OCP.BRepGProp import BRepGProp
-from OCP.GProp import GProp_GProps
+from build123d import CenterOf, export_gltf, export_step
 
 from build import COLORS, place, render, transformed, triangles
 from tiger_cad import engine as en
@@ -36,19 +34,14 @@ COLORS = dict(COLORS, alu=(0.75, 0.75, 0.78))
 
 def inertia_x(shape, density: float) -> float:
     """Moment of inertia about the X axis through the origin, kg m^2."""
-    props = GProp_GProps()
-    BRepGProp.VolumeProperties_s(shape.wrapped, props)
-    m = props.MatrixOfInertia()  # about the centre of mass, density 1, mm^5
-    c = props.CentreOfMass()
-    ixx = m.Value(1, 1) + props.Mass() * (c.Y() ** 2 + c.Z() ** 2)
-    return ixx * density * 1e-15
+    c = centre_of_mass(shape)
+    ixx = shape.matrix_of_inertia[0][0]  # about the centre of mass, density 1, mm^5
+    return (ixx + shape.volume * (c[1] ** 2 + c[2] ** 2)) * density * 1e-15
 
 
 def centre_of_mass(shape) -> np.ndarray:
-    props = GProp_GProps()
-    BRepGProp.VolumeProperties_s(shape.wrapped, props)
-    c = props.CentreOfMass()
-    return np.array([c.X(), c.Y(), c.Z()])
+    c = shape.center(CenterOf.MASS)
+    return np.array([c.X, c.Y, c.Z])
 
 
 def main(out_dir: Path, check: bool = True) -> None:

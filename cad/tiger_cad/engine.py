@@ -167,6 +167,10 @@ def crankshaft() -> Part:
     add(Pos(-t / 2 - ends / 2, 0, 0) * Rot(0, 90, 0) * Cylinder(CR.end_shaft_diameter / 2, ends))
     xe = THROWS * EN.cylinder_pitch + t / 2 + ends / 2
     add(Pos(xe, 0, 0) * Rot(0, 90, 0) * Cylinder(CR.end_shaft_diameter / 2, ends))
+    # seat of the crank gear next to the damper-end disc
+    xs = THROWS * EN.cylinder_pitch + t / 2
+    add(Pos(xs + CR.gear_seat_length / 2, 0, 0) * Rot(0, 90, 0)
+        * Cylinder(CR.gear_seat_diameter / 2, CR.gear_seat_length))
     return part
 
 
