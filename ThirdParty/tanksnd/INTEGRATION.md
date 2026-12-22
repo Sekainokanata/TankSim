@@ -345,3 +345,5 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
 - 2026-12-22: 駆動系を史料の変速機の構成(D 656/21 p.66)と CAD の歯数に合わせた(操向装置は p.42 で確定、変速機の歯数は写真と比からの推定。`tools/tank_drivetrain_sound/作業メモ_2026-12-22_変速機の構成と歯数.md`)。
   C の窓口は同じ。`data/drivetrain.json` の形が変わったので、ここでもライブラリと data は同じコミットのものを使う。
   C++ では `DrivetrainBlock::split` が `arr`(つめの輪が選んでいる段、-1 と 1〜8、中立でも残る)に替わった。
+- 2026-12-22: 駆動系の打音と箱の放射を実測と比べて下げた(`tools/tank_drivetrain_sound/作業メモ_2026-12-22_車内の音量と実測の比較.md`)。
+  `data/drivetrain.json` に `gear_noise.rattle_transfer` が増えたので、ライブラリと data を同じコミットでそろえる。C の窓口は同じ。

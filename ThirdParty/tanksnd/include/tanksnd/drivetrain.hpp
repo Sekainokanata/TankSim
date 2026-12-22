@@ -313,7 +313,7 @@ private:
     bool pairsStarted_ = false;
     LoadedMesh mesh_[NPAIR], bevel_, fdSpur_[2];
     PlanetSet planet_[2], fdPlanet_[2];
-    double boss_ = 1.0, caseTr_ = 1.0, sideShare_ = 0.5, rCoupling_ = 0.07;
+    double boss_ = 1.0, rattleTr_ = 1.0, caseTr_ = 1.0, sideShare_ = 0.5, rCoupling_ = 0.07;
     Sos cplHp_[2], sideLp_[2];
     LooseGear loose_[NPAIR];
     // churn

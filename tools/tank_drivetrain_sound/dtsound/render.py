@@ -80,10 +80,11 @@ FREE_POINTS = ("churn",)      # inputs spread over the walls (not at a bearing b
 @lru_cache(None)
 def banks():
     rib = P("gearbox", "housing_rib")            # ribbed castings (2026-12-17)
+    pat = int(P("gearbox", "case_pattern_seed"))
     gb = Bank.box("gearbox", P("gearbox", "housing_dims"), P("gearbox", "housing_wall"),
-                  P("gearbox", "housing_eta"), seed=11, rib=rib)
+                  P("gearbox", "housing_eta"), seed=pat, rib=rib, pattern=f"gearbox{pat}", space=4.0)
     sc = Bank.box("steering", P("steering", "housing_dims"), P("steering", "housing_wall"),
-                  P("gearbox", "housing_eta"), seed=12, rib=rib)
+                  P("gearbox", "housing_eta"), seed=12, rib=rib, space=4.0)
     fdL = Bank.box("final_L", P("final_drive", "housing_dims"), P("final_drive", "housing_wall"),
                    P("gearbox", "housing_eta"), seed=13, rib=rib)
     fdR = Bank.box("final_R", P("final_drive", "housing_dims"), P("final_drive", "housing_wall"),
@@ -161,7 +162,7 @@ def sources(tr, events, seed=7):
         f_l = GR.loaded_mesh_force(m, u, tr["T_dog"] * pick(k, "torque"), seed=110 + k, mask=_soft(loaded))
         te = GR.MeshTE(m.z, m.other, 210 + k, 0.4 * m.prof_scale).te(u)
         f_r = GR.rattle_dof(th * m.r_ref, pick(k, "loose_m"), pick(k, "loose_r"), P("gearbox", "loose_gear_drag"),
-                            te, loaded, GR.K_RATTLE, GR.BL, 4)
+                            te, loaded, GR.K_RATTLE, GR.BL, 4) * GR.RATTLE_TRANSFER
         add("gearbox", m.name, f_l + f_r)
         stems[f"rattle_{m.name}_rms_N"] = float(np.sqrt((f_r ** 2).mean()))
         stems[f"whine_{m.name}_rms_N"] = float(np.sqrt((f_l ** 2).mean()))

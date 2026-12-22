@@ -836,6 +836,7 @@ void DrivetrainSound::init(const DrivetrainParams& P, uint64_t seed) {
     const double zeta = gn["zeta"].num();
     const double kv = gn["kv_max"].num(), flo = gn["light_load_floor"].num();
     boss_ = gn["bearing_boss_factor"].num();
+    rattleTr_ = gn["rattle_transfer"].num();
     caseTr_ = std::pow(10.0, prm.get("main_clutch.case_transmission") / 20.0);
     sideShare_ = prm.get("final_drive.side_share");
     rCoupling_ = prm.get("steering.coupling_radius");
@@ -1115,7 +1116,7 @@ void DrivetrainSound::processD(const DrivetrainBlock& blk, double* const* out, i
             const double u = mesh_[q].z * thRef_[q] / TWO_PI;
             double fl = mesh_[q].tick(u, T_dog * ps[q].torque, soft_[q]);
             double fr = loose_[q].tick(thRef_[q] * mesh_[q].rRef, u, ps[q].looseM, ps[q].looseC, ps[q].looseR, loaded[q]);
-            gb_[G_MESH1 + q][k] = fl + fr;
+            gb_[G_MESH1 + q][k] = fl + rattleTr_ * fr;
         }
         {
             double xn = churnBp_.tick(churnRng_.normal()) / churnNorm_;

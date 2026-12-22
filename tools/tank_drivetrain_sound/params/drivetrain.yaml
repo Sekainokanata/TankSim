@@ -79,6 +79,7 @@ gearbox:
   housing_wall:     {value: 0.008, unit: m, status: estimated, source: "この寸法・リブの質量係数 1.4 で約 190 kg になり、Heft 60 p.73 の箱 200 kg と合う。2026-12-22 変速機・操向装置の CAD(docs/drivetrain_cad_2026-12-22.md)に合わせた。旧 0.012(約 350 kg になる)"}
   housing_eta:      {value: 0.02, unit: "", status: estimated, source: "鋳物で油入り、ボルト締結"}
   housing_rib:      {value: {stiffness_factor: 2.7, mass_factor: 1.4, scatter: 0.15}, unit: "", status: estimated, source: "2026-12-17 追加(本拠の修正依頼 4-6)。初版は単純支持の平板 6 枚で最初のモードが 109 Hz、実物に合わない。リブ付きの鋳物として、壁の曲げ剛性を厚さ 2.7 倍の平板相当(リブ高さ 3 倍・間隔 150 mm 程度のリブで一般的な値)、質量を 1.4 倍にした。最初のモードは約 370 Hz。モードの周波数は ±15 % の乱数でずらす(リブ・ボス・フランジで規則的な板のモードにならない)。変速機・操向機・最終減速機の箱に共通"}
+  case_pattern_seed: {value: 117, unit: "", status: provisional, source: "2026-12-22 新設。箱のモードの並びと形(実物は分からないので乱数)の種。旧 11 は 1 速のかみ合いと箱の共振が重なり、1 速だけ 24 通りの中央値より 18 dB 大きかった。中立と 1〜8 速の車内の音が 24 通りの中央値にいちばん近い組の中から選んだ(差の実効値 2.1 dB)"}
   bearing_boss_factor: {value: 0.40, unit: "", status: estimated, source: "2026-12-17 追加。かみ合い力・軸受の力は壁の中ほどでなく軸受のボス(厚い鋳物の盛り上がり)に入る。ボスの点のモビリティは壁の中ほどの 0.3〜0.5 倍(厚さ 1.5〜2 倍の部分、点のモビリティ ∝ 1/h²)。0.40(−8 dB)は、全負荷の 2 速切替で変速機の箱が 1 m で約 101 dB(目標 96〜106 dB の中ほど)になるように範囲の中から選んだ"}
 
 steering:         # Henschel L 600 C(対称の二重差動、再生式)
@@ -156,6 +157,7 @@ gear_noise:
   bearing_transfer: {value: 0.6, unit: "", status: estimated, source: "かみ合い力のうち軸受から箱に伝わる割合"}
   rattle_stiffness: {value: 1.0e9, unit: N/m, status: estimated, source: "遊び歯車が当たったときの接触剛性(ヘルツ接触 + 歯のたわみ、70 mm 幅)"}
   rattle_backlash:  {value: 0.00015, unit: m, status: estimated, source: "歯車のバックラッシュ 0.3 mm(両側の合計)"}
+  rattle_transfer:  {value: 0.28, unit: "", status: estimated, source: "2026-12-22 新設。遊び歯車の打音の力のうち軸受から箱に伝わる割合。同じ計算で乗用車の変速機を作り、Novak ほか(ICED 2005、図 8: 800 rpm、入力の角加速度 280 rad/s² で 1 m 73〜77 dB(A)、1,000 rad/s² で 82〜85.5)と比べると、中央値が約 11 dB 大きかった(歯車の質量などを知らないので ±5 dB)。その分を下げる。原因(軸受・軸のたわみ、油膜など)は分けていない。旧は 1"}
   churn_noise:      {value: 1.0, unit: "", status: provisional, source: "油の撹拌音の相対量。試聴で決める"}
   light_load_floor: {value: 50.0, unit: N, status: estimated, source: "2026-12-17 追加。荷重がほぼ 0 のとき(変速中の主クラッチ断など)に歯面に残る力(軸受と油の引きずり)。動的なかみ合い力は 0 〜 2×静的荷重 + この値 に制限する(歯が離れて遊びの中を飛ぶため)"}
   stiffness_force_scale: {value: 0.12, unit: "", status: provisional, source: "2026-12-17 本拠の回答(その2 の 1、案 a)。かみ合い剛性の変動が作る力(負荷 × spur_stiffness_var)に掛ける係数。目安は負荷のある区間の動的な力 実効値 約 0.12 F_t(山 約 0.17 F_t、Kv 約 1.17)。結果: 8 速 40 km/h の変速機の主かみ合い(main_4)は実効値 0.116 F_t、変速機の箱 1 m 110.0 → 106.5 dB。歯形・ピッチ誤差が共振で強められる分は残るので、かさ歯車・操向の遊星・最終減速の平歯車は Kv 1.5 の上限に当たったまま。spur_stiffness_var 0.35(平歯車の推定)はそのまま残し、はすばにはしない。Kv ≤ 1.5 の上限は全段にそのまま掛ける"}

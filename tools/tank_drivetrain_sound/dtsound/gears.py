@@ -49,6 +49,7 @@ ZETA = P("gear_noise", "pair_mode_zeta")
 BT = P("gear_noise", "bearing_transfer")
 K_RATTLE = P("gear_noise", "rattle_stiffness")
 BL = P("gear_noise", "rattle_backlash")
+RATTLE_TRANSFER = P("gear_noise", "rattle_transfer")   # flank force -> bearing force into the case
 
 
 def contact_shape(u, contact_ratio=1.5):

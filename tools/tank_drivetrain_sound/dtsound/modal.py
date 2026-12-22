@@ -84,8 +84,9 @@ def rod_modes(L, d, f_max=9000.0):
 class Bank:
     """Modes + drive gains for named input points."""
 
-    def __init__(self, name, f, M, rad, eta, seed=0):
+    def __init__(self, name, f, M, rad, eta, seed=0, pattern=None):
         self.name = name
+        self.pattern = pattern or name       # names the random mode shape values
         self.f = np.asarray(f, float)
         self.M = np.asarray(M, float)
         self.rad = np.asarray(rad, float)
@@ -104,14 +105,20 @@ class Bank:
         self.panel = None      # for a box: which wall each mode belongs to
 
     @staticmethod
-    def box(name, dims, h, eta, seed=0, f_max=9000.0, n_panel=40, rib=None):
+    def box(name, dims, h, eta, seed=0, f_max=9000.0, n_panel=40, rib=None, pattern=None, space=2.0):
         """Housing as 6 walls. rib = None: plain simply supported plates
         (first version). rib = dict(stiffness_factor, mass_factor, scatter):
         ribbed casting. Each wall bends like a plate of thickness
         stiffness_factor * h and weighs mass_factor * (plain wall); the
         mode frequencies are then scattered by +-scatter (random, fixed
         per seed), because a cast wall with ribs, bosses and flanges has
-        no regular plate mode pattern."""
+        no regular plate mode pattern.
+        space: solid angle / pi the walls radiate into. 2 = each wall sits in a
+        large baffle (a case bolted to the hull side); 4 = a free-standing case:
+        the pressure at 1 m averaged over the sphere, which carries the same power
+        as the walls. The cabin model (tank_interior_sound) takes Pa*m of a free
+        point source, so the cases inside the hull need 4 (2026-12-22, was 2 for
+        all: 3 dB too much power into the cabin)."""
         L, W, H = dims
         rng = np.random.default_rng(seed)
         hb = h * (rib["stiffness_factor"] if rib else 1.0)
@@ -121,8 +128,8 @@ class Bank:
         for i, (a, b) in enumerate([(L, W), (L, W), (L, H), (L, H), (W, H), (W, H)]):
             f, M, r = plate_modes(a, b, h, f_max, n_panel, rng, hb, mf)
             f = f * rng.uniform(1 - sc, 1 + sc, len(f))
-            fs.append(f); Ms.append(M); rads.append(r); pan.append(np.full(len(f), i))
-        bk = Bank(name, np.concatenate(fs), np.concatenate(Ms), np.concatenate(rads), eta, seed)
+            fs.append(f); Ms.append(M); rads.append(r * math.sqrt(2.0 / space)); pan.append(np.full(len(f), i))
+        bk = Bank(name, np.concatenate(fs), np.concatenate(Ms), np.concatenate(rads), eta, seed, pattern)
         bk.panel = np.concatenate(pan)
         return bk
 
@@ -130,7 +137,7 @@ class Bank:
         """Mode shape values at a drive point (random, unit mean square,
         fixed per key), divided by modal mass."""
         if key not in self.points:
-            r = np.random.default_rng(zlib.crc32(f"{self.name}/{key}".encode()))   # same every run
+            r = np.random.default_rng(zlib.crc32(f"{self.pattern}/{key}".encode()))   # same every run
             # random point on the structure: shape values with mean square 1/4
             # (sin*sin of a simply supported plate), divided by the modal mass
             g = r.normal(0, 0.5, len(self.f)) / self.M

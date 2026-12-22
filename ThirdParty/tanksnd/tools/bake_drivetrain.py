@@ -154,6 +154,7 @@ def main():
         "params": raw, "chain": chain, "gearsets": gearsets, "shift": shift, "meshes": meshes, "te": te,
         "banks": banks,
         "gear_noise": {"bearing_transfer": GR.BT, "zeta": GR.ZETA, "rattle_k": GR.K_RATTLE, "rattle_backlash": GR.BL,
+                       "rattle_transfer": float(GR.RATTLE_TRANSFER),
                        "loose_gear_drag": P("gearbox", "loose_gear_drag"), "churn_noise": P("gear_noise", "churn_noise"),
                        "roughness": float(P("friction_noise", "roughness")), "lambda": 0.4e-3,
                        "kv_max": float(GR.KV_MAX), "light_load_floor": float(GR.F_FLOOR),
