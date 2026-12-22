@@ -3,7 +3,7 @@
 Tiger 131 を基準にした戦車シミュレーション。
 
 ## 構成
-- `cad/` 部品形状を Python (build123d) で生成する。寸法はすべて `cad/params/*.yaml` にあり、各値に出典と確度 (confirmed / conflict / estimated) を付けている。
+- `cad/` 部品形状を Python (build123d) で生成する。寸法はすべて `cad/params/*.yaml` にあり、各値に出典と確度 (confirmed / derived / conflict / estimated) を付けている。
 - `sound/` エンジン音(排気音)の物理モデル。オフライン版(Python)と UE 版(C++)。詳しくは `sound/README.md`。
 - 次の段階: Blender で組立・UV・材質・LOD、Unreal Engine で読み込みと物理。
 
@@ -22,3 +22,10 @@ python build.py out
 - `python build_engine.py out` クランク機構(クランク軸、連桿、ピストン)。寸法は `params/engine.yaml`。
 - `python build_engine_body.py out` エンジン本体(クランクケース・シリンダー、ライナー、主軸受、ヘッド、カム軸、弁とロッカー、歯車列、はずみ車、ダンパー、吸排気マニホールド)。寸法は `params/engine_body.yaml`。圧縮比と 720° ぶんの部品の重なりも検査し、`out/engine_body/report.md` に書く。
 - どちらも同じ座標系で、`assembly_*.json` の行列をそのまま重ねられる。弁の開きとロッカーの角度は `valve_train.csv`。
+
+## 砲塔
+砲塔(Tiger 131 = 初期型): `python build_turret.py out`(出力 `out/turret/`、約3分。`--no-check` で干渉チェック、`--no-render` で画像を省く)。
+- 部品 70 種: 装甲、旋回リング(歯車 204 枚、球 158 個)、油圧と手動の旋回装置、主砲と揺架、防盾、俯仰機構、釣合装置のリンク、旋回床。
+- `assembly_turret.json` に全部品の位置(車両座標)と関節の軸・歯車比、`poses.json` に旋回・俯仰・後座させた例。任意の姿勢は `tiger_cad/turret.py` の `assembly(State(traverse, elevation, recoil, hand))` で計算する。
+- 歯車の形は `tiger_cad/gears.py`、大きい組立の画像は `raster.py`。
+- 音響モジュールや車体モデルの値との違いは `docs/turret_findings_2026-12-22.md`。

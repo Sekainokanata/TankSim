@@ -281,6 +281,10 @@ public:
     // (X forward from road wheel 1, Y left from the hull centreline, Z up from the
     // ground; 2026-12-17, was Y = 0 at the left track)
     static void sourcePosition(int s, double xyz[3]);
+    // API 6: force of the gearbox, steering gear and final drives on their hull mounts in the
+    // last block [N] (after hull.mount_transfer; the input of the hull front plate). The interior
+    // puts 0.25 of it into each point of paths.gearbox_mount_points.
+    const double* mountForce() const { return mount_; }
     // Diagnostics: sum of squares of every force input point since the last
     // call with resetCount (names as render.DEBUG: "gearbox/split_A", ...).
     // Counting starts after `skip` samples (used to drop the lead-in).

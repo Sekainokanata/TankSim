@@ -1,0 +1,20 @@
+pre 25.0
+duration 8.0
+throttle -25.0 0
+throttle -22.5 0
+throttle -22.0 0.45
+throttle -20.0 0.6
+throttle -19.0 0.8
+throttle 0 1.0
+clutch -25.0 0
+clutch -24.8 1
+clutch -22.5 1
+clutch -20.0 0
+clutch 0 0
+gear -24.6 1
+gear -20.1 2
+gear -14.600000000000001 3
+gear -9.100000000000001 4
+hold 1
+ground 4
+listener -1.908 10.0 1.6 -90.0

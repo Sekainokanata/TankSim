@@ -493,6 +493,7 @@ void TrackSide::process(const TrackInput& in, int n, float* const* out) {
     double* f = f_.data();
     // sprocket
     sSprocket_.force.read(f, n);
+    std::copy(f, f + n, sprocketF_.begin());
     mSprLink_.process(f, outD_[Sprocket].data(), n);
     mSprTooth_.process(f, outD_[Sprocket].data(), n);
     sSprocket_.hf.read(outD_[Sprocket].data(), n, true);
@@ -511,11 +512,13 @@ void TrackSide::process(const TrackInput& in, int n, float* const* out) {
         for (int i = 0; i < 8; ++i) {
             sWheel_[i].force.read(f, n);
             for (int j = 0; j < n; ++j) hullF[j] += f[j];
+            std::copy(f, f + n, stationF_[size_t(i)].begin());
             mWheelW_[i].process(f, outD_[Wheel1 + i].data(), n);
             mWheelL_[i].process(f, outD_[Wheel1 + i].data(), n);
         }
         for (int i = 0; i < 6; ++i) {
             sTop_[i].force.read(f, n);
+            for (int j = 0; j < n; ++j) stationF_[size_t(i) + 1][size_t(j)] += f[j];
             mTopW_[i].process(f, outD_[Top2 + i].data(), n);
             mTopL_[i].process(f, outD_[Top2 + i].data(), n);
         }
@@ -524,11 +527,13 @@ void TrackSide::process(const TrackInput& in, int n, float* const* out) {
         std::array<std::array<double, BLOCK>, 3> fw{}, fc{}, fo{};
         for (int i = 0; i < 8; ++i) {
             sWheel_[i].force.read(f, n);
+            std::copy(f, f + n, stationF_[size_t(i)].begin());
             auto& L = (i % 2) ? fo[grpOf[i]] : fc[grpOf[i]];
             for (int j = 0; j < n; ++j) { hullF[j] += f[j]; fw[grpOf[i]][j] += f[j]; L[j] += f[j]; }
         }
         for (int i = 0; i < 6; ++i) {
             sTop_[i].force.read(f, n);
+            for (int j = 0; j < n; ++j) stationF_[size_t(i) + 1][size_t(j)] += f[j];
             int q = grpOf[i + 1];
             for (int j = 0; j < n; ++j) { fw[q][j] += f[j]; fc[q][j] += f[j]; }
         }

@@ -1,0 +1,6 @@
+pre 1.5
+duration 8.004
+throttle 0 0
+clutch 0 0
+clutch 4.0 0
+clutch 4.4 1

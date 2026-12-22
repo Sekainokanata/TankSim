@@ -2,7 +2,7 @@
 
 クラウドで作成(2026-12-16)。Python の試作(tank_track_sound、tank_drivetrain_sound、tank_aux_sound)を
 C++17 に移したもの。UE にも外部ライブラリにも依存しない。GitHub には push していない。
-2026-12-17(本拠のレビュー v2 の T6)で伝搬・車体の前計算・車内音・武装を足した。C の窓口の版は 3(`TANKSND_API_VERSION`)。
+2026-12-17(本拠のレビュー v2 の T6)で伝搬・車体の前計算・車内音・武装を足した。C の窓口の版は 6(`TANKSND_API_VERSION`、2026-12-22。車両 1 両をまとめて鳴らすなら §13 だけ読めばよい)。
 
 ## 1. 中身
 
@@ -319,3 +319,23 @@ tank_weapon_sound の blast.py・shock.py・dsp.bl_event・gunmech.recoil_sim �
   **`data/interior/` を焼き直す必要がある(本拠で `python tools/bake_interior.py`)**。古い焼き物のままだと、
   ハッチを開けたときの履帯などの車外の音(高い開口: 車長・装填手・脱出ハッチ)が旧い縁の扱いのままになる。
 
+## 13. 車両 1 両をまとめて鳴らす(`tanksnd_vehicle_*`、API 6、2026-12-22)
+
+§3〜§10 の部品をつないだもの。UE はこれを使う(`UE/TankSim/Source/TankSim/VehicleSound/`)。
+
+- 1 ブロックは 3 段: `tanksnd_vehicle_begin`(駆動系・履帯・補機)→ 呼ぶ側で HL230 の排気と吸気 →
+  `tanksnd_vehicle_render`(両耳の音圧 Pa)。3 つの枠(frame)を使うと、続く 3 ブロックの 3 段を同時に回せる
+  (出力は 2 ブロック遅れるだけで、1 本で順に回したときと同じ標本になる)。
+- 車外: 音源を 19 個の点にまとめ、それぞれ §8 の伝搬と §9 の指向性を通し、簡単な頭(左右の時間差と頭の影、
+  Python の `tprop/ear.py`)で両耳にする。ear.py は「試聴用、移植しない(ゲームでは Steam Audio)」と書かれているが、
+  Steam Audio をまだ入れていないので仮に使う。
+- 車内: §10 の焼いた伝達関数。車体を伝わる力(エンジンと変速機の取付、腕の軸受、トーションバー、起動輪)と
+  機関室の中のエンジン本体の音も入る。このために、履帯の接触力・取付の力・エンジンのトルクを C API に出した。
+- 冷却ファンの段は `tanksnd_vehicle_set_fan_stage` 1 回で、負荷と音の両方が替わる。
+- 設定は `data/vehicle_mix.json`(`tools/bake_vehicle_mix.py`)。車内の yaml・座標・伝搬の設定・気筒の間隔などを変えたら焼き直す。
+- Python と違うところ: 車外の「機関室からの漏れ」に、代用の動弁の音の代わりにエンジン本体の音を入れた。砲手のペダルは 0.05 s でならす
+  (Python の車内の場面は階段状なので、旋回の始めと終わりの砲塔の殻の音は Python のほうが 1.6〜4.4 dB 大きい)。
+- まだ入っていないもの: 始動、武装、路面の段差、他の戦車、砲塔を回したときの車内の音源の位置。
+
+確認(`sound/vehicle_check/`): `make_reference.py` で Python の基準を作り、`compare.py` で比べる。
+UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` で同じ場面を鳴らし、`Saved/VehicleSound/` に Pa の WAV を書く。

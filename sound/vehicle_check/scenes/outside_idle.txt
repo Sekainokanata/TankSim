@@ -1,0 +1,7 @@
+pre 1.5
+duration 8.0
+throttle 0 0
+clutch 0 0
+hold 1
+ground 4
+listener -1.908 10.0 1.6 -90.0
