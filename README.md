@@ -70,6 +70,6 @@ CAD を変えたら同じ順にやり直せばよい。UE の Outliner では `T
 - 音は画面より約 0.1 秒遅れる(不ぞろいなフレーム時間をならすため)。
 - 操縦手の席の音には `ThirdParty/tanksnd/data/interior` が要る(各 PC で焼く。`ThirdParty/tanksnd/INTEGRATION.md` §13)。
 - UE なしの検査: `cmake -S sound/drive_check -B sound/out/drive_check`、`cmake --build sound/out/drive_check --config Release`、`python sound/drive_check/check.py <drive_sound_check の実行ファイル> cad/out/vehicle/drive.txt`
-- 録音とヘッドホンの最大は、車外 50 Pa、操縦手の席 200 Pa。席では巡航中が 10〜20 Pa、変速で最大 170 Pa ほど。段差や急ブレーキではそれを超えることがあり、超えた分はなめらかに抑える。
+- 録音とヘッドホンの最大は、車外 50 Pa、操縦手の席 200 Pa。席では巡航中が 10〜20 Pa、変速で最大 200 Pa ほど。段差や急ブレーキではそれを超えることがあり、超えた分はなめらかに抑える。
 - 操縦手の席の変速の音は、ほとんどが床の 25 Hz と 40 Hz の鳴り。変速機の取付けの力が床を1枚の板として揺らす計算(板の損失係数 0.01、取付け4点が同じ向き)なので、実車より大きいと見られる。席に届くエンジンの音(約 75 dB)は逆に小さすぎると見られる。どちらも車内の音の計算(`tools/tank_interior_sound`)の推定値による。
 - まだないもの: 始動、発砲、段差で車体が打つ音、坂での反射(音の側の地面は平ら)。履帯が空回りするときの地面のこすれ。
