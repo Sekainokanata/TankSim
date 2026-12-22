@@ -2,6 +2,8 @@
 
 Tiger 131 を基準にした戦車シミュレーション。
 
+**動かし方(キーの一覧): [docs/controls.md](docs/controls.md)**
+
 ## 構成
 - `cad/` 部品形状を Python (build123d) で生成する。寸法はすべて `cad/params/*.yaml` にあり、各値に出典と確度 (confirmed / derived / conflict / estimated) を付けている。
 - `sound/` エンジン音(排気音)の物理モデル。オフライン版(Python)と UE 版(C++)。詳しくは `sound/README.md`。
@@ -55,7 +57,7 @@ CAD を変えたら同じ順にやり直せばよい。UE の Outliner では `T
 走行の計算 `TigerDrive.cpp` は UE なしでも検査できる(加速、最高速度、段ごとの旋回半径、坂、段差、履帯の形):
 `cmake -S sim/drive_check -B sim/out`、`cmake --build sim/out --config Release`、`python sim/drive_check/check.py <drive_check の実行ファイル> cad/out/vehicle/drive.txt`
 
-再生中のキー:
+再生中のキー(詳しくは [docs/controls.md](docs/controls.md)):
 - 走る: `W` アクセル、`S` ブレーキ、`A`/`D` 操向(`Shift` と一緒で小半径、`N` ではその場で旋回)、`G` 自動変速の入切、`1`〜`8`・`N`・`R` 段、`Page Up/Down` 手アクセル、`U`/`O` 操向を保つ(もう一度で小半径)、`Home` 出発点へ戻る。
 - 見る: マウスで回す、ホイールで距離、`V` 車両のカメラと自由なカメラ(`W A S D E Q`)の切替、`H` 外板を隠す・動く部品だけ、`T` 時間 1・1/10・1/100。
 - 砲塔: `J`/`L` 油圧旋回、`,`/`.` 手回し旋回、`I`/`K` 俯仰、`F` 発砲。`B` はファンの段。
