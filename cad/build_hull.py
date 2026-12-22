@@ -11,9 +11,10 @@ Writes into output_dir/hull:
   report.md                  masses, dimension checks, interference and the
                              provenance of every parameter
 
-The fit check also takes in the running gear, drivetrain, turret and engine when
-build.py, build_drivetrain.py, build_turret.py and build_engine_body.py have
-already written into the same output_dir. The turret is tried at several angles.
+The fit check also takes in the running gear, drivetrain, turret, engine and
+engine auxiliaries when build.py, build_drivetrain.py, build_turret.py,
+build_engine_body.py and build_engine_aux.py have already written into the same
+output_dir. The turret is tried at several angles.
 """
 from __future__ import annotations
 
@@ -39,7 +40,7 @@ COLORS = {"armour": (0.66, 0.60, 0.42), "fitting": (0.56, 0.50, 0.34), "deck": (
           "inner": (0.72, 0.62, 0.52), "floor": (0.50, 0.52, 0.52), "cooling": (0.45, 0.58, 0.66),
           "fuel": (0.62, 0.36, 0.28), "exhaust": (0.40, 0.36, 0.34), "fender": (0.52, 0.52, 0.38),
           "running": (0.40, 0.40, 0.40), "drivetrain": (0.50, 0.56, 0.62), "turret": (0.70, 0.64, 0.46),
-          "engine": (0.36, 0.48, 0.42)}
+          "engine": (0.36, 0.48, 0.42), "auxiliaries": (0.62, 0.50, 0.30)}
 HULL_SIDE = ("hull_seat", "toothed_ring", "hull_bolt")      # turret parts that stay with the hull
 
 _SHAPES: dict = {}
@@ -51,7 +52,8 @@ def placements() -> dict[str, np.ndarray]:
     shift[1, 3] = -lo.vehicle_centre_y()
     engine = np.diag([-1.0, -1.0, 1.0, 1.0])               # its X runs to the rear
     engine[:3, 3] = (P["engine_bay"].engine_x, 0, P["engine_bay"].crank_z)
-    return {"running": shift, "drivetrain": shift, "turret": np.eye(4), "engine": engine}
+    return {"running": shift, "drivetrain": shift, "turret": np.eye(4), "engine": engine,
+            "auxiliaries": engine}
 
 
 def turret_turn(deg: float) -> np.ndarray:
@@ -67,7 +69,8 @@ def others(out_dir: Path):
     """[(name, part key, matrix, group)] of the assemblies found in out_dir, and their part files."""
     files = {"running": ["assembly_left.json", "assembly_right.json"],
              "drivetrain": ["drivetrain/assembly_drivetrain.json"], "turret": ["turret/assembly_turret.json"],
-             "engine": ["engine_body/assembly_engine_body.json"]}
+             "engine": ["engine_body/assembly_engine_body.json"],
+             "auxiliaries": ["engine_aux/assembly_engine_aux.json"]}
     inst, paths, missing = [], {}, []
     where = placements()
     for group, names in files.items():
@@ -117,7 +120,8 @@ def _world_box(corners: np.ndarray, m: np.ndarray):
 
 
 def _pairs(mine, theirs):
-    """Neighbouring pairs: hull with hull, and hull with everything else."""
+    """Neighbouring pairs: hull with hull, hull with everything else, and the
+    engine auxiliaries with running gear and drivetrain."""
     corners = {k: _corners(s.bounding_box(optimal=False)) for k, s in _SHAPES.items()}
     box = lambda i: _world_box(corners[i[1]], i[2])  # noqa: E731
     a = [(i, box(i)) for i in mine]
@@ -131,6 +135,9 @@ def _pairs(mine, theirs):
             bt = _world_box(corners[t[1]], m)
             label = f"turret {deg} deg" if turning else t[3]
             out += [(label, i, (t[0], t[1], m, t[3])) for i, bi in a if near(bi, bt)]
+    boxes = [(t, box(t)) for t in theirs if t[3] in ("auxiliaries", "running", "drivetrain")]
+    out += [(f"auxiliaries - {q[3]}", p, q) for p, bp in boxes if p[3] == "auxiliaries"
+            for q, bq in boxes if q[3] != "auxiliaries" and near(bp, bq)]
     return out
 
 
@@ -284,6 +291,9 @@ def previews(out: Path, mine, theirs, groups):
         view("tank_rear", "from the rear left", whole, elev=24, azim=140)
         view("tank_section", "section on the centre line, seen from the left", whole,
              keep=((-9000, -3000, -50), (9000, 0, 5000)), elev=0, azim=90)
+        view("engine_bay", "engine and auxiliaries in the hull, roof and turret removed",
+             [i for i in whole if i[1] not in skin and i[3] not in ("turret", "running", "drivetrain")],
+             elev=55, azim=125)
         view("tank_open", "roof, deck and turret removed",
              [i for i in whole if i[1] not in skin and i[3] != "turret"], elev=48, azim=125)
 

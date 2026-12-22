@@ -52,6 +52,7 @@ from build123d import (
     sweep,
 )
 
+from . import aux_layout as al
 from . import engine as en
 from . import valvetrain as vt
 
@@ -72,6 +73,12 @@ X_WALL = X_END + BL.bearing_width / 2          # damper-side face of the last ma
 X_CASE = X_WALL + BL.case_length               # damper-side face of the gear case
 X_CRANK_GEAR = X_END + GE.x_crank_plane
 X_CAM_GEAR = X_END + GE.x_cam_plane
+
+# room that the block leaves for the auxiliaries (engine_aux.py)
+PUMP_POCKET_R = al.radius(al.FD.pump_shaft_teeth + 2) + 3     # driven gear of the water pump shaft
+OIL_SHAFT_BORE = 24.0
+SUCTION_Z = -156.0
+RING_SEAT_R, RING_SEAT_W = 219.0, 22.0                        # starter ring on the flywheel
 
 
 # ---------------------------------------------------------------- helpers --
@@ -257,8 +264,12 @@ def block() -> Part:
         s = (z - t * th[2]) / hh[2]
         return t * th[1] + s * hh[1]
     ya, yb = valley_y(zt - w), valley_y(zf + w)
+    x_pocket = al.FD.pump_gear_x - 8
     cuts.append(prism([(ya, zt - w), (-ya, zt - w), (-yb, zf + w), (yb, zf + w)],
-                      x0 + w, X_WALL - w))
+                      x0 + w, x_pocket - w))
+    cuts.append(xrod(x_pocket, x_pocket + 16, *al.PUMP, PUMP_POCKET_R))
+    for y in (-42, 42):                                   # delivery ports of the water pump
+        cuts.append(xrod(x0 - 1, x0 + w + 1, y, zt - w - 22, 16))
     yc, yd = valley_y(zf), valley_y(230)
     cuts.append(prism([(yc, zf), (-yc, zf), (-yd, 230), (yd, 230)], x0 + w, X_WALL - w))
 
@@ -273,6 +284,22 @@ def block() -> Part:
     outline = [(y, z if z > BL.bottom_z + 30 else BL.bottom_z - 1) for y, z in outline]
     case = prism(outline, X_WALL - 4, X_CASE - w)
     cuts.append(case)
+    # generator drive on the oil cooler side of the gear case
+    for q, teeth in ((al.GEN_IDLER, al.GN.idler_teeth), (al.GEN, al.GN.teeth)):
+        rq = al.radius(teeth + 2) + 4
+        body += xrod(X_WALL - 4 - w, X_CASE, *q, rq + w)
+        cuts.append(xrod(X_WALL - 4, X_CASE - w, *q, rq))
+    cuts.append(xrod(X_WALL - 5 - w, X_WALL, *al.GEN, 42))         # spigot of the generator
+    # bays of the oil pumps, open to the pan, and the bores of their shaft
+    oy, oz = al.OIL
+    for i in range(en.THROWS):
+        cuts.append(box(DISC_X[i] + BL.web / 2, DISC_X[i + 1] - BL.web / 2, -BL.gallery_bulge + w, -150,
+                        BL.bottom_z - 1, -45))
+    cuts.append(xrod(x0 + w, X_WALL, oy, oz, OIL_SHAFT_BORE))
+    for x in (al.FP.x1, al.FP.x2):                                  # tappets of the fuel pumps
+        cuts.append(rod((x, oy, oz), (0, -1, 0), 11, 100))
+    # suction pipe from the oil tank to the pressure pump
+    cuts.append(rod((al.OP.pressure_x, 150, SUCTION_Z), (0, 1, 0), 13, 90))
     wheel_r = GE.module_crank * (GE.idler_teeth + 2) / 2 + 4
     cuts.append(xrod(X_WALL - 4, X_CASE - w, 0, idler_axis()[1], wheel_r))
     idler_r = GE.module_cam * (GE.cam_idler_teeth + 2) / 2 + 4
@@ -324,8 +351,11 @@ def block() -> Part:
     for side in ("left", "right"):
         c = cam_idler_axis(side)
         rings.append(xrod(X_WALL - 14, X_CAM_GEAR - GE.width / 2 - 4, c[0], c[1], 30))
+    # boss in the outer wall for the axle of the generator idler
+    rings.append(xrod(X_CASE - 24, X_CASE, *al.GEN_IDLER, 22))
     body = body.fuse(*rings)
-    bores = [xrod(x0 - 1, X_CASE + 20, 0, 0, BL.tunnel_bore / 2),
+    bores = [xrod(X_CASE - 30, X_CASE + 1, *al.GEN_IDLER, al.radius(8)),
+             xrod(x0 - 1, X_CASE + 20, 0, 0, BL.tunnel_bore / 2),
              xrod(X_WALL - 100, X_CASE + 20, iy, iz, AXLE_R)]
     for side in ("left", "right"):
         c = cam_idler_axis(side)
@@ -337,7 +367,10 @@ def block() -> Part:
         for x in CYL_X:
             bores.append(Plane(origin=(x, *(60 * h)[1:]), x_dir=(1, 0, 0), z_dir=tuple(h))
                          * Cylinder(r_l - 0.5, LN.bottom_height - 60, align=MIN))
-    return solid(body.cut(*bores))
+    body = body.cut(*bores)
+    # arm in the outer wall for the axle of the oil pump idler
+    arm = xrod(X_CASE - 24, X_CASE, *al.OIL_IDLER, 22) - xrod(X_CASE - 30, X_CASE + 1, *al.OIL_IDLER, al.radius(8))
+    return solid(body + arm)
 
 
 # ------------------------------------------------------------------- gears --
@@ -884,6 +917,8 @@ def intake_manifold() -> Part:
             outer.append(box(x - 66, x + 66, s * cy - 32, s * cy + 32, zc, zt - 5))
             for d in (-1, 1):
                 inner.append(rod((x + d * IN.carb_bore_spacing / 2, s * cy, zc), (0, 0, 1), IN.carb_bore / 2, 80))
+    # room for the gear at the end of the water pump shaft
+    inner.append(xrod(al.FD.pump_gear_x - 8, x1 + 60, 0, zc + 2, PUMP_POCKET_R))
     return solid(outer[0].fuse(*outer[1:]).cut(*inner))
 
 
@@ -964,7 +999,7 @@ def exhaust_manifold(half: str, side: str = "left") -> Part:
 
 def flywheel() -> Part:
     R, T, xf, web = FW.diameter / 2, FW.thickness, FW.x_face, FW.web
-    p = xrod(xf - T, xf, 0, 0, R)
+    p = xrod(xf - T, xf - RING_SEAT_W, 0, 0, R) + xrod(xf - T, xf, 0, 0, RING_SEAT_R)
     p = p.cut(xrod(xf - T + web, xf + 1, 0, 0, R - 42) - xrod(xf - T, xf + 1, 0, 0, 75),
               xrod(xf - T - 1, xf + 1, 0, 0, en.CR.end_shaft_diameter / 2 + 0.02),
               *[xrod(xf - T - 1, xf + 1, 58 * cos(k * pi / 6), 58 * sin(k * pi / 6), 7) for k in range(12)])

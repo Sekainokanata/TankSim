@@ -1,0 +1,191 @@
+# Maybach HL 230 P 45 (Tiger 131) の補機の寸法
+#   ファン駆動、磁石発電機、水ポンプ、油ポンプ、オイルクーラー、オイルフィルター、オイルタンク、燃料ポンプ、
+#   発電機、始動機、エアフィルター、排気管の覆い、エンジンの支え
+#
+# 座標系(mm): エンジン座標(engine.yaml と同じ)。X = クランク軸(+X = はずみ車から離れる向き = 車両の後ろ)、
+#   Z = 上、+Y = 気筒 1〜6 の側(Ölbehälterseite = 車両の右)、-Y = Ölkühlerseite(車両の左)。
+# status: confirmed = 資料の数値、derived = 資料の数値からの計算、estimated = 図・写真の読み取りと推定。
+#
+# 出典の略号
+#   断面図 = D 655/31c 本文 p.17 の横断面図(はずみ車側から見る)、縦断面図 = 同 p.16。縮尺の合わせ方は
+#     engine_body.yaml と同じで、読み取りの幅は ±4 %。
+#   写真14 = 同 p.14 の全体写真。
+#   T: = https://tiger1.info/EN/ の図(HL230-filter = 図の寸法、WaterPump、HL230-fan-drive など)。
+# P 45(Tiger)と P 30(Panther)で違う補機は D 655/31c 本文 p.26〜29 の改造部品表による: オイルクーラーの
+#   温度調節器、オイルタンクの注油管、燃料管、ファンの操作レバー、エンジンの支え、水の出口管、排気管のふた、
+#   手回し始動機の鎖駆動(P 45 だけ)、エアフィルター(P 45 は渦流式オイルバス 2 個)。ほかは共通とみなす。
+
+fan_drive:
+  input_teeth:      {value: 70,   unit: "", status: derived, source: "大中間歯車(175 枚、軸の高さ 281.25)とかみ合い、クラッチ軸の高さ 587(縦断面図)に来る歯数。計算では 587.5"}
+  shaft_radius:     {value: 16,   unit: mm, status: estimated, source: "推定"}
+  body_x0:          {value: 750,  unit: mm, status: estimated, source: "縦断面図: 調速機のふたの面(745〜760)"}
+  band_x0:          {value: 894,  unit: mm, status: estimated, source: "縦断面図: 磁石発電機を付ける縦の箱 896〜953"}
+  band_x1:          {value: 953,  unit: mm, status: estimated, source: "同"}
+  body_half_width:  {value: 138,  unit: mm, status: estimated, source: "左右のヘッドの間に入る幅。ヘッドとの間はゴムひもでふさぐ(本文 p.116)"}
+  body_top:         {value: 665,  unit: mm, status: estimated, source: "縦断面図: 本体の上面"}
+  column_half_width: {value: 122, unit: mm, status: estimated, source: "T:WaterPump5 の写真で、上の箱の幅は空気集合管とほぼ同じ"}
+  column_top:       {value: 866,  unit: mm, status: estimated, source: "縦断面図は 782 で切れる。写真の比率と、機関室の蓋の枠の下面(エンジン座標で 875)から"}
+  clutch_radius:    {value: 80,   unit: mm, status: estimated, source: "縦断面図: 510〜665。T:HL230-filter-2 の平面図で幅 164"}
+  clutch_x1:        {value: 1171, unit: mm, status: estimated, source: "縦断面図。T:HL230-filter-2 の平面図でふたの面は 1177〜1186"}
+  cover_radius:     {value: 92,   unit: mm, status: estimated, source: "T:HL230-filter-2 の平面図: 半幅 91"}
+  drive_angle:      {value: 18,   unit: deg, status: estimated, source: "側面の駆動軸が前へ傾く角度。T:HL230-filter-2 の平面図"}
+  drive_flange_x:   {value: 1003, unit: mm, status: estimated, source: "同。継手の面の中心。縦断面図では 991"}
+  drive_flange_y:   {value: 160,  unit: mm, status: estimated, source: "同"}
+  drive_flange_radius: {value: 38, unit: mm, status: estimated, source: "同。直径 77"}
+  side_flange_radius: {value: 52, unit: mm, status: estimated, source: "同。箱の側のフランジの幅 105"}
+  bevel_ratio:      {value: 1.4,  unit: "", status: derived, source: "低速でクランクと同じ回転(D 656/21: 継手 3000 / 4500 rpm、比 1:1.0 と 1:1.5)になるかさ歯車の比 = 70/50"}
+  bevel_radius:     {value: 56,   unit: mm, status: estimated, source: "推定。クラッチの箱に入る大きさ"}
+  magneto_drive_teeth: {value: 42, unit: "", status: estimated, source: "推定。軸 → 中間歯車 → 磁石発電機でクランクの 0.75 倍になる"}
+  magneto_idler_teeth: {value: 32, unit: "", status: derived, source: "2 個の磁石発電機と同時にかみ合う歯数(中間歯車があることは本文 p.112、確定)"}
+  magneto_teeth:    {value: 40,   unit: "", status: estimated, source: "同。4 火花/回転の型なら 6 気筒でクランクの 0.75 倍"}
+  pump_drive_teeth: {value: 66,   unit: "", status: estimated, source: "水ポンプの長い軸(z = 448.5、縦断面図)と軸間が合う歯数の和 111。比は推定"}
+  pump_shaft_teeth: {value: 45,   unit: "", status: estimated, source: "同。水ポンプはクランクの約 1.05 倍"}
+  pump_gear_x:      {value: 852,  unit: mm, status: estimated, source: "大中間歯車の前。縦断面図の点検穴の中の小さい歯車"}
+  lever_pivot_x:    {value: 1165, unit: mm, status: estimated, source: "T:HL230-filter-2 の平面図"}
+  lever_pivot_y:    {value: 34,   unit: mm, status: estimated, source: "同(車両の右)"}
+  rod_x:            {value: 1134, unit: mm, status: estimated, source: "同。レバーの先"}
+  rod_y:            {value: 154,  unit: mm, status: estimated, source: "同。クラッチの引き棒"}
+  rod_z:            {value: 672,  unit: mm, status: estimated, source: "縦断面図 675。エアフィルターの下面 683 の下"}
+
+magneto:
+  count:            {value: 2,    unit: "", status: confirmed, source: "D 655/31c 本文 p.8: JGN 6 R 18 が 2 個"}
+  spacing:          {value: 124,  unit: mm, status: estimated, source: "本文 p.110〜111 の写真の穴の間隔、T:WaterPump5 の写真"}
+  hole_radius:      {value: 45,   unit: mm, status: estimated, source: "同じ写真の比率"}
+  length:           {value: 150,  unit: mm, status: estimated, source: "写真14 と本文 p.146 の写真の比率"}
+  width:            {value: 104,  unit: mm, status: estimated, source: "同"}
+  height_up:        {value: 78,   unit: mm, status: estimated, source: "同。軸から分配器のふたの上まで"}
+  height_down:      {value: 52,   unit: mm, status: estimated, source: "同"}
+
+water_pump:
+  x_front:          {value: -86,  unit: mm, status: estimated, source: "T:HL230-filter-2 の平面図でポンプの前面。縦断面図では -49"}
+  x_back:           {value: -5,   unit: mm, status: estimated, source: "T:WaterPump3: 厚さ 約 93"}
+  radius:           {value: 112,  unit: mm, status: derived, source: "T:WaterPump2・3。中心から左の端まで 125(確定)で比例"}
+  lug_y:            {value: 125,  unit: mm, status: confirmed, source: "T:WaterPump3: 左の座の面まで 125"}
+  seat_drop:        {value: 87,   unit: mm, status: derived, source: "T:WaterPump2: 軸から下の円弧の座まで"}
+  impeller_radius:  {value: 74,   unit: mm, status: estimated, source: "渦室の内側に入る大きさ"}
+  vanes:            {value: 6,    unit: "", status: estimated, source: "推定"}
+  shaft_radius:     {value: 10,   unit: mm, status: estimated, source: "推定。縦断面図の軸"}
+
+water_pipes:
+  outlet_x:         {value: 905,  unit: mm, status: estimated, source: "写真14: ダンパー側の端"}
+  outlet_radius:    {value: 30,   unit: mm, status: derived, source: "60×80 のゴムホース(D 655/31c 本文 p.26〜28)の内径の半分"}
+  outlet_top:       {value: 800,  unit: mm, status: estimated, source: "断面図の P 30 の出口の高さ。P 45 の形は部品表の写真(T:WaterPipes1)"}
+  cross_x:          {value: 1165, unit: mm, status: estimated, source: "左右をつなぐ管(P 45 の部品 5)。磁石発電機の後ろを通ると推定"}
+  cross_z:          {value: 737,  unit: mm, status: estimated, source: "推定。クラッチのふたの上"}
+  suction_radius:   {value: 38,   unit: mm, status: estimated, source: "断面図: オイルクーラーから上がるホース"}
+  suction_x:        {value: 385,  unit: mm, status: estimated, source: "写真14: クーラーのはずみ車側の端"}
+  suction_y:        {value: -420, unit: mm, status: estimated, source: "断面図"}
+
+oil_pump:
+  shaft_y:          {value: -169, unit: mm, status: estimated, source: "断面図 -175。歯車がクランクケースの壁の内側に入る値"}
+  shaft_z:          {value: -88,  unit: mm, status: estimated, source: "断面図 -85"}
+  idler_teeth:      {value: 44,   unit: "", status: estimated, source: "中間歯車(あることは本文 p.44〜45、確定)。クランク歯車とポンプの歯車にかみ合い、大中間歯車に当たらない大きさ"}
+  gear_teeth:       {value: 48,   unit: "", status: estimated, source: "推定。ポンプはクランクの 1.04 倍"}
+  pump_module:      {value: 4,    unit: mm, status: estimated, source: "断面図: 上下の歯車の中心の間 32"}
+  pump_teeth:       {value: 8,    unit: "", status: estimated, source: "同"}
+  scavenge_width:   {value: 50,   unit: mm, status: estimated, source: "推定"}
+  pressure_width:   {value: 42,   unit: mm, status: estimated, source: "推定"}
+  front_x:          {value: 776,  unit: mm, status: estimated, source: "第 6 気筒の室。順番(歯車、前の吸い出し、圧送、後ろの吸い出し)は本文 p.34 の写真、確定"}
+  pressure_x:       {value: 494,  unit: mm, status: estimated, source: "第 4 気筒の室"}
+  rear_x:           {value: 226,  unit: mm, status: estimated, source: "第 2 気筒の室"}
+
+oil_cooler:
+  y:                {value: -393, unit: mm, status: estimated, source: "断面図"}
+  z:                {value: -62,  unit: mm, status: estimated, source: "断面図"}
+  radius:           {value: 105,  unit: mm, status: estimated, source: "断面図"}
+  x0:               {value: 330,  unit: mm, status: estimated, source: "写真14 の長さと直径の比"}
+  x1:               {value: 830,  unit: mm, status: estimated, source: "同"}
+  wall:             {value: 2.5,  unit: mm, status: estimated, source: "鋼または黄銅の板(本文 p.98)。厚さは推定"}
+  coil_tube_radius: {value: 7,    unit: mm, status: estimated, source: "断面図の管"}
+
+oil_filter:
+  x:                {value: 170,  unit: mm, status: estimated, source: "写真14: はずみ車側、クーラーの手前"}
+  y:                {value: -326, unit: mm, status: estimated, source: "同"}
+  z:                {value: 62,   unit: mm, status: estimated, source: "同"}
+  radius:           {value: 60,   unit: mm, status: estimated, source: "同。型式 Faudi 8045/b(本文 p.8、確定)"}
+  length:           {value: 220,  unit: mm, status: estimated, source: "同"}
+  tilt:             {value: 10,   unit: deg, status: estimated, source: "同。ふたの側が上がる"}
+
+oil_tank:
+  x0:               {value: 362,  unit: mm, status: estimated, source: "写真14: 始動機の後ろからダンパーの手前まで"}
+  x1:               {value: 880,  unit: mm, status: estimated, source: "同"}
+  y0:               {value: 207,  unit: mm, status: estimated, source: "断面図 205"}
+  y1:               {value: 487,  unit: mm, status: estimated, source: "断面図"}
+  z0:               {value: -130, unit: mm, status: estimated, source: "断面図"}
+  z1:               {value: 170,  unit: mm, status: estimated, source: "断面図"}
+  sheet:            {value: 1.5,  unit: mm, status: estimated, source: "溶接の板金(本文 p.99)。厚さは推定"}
+  tube_y:           {value: 388,  unit: mm, status: estimated, source: "断面図: 始動機の軸が通る筒"}
+  tube_z:           {value: 88,   unit: mm, status: estimated, source: "同"}
+  tube_radius:      {value: 45,   unit: mm, status: estimated, source: "同"}
+  oil_volume:       {value: 25,   unit: L, status: confirmed, source: "D 655/31c 本文 p.8: 油の量"}
+  filler_x:         {value: 480,  unit: mm, status: estimated, source: "写真14 の比率。P 45 の注油管は形が違うが図がない"}
+
+fuel_pump:
+  count:            {value: 2,    unit: "", status: confirmed, source: "D 655/31c 本文 p.8: Solex 複式 PE 1843 が 2 個"}
+  tappet:           {value: 122.5, unit: mm, status: confirmed, source: "本文 p.126: フランジの面から押し棒の先まで"}
+  cam_base_radius:  {value: 14,   unit: mm, status: estimated, source: "推定。油ポンプの軸の上のカム"}
+  cam_lift:         {value: 5,    unit: mm, status: estimated, source: "推定"}
+  x1:               {value: 72,   unit: mm, status: estimated, source: "写真14: 下のはずみ車側"}
+  x2:               {value: 174,  unit: mm, status: estimated, source: "同"}
+  body_radius:      {value: 42,   unit: mm, status: estimated, source: "推定"}
+
+generator:
+  y:                {value: -360, unit: mm, status: estimated, source: "断面図"}
+  z:                {value: 172,  unit: mm, status: estimated, source: "断面図"}
+  radius:           {value: 88,   unit: mm, status: estimated, source: "断面図。型式 GTLN 700/12/1500(本文 p.8、確定)"}
+  length:           {value: 230,  unit: mm, status: estimated, source: "写真14 の長さと直径の比"}
+  teeth:            {value: 50,   unit: "", status: derived, source: "クランクと同じ回転(D 655/31c 本文 p.8、確定)。クランク歯車と同じ歯数"}
+  idler_teeth:      {value: 38,   unit: "", status: derived, source: "大中間歯車と発電機の歯車の間に入る歯数。大中間歯車を外してから抜く手順(本文 p.41)に合う"}
+
+starter:
+  ring_module:      {value: 4,    unit: mm, status: estimated, source: "推定"}
+  ring_teeth:       {value: 113,  unit: "", status: derived, source: "はずみ車の外径 460 に合う歯数"}
+  pinion_teeth:     {value: 12,   unit: "", status: estimated, source: "本文 p.142〜143 の写真"}
+  pinion_gap:       {value: 4.5,  unit: mm, status: confirmed, source: "本文 p.140・144: 止まっているときのピニオンと歯輪の間 4〜5"}
+  upper_z:          {value: 75,   unit: mm, status: estimated, source: "本文 p.22 と T:WaterPump5 の写真の 2 つの孔。上 = 慣性始動機"}
+  lower_z:          {value: -70,  unit: mm, status: estimated, source: "同。下 = 電気始動機"}
+  electric_y:       {value: 287,  unit: mm, status: estimated, source: "クランクケースの側面 195 に当たらない位置。ピニオンとずれる分は前の歯車箱"}
+  electric_z:       {value: -90,  unit: mm, status: estimated, source: "写真14: 下"}
+  electric_radius:  {value: 80,   unit: mm, status: estimated, source: "BPD 6/24(本文 p.8、確定)。本文 p.140〜142 の写真の比率"}
+  electric_length:  {value: 290,  unit: mm, status: estimated, source: "同"}
+  inertia_y:        {value: 293,  unit: mm, status: estimated, source: "同"}
+  inertia_z:        {value: 92,   unit: mm, status: estimated, source: "写真14: 上"}
+  inertia_radius:   {value: 90,   unit: mm, status: estimated, source: "AL/ZMJ R 12(本文 p.8、確定)。本文 p.143 の写真の比率"}
+  inertia_length:   {value: 280,  unit: mm, status: estimated, source: "同"}
+  chain_x:          {value: 1040, unit: mm, status: estimated, source: "T:StarterClutch6 の写真。ダンパーの後ろ"}
+  chain_pitch:      {value: 12.7, unit: mm, status: estimated, source: "推定"}
+  chain_teeth_crank: {value: 24,  unit: "", status: estimated, source: "推定。後面板の手回し軸の側"}
+  chain_teeth_shaft: {value: 18,  unit: "", status: estimated, source: "推定。始動機の軸の側"}
+
+air_filter:
+  count:            {value: 2,    unit: "", status: confirmed, source: "T:HL230-filter-2、D 655/31c 本文 p.28(P 45 = Wirbelölfilter)"}
+  diameter:         {value: 412,  unit: mm, status: confirmed, source: "T:HL230-filter-2"}
+  height:           {value: 200,  unit: mm, status: confirmed, source: "T:HL230-filter-3"}
+  spacing:          {value: 417,  unit: mm, status: confirmed, source: "T:HL230-filter-2"}
+  top_z:            {value: 883,  unit: mm, status: confirmed, source: "T:HL230-filter-1: クランク軸から上面まで"}
+  front_offset:     {value: 161,  unit: mm, status: confirmed, source: "T:HL230-filter-1: エンジンの基準線から前のフィルターまで"}
+  datum_x:          {value: 423,  unit: mm, status: derived, source: "その基準線 = 気筒列の中央(70.5 + 2.5 × 141)と読むと、縦断面図の後ろのフィルターの中心 679 と一致"}
+  sheet:            {value: 1.2,  unit: mm, status: estimated, source: "推定"}
+  port_radius:      {value: 88,   unit: mm, status: estimated, source: "T:HL230-filter-4・5 と T:WaterPump5 の写真の比率"}
+  catches:          {value: 6,    unit: "", status: confirmed, source: "T:HL230-filter: ふたの留め金は 6 個"}
+  duct_half_width:  {value: 138,  unit: mm, status: estimated, source: "T:WaterPump5 の写真。左右の気化器を覆う幅"}
+  duct_mid_z:       {value: 624,  unit: mm, status: estimated, source: "縦断面図: 気化器の間で下がる部分"}
+
+exhaust_shroud:
+  radius:           {value: 64,   unit: mm, status: confirmed, source: "T:Exhaust-cooling-system: 覆いの直径 約 128"}
+  sheet:            {value: 1.5,  unit: mm, status: estimated, source: "推定"}
+  x0:               {value: -96,  unit: mm, status: estimated, source: "写真14: はずみ車側の端。隔壁のファンの管につながる"}
+  x1:               {value: 960,  unit: mm, status: estimated, source: "出口フランジの手前"}
+  port_x:           {value: 420,  unit: mm, status: estimated, source: "写真14: 上の穴。Tiger E ではふたでふさぐ(T:Exhaust-cooling-system)"}
+  port_radius:      {value: 36,   unit: mm, status: estimated, source: "同"}
+  pipe_outer:       {value: 90,   unit: mm, status: confirmed, source: "T:Exhaust-cooling-system: 排気管の外径。engine_body の 89 と合う"}
+  elbow_y:          {value: 375,  unit: mm, status: derived, source: "マフラーの間隔 750 の半分(hull.yaml)。断面図の出口の中心は 385"}
+  elbow_z:          {value: 285,  unit: mm, status: estimated, source: "断面図"}
+  hull_pipe_x:      {value: 1204, unit: mm, status: derived, source: "車体の排気管の内側の端(hull.yaml。後面板の内面 1265 の 60 手前)"}
+  hull_pipe_z:      {value: 35,   unit: mm, status: derived, source: "hull.yaml の pipe_z 900 − クランク軸 865"}
+
+mounts:
+  ring_inner:       {value: 244,  unit: mm, status: estimated, source: "はずみ車(半径 230)と始動機の歯車の外側"}
+  ring_outer:       {value: 292,  unit: mm, status: estimated, source: "本文 p.22 の写真の比率。隔壁にねじ止め(T:Engine-support-posts、確定)"}
+  foot_y:           {value: 300,  unit: mm, status: estimated, source: "後ろの 2 本の柱に載る足(T:Engine-support-posts、確定)。位置は推定"}
+  foot_z:           {value: -290, unit: mm, status: estimated, source: "同。床は -370(確定)"}
