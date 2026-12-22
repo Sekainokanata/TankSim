@@ -802,7 +802,7 @@ void DrivetrainSound::sourcePosition(int s, double xyz[3]) {
     // render.POS (params/drivetrain.yaml positions + tank_common transmission_front),
     // checked against drivetrain.json in DrivetrainSound::init
     static const double pos[COUNT][3] = {
-        {-0.21, -0.05, 0.878}, {0.65, 0.0, 0.928}, {0.52, 0.79, 0.968}, {0.52, -0.79, 0.968},
+        {-0.21, -0.05, 0.878}, {0.63, 0.0, 0.955}, {0.52, 0.79, 0.968}, {0.52, -0.79, 0.968},
         {-0.10, 0.20, 1.10}, {-0.06, -0.05, 1.128}, {-0.49, 0.0, 0.788}, {0.69, 1.14, 0.797},
         {0.69, -1.14, 0.797}, {0.785, 0.0, 1.416}, {0.52, 0.54, 0.968}, {0.52, -0.54, 0.968}};
     for (int i = 0; i < 3; ++i) xyz[i] = pos[s][i];

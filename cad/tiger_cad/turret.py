@@ -701,9 +701,11 @@ def turret_floor():
                                          - Cylinder(r - 6, FL.rim_height, align=MIN))
     c = FL.centre_radius
     s += Pos(0, 0, w - FL.centre_rim) * Cylinder(c + 6, FL.centre_rim, align=MIN)
+    # the ribs taper to the height of the rim, clear of the floor beams of the hull
+    ends = [(c + 4, w - 1), (c + 4, w - FL.rib_height), (FL.rib_taper_radius - 50, w - FL.rib_height),
+            (FL.rib_taper_radius, w - FL.rim_height), (r - 4, w - FL.rim_height), (r - 4, w - 1)]
     for i in range(6):
-        s += Rot(0, 0, 30 + 60 * i) * Pos((r + c) / 2, 0, w - FL.rib_height) \
-            * Box(r - c - 8, 8, FL.rib_height - 1, align=MIN)
+        s += Rot(0, 0, 30 + 60 * i) * side(ends, -4, 4)
     return solid(s - Cylinder(c, 5000))
 
 

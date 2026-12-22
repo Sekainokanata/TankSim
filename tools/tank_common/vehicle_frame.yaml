@@ -135,7 +135,7 @@ engine_deck:
 # hull_front は sources.json の transmission_front を正とする(ここは写し)。
 drivetrain:
   gearbox_case:  {value: [-0.21, -0.05, 0.878], unit: m, status: estimated, source: "D OLVAR の箱の中心。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.15, 0.0, 0.55]。Z は起動輪軸の高さの直し(0.699 → 0.797)に合わせて +0.098"}
-  steering_case: {value: [0.65, 0.0, 0.928], unit: m, status: estimated, source: "D L 600 C の箱の中心(車体前部を横切る)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.60, 0.0, 0.65]。Z は起動輪軸の高さの直し(0.699 → 0.797)に合わせて +0.098"}
+  steering_case: {value: [0.63, 0.0, 0.955], unit: m, status: estimated, source: "D L 600 C の箱の中心(車体前部を横切る)。車体に当たらないよう軸の並びを直した CAD(docs/drivetrain_cad_2026-12-22.md 2章・3章)。旧 [0.60, 0.0, 0.65]"}
   brake_L:       {value: [0.52, 0.79, 0.968], unit: m, status: estimated, source: "D Argus ブレーキ(左、車体の側板の内側)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.55, 1.211, 0.70]。Z は起動輪軸の高さの直し(0.699 → 0.797)に合わせて +0.098"}
   brake_R:       {value: [0.52, -0.79, 0.968], unit: m, status: estimated, source: "D Argus ブレーキ(右)。CAD の組立(docs/drivetrain_cad_2026-12-22.md 3章)。2026-12-22 に変更、旧 [0.55, -1.211, 0.70]。Z は起動輪軸の高さの直し(0.699 → 0.797)に合わせて +0.098"}
   linkage:       {value: [-0.10, 0.20, 1.10], unit: m, status: estimated, source: "D 変速レバーと棒。変速機の箱の左上、操縦手(X -0.26、Y 0.505)の右手の前(推定)。旧 [0.00, 0.461, 0.85]"}

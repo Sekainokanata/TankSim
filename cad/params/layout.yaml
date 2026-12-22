@@ -30,7 +30,7 @@ suspension:
 
 sprocket:
   x:                {value: 690,  unit: mm, status: confirmed, source: "Byrden 図面: 起動輪軸から第1転輪軸まで 690"}
-  z:                {value: 699,  unit: mm, status: conflict,  source: "running_gear.yaml sprocket.center_height を参照(計算はそちらを使う)"}
+  z:                {value: 797,  unit: mm, status: confirmed, source: "running_gear.yaml sprocket.center_height を参照(計算はそちらを使う)"}
 
 idler:
   z:                {value: 670,  unit: mm, status: estimated, source: "Byrden 図面: トーションバー軸線の 75 mm 上(軸線は地面から約 595)"}

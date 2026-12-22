@@ -40,7 +40,7 @@ sprocket:
   waist_diameter:   {value: 406,   unit: mm, status: estimated, source: "Heft 60 図版 Tafel 19 #2: 胴のくびれの径。車体側は最終減速機の箱がはまる中空のつづみ形"}
   body_wall:        {value: 14,    unit: mm, status: estimated, source: "鋳物の厚さの推定"}
   hub_diameter:     {value: 216,   unit: mm, status: estimated, source: "最終減速機の出力スプライン(外径 155)に肉厚を足す"}
-  center_height: {value: 699, unit: mm, status: conflict, source: "TTT34: 地面から起動輪中心まで 2 ft 3.5 in。Byrden 図面からの読み取り(バー軸線の 202 mm 上 = 797)とは差異。D 656/21 S.71 の上側履帯の支持(第2〜7転輪)で96枚を閉合すると、699 では誘導輪が図面位置と 15 mm 差、最前転輪の上のすき間 92 mm(手のひら幅)で整合。797 では 45 mm 差・137 mm"}
+  center_height: {value: 797, unit: mm, status: confirmed, source: "B Suspension-7(tiger1.info、2023)に底板下面から 327 と記入。地上高 470 を足して 797。同じ図の操向装置の軸(170 後ろ・175 上)と車体前部の板(Hull-dims-5)もこの高さで合う。D 656/21 Abb.38 の側面写真から測ると約 800。2026-12-22 に 699(TTT34: 地面から起動輪中心まで 2 ft 3.5 in)から変更。履帯 96 枚の閉合では誘導輪が図面位置の 45 mm 前になる(張り調整の範囲)"}
 road_wheel:
   diameter:         {value: 800,   unit: mm, status: confirmed, source: "Hamby"}
   tyre_width:       {value: 95,    unit: mm, status: estimated, source: "一般に 800×95 とされるが一次資料未確認"}

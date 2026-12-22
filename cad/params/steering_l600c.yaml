@@ -58,8 +58,8 @@ drive_bevel:        # エンジン回転 → Kegelradwelle(直歯)
   width:            {value: 26,   unit: mm, status: estimated, source: "Tafel 23 #6, #10"}
 
 layout:
-  bevel_shaft_x:    {value: 60,   unit: mm, status: estimated, source: "Hauptwelle から前へ。D21 p.108 Abb.23 で小かさ歯車が分割面より前に出る。高さは変速機の下軸と同じ"}
-  main_to_clutch:   {value: 300,  unit: mm, status: estimated, source: "Hauptwelle と Kupplungswelle の軸間。クラッチの胴が 116 歯の歯車と遊星段に当たらない最小に近い値。軸の並び(上から Kupplungswelle、Stützwelle、Kegelradwelle)は D21 p.85 Abb.8"}
+  bevel_shaft_x:    {value: 120,  unit: mm, status: estimated, source: "Hauptwelle から前へ。クラッチ軸が上がり、箱が上部機首板(内面は hull.yaml の寸法)に当たらない値。D21 p.108 Abb.23 で小かさ歯車が分割面より前に出る。高さは変速機の下軸と同じ"}
+  main_to_clutch:   {value: 283,  unit: mm, status: estimated, source: "Hauptwelle と Kupplungswelle の軸間。クラッチの胴が 116 歯の歯車と遊星段に当たらない最小に近い値。軸の並び(上から Kupplungswelle、Stützwelle、Kegelradwelle)は D21 p.85 Abb.8"}
   y_sun_gears:      {value: 290,  unit: mm, status: estimated, source: "D21 p.108 Abb.23 の大歯車の間隔 約 580"}
   y_planets:        {value: 250,  unit: mm, status: estimated, source: "図の並び"}
   y_helical:        {value: 322,  unit: mm, status: estimated, source: "H60P Tafel 27 #2: 30 歯のすぐ外側に 67 歯"}
