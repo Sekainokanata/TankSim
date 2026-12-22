@@ -155,7 +155,7 @@ auxiliary:
   fan_inlets:       {value: [[-3.350, 1.030, 1.860], [-3.350, -1.030, 1.860]], unit: m, status: estimated, expr_z: "engine_deck.grille_z", source: "冷却の空気が入る前の格子の中心(X -3.732〜-2.962、Y ±0.566〜±1.49)。旧 [-2.700, ±1.151]"}
   fan_gearbox:      {value: [-4.400, 0.0, 1.100], unit: m, status: estimated, source: "エンジン後端のファン駆動の変速機(補機の旧値 Y -1.411 = 車体中心)"}
   generator:        {value: [-3.267, 0.000, 1.200], unit: m, status: estimated, expr_x: "hull.firewall_x - 0.340", source: "発電機。エンジンの前上部(隔壁の 0.34 後ろ。隔壁との間隔は旧値と同じ)"}
-  traverse_pump:    {value: [-1.928, 0.316, 1.173], unit: m, status: estimated, attach: turret, uvw: [0.0, 0.316, 1.173], source: "油圧の旋回装置の箱。旋回床(上面 0.998)の左、軸の高さは床の 0.175 上(砲塔 CAD(cad/params/turret.yaml、出典は docs/turret_findings_2026-12-22.md)。D 656/22 Bild 38・39、TurretFloor2)。旧 [-1.300, 0.211, 0.650]"}
+  traverse_pump:    {value: [-1.928, 0.316, 1.198], unit: m, status: estimated, attach: turret, uvw: [0.0, 0.316, 1.198], source: "油圧の旋回装置の箱。旋回床(上面 1.023)の左、軸の高さは床の 0.175 上(砲塔 CAD(cad/params/turret.yaml、出典は docs/turret_findings_2026-12-22.md)。D 656/22 Bild 38・39、TurretFloor2)。旧 [-1.300, 0.211, 0.650]"}
   traverse_gearbox: {value: [-2.061, 0.840, 2.040], unit: m, status: estimated, attach: turret, uvw: [-0.133, 0.840, 2.040], source: "旋回歯車箱。ピニオン軸は旋回軸から 0.850、真左から後ろへ 9°(砲塔 CAD(cad/params/turret.yaml、出典は docs/turret_findings_2026-12-22.md)。TraverseGearbox2、D 656/22 Bild 7)。旧 [-0.550, 0.611, 1.550]"}
   handwheel:        {value: [-1.235, 0.478, 2.056], unit: m, status: estimated, attach: turret, uvw: [0.693, 0.478, 2.056], source: "砲手の旋回ハンドル(砲塔 CAD(cad/params/turret.yaml、出典は docs/turret_findings_2026-12-22.md)。D 656/22 Bild 7・41)。旧 [-0.800, 0.461, 1.300]"}
 
@@ -242,7 +242,7 @@ weapon_interior:
   deflector:     {value: {attach: gun, rel: breech_face, ds: -0.55, v: -0.15, w: -0.25}, unit: m, status: estimated, source: "砲尾の後ろの防護板(薬莢受け)。gun.deflector_dist 0.55 m、装填手側へ 0.15、射線の 0.25 m 下"}
   coax_receiver: {value: {attach: gun, ds: -0.63, v: -0.455, w: 0.070}, unit: m, status: estimated, source: "同軸 MG 34 の機関部。孔は砲身の右 0.455・上 0.070(確定、砲塔 CAD)。口(防盾の前面の 0.06 前)の 0.95 m 後ろ"}
   safety_switch: {value: {attach: turret, u: 0.20, v: -0.75, w: 2.35}, unit: m, status: estimated, source: "砲の安全スイッチ(装填手の右前)。旧 gunmech.py の直書き [-1.10, -0.75, 2.35] を砲塔座標にしただけ"}
-  case_floor:    {value: {attach: turret, u: -0.70, v: -0.189, w: 0.998}, unit: m, status: estimated, source: "薬莢が落ちる旋回床(砲尾の後ろ、装填手側)。床の上面は地上 0.998(確定、砲塔 CAD)"}
+  case_floor:    {value: {attach: turret, u: -0.70, v: -0.189, w: 1.023}, unit: m, status: estimated, source: "薬莢が落ちる旋回床(砲尾の後ろ、装填手側)。床の上面は地上 1.023(底板の上面 0.495 + 0.528、砲塔 CAD)"}
   loader_hatch:  {value: {attach: turret, u: -0.10, v: -0.65, w_ref: roof, w: 0.0}, unit: m, status: estimated, source: "装填手ハッチ(hatches.loader と同じ点、砲塔 CAD)"}
   turret_fan:    {value: {attach: turret, u: -0.80, v: -0.45, w_ref: roof, w: 0.0}, unit: m, status: estimated, source: "砲塔の換気扇(排煙)。tiger1.info First kind of ventilator fan: 初期の砲塔では天板の右後ろ、12 m³/分、閉鎖機を開けたときの砲の煙を出すため。位置の数字は無く、装填手ハッチより後ろと推定。2026-12-22: 砲塔の外半径が 1.160 に縮んだので u を -0.95 から -0.80 へ(縁に掛からない位置、推定)"}
   ammo_rack:     {value: {attach: hull, xyz: [-1.63, -1.10, 1.35]}, unit: m, status: estimated, source: "装填手が弾を抜く弾薬箱(車体側、右の張り出しの中)。旋回軸からの前後の距離は旧値と同じ、張り出しの床(1.21)の上に載せた(推定)。旧 [-1.0, -0.95, 1.05]"}
