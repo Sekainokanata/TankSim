@@ -427,6 +427,6 @@ AHL230EngineSoundActor::AHL230EngineSoundActor()
 	IntakeSound = CreateDefaultSubobject<UHL230EngineSoundComponent>(TEXT("IntakeSound"));
 	IntakeSound->SetupAttachment(EngineSound);
 	IntakeSound->Part = EHL230SoundPart::Intake;
-	IntakeSound->SetRelativeLocation(FVector(134.27, 0.0, -3.0));
+	IntakeSound->SetRelativeLocation(FVector(134.0, 0.0, -11.0));
 	IntakeSound->bShowDebug = false;  // the exhaust component already shows the lock and firings
 }

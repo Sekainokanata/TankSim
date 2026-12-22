@@ -383,42 +383,42 @@
    "carb1": [
     -3.3,
     0.45,
-    1.85
+    1.87
    ],
    "carb2": [
     -3.3,
     -0.45,
-    1.85
+    1.87
    ],
    "carb3": [
     -3.7,
     0.45,
-    1.85
+    1.87
    ],
    "carb4": [
     -3.7,
     -0.45,
-    1.85
+    1.87
    ],
    "hiss": [
     -3.5,
     0.0,
-    1.85
+    1.87
    ],
    "starter": [
-    -4.44,
+    -4.388,
     0.0,
     1.2
    ],
    "exhaust_standin": [
-    -4.8427,
+    -4.84,
     0.0,
-    1.88
+    1.98
    ],
    "valvetrain_standin": [
     -3.6,
     0.0,
-    1.84
+    1.86
    ]
   },
   "_source": "estart/model.py firing_offsets(), carb_of_cylinder(); acoustics.py inertia_starter_sound ratios; positions: tank_common/vehicle_frame.yaml (see positions())"

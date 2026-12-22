@@ -121,8 +121,8 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Engine Sound")
 	TObjectPtr<UHL230EngineSoundComponent> EngineSound;
 
-	/** The intake, relative to the outlets: vehicle_frame engine_deck.intake_grille (-3.500, 0, 1.850) m
-	 *  minus the outlets' midpoint engine_deck.exhaust_outlets (-4.8427, 0, 1.880) m, in UE cm. */
+	/** The intake, relative to the outlets: vehicle_frame engine_deck.intake_grille (-3.500, 0, 1.870) m
+	 *  minus the outlets' midpoint engine_deck.exhaust_outlets (-4.840, 0, 1.980) m, in UE cm. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Engine Sound")
 	TObjectPtr<UHL230EngineSoundComponent> IntakeSound;
 };

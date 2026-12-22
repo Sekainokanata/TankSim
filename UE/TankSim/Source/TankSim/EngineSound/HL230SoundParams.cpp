@@ -67,8 +67,8 @@ HL230Sound::FParams HL230Sound::DefaultParams()
 	P.OutletDiameter = 0.09;  // muffler.outlet_diameter
 	P.EndReflectionAtKa1 = 0.45;  // radiation.end_reflection_at_ka1
 	P.EndCorrection = 0.61;  // radiation.end_correction
-	P.OutletHeight = 1.88;  // radiation.outlet_height
-	P.OutletOffset = 0.861;  // radiation.outlet_offset
+	P.OutletHeight = 1.98;  // radiation.outlet_height
+	P.OutletOffset = 0.375;  // radiation.outlet_offset
 	P.ListenerDistanceBehind = 7.0;  // listener.distance_behind
 	P.ListenerHeight = 1.7;  // listener.height
 	P.SampleRate = 48000.0;  // output.sample_rate

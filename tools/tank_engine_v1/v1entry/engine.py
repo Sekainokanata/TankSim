@@ -69,14 +69,14 @@ def outlet_positions() -> dict:
     """Muffler outlets in the common vehicle frame (X forward from the first road-wheel
     axle, Y left from the hull centreline, Z up from the ground; m), from
     tank_common/vehicle_frame.yaml engine_deck.exhaust_outlets. Falls back to the
-    values copied on 2026-12-17 if tank_common is not next to this folder."""
+    values copied on 2026-12-22 if tank_common is not next to this folder."""
     F = _frame()
     if F is not None:
         L, R = F.value("engine_deck", "exhaust_outlets")
         G = F.value("engine_deck", "intake_grille")
     else:
-        L, R = [-4.8427, 0.861, 1.880], [-4.8427, -0.861, 1.880]
-        G = [-3.500, 0.0, 1.850]
+        L, R = [-4.840, 0.375, 1.980], [-4.840, -0.375, 1.980]
+        G = [-3.500, 0.0, 1.870]
     return {"exhaust_L": np.array(L, float), "exhaust_R": np.array(R, float), "intake": np.array(G, float)}
 
 

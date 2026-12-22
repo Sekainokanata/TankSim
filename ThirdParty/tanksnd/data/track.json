@@ -570,10 +570,10 @@
 "links_per_side": 96,
 "sprocket_xz": [
 0.69,
-0.699
+0.797
 ],
 "idler_xz": [
--4.2501,
+-4.2201,
 0.67
 ],
 "stations_x": [
@@ -586,8 +586,8 @@
 -3.09,
 -3.605
 ],
-"front_angle_rad": 0.3325769078520467,
-"rear_angle_rad": 0.3664245180668367,
+"front_angle_rad": 0.45447866893151345,
+"rear_angle_rad": 0.38311872989759804,
 "idler_n_eff": 18.36623397483264,
 "track_gap_m": 2.822,
 "link_mass_kg": 26.76,

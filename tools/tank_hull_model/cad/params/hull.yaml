@@ -127,8 +127,8 @@ engine_deck:
   intake_grille:      {value: [-3500, 0], unit: mm, status: estimated, source: "機関室デッキ中央の吸気格子。伝搬のフォルダと同じ"}
 
 crew:   # 耳の位置。driver・radio_operator は車体座標 (X, Y, Z)、砲塔の 3 人は砲塔座標(旋回軸から前、左、地面からの高さ)。乗車姿勢の推定
-  driver:   {value: [-350, 550, 1550], unit: mm, status: estimated, source: "左前。ハッチ(X -300)の真下あたり、視察口(Z 1,550)の高さ。座席の X の資料はなく仮置き。旧 [560, 550, 1470]"}
-  radio_operator: {value: [-350, -550, 1530], unit: mm, status: estimated, source: "右前。同上。旧 [560, -550, 1450]"}
+  driver:   {value: [-260, 505, 1550], unit: mm, status: estimated, source: "左前。Y は座席の実測(Tiger 131、tiger1.info Drivers-seat-stand)、X はハッチ(X -211)の真下あたりで仮置き(座席の X の資料はない)、Z は視察口(1,550)の高さ。旧 [560, 550, 1470]"}
+  radio_operator: {value: [-260, -550, 1530], unit: mm, status: estimated, source: "右前。同上。旧 [560, -550, 1450]"}
   gunner:   {value: [450, 480, 2050], unit: mm, status: estimated, source: "砲の左、照準器 TZF 9b(孔は砲身の左 480)の接眼部の少し後ろ。砲塔座標。旧 [450, 520, 2050]"}
   commander: {value: [-420, 540, 2380], unit: mm, status: estimated, source: "左後方のキューポラの真下、座った姿勢。砲塔座標。旧 [-560, 560, 2380]"}
   loader:   {value: [-200, -650, 2250], unit: mm, status: estimated, source: "砲の右、立った姿勢。砲塔座標(値は旧と同じ)"}
@@ -137,5 +137,5 @@ hull_mg:
   ball_mount: {value: [357, -460, 1590], unit: mm, status: estimated, source: "上部前面板の右(無線手の前)の球形銃架。Y, Z は Tiger 131 の 1943 年の写真の逆算 ±50、X は前面板の外面。旧 [895, -550, 1500]"}
 
 hatches:
-  driver:          {value: [-300, 900, 1800, 560], unit: mm, status: estimated, source: "車体天板の操縦手ハッチ (X, Y, Z, 直径)。Y と直径は確定(B Hull-crew-hatches)、X は写真の逆算 ±50。旧 [300, 550, 1780, 600]"}
-  radio_operator:  {value: [-300, -900, 1800, 560], unit: mm, status: estimated, source: "同上、右"}
+  driver:          {value: [-211, 900, 1800, 560], unit: mm, status: estimated, source: "車体天板の操縦手ハッチ (X, Y, Z, 直径)。Y と直径は確定(B Hull-crew-hatches)、X は前部換気口(旋回軸の 2,010 前、確定)からの距離 ±10(tiger1.info FrontVentilator3、工場図 2526 K1 の写し)。旧 [300, 550, 1780, 600]"}
+  radio_operator:  {value: [-211, -900, 1800, 560], unit: mm, status: estimated, source: "同上、右"}

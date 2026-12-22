@@ -90,8 +90,8 @@ muffler:
 radiation:
   end_reflection_at_ka1: {value: 0.45, unit: "", status: estimated, source: "管端の反射率の大きさ(ka = 1 で)。フランジなし管の Levine-Schwinger 解は ka = 1 で約 0.45"}
   end_correction:  {value: 0.61, unit: "", status: estimated, source: "開口端補正(半径の倍数)。フランジなし管"}
-  outlet_height:   {value: 1.880, unit: m, status: estimated, source: "マフラー出口の高さ(地面から)。共通の車両座標 tank_common/vehicle_frame.yaml engine_deck.exhaust_outlets の Z(縦型マフラー上端の出口の 60 mm 上、tank_hull_model sources.json)に合わせた(2026-12-17、旧 1.55 は写真からの推定)"}
-  outlet_offset:   {value: 0.861, unit: m, status: estimated, source: "車体中心線からマフラー出口までの横の距離。同 exhaust_outlets の |Y|(2026-12-17、旧 0.62 は写真からの推定)。出口の X は同ファイルで -4.8427(第1転輪軸から、後面板 -4.740 の 0.10 m 後ろ)"}
+  outlet_height:   {value: 1.980, unit: m, status: estimated, source: "マフラー出口の高さ(地面から)。共通の車両座標 tools/tank_common/vehicle_frame.yaml engine_deck.exhaust_outlets の Z(出口 1.92 の 60 mm 上)。2026-12-22 車体 CAD の値に合わせた(旧 1.880)"}
+  outlet_offset:   {value: 0.375, unit: m, status: confirmed, source: "車体中心線からマフラー出口までの横の距離。同 exhaust_outlets の |Y|。2026-12-22 車体 CAD の値に合わせた(旧 0.861 は写真の比率)。出口の X は同ファイルで -4.840"}
 
 listener:
   distance_behind: {value: 7.0, unit: m, status: estimated, source: "試聴用 WAV の聴取点: マフラー出口から車体の真後ろ方向へ 7 m(コードの計算どおり。後面板からは約 7.1 m)。2026-12-17 に説明だけ直した(値は同じ)"}

@@ -30,10 +30,10 @@ inline double lift(double a, double aOpen, double dur) {
 }
 }  // namespace
 
-// Source positions (see sourcePosition). Defaults = the baked values of 2026-12-17.
+// Source positions (see sourcePosition). Defaults = the baked values of 2026-12-22.
 static std::array<std::array<double, 3>, 8> g_positions = {{
-    {-3.3, 0.45, 1.85}, {-3.3, -0.45, 1.85}, {-3.7, 0.45, 1.85}, {-3.7, -0.45, 1.85},
-    {-3.5, 0.0, 1.85}, {-4.44, 0.0, 1.2}, {-4.8427, 0.0, 1.88}, {-3.6, 0.0, 1.84}}};
+    {-3.3, 0.45, 1.87}, {-3.3, -0.45, 1.87}, {-3.7, 0.45, 1.87}, {-3.7, -0.45, 1.87},
+    {-3.5, 0.0, 1.87}, {-4.388, 0.0, 1.2}, {-4.84, 0.0, 1.98}, {-3.6, 0.0, 1.86}}};
 
 void EngineStartParams::load(const Json& root) {
     auto g = [&](const char* k) { return root.get(std::string("params.") + k); };

@@ -119,8 +119,8 @@ openings:            # 開口部。area は全開の面積、l_eff は首の長�
   value:
     commander_hatch: {pos: [-2.348, 0.540, 2.870], area: 0.166, thick: 0.03, normal: +z, baffle: 2.0}
     loader_hatch:    {pos: [-2.028, -0.650, 2.625], area: 0.166, thick: 0.025, normal: +z, baffle: 2.0}   # 2026-12-17 v2: 武装の interior_layout(vehicle_frame.yaml 基準、砲塔の天板 2.625)。旧 [-1.40, -0.539, 2.55]
-    driver_hatch:    {pos: [-0.30, 0.90, 1.775], area: 0.246, thick: 0.025, normal: +z, baffle: 2.0}
-    radio_hatch:     {pos: [-0.30, -0.90, 1.775], area: 0.246, thick: 0.025, normal: +z, baffle: 2.0}
+    driver_hatch:    {pos: [-0.211, 0.90, 1.775], area: 0.246, thick: 0.025, normal: +z, baffle: 2.0}
+    radio_hatch:     {pos: [-0.211, -0.90, 1.775], area: 0.246, thick: 0.025, normal: +z, baffle: 2.0}
     escape_hatch:    {pos: [-2.748, -0.820, 2.270], area: 0.189, thick: 0.08, normal: -y, baffle: 2.0}
     ring_gap:        {pos: [-1.928, 0, 1.80], area: 0.012, thick: 0.05, normal: +z, baffle: 2.0, always: 1.0, tau: 0.2}
     vision_slits:    {pos: [0.262, 0.60, 1.55], area: 0.0015, thick: 0.10, normal: +x, baffle: 2.0, always: 1.0, tau: 0.3}

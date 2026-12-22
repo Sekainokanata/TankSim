@@ -1028,8 +1028,8 @@ void AuxSound::sourcePosition(int s, double xyz[3]) const {
     }
     switch (s) {
         case FanGearbox: v = P_->pa("fan", "gearbox_position"); break;
-        case TurretRing: v = P_->pa("turret", "centre"); break;          // ring mesh 1.79 m
-        case TurretShell: v = P_->pa("turret", "shell_position"); break; // shell 2.208 m
+        case TurretRing: v = P_->pa("turret", "centre"); break;          // ring mesh, turret bottom
+        case TurretShell: v = P_->pa("turret", "shell_position"); break; // shell, mid height
         case TraversePump: v = P_->pa("turret", "pump_position"); break;
         case TraverseGearbox: v = P_->pa("turret", "gearbox_position"); break;
         case Handwheel: v = P_->pa("manual", "position"); break;
