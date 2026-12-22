@@ -29,3 +29,10 @@ python build.py out
 - `assembly_turret.json` に全部品の位置(車両座標)と関節の軸・歯車比、`poses.json` に旋回・俯仰・後座させた例。任意の姿勢は `tiger_cad/turret.py` の `assembly(State(traverse, elevation, recoil, hand))` で計算する。
 - 歯車の形は `tiger_cad/gears.py`、大きい組立の画像は `raster.py`。
 - 音響モジュールや車体モデルの値との違いは `docs/turret_findings_2026-12-22.md`。
+
+## 車体
+車体(Tiger 131): `python build_hull.py out`(出力 `out/hull/`。検査に約8分、画像に約2分。`--no-check`、`--no-render` で省ける)。
+- 部品 85 種: 装甲板、隔壁とくぼみ、底の補強材、乗員の床、天板とハッチ、機関室とラジエーター室(格子、導風板、ラジエーター、ファン)、燃料タンク、マフラー、泥よけ。寸法は `params/hull.yaml`。
+- 先に `build.py`、`build_drivetrain.py`、`build_turret.py`、`build_engine_body.py` を同じ出力先へ実行しておくと、それらとの当たりも調べる。砲塔は 45° おきに回す。
+- `assembly_hull.json` に全部品の位置(車両座標)、開口の位置と大きさ、ほかの組立を車両座標へ置く行列がある。
+- 分かったことと残る不確かさは `docs/hull_cad_2026-12-22.md`。

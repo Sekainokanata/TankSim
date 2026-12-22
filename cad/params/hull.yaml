@@ -1,0 +1,327 @@
+# Tiger 131 の車体(装甲板、隔壁、床と天板、ハッチ、機関室)の寸法
+#
+# 座標系(単位 mm、車両座標): X = 前、Y = 左、Z = 上。原点 = 第1転輪軸・車体中心線・地面
+#   (tools/tank_common/vehicle_frame.yaml と同じ)。外観の寸法は設計値(溶接の盛りと公差 ±5 は含まない)。
+# 値の形式は他の yaml と同じ(value / unit / status / source)。
+# status: confirmed = 資料に寸法として記載、derived = 確定値からの計算か寸法図の画素計測、
+#         conflict = 資料間で食い違い、estimated = 写真・図の比率からの読み取りか推定。
+# 主な出典:
+#   B:<名前>  = David Byrden, tiger1.info の頁または寸法図(<名前> はファイル名)。図はリポジトリに入れない
+#   D 656/21  = Tiger E 車体取扱書(頁は PDF の頁、Abb. は写真番号)
+#   Heft 60   = 部品表の図版(Tafel)
+
+# 側面の輪郭。前面・機首・後面・底面の外面(X, Z)と傾き
+outline:
+  belly_z:                  {value: 470, unit: mm, status: confirmed, source: "底板の下面の地上高。D 656/21 p.72 Bodenfreiheit 470、B:Hull-dims-1"}
+  deck_z:                   {value: 1800, unit: mm, status: derived, source: "天板の上面 = 470 + 25 + 1280 + 25(B:Hull-dims-1、RecessDiag1)"}
+  glacis_x:                 {value: 383, unit: mm, status: confirmed, source: "前面板の外面と前部上面板の上面の交点。起動輪軸 X 690 から 307 後ろ(B:Hull-dims-5)"}
+  glacis_z:                 {value: 1425, unit: mm, status: confirmed, source: "同"}
+  nose_x:                   {value: 1167, unit: mm, status: confirmed, source: "機首の先端(前部上面板と上部機首板の外面の交点)。B:Hull-dims-5"}
+  nose_z:                   {value: 1287, unit: mm, status: confirmed, source: "同"}
+  chin_x:                   {value: 878, unit: mm, status: confirmed, source: "上部・下部機首板の外面の交点。B:Hull-dims-5"}
+  chin_z:                   {value: 668, unit: mm, status: confirmed, source: "同"}
+  front_angle:              {value: 9, unit: deg, status: confirmed, source: "前面板の鉛直からの傾き。B:Hull-dims-4"}
+  lower_nose_angle:         {value: 27, unit: deg, status: confirmed, source: "下部機首板の水平からの傾き。B:Hull-dims-4"}
+  front_top_z:              {value: 1855, unit: mm, status: confirmed, source: "前面板の上端 = 天板の上 55。B:Hull-dims-5"}
+  front_top_width:          {value: 47, unit: mm, status: derived, source: "前面板の上端の平らな幅。内側は斜めに削られている(B:FrontVentilator1 の縮尺)"}
+  front_deck_width:         {value: 69, unit: mm, status: derived, source: "天板の上面の高さでの前面板の前後の厚み(同)。換気口の傘が当たらないことと合う"}
+  front_end_top_z:          {value: 1822, unit: mm, status: derived, source: "前面板の左右の端の上端。B:Tiger-side-skirt-attachments-1 の側面図を画素で計測(4.556 mm/px、天板と前後の端で合わせた。±5)"}
+  front_end_slope_y:        {value: 1204, unit: mm, status: estimated, source: "前面板の上端が下がり始める |Y|。写真 NA3693 の比率"}
+  rear_x:                   {value: -4501, unit: mm, status: derived, source: "後面板の外面の下の角。旋回軸から後ろの切り欠きまで 2715 と板厚から(B:Hull-dims-7)"}
+  rear_z:                   {value: 622, unit: mm, status: derived, source: "同(B:Hull-dims-6)"}
+  rear_angle:               {value: 9, unit: deg, status: confirmed, source: "後面板の鉛直からの傾き(上が後ろ)。B:Hull-dims-6"}
+  rear_top_z:               {value: 1826, unit: mm, status: derived, source: "後面板の上端 = 天板の上 約 25(B:Hull-dims-7)"}
+  rear_notch_x:             {value: -4643, unit: mm, status: confirmed, source: "機関室上の板が載る後面板の切り欠き。旋回軸の 2715 後ろ(B:Hull-dims-7)"}
+  rear_bottom_angle:        {value: 40, unit: deg, status: confirmed, source: "後部下面板の水平からの傾き。B:Hull-dims-6。位置は数 mm 不確か(同頁の本文)"}
+
+# 装甲板の厚さと幅
+plates:
+  front:                    {value: 100, unit: mm, status: confirmed, source: "前面板。B:Hull-dims-4"}
+  glacis:                   {value: 60, unit: mm, status: confirmed, source: "前部上面板。同"}
+  upper_nose:               {value: 100, unit: mm, status: confirmed, source: "上部機首板。同"}
+  lower_nose:               {value: 60, unit: mm, status: confirmed, source: "下部機首板。同"}
+  upper_side:               {value: 80, unit: mm, status: confirmed, source: "上部側面板。B:Hull-dims-1"}
+  lower_side:               {value: 60, unit: mm, status: confirmed, source: "下部側面板。同"}
+  rear:                     {value: 80, unit: mm, status: confirmed, source: "後面板。B:Hull-dims-6"}
+  rear_bottom:              {value: 60, unit: mm, status: confirmed, source: "後部下面板。同"}
+  roof:                     {value: 25, unit: mm, status: confirmed, source: "天板。B:Turret-seating-ring"}
+  belly:                    {value: 25, unit: mm, status: confirmed, source: "底板。B:Hull-dims-1"}
+  sponson_floor:            {value: 25, unit: mm, status: confirmed, source: "張り出しの底板。B:Welded-hull-plates(天板と同じ 25 mm)"}
+  upper_half_width:         {value: 1570, unit: mm, status: confirmed, source: "上部車体の外幅 3140 の半分。D 656/21 p.72 Wannen-Außenbreite、B:Hull-dims-1"}
+  lower_half_width:         {value: 960, unit: mm, status: confirmed, source: "下部車体の外幅 1920 の半分。B:Hull-dims-1"}
+  side_below_belly:         {value: 5, unit: mm, status: confirmed, source: "下部側面板が底板より下へ出る量。B:Hull-dims-2"}
+  roof_seat:                {value: 20, unit: mm, status: confirmed, source: "天板と張り出しの底板が側面板の切り欠きに掛かる幅。B:Welded-hull-plates"}
+  weld_notch:               {value: 29, unit: mm, status: derived, source: "張り出しの底板の内側の縁から下部側面板の内面まで。B:Welds-17(独図)の比率"}
+  lug_reach:                {value: 95, unit: mm, status: estimated, source: "下部側面板の前後の端が機首板・後面板より出る量(シャックルの取付部)。写真 NA2640 の比率"}
+  lug_hole:                 {value: 60, unit: mm, status: estimated, source: "シャックルのピンの孔。推定"}
+
+# 上部側面板の下縁(張り出しの底板の下面)。前は水平、途中で2回折れる
+sponson:
+  z_front:                  {value: 1313, unit: mm, status: derived, source: "B:Tiger-side-skirt-attachments-1 の側面図を画素で計測(4.556 mm/px、天板と前後の端で合わせた。±5)"}
+  x_break_front:            {value: -93, unit: mm, status: derived, source: "B:Tiger-side-skirt-attachments-1 の側面図を画素で計測(4.556 mm/px、天板と前後の端で合わせた。±5)"}
+  x_break_rear:             {value: -1911, unit: mm, status: derived, source: "B:Tiger-side-skirt-attachments-1 の側面図を画素で計測(4.556 mm/px、天板と前後の端で合わせた。±5)"}
+  z_break_rear:             {value: 1184, unit: mm, status: derived, source: "B:Tiger-side-skirt-attachments-1 の側面図を画素で計測(4.556 mm/px、天板と前後の端で合わせた。±5)。隔壁の位置で計算した床の上面 1176 は B:RecessDiag1 の図(1175)と合う"}
+  z_rear:                   {value: 1098, unit: mm, status: derived, source: "X = x_rear での値。B:Tiger-side-skirt-attachments-1 の側面図を画素で計測(4.556 mm/px、天板と前後の端で合わせた。±5)"}
+  x_rear:                   {value: -4576, unit: mm, status: derived, source: "B:Tiger-side-skirt-attachments-1 の側面図を画素で計測(4.556 mm/px、天板と前後の端で合わせた。±5)"}
+
+# 天板と車体前部の開口
+roof:
+  turret_hole_radius:       {value: 1010, unit: mm, status: confirmed, source: "砲塔の孔。B:EarlyRingMount1(turret.yaml seat.hull_hole_radius)"}
+  rear_x_side:              {value: -2962, unit: mm, status: estimated, source: "天板の後ろの縁(左右)。B:Firewall2 の縮尺"}
+  rear_x_centre:            {value: -3100, unit: mm, status: estimated, source: "天板の後ろの縁(中央)。B:Firewall2 と InternalEngineCoverFrame1 で 35 mm の幅がある"}
+  rear_centre_half_width:   {value: 568, unit: mm, status: estimated, source: "中央の張り出しの半幅。B:Firewall2"}
+  hatch_x:                  {value: -211, unit: mm, status: derived, source: "乗員ハッチの中心。B:FrontVentilator3(工場図 2526 K1 の写し)を画素で計測、旋回軸の 1717 前。±10。D 656/21 Abb.37 の写真の逆算では -298 ± 60"}
+  hatch_y:                  {value: 900, unit: mm, status: confirmed, source: "B:Hull-crew-hatches(図 J2877)"}
+  hatch_diameter:           {value: 560, unit: mm, status: confirmed, source: "同"}
+  hatch_thickness:          {value: 30, unit: mm, status: confirmed, source: "縁の外観の厚さ。下面の内側は 25 に削る(同)"}
+  hatch_gap:                {value: 2, unit: mm, status: estimated, source: "蓋と孔のすきま"}
+  hatch_top_diameter:       {value: 510, unit: mm, status: confirmed, source: "蓋の上面の直径。縁は 45° の面取り(B:Hull-hatches-2)"}
+  periscope_length:         {value: 190, unit: mm, status: confirmed, source: "ペリスコープの覆い(同)"}
+  periscope_width:          {value: 120, unit: mm, status: confirmed, source: "同"}
+  periscope_height:         {value: 75, unit: mm, status: confirmed, source: "同"}
+  periscope_wall:           {value: 15, unit: mm, status: confirmed, source: "同"}
+  periscope_offset:         {value: 130, unit: mm, status: confirmed, source: "蓋の中心から(同)"}
+  periscope_angle:          {value: 32, unit: deg, status: derived, source: "前から内側へ振れた向き。B:FrontVentilator3 の画素計測"}
+  ventilator_x:             {value: 82, unit: mm, status: confirmed, source: "前部換気口の中心。旋回軸の 2010 前(B:FrontVentilator3、工場図の寸法)"}
+  ventilator_y:             {value: -10, unit: mm, status: confirmed, source: "中心線の右 10(同)"}
+  ventilator_cap_radius:    {value: 174.5, unit: mm, status: confirmed, source: "傘の直径 349(B:FrontVentilator1)"}
+  ventilator_hole_radius:   {value: 100, unit: mm, status: estimated, source: "推定"}
+  ventilator_height:        {value: 103, unit: mm, status: confirmed, source: "B:FrontVentilator1"}
+  ventilator_collar_radius: {value: 119, unit: mm, status: derived, source: "同図の縮尺(0.909 mm/px)"}
+  ventilator_gap:           {value: 24, unit: mm, status: derived, source: "傘の下の縁から天板まで。同"}
+
+# 操縦手の窓と前方機銃。前面板の外面に沿う座標で置く
+front_fittings:
+  visor_y:                  {value: 600, unit: mm, status: estimated, source: "1943 年の Tiger 131 の写真(IWM NA2640、NA3693、Wikimedia Commons)の逆算。±50"}
+  visor_z:                  {value: 1547, unit: mm, status: estimated, source: "1943 年の Tiger 131 の写真(IWM NA2640、NA3693、Wikimedia Commons)の逆算。±50"}
+  visor_width:              {value: 367, unit: mm, status: estimated, source: "動く盾の幅。1943 年の Tiger 131 の写真(IWM NA2640、NA3693、Wikimedia Commons)の逆算。±50"}
+  visor_slit:               {value: 30, unit: mm, status: estimated, source: "のぞき隙間(開いた状態)。推定"}
+  visor_upper:              {value: 150, unit: mm, status: estimated, source: "上の盾の高さ。写真の比率"}
+  visor_lower:              {value: 75, unit: mm, status: estimated, source: "下の盾の高さ。写真の比率"}
+  visor_shield_depth:       {value: 75, unit: mm, status: estimated, source: "盾の厚さ。推定"}
+  visor_block_width:        {value: 150, unit: mm, status: estimated, source: "左右の固定の覆いの幅。写真の比率"}
+  visor_block_height:       {value: 250, unit: mm, status: estimated, source: "同"}
+  visor_block_depth:        {value: 90, unit: mm, status: estimated, source: "推定"}
+  visor_port_width:         {value: 240, unit: mm, status: estimated, source: "前面板の孔の幅。推定"}
+  visor_port_height:        {value: 90, unit: mm, status: estimated, source: "同"}
+  guard_width:              {value: 640, unit: mm, status: estimated, source: "前部上面板の上の保護材。写真の比率"}
+  guard_height:             {value: 55, unit: mm, status: estimated, source: "推定"}
+  guard_depth:              {value: 70, unit: mm, status: estimated, source: "推定"}
+  mg_y:                     {value: -460, unit: mm, status: estimated, source: "1943 年の Tiger 131 の写真(IWM NA2640、NA3693、Wikimedia Commons)の逆算。±50"}
+  mg_z:                     {value: 1622, unit: mm, status: estimated, source: "覆いの下の縁が前部上面板の上に来る高さ(写真の値は 1587 ±50)。1943 年の Tiger 131 の写真(IWM NA2640、NA3693、Wikimedia Commons)の逆算。±50"}
+  mg_bezel_radius:          {value: 197, unit: mm, status: estimated, source: "外の覆いの半径。1943 年の Tiger 131 の写真(IWM NA2640、NA3693、Wikimedia Commons)の逆算。±50"}
+  mg_bezel_depth:           {value: 95, unit: mm, status: estimated, source: "推定"}
+  mg_ball_radius:           {value: 105, unit: mm, status: estimated, source: "球の半径。Heft 60 Tafel 75 の比率"}
+  mg_hole_radius:           {value: 125, unit: mm, status: estimated, source: "前面板の孔。推定"}
+  mg_barrel_diameter:       {value: 30, unit: mm, status: estimated, source: "MG 34 の被筒の前端。推定"}
+  mg_barrel_out:            {value: 160, unit: mm, status: estimated, source: "覆いの外へ出る長さ。推定"}
+
+# 戦闘室と機関室の隔壁。下の中央は後ろへくぼみ、奥の板の孔がエンジン前部の支えになる
+firewall:
+  x_front:                  {value: -2927, unit: mm, status: derived, source: "主板の前面。B:HullLevel2/3(±10)"}
+  thickness:                {value: 10, unit: mm, status: confirmed, source: "B:Firewall"}
+  opening_right_y:          {value: -465, unit: mm, status: confirmed, source: "主板の開口。右の内壁から 435(B:RecessDiag1)"}
+  opening_left_y:           {value: 490, unit: mm, status: confirmed, source: "左の内壁から 410(同。設計変更で左へ 25 広がった)"}
+  opening_top_z:            {value: 1305, unit: mm, status: confirmed, source: "天板の下面から 470(同)"}
+  opening_corner:           {value: 40, unit: mm, status: estimated, source: "角の丸み。同図の比率"}
+  recess_depth:             {value: 130, unit: mm, status: confirmed, source: "くぼみの深さ。B:Firewall-recess"}
+  recess_plate:             {value: 8, unit: mm, status: confirmed, source: "同"}
+  recess_half_width:        {value: 505, unit: mm, status: confirmed, source: "奥の板の幅 1010 の半分(B:RecessDiag3)"}
+  recess_height:            {value: 825, unit: mm, status: confirmed, source: "床の上面から(同)"}
+  crank_height:             {value: 370, unit: mm, status: confirmed, source: "クランク軸の高さ。床の上面から(同)"}
+  mount_radius:             {value: 215, unit: mm, status: confirmed, source: "エンジンの支えの孔(同)"}
+  door_top:                 {value: 770, unit: mm, status: derived, source: "U 形の開口の上端。床の上面から(同図の縮尺)"}
+  door_half_width:          {value: 213, unit: mm, status: confirmed, source: "U 形の開口の幅 426 の半分(同)"}
+  bolt_circle:              {value: 235, unit: mm, status: confirmed, source: "支えのボルト 12 本の円(同)"}
+  step_height:              {value: 200, unit: mm, status: confirmed, source: "側壁側の下は棒を避けて後ろへずれる。床の上面からの高さ(B:Firewall5)"}
+  step_depth:               {value: 160, unit: mm, status: confirmed, source: "同"}
+  step_lip:                 {value: 50, unit: mm, status: estimated, source: "棚の前への出。同図の比率"}
+  foot_half_width:          {value: 457, unit: mm, status: derived, source: "奥の板の下の部分の半幅(縦の補強材の間)。B:RecessDiag4 の縮尺"}
+  duct_y:                   {value: -375, unit: mm, status: confirmed, source: "排気覆いの送風管の孔。排気筒と同じ位置(同)"}
+  duct_z:                   {value: 650, unit: mm, status: confirmed, source: "同。床から 395 + 255"}
+  duct_diameter:            {value: 120, unit: mm, status: confirmed, source: "同"}
+  hatch_height:             {value: 320, unit: mm, status: confirmed, source: "右の点検口(同)"}
+  hatch_width:              {value: 180, unit: mm, status: confirmed, source: "同"}
+  hatch_z:                  {value: 395, unit: mm, status: confirmed, source: "右の点検口の中心。床の上面から(同)"}
+  port_y:                   {value: 375, unit: mm, status: confirmed, source: "左の開口(同)"}
+  port_width:               {value: 200, unit: mm, status: confirmed, source: "同"}
+  port_height:              {value: 540, unit: mm, status: confirmed, source: "同"}
+  port_z:                   {value: 250, unit: mm, status: confirmed, source: "左の開口の下端。床の上面から(同)"}
+
+# 底の補強材、乗員の床、懸架の受け
+structure:
+  cross_x_first:            {value: -514, unit: mm, status: derived, source: "横の補強材の前端。B:Struts-5(アーム軸から 140)と HullLevel1"}
+  cross_pitch:              {value: 515, unit: mm, status: confirmed, source: "B:Struts-5(505 + 板厚 10)"}
+  cross_count:              {value: 4, unit: "", status: confirmed, source: "B:Floor-struts"}
+  cross_thickness:          {value: 10, unit: mm, status: confirmed, source: "B:Struts-5"}
+  cross_height:             {value: 135, unit: mm, status: confirmed, source: "同"}
+  cross_end_height:         {value: 200, unit: mm, status: confirmed, source: "側壁の所(同)"}
+  cross_end_length:         {value: 140, unit: mm, status: estimated, source: "端の斜めの部分の長さ。同図の比率"}
+  gearbox_notch_half_width: {value: 300, unit: mm, status: estimated, source: "最前の補強材の変速機の逃げ。B:Floor-struts は「広い切り欠き」とだけ書く"}
+  gearbox_notch_height:     {value: 60, unit: mm, status: estimated, source: "推定"}
+  long_y:                   {value: 465, unit: mm, status: confirmed, source: "縦の補強材の間隔 930 の半分(B:Struts-5)"}
+  long_thickness:           {value: 8, unit: mm, status: estimated, source: "B:HullLevel1 の縮尺"}
+  long_height:              {value: 190, unit: mm, status: estimated, source: "推定(アームの内側の軸受の輪を支えられる高さ)"}
+  ring_outer_radius:        {value: 77, unit: mm, status: estimated, source: "アームの内側の軸受の輪。B:HullLevel1 の縮尺"}
+  ring_inner_radius:        {value: 52, unit: mm, status: estimated, source: "同"}
+  ring_length:              {value: 110, unit: mm, status: estimated, source: "同"}
+  bearing_flange_radius:    {value: 105, unit: mm, status: estimated, source: "側壁のアームの軸受。同"}
+  bearing_flange:           {value: 30, unit: mm, status: estimated, source: "つばの厚さ。同"}
+  bearing_length:           {value: 110, unit: mm, status: estimated, source: "同"}
+  bearing_bore_radius:      {value: 65, unit: mm, status: estimated, source: "同(アームの軸は現在の CAD にまだない)"}
+  anchor_flange_radius:     {value: 115, unit: mm, status: estimated, source: "ねじり棒の固定側の受け。同"}
+  anchor_flange:            {value: 25, unit: mm, status: estimated, source: "同"}
+  anchor_radius:            {value: 62, unit: mm, status: estimated, source: "同"}
+  anchor_length:            {value: 105, unit: mm, status: estimated, source: "同"}
+  anchor_bore_gap:          {value: 1, unit: mm, status: estimated, source: "棒の端とのすきま"}
+  floor_top_z:              {value: 1020, unit: mm, status: derived, source: "乗員の床。底板の上面 495 + 525(B:Hull-floor-panels。枠の上端は 530)"}
+  floor_plate:              {value: 5, unit: mm, status: estimated, source: "板厚。推定"}
+  floor_frame:              {value: 35, unit: mm, status: confirmed, source: "枠は床板より上下に 5 + 30(B:Hull-floor-panels の断面)"}
+  floor_half_width:         {value: 716, unit: mm, status: derived, source: "B:HullLevel3 の縮尺(2.744 mm/px)"}
+  floor_front_x:            {value: -883, unit: mm, status: derived, source: "前の床の前端(同)"}
+  floor_front_rear_x:       {value: -1558, unit: mm, status: derived, source: "前の床の後端(同)"}
+  floor_front_gap_right:    {value: -233, unit: mm, status: derived, source: "前の床の中央のあき。変速機が中心からずれるので左右非対称(同)"}
+  floor_front_gap_left:     {value: 154, unit: mm, status: derived, source: "同"}
+  floor_turret_radius:      {value: 745, unit: mm, status: estimated, source: "砲塔の床(R730)との逃げ"}
+  beam_y:                   {value: 719, unit: mm, status: derived, source: "床を支える縦の溝形材(開きは内側)の背の外面。B:Hull-floor-1 の縮尺(1.12 mm/px)"}
+  beam_width:               {value: 38, unit: mm, status: derived, source: "同"}
+  beam_height:              {value: 50, unit: mm, status: confirmed, source: "B:Hull-floor-1"}
+  beam_wall:                {value: 7, unit: mm, status: derived, source: "同図の縮尺"}
+  beam_top:                 {value: 490, unit: mm, status: confirmed, source: "溝形材の上面。底板の上面から 440 + 50(同)"}
+  beam_front_x:             {value: -895, unit: mm, status: estimated, source: "B:HullLevel1 の縮尺"}
+
+# 機関室と左右のラジエーター室
+engine_bay:
+  wall_y:                   {value: 558, unit: mm, status: confirmed, source: "機関室の側壁の内面。B:InternalEngineCoverFrame1(枠の外幅 1136)から"}
+  wall_thickness:           {value: 8, unit: mm, status: confirmed, source: "B:Engine-room-equipment ほか"}
+  frame_x_front:            {value: -3083, unit: mm, status: derived, source: "機関室の蓋の枠。後ろの切り欠き -4643 から 1560(B:InternalEngineCoverFrame1)"}
+  frame_half_width:         {value: 568, unit: mm, status: confirmed, source: "同(1136)"}
+  frame_bar:                {value: 60, unit: mm, status: confirmed, source: "枠の幅。同"}
+  frame_opening:            {value: 1067, unit: mm, status: confirmed, source: "前の開口の長さ。同"}
+  frame_crossbar:           {value: 100, unit: mm, status: confirmed, source: "同"}
+  frame_rear_opening:       {value: 275, unit: mm, status: confirmed, source: "同"}
+  frame_depth:              {value: 60, unit: mm, status: confirmed, source: "枠の高さ。同"}
+  hatch_x_front:            {value: -3113, unit: mm, status: derived, source: "点検蓋。B:EngineHatch1、RearEnginePlate1"}
+  hatch_x_rear:             {value: -4253, unit: mm, status: derived, source: "同"}
+  hatch_half_width:         {value: 543, unit: mm, status: confirmed, source: "1086 の半分(同)"}
+  hatch_thickness:          {value: 25, unit: mm, status: estimated, source: "天板と同じと仮定"}
+  air_cap_x:                {value: -3700, unit: mm, status: estimated, source: "点検蓋の上の吸気の傘。D 656/21 Abb.36・37 の写真の逆算"}
+  air_cap_radius:           {value: 240, unit: mm, status: estimated, source: "同"}
+  air_cap_height:           {value: 85, unit: mm, status: estimated, source: "推定"}
+  air_hole_radius:          {value: 150, unit: mm, status: estimated, source: "推定"}
+  snorkel_y:                {value: 190, unit: mm, status: confirmed, source: "後ろの板のシュノーケルの蓋(左)。B:RearEnginePlate1"}
+  snorkel_radius:           {value: 165, unit: mm, status: estimated, source: "D 656/21 Abb.36 の比率"}
+  snorkel_x:                {value: -4430, unit: mm, status: estimated, source: "同"}
+  snorkel_height:           {value: 60, unit: mm, status: estimated, source: "推定"}
+  intake_y:                 {value: -180, unit: mm, status: confirmed, source: "後ろの板の小さい蓋(右)。B:RearEnginePlate1"}
+  intake_radius:            {value: 75, unit: mm, status: estimated, source: "推定"}
+  crank_z:                  {value: 865, unit: mm, status: confirmed, source: "クランク軸の高さ = 床の上面 495 + 370(B:RecessDiag3)"}
+  engine_x:                 {value: -3199, unit: mm, status: estimated, source: "エンジン座標の原点の X。はずみ車の前面が隔壁のくぼみの奥の板の後ろ 30 mm に来る位置。±50"}
+
+# ラジエーター室: 吸気格子 > 導風板 > ラジエーター > ファンの箱 > 排気格子
+cooling:
+  centre_y:                 {value: 1030, unit: mm, status: derived, source: "室の中央(機関室の壁 566 と側面板の内面 1490 の中央)"}
+  grille_inner_y:           {value: 570, unit: mm, status: derived, source: "枠 568 の外"}
+  inlet_x_front:            {value: -2962, unit: mm, status: derived, source: "吸気格子の前の縁"}
+  inlet_length:             {value: 770, unit: mm, status: confirmed, source: "B:Duct2"}
+  inlet_seat:               {value: 700, unit: mm, status: confirmed, source: "天板より下の部分の長さ(同)"}
+  inlet_lip:                {value: 14, unit: mm, status: derived, source: "前の縁の平らな部分(天板と同じ高さ)。B:Duct2 の縮尺"}
+  inlet_bevel:              {value: 51, unit: mm, status: derived, source: "前の縁から、斜面が上面に届く所まで。同"}
+  grille_top_z:             {value: 1825, unit: mm, status: derived, source: "格子の上面。下面が天板の 85 下(B:Radiator-duct)、厚さ 50 + 60(B:Duct2)"}
+  grille_bars:              {value: 50, unit: mm, status: confirmed, source: "格子の上の部分の厚さ(同)"}
+  grille_base:              {value: 60, unit: mm, status: confirmed, source: "格子の下の枠の高さ(同)"}
+  grille_rim:               {value: 45, unit: mm, status: estimated, source: "枠の幅。D 656/21 Abb.36 の比率"}
+  grille_rib:               {value: 30, unit: mm, status: estimated, source: "縦の桟。同"}
+  inlet_bays:               {value: 4, unit: "", status: derived, source: "縦の桟で分かれる列。同"}
+  inlet_slots:              {value: 9, unit: "", status: derived, source: "横の桟で分かれる段。同"}
+  outlet_bays:              {value: 5, unit: "", status: estimated, source: "排気格子。同"}
+  outlet_slots:             {value: 5, unit: "", status: estimated, source: "同"}
+  slat:                     {value: 28, unit: mm, status: estimated, source: "横の桟の幅。推定"}
+  filler_x:                 {value: -3122, unit: mm, status: derived, source: "燃料の注ぎ口。タンクの前面の 175 後ろ(B:Fuel-upper-7)"}
+  filler_y:                 {value: 1030, unit: mm, status: derived, source: "タンクの中央(B:Fuel-upper-8)"}
+  filler_radius:            {value: 100, unit: mm, status: confirmed, source: "導風板の切り欠き幅 200 の半分(B:Duct1)"}
+  duct_width:               {value: 900, unit: mm, status: confirmed, source: "B:Duct1"}
+  duct_depth:               {value: 500, unit: mm, status: confirmed, source: "B:Duct2"}
+  duct_slope:               {value: 35, unit: deg, status: confirmed, source: "同"}
+  duct_plate:               {value: 8, unit: mm, status: confirmed, source: "B:Radiator-duct"}
+  radiator_x_front:         {value: -3800, unit: mm, status: derived, source: "導風板の後端 -3792 の後ろ"}
+  radiator_thickness:       {value: 200, unit: mm, status: confirmed, source: "B:Radiator4"}
+  radiator_width:           {value: 912, unit: mm, status: confirmed, source: "B:Radiator3"}
+  radiator_height:          {value: 632, unit: mm, status: confirmed, source: "足の下から上面まで。B:Radiator3"}
+  radiator_shoulder:        {value: 60, unit: mm, status: estimated, source: "上のタンクの肩の落ち。同図の比率"}
+  radiator_foot:            {value: 18, unit: mm, status: estimated, source: "ゴムの足。同"}
+  cover_z:                  {value: 1800, unit: mm, status: estimated, source: "ラジエーターの上の板の下面。ラジエーターの上面が Z 約 1781 になるので、格子の上面と同じ高さに置いた"}
+  outlet_x_front:           {value: -4167, unit: mm, status: derived, source: "排気格子の前の縁。Heft 60 Tafel 46 と B:InternalEngineCoverFrame1 から"}
+  fan_axis_offset:          {value: 269, unit: mm, status: confirmed, source: "ラジエーターの後ろの面からファンの駆動軸まで。B:Fan-Duct-3"}
+  fan_axis_height:          {value: 357, unit: mm, status: derived, source: "ラジエーターの足の下から駆動軸まで。同図の縮尺(1.6 mm/px)"}
+  fan_plane:                {value: 135, unit: mm, status: confirmed, source: "駆動軸からファンの取付面まで(同)"}
+  fan_tilt:                 {value: 30, unit: deg, status: confirmed, source: "取付面の傾き、後ろ下がり(同)"}
+  fan_diameter:             {value: 445, unit: mm, status: confirmed, source: "D 656/21、TTT34(17.5 in)"}
+  fan_spacing:              {value: 456, unit: mm, status: derived, source: "左右のファンの間隔。Heft 60 Tafel 46・49"}
+  fan_blades:               {value: 8, unit: "", status: confirmed, source: "D 656/21、TTT34"}
+  fan_hub_radius:           {value: 85, unit: mm, status: estimated, source: "Heft 60 Tafel 49 の比率"}
+  fan_depth:                {value: 50, unit: mm, status: estimated, source: "推定"}
+  fan_gap:                  {value: 4, unit: mm, status: estimated, source: "推定"}
+  duct_wall:                {value: 6, unit: mm, status: estimated, source: "ファンの箱の肉厚。軽合金の鋳物(B:Fan-ducts)"}
+  shaft_hole_radius:        {value: 62, unit: mm, status: estimated, source: "側壁の駆動軸の孔。8 本のボルトが R85(B:Fan-ducts)"}
+
+# 燃料タンク 4 個。上の 2 個は実測の寸法図、下の 2 個は簡略
+fuel:
+  upper_volume:             {value: 174, unit: L, status: confirmed, source: "上の 2 個で 348 L。D 656/21"}
+  lower_volume:             {value: 93, unit: L, status: confirmed, source: "下の 2 個で 186 L。同"}
+  upper_length:             {value: 720, unit: mm, status: confirmed, source: "B:Fuel-upper-7"}
+  upper_height:             {value: 475, unit: mm, status: confirmed, source: "B:Fuel-upper-8"}
+  upper_width:              {value: 900, unit: mm, status: confirmed, source: "同"}
+  upper_top:                {value: 118, unit: mm, status: confirmed, source: "上の平らな部分の長さ。B:Fuel-upper-7"}
+  upper_rear_height:        {value: 68, unit: mm, status: confirmed, source: "後端の高さ。同"}
+  upper_neck:               {value: 175, unit: mm, status: confirmed, source: "前面から注ぎ口まで。同"}
+  upper_neck_radius:        {value: 45, unit: mm, status: estimated, source: "同図の比率"}
+  upper_x_front:            {value: -2947, unit: mm, status: estimated, source: "隔壁の後ろの面から 10"}
+  strip:                    {value: 8, unit: mm, status: confirmed, source: "下に敷く帯(B:Upper-fuel-tanks)"}
+  lower_y_inner:            {value: 590, unit: mm, status: estimated, source: "推定"}
+  lower_y_outer:            {value: 885, unit: mm, status: estimated, source: "推定"}
+  lower_z:                  {value: 720, unit: mm, status: estimated, source: "下面。ねじり棒の受けの上"}
+  lower_x_front:            {value: -3150, unit: mm, status: estimated, source: "推定"}
+  lower_length:             {value: 800, unit: mm, status: estimated, source: "推定"}
+
+# マフラーと覆い(1943 年 1 月、250082 号車からの覆いつき。Tiger 131 は 250122)
+exhaust:
+  y:                        {value: 375, unit: mm, status: confirmed, source: "排気筒の間隔 750 の半分(B:Firewall-recess、D 656/21 Abb.39)"}
+  length:                   {value: 850, unit: mm, status: confirmed, source: "B:Mufflers"}
+  diameter:                 {value: 240, unit: mm, status: estimated, source: "Heft 60 Tafel 52 の比率"}
+  wall:                     {value: 5.6, unit: mm, status: estimated, source: "32 kg(B:Mufflers)に合う肉厚"}
+  x:                        {value: -4840, unit: mm, status: estimated, source: "後面板の上端の後ろ 25 + 半径"}
+  z_bottom:                 {value: 1000, unit: mm, status: estimated, source: "D 656/21 Abb.39 の比率。±50"}
+  valve_diameter:           {value: 110, unit: mm, status: estimated, source: "逆止め弁の蓋 90(B:Mufflers)の外側"}
+  valve_height:             {value: 70, unit: mm, status: estimated, source: "推定"}
+  pipe_z:                   {value: 900, unit: mm, status: estimated, source: "後面板の排気管の孔。推定"}
+  pipe_diameter:            {value: 130, unit: mm, status: estimated, source: "推定"}
+  guard_height:             {value: 180, unit: mm, status: estimated, source: "下の鋳物の覆い。推定"}
+  shield_width:             {value: 430, unit: mm, status: estimated, source: "覆いの幅。D 656/21 Abb.39 の比率"}
+  shield_z0:                {value: 800, unit: mm, status: estimated, source: "同"}
+  shield_z1:                {value: 1970, unit: mm, status: estimated, source: "同"}
+  shield_plate:             {value: 3, unit: mm, status: estimated, source: "推定"}
+
+# 側面の泥よけと前後の泥よけ
+fenders:
+  skirt_x_front:            {value: 338, unit: mm, status: derived, source: "取付座の前端 298 + 40。B:Tiger-side-skirt-attachments-1"}
+  skirt_x_rear:             {value: -4600, unit: mm, status: derived, source: "同"}
+  skirt_z_front:            {value: 1532, unit: mm, status: estimated, source: "上の縁の Z(X = 298)。D 656/21 Abb.38 と取付座の列から"}
+  skirt_z_rear:             {value: 1290, unit: mm, status: estimated, source: "同(X = -4561)"}
+  skirt_count:              {value: 4, unit: "", status: confirmed, source: "B:Side-skirts。1942 年 12 月からは同じ長さ"}
+  skirt_width:              {value: 280, unit: mm, status: confirmed, source: "同。車幅 3705 と合う"}
+  skirt_drop:               {value: 190, unit: mm, status: estimated, source: "外の縁までの落ち。D 656/21 Abb.38 の比率"}
+  skirt_leg:                {value: 60, unit: mm, status: estimated, source: "側面板に沿う部分"}
+  skirt_lip:                {value: 25, unit: mm, status: estimated, source: "外の折り曲げ"}
+  sheet:                    {value: 2.5, unit: mm, status: derived, source: "(3705 - 3140) / 2 - 280"}
+  front_x:                  {value: 1240, unit: mm, status: estimated, source: "前の泥よけの前端。写真 NA2640、NA3693"}
+  front_inner_y:            {value: 965, unit: mm, status: estimated, source: "同"}
+  front_gap:                {value: 25, unit: mm, status: estimated, source: "前部上面板の面から上"}
+  rear_x:                   {value: -4830, unit: mm, status: estimated, source: "後ろの泥よけの後端。D 656/21 Abb.39・Abb.36"}
+  rear_z:                   {value: 800, unit: mm, status: estimated, source: "同"}
+
+materials:
+  steel_density:            {value: 7850, unit: kg/m3, status: confirmed, source: "鋼の一般値"}
+  alloy_density:            {value: 2700, unit: kg/m3, status: confirmed, source: "軽合金の一般値"}
+  radiator_density:         {value: 1500, unit: kg/m3, status: estimated, source: "ラジエーターの見かけの密度(銅と空間)。推定"}
+  fuel_density:             {value: 740, unit: kg/m3, status: estimated, source: "ガソリン。タンクは満タンの質量で数える"}

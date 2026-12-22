@@ -14,7 +14,7 @@
 #               球径 40(読み 39.9)、天板孔 R950(読み 950.9)、球の中心円 R995 と合う
 
 placement:
-  axis_x:          {value: -1927, unit: mm, status: estimated, source: "旋回軸の X(第1転輪軸 = 0)。B:HullLevel1/2 の床平面図で旋回軸の真下の動力取出し(PTU)をねじり棒の列に合わせた。全長 8,450 と砲の張り出しから求めた値とも 50 mm 以内で一致。同じ図で隔壁は旋回軸の約 990 後ろ = X 約 -2,920 になり、「機関室の床にあるねじり棒は 3 本だけ」(B:Firewall)とも合う。これまでの vehicle_frame の -1300 は合わない"}
+  axis_x:          {value: -1928, unit: mm, status: confirmed, source: "旋回軸の X(第1転輪軸 = 0)。B:Suspension-7 の記入寸法: 操向装置の出力軸(起動輪軸の 170 後ろ = X 520)から 2,448。後面板の切り欠き(X -4,643)から 2,715 前(B:Hull-dims-7)でも同じ点。床下の動力取出しとねじり棒の列(B:HullLevel1/2)では -1,927。隔壁は X -2,927。前の vehicle_frame の -1300 は合わない"}
   hull_deck_z:     {value: 1800, unit: mm, status: derived, source: "地上高 470 + 底板 25 + 側板高 1,280 + 天板 25(B:Hull-dims-1、Overall-height-early)"}
   bottom_gap:      {value: 10, unit: mm, status: confirmed, source: "車体天板上面と砲塔底面の間 = 座金リングの厚さ(B:Overall-height-early、EarlyRingMount1)"}
   overall_length:  {value: 8450, unit: mm, status: confirmed, source: "D 656/21 諸元表。検算用"}
@@ -344,13 +344,14 @@ hatches:
   port_diameter:   {value: 90, unit: mm, status: estimated, source: "推定"}
 
 floor:            # Drehbühne
-  top_w:           {value: -812, unit: mm, status: derived, source: "車体底板の下面 470 + 528(B:Turret-floor)= 地上 998"}
+  top_w:           {value: -787, unit: mm, status: derived, source: "車体底板の上面 495 + 528(B:Hull-floor-panels、図面 J3154)= 地上 1023。2026-12-22 に 998(底板の下面から)を訂正: 床を支える溝形材の上面は底板の上面から 490 と記入があり(B:Hull-floor-1)、998 だと床の縁が溝形材に当たる"}
   diameter:        {value: 1460, unit: mm, status: confirmed, source: "B:Turret-floor-1(初期型)"}
   plate:           {value: 5, unit: mm, status: estimated, source: "板厚"}
   rim_height:      {value: 35, unit: mm, status: confirmed, source: "B:Turret-floor-1"}
   centre_radius:   {value: 177, unit: mm, status: estimated, source: "中央の開口。B:TurretFloor2 の縮尺"}
   centre_rim:      {value: 55, unit: mm, status: confirmed, source: "B:Turret-floor-1"}
   rib_height:      {value: 45, unit: mm, status: confirmed, source: "同"}
+  rib_taper_radius: {value: 675, unit: mm, status: estimated, source: "ここから外は縁と同じ高さ。車体の床のはり(上面 地上 985、|Y| 681〜719)に当たらない形"}
   leg_diameter:    {value: 51, unit: mm, status: estimated, source: "B:Turret-leg-3 の縮尺"}
   leg_foot_radius: {value: 683, unit: mm, status: estimated, source: "B:Turret-leg-4 の縮尺。120° 間隔"}
   leg_height_right: {value: 550, unit: mm, status: confirmed, source: "右前の脚(B:Turret-leg-3)。上は Brücke に付く"}
