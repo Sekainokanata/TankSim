@@ -3,7 +3,7 @@
 usage: python build_vehicle.py [output_dir]
 
 Run build.py, build_engine.py, build_drivetrain.py, build_engine_body.py,
-build_turret.py and build_hull.py into the same output_dir first. Needs numpy only.
+build_engine_aux.py, build_turret.py and build_hull.py into the same output_dir first. Needs numpy only.
 
 Writes output_dir/vehicle/assembly_vehicle.json:
   nodes      the tree of the vehicle: groups, and the pivots of everything that
@@ -31,7 +31,11 @@ ARMOUR = {"turret_wall", "front_plate", "crossbeam", "roof", "cupola", "cupola_h
 HULL_PAINT = {"armour": "paint", "fitting": "paint", "deck": "paint", "fender": "paint", "inner": "primer",
               "floor": "bare_steel", "cooling": "bare_steel", "fuel": "primer", "exhaust": "exhaust"}
 HULL_MATERIAL = {"radiator": "radiator", "alloy": "alloy"}
-ENGINE_MATERIAL = {"steel": "bare_steel", "iron": "cast_iron", "alu": "alloy"}
+ENGINE_MATERIAL = {"steel": "bare_steel", "iron": "cast_iron", "alu": "alloy", "copper": "bronze", "rubber": "rubber",
+                   "mesh": "bare_steel"}
+# painted sheet metal and hot parts of the auxiliaries
+ENGINE_PAINT = {"air_filter": "primer", "oil_tank": "primer", "oil_filler": "primer"} | {
+    f"exhaust_{k}_{s}": "exhaust" for k in ("shroud", "elbow", "link") for s in "LR"}
 DRIVE_MATERIAL = {"steel": "bare_steel", "cast": "gearbox", "bronze": "bronze", "lining": "lining"}
 
 
@@ -147,11 +151,12 @@ def drivetrain(v: Vehicle, where: np.ndarray) -> None:
 def engine(v: Vehicle, where: np.ndarray) -> None:
     top = v.node("Engine", "Tiger131", where)
     for sub, name, node in (("engine", "assembly_engine.json", "Engine_crank"),
-                            ("engine_body", "assembly_engine_body.json", "Engine_body")):
+                            ("engine_body", "assembly_engine_body.json", "Engine_body"),
+                            ("engine_aux", "assembly_engine_aux.json", "Engine_auxiliaries")):
         v.node(node, top, where)
         for i in load(v.out / sub / name)["instances"]:
             v.add(f"engine_{i['name']}", f"engine_{i['part']}", v.out / sub / "parts" / f"{i['part']}.glb",
-                  ENGINE_MATERIAL[i["material"]], node, where @ mat4(i["matrix"]))
+                  ENGINE_PAINT.get(i["part"]) or ENGINE_MATERIAL[i["material"]], node, where @ mat4(i["matrix"]))
 
 
 def turret(v: Vehicle, where: np.ndarray) -> None:

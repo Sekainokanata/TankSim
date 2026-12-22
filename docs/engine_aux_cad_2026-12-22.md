@@ -8,7 +8,7 @@ Tiger 131 のエンジンに付く補機を、エンジン本体と同じ座標�
 - 実行: `cad/build_engine_body.py` の後に `cad/build_engine_aux.py`(検査と画像つきで約 70 秒)。出力は `cad/out/engine_aux/`
 - 車体との照合: `cad/build_hull.py` が補機も読みます
 
-## 作ったもの(71 種類の部品)
+## 作ったもの(70 種類の部品)
 
 | まとまり | 内容 |
 |---|---|

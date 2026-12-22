@@ -24,9 +24,10 @@ from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
-from build123d import export_brep, export_gltf, export_step, import_brep
+from build123d import export_brep, export_step, import_brep
 
 import build_engine_body as be
+from glb import export_gltf
 from tiger_cad import aux_layout as al
 from tiger_cad import engine as en
 from tiger_cad import engine_aux as ea

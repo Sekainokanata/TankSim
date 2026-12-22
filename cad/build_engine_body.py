@@ -389,7 +389,7 @@ def main(out_dir: Path, check: bool, jobs: int) -> None:
     lines += [f"| {n} | {count[n]} | {mass[n]:.2f} | {PARTS[n][1]} |" for n in PARTS]
     lines += ["", f"- body {total:.0f} kg, crank mechanism {m_crank:.0f} kg, together {total + m_crank:.0f} kg. "
               "Sources give 1,250 kg and about 1,400 kg for the engine; the auxiliaries (fan drive, pumps, "
-              "magnetos, starter, generator, air filters) are not modelled.", "",
+              "magnetos, starter, generator, air filters) are in build_engine_aux.py.", "",
               "## Compression ratio from the solids", "",
               f"- clearance volume {comp['clearance_cm3']:.1f} cm3, swept volume {comp['swept_cm3']:.1f} cm3, "
               f"ratio {comp['ratio']:.2f} (source: 6.8)", "", "## Gears and valve train", ""]
