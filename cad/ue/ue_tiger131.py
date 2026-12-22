@@ -48,6 +48,8 @@ VIEWS = {
     "side": ((-1.0, 16.0, 1.9), (-1.0, 0, 1.45), 42, []),
     "open": ((-9.0, 6.5, 8.5), (-1.9, 0, 1.0), 48, _OPEN),
     "engine": ((-7.0, 2.6, 3.6), (-3.7, 0, 1.1), 52, _OPEN),
+    "engine_alone": ((-6.0, 2.3, 2.4), (-3.75, 0, 1.1), 46,
+                     ["Hull", "Turret", "Drivetrain", "RunningGear_L", "RunningGear_R"]),
     "drivetrain": ((3.4, 3.4, 2.9), (0.3, 0, 0.95), 48,
                    [*_OPEN, "hull_glacis", "hull_front_plate", "hull_upper_nose", "hull_upper_side_L",
                     "hull_lower_side_L", "Hull_fitting", "Hull_fender", "Drivetrain_cases", "RunningGear_L"]),

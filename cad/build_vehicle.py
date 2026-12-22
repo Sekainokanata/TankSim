@@ -27,6 +27,7 @@ import numpy as np
 # paint: outside of the vehicle; the rest is by material
 ARMOUR = {"turret_wall", "front_plate", "crossbeam", "roof", "cupola", "cupola_hatch", "loader_hatch",
           "escape_hatch", "pistol_plug", "mantlet", "sleeve_tube", "cheek_left", "cheek_right",
+          "trunnion_left", "trunnion_right",
           "gun_tube", "gun_jacket", "muzzle_brake"}
 HULL_PAINT = {"armour": "paint", "fitting": "paint", "deck": "paint", "fender": "paint", "inner": "primer",
               "floor": "bare_steel", "cooling": "bare_steel", "fuel": "primer", "exhaust": "exhaust"}
