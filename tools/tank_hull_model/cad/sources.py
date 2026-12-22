@@ -49,7 +49,7 @@ def sources(az_deg: float = 0.0) -> dict:
         "exhaust_L": (tuple(ex[0]), "マフラー上端の出口の 60 mm 上(vehicle_frame engine_deck.exhaust_outlets)"),
         "exhaust_R": (tuple(ex[1]), "同上、右"),
         "intake": (tuple(round(v * 1000, 1) for v in ed["intake_grille"]["value"]),
-                   "エンジンの吸気の出口 = 天板の吸気スリット(vehicle_frame engine_deck.intake_grille、天板 1,780 + フード 約 70)"),
+                   "エンジンの吸気の出口 = 天板の吸気スリット(vehicle_frame engine_deck.intake_grille、天板 + フード 約 70)"),
     }
     cad_fans = list(P["engine_deck"].fan_positions)
     for q in ed["fan_outlets"]["value"]:
@@ -65,23 +65,24 @@ def sources(az_deg: float = 0.0) -> dict:
         s[f"idler_{side}"] = ((-4250.1 - 350 - 76 - 60, sg * 1411, 670), "誘導輪に巻いた履帯の後端の 60 mm 後ろ")
         s[f"track_side_{side}"] = ((-1800, sg * (yo + 60), 500), "履帯・転輪の外側面の中央(第4〜5転輪の間)の 60 mm 外")
         s[f"track_ground_{side}"] = ((-1800, sg * (yo + 60), 60), "接地部の外縁の 60 mm 外・地面から 60 mm")
-    s["transmission_front"] = ((1110, 0, 1340), "グラシスの 60 mm 上(変速機・操向装置の前板からの放射の代表点)")
+    (xf, zf), (xn, zn) = H.lower_profile()[0][4], H.lower_profile()[0][3]
+    s["transmission_front"] = ((round((xf + xn) / 2 + 10), 0, round((zf + zn) / 2 + 60)),
+                               "グラシスの中央の 60 mm 上(変速機・操向装置の前板からの放射の代表点)")
     s["hull_mg"] = ((955, -550, 1500), "車体機銃の球形銃架の 60 mm 前")
     tip = P["gun"].muzzle_tip_x_turret_forward - P["turret_ring"].axis_x
-    s["muzzle"] = (turret_point((tip - P["muzzle_brake"].length / 2, 0, P["overall"].line_of_fire), az_deg),
-                   "砲口制退器の中央(側面の開口の高さ)。砲塔の向きで動く")
-    s["coax_mg"] = (turret_point((P["turret"].front_x_offset + P["turret"].mantlet_thickness + 100, -350, P["overall"].line_of_fire), az_deg),
-                    "防盾の右の同軸機銃の口")
+    s["muzzle"] = (turret_point((tip - P["muzzle_brake"].vent_centre_from_tip, 0, P["overall"].line_of_fire), az_deg),
+                   "砲口制退器の左右の窓の中央。砲塔の向きで動く")
+    s["coax_mg"] = (turret_point((P["turret"].mantlet_front_x + 60, -455, P["overall"].line_of_fire + 70), az_deg),
+                    "防盾の右の同軸機銃の口(前面の 60 mm 前。孔は砲身の右 455・上 70、砲塔 CAD)")
     return s
 
 
 def crew(az_deg: float = 0.0) -> dict:
     c = {}
-    ax = P["turret_ring"].axis_x
     for k, prm in P["crew"].items():
         x, y, z = prm.value
-        if k in ("gunner", "commander", "loader"):
-            x, y, z = turret_point((x - ax, y, z), az_deg)
+        if k in ("gunner", "commander", "loader"):      # turret frame in hull.yaml
+            x, y, z = turret_point((x, y, z), az_deg)
         c[k] = (x, y, z)
     return c
 

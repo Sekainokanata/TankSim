@@ -16,6 +16,7 @@ import ast
 import json
 import math
 import os
+import re
 from typing import Sequence
 
 import yaml
@@ -235,6 +236,105 @@ def _hatch_normal(self, name: str, az_deg: float = 0.0) -> list[float]:
     return [nx, ny, nz]
 
 
+def _targets(self) -> dict:
+    """式か uvw を持つ項目の、式から計算し直した value(と uvw)。{(節, 項目): {"value": …, "uvw": …}}"""
+    out = {}
+    for sec, items in self.data.items():
+        if not isinstance(items, dict):
+            continue
+        for name, e in items.items():
+            if not (isinstance(e, dict) and "value" in e):
+                continue
+            new = {}
+            if "uvw_expr" in e:
+                new["uvw"] = _eval_expr(self, e["uvw_expr"])
+            if "expr" in e:
+                new["value"] = _eval_expr(self, e["expr"])
+            elif e.get("attach") == "turret" and "uvw" in e:
+                new["value"] = self.turret_to_vehicle(new.get("uvw", e["uvw"]), 0.0)
+            else:
+                v = json.loads(json.dumps(e["value"]))
+                for ax, i in _AXIS.items():
+                    if f"expr_{ax}" not in e:
+                        continue
+                    got = _eval_expr(self, e[f"expr_{ax}"])
+                    if isinstance(v, dict):
+                        v[ax] = got
+                    elif isinstance(v[0], list):
+                        for q in v:
+                            q[i] = got
+                    else:
+                        v[i] = got
+                    new["value"] = v
+            if new:
+                out[(sec, name)] = new
+    return out
+
+
+def _fmt(v) -> str:
+    if isinstance(v, dict):
+        return "{" + ", ".join(f"{k}: {_fmt(x)}" for k, x in v.items()) + "}"
+    if isinstance(v, list):
+        return "[" + ", ".join(_fmt(x) for x in v) + "]"
+    r = round(float(v), 4) + 0.0
+    return f"{r:.3f}" if abs(r - round(r, 3)) < 1e-9 else f"{r:.4f}"
+
+
+def _span(line: str, key: str):
+    """1 行の中の「key: 値」の値の範囲(かっこの対応を数える)。"""
+    m = re.search(r"[{,]\s*" + key + r":\s*", line)
+    if not m:
+        return None
+    i = j = m.end()
+    depth = 0
+    while j < len(line):
+        c = line[j]
+        if c in "[{":
+            depth += 1
+        elif c in "]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif c == "," and depth == 0:
+            break
+        j += 1
+    return i, j
+
+
+def update(path: str | None = None) -> list:
+    """式と uvw から value を計算し直して yaml に書き戻す(基準の値を変えたあとに使う)。変えた項目を返す。"""
+    path = path or os.environ.get("TANK_VEHICLE_FRAME", DEFAULT_PATH)
+    changed = []
+    for _ in range(6):                                  # 式が式の値を読むので、変わらなくなるまで繰り返す
+        F = load(path)
+        targets = _targets(F)
+        with open(path, encoding="utf-8", newline="") as f:
+            lines = f.read().split("\n")
+        sec, n = None, 0
+        for li, line in enumerate(lines):
+            m = re.match(r"([A-Za-z_0-9]+):", line)
+            if m:
+                sec = m.group(1)
+            m = re.match(r"  ([A-Za-z_0-9]+):\s*\{", line)
+            new = targets.get((sec, m.group(1))) if m else None
+            for key, v in (new or {}).items():
+                old = F.entry(sec, m.group(1))[key]
+                a, b = _span(lines[li], key)
+                if isinstance(old, dict):
+                    same = all(_close(old[k], v[k], 5e-5) for k in old)
+                else:
+                    same = _close(old, v, 5e-5)
+                if not same:
+                    lines[li] = lines[li][:a] + _fmt(v) + lines[li][b:]
+                    changed.append((f"{sec}.{m.group(1)}.{key}", old, v))
+                    n += 1
+        if not n:
+            break
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write("\n".join(lines))
+    return changed
+
+
 Frame.eval_expr = _eval_expr
 Frame.check = _check
 Frame.point = _point
@@ -248,6 +348,10 @@ def load(path: str | None = None) -> Frame:
 
 
 if __name__ == "__main__":
+    import sys
+    if "--update" in sys.argv:
+        for name, old, new in update():
+            print("  書き直し", name, old, "->", _fmt(new))
     F = load()
     print("deck_z", F.value("hull", "deck_z"))
     print("muzzle az0 el0", F.muzzle_position())

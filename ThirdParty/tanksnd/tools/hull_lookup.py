@@ -5,8 +5,8 @@ rule in words. This file writes that rule down once, and the C++ HullDirectivity
 (src/hull.cpp) follows it line by line (tests/test_hull.cpp compares the two).
 
 Rule
-  direction  listener (vehicle frame, m) seen from the observation centre (turret axis X = -1.3,
-             Y = 0, Z = 0): azimuth atan2(y, x) in [0, 360) (0 = forward, 90 = left), elevation
+  direction  listener (vehicle frame, m) seen from the observation centre (turret axis X from the
+             table's axis_x_m, Y = 0, Z = 0): azimuth atan2(y, x) in [0, 360) (0 = forward, 90 = left), elevation
              atan2(z, horizontal) clamped to [0, 90] deg.
   az, el     bilinear: azimuth periodic on the 10-deg grid, elevation on 0 5 10 20 30 45 60 75 90.
   turret     angles 0 / 90 / 180 / 270 (90 = turned left), periodic linear interpolation.
@@ -29,7 +29,7 @@ from pyroot import PY_ROOT  # noqa: E402
 
 TABLE = PY_ROOT / "tank_hull_model/bem/tables/directivity.json"
 SOURCES = PY_ROOT / "tank_hull_model/out/sources.json"
-AXIS_X = -1.300
+AXIS_X = json.loads(TABLE.read_text(encoding="utf-8"))["axis_x_m"]
 TURRETS = [0, 90, 180, 270]
 
 

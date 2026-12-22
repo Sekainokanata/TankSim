@@ -136,6 +136,9 @@ def hull_cavity_parts() -> dict[str, Part]:
     front = inner & (Pos(xf + big / 2, 0, 1000) * Box(big, 8000, 8000))
     fight = inner & (Pos((xf + xw + t / 2) / 2, 0, 1000) * Box(xf - xw - t / 2, 8000, 8000))
     engine = inner & (Pos(xw - t / 2 - big / 2, 0, 1000) * Box(big, 8000, 8000))
+    w, d = SS.firewall_recess                      # the middle of the firewall is set back
+    fight += inner & (Pos(xw + t / 2 - d / 2, 0, 1000) * Box(d, w, 8000))
+    engine -= Pos(xw - d / 2, 0, 1000) * Box(d + t, w + 2 * t, 8000)
     return {"driver_compartment": front, "fighting_compartment": fight,
             "engine_compartment": engine}
 
@@ -144,17 +147,25 @@ def hull_cavity_parts() -> dict[str, Part]:
 # Turret (built at turret angle 0 around its own axis, then placed)
 # --------------------------------------------------------------------------
 def _turret_plan(inset: float = 0.0, front_inset: float | None = None) -> Face:
-    """Plan of the turret walls in the turret frame (axis at the origin)."""
-    R = TU.rear_radius - inset
-    F = TU.front_x_offset - (front_inset if front_inset is not None else inset)
-    W = TU.front_half_width - inset
-    d, phi = hypot(F, W), atan2(W, F)
-    beta = acos(R / d)
-    a = phi + beta  # tangent point on the left side
-    tl = (R * cos(a), R * sin(a))
-    tr = (R * cos(a), -R * sin(a))
-    edges = [Line((F, -W), (F, W)), Line((F, W), tl),
-             ThreePointArc(tl, (-R, 0), tr), Line(tr, (F, -W))]
+    """Plan of the turret walls in the turret frame (axis at the origin): the bent
+    plate (rear_radius) and one straight wall per side, tangent to it, reaching
+    front_half_width [left, right] at the front plate. The inner face is the same
+    outline moved in by the wall thickness."""
+    R0, F0 = TU.rear_radius, TU.front_x_offset
+    R = R0 - inset
+    F = F0 - (front_inset if front_inset is not None else inset)
+
+    def side(W):
+        """Angle of the tangent point and half width at x = F of one wall."""
+        a = atan2(W, F0) + acos(R0 / hypot(F0, W))
+        return a, (R - F * cos(a)) / sin(a)
+
+    al, wl = side(TU.front_half_width[0])
+    ar, wr = side(TU.front_half_width[1])
+    tl = (R * cos(al), R * sin(al))
+    tr = (R * cos(ar), -R * sin(ar))
+    edges = [Line((F, -wr), (F, wl)), Line((F, wl), tl),
+             ThreePointArc(tl, (-R, 0), tr), Line(tr, (F, -wr))]
     return make_face(Wire(edges))
 
 
@@ -166,15 +177,23 @@ def _front_cut(z0, x_front, height):
     return Pos(x_front, 0, z0) * Rot(0, -ang, 0) * blk
 
 
+def _roof_cut(z_top):
+    """Half-space above the front part of the roof, which slopes down forward of roof_break_x."""
+    blk = Pos(0, -3000, 0) * Box(4000, 6000, 2000, align=None)
+    return Pos(TU.roof_break_x, 0, z_top) * Rot(0, TU.roof_slope, 0) * blk
+
+
 def turret_local() -> dict[str, Part]:
     z0 = OV.hull_height + OV.turret_hull_gap
     h_wall = TU.wall_height
     z_top = OV.turret_roof_height
     outer = Pos(0, 0, z0) * extrude(_turret_plan(0), amount=z_top - z0)
     outer -= _front_cut(z0, TU.front_x_offset, z_top - z0)
+    outer -= _roof_cut(z_top)
     inner = Pos(0, 0, z0 - 1) * extrude(_turret_plan(TU.wall_thickness, TU.front_thickness),
                                         amount=h_wall + 1)
     inner -= _front_cut(z0 - 1, TU.front_x_offset - TU.front_thickness, h_wall)
+    inner -= _roof_cut(z0 + h_wall)
     shell = outer - inner
     # cupola drum on the roof (left rear)
     cx, cy = TU.cupola_center
@@ -183,17 +202,13 @@ def turret_local() -> dict[str, Part]:
         Cylinder(ro, TU.cupola_height) - Cylinder(ro - TU.cupola_wall, TU.cupola_height + 2))
     cup += Pos(cx, cy, z_top + TU.cupola_height - 10) * Cylinder(ro - TU.cupola_wall, 20)
     shell = shell + cup - Pos(cx, cy, z_top) * Cylinder(ro - TU.cupola_wall, 200)
-    # mantlet: part of a cylinder about the trunnion axis (Y)
+    # mantlet: a flat block in front of the front plate (the real shape is in cad/tiger_cad/turret.py)
     xt, zt = GN.trunnion_x_offset, OV.line_of_fire
-    r_out = TU.front_x_offset + TU.mantlet_thickness + 40 - xt
-    r_in = r_out - TU.mantlet_thickness
-    w, extra = TU.mantlet_width, TU.mantlet_left_extra
-    y_c = extra / 2
-    cyl = Pos(xt, y_c, zt) * Rot(90, 0, 0) * (Cylinder(r_out, w) - Cylinder(r_in, w + 2))
-    keep = Pos(xt + r_out / 2 + 150, y_c, zt) * Box(r_out, w, TU.mantlet_height)
-    mantlet = (cyl & keep) - Pos(xt, 0, zt) * Rot(0, 90, 0) * Cylinder(GN.root_od / 2, 3000)
+    mantlet = Pos(TU.mantlet_front_x - TU.mantlet_thickness / 2, TU.mantlet_left_extra / 2, zt) * Box(
+        TU.mantlet_thickness, TU.mantlet_width, TU.mantlet_height)
+    mantlet -= Pos(xt, 0, zt) * Rot(0, 90, 0) * Cylinder(GN.root_od / 2, 3000)
     # gun barrel (tapered) and muzzle brake
-    x_root = xt + r_out
+    x_root = TU.mantlet_front_x
     x_tip = GN.muzzle_tip_x_turret_forward - TR.axis_x
     x_brake = x_tip - MB.length
     L = x_brake - x_root

@@ -60,14 +60,15 @@ def main():
                             (acc["pg"].reshape(shp) * w).sum(axis=(1, 2)))
         tables[(az, band)] = dict(names=names, A=A_f, A_raw=A, B=B, bad=bad, dLw=dLw,
                                   freqs=[float(np.load(f)["f"]) for f in fns], h=float(d["h"]),
-                                  dofs=int(d["dofs"]), az_obs=d["az_obs"], el_obs=el)
+                                  dofs=int(d["dofs"]), az_obs=d["az_obs"], el_obs=el,
+                                  axis_x=float(d["axis_x"]))
     out = HERE / "tables"; out.mkdir(exist_ok=True)
     first = next(iter(tables.values()))
     js = {"description": __doc__, "frame": "hull: azimuth 0 = forward (+X), 90 = left (+Y); elevation from the ground; "
                                           "observation sphere R = 100 m about the turret axis",
           "az_obs_deg": first["az_obs"].tolist(), "el_obs_deg": first["el_obs"].tolist(),
           "turret_angles_deg": sorted({k[0] for k in tables}), "bands_hz": sorted({k[1] for k in tables}),
-          "sources": first["names"], "data": {}}
+          "sources": first["names"], "axis_x_m": first["axis_x"], "data": {}}
     for (az, band), t in tables.items():
         key = f"turret{az:03d}_band{band:g}"
         js["data"][key] = {"freqs_hz": t["freqs"], "mesh_h_m": t["h"], "dofs": t["dofs"],

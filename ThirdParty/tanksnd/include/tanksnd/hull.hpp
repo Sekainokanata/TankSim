@@ -36,8 +36,8 @@ private:
     std::vector<double> bands_, el_;
     std::vector<std::array<double, 3>> pos0_;
     std::vector<char> turns_;
-    std::array<double, 2> axis_{{-1.3, 0.0}};
-    double centreX_ = -1.3;
+    std::array<double, 2> axis_{{0.0, 0.0}};      // turret axis, from data/hull.json
+    double centreX_ = 0.0;                        // observation centre, from data/hull.json
     // A[(((t * nb + b) * ns + s) * NAZ + a) * NEL + e]
     std::vector<double> A_;
     size_t idx(int t, int b, int s, int a, int e) const {

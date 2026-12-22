@@ -46,7 +46,10 @@ FRAME_READ = {
     "paths.arm_bearing_z": "interior.arm_bearing.z",
     "crew.head_out": "interior.head_out",
     "head_out.hull_edge_z": "hull_inner.sponson_outer_top_edge[1]",
-    "panels (floor, side_low, sponson_bot, side_up, front, firewall, roof)":
+    "geometry.turret_centre_x / ring_z": "turret.axis_x / hull.deck_z",
+    "geometry.solids (centre: / attach: turret)": "drivetrain.<centre> / turret.axis_x, axis_y",
+    "panels (turret_roof)": "turret.axis_x, rear_radius, front_x_offset - armor",
+    "panels (floor, side_low, sponson_bot, side_up, front, glacis, front_upper, firewall, roof)":
         "hull_inner.floor_z / lower_half_width / upper_half_width / roof_underside_z / firewall_front_x",
 }
 
@@ -76,9 +79,23 @@ def _apply_frame(d):
     _put(pa, "arm_bearing_z", float(F.value("interior", "arm_bearing")["z"]))
     _put(d["crew"], "head_out", [float(x) for x in F.value("interior", "head_out")])
     _put(d["head_out"], "hull_edge_z", float(F.value("hull_inner", "sponson_outer_top_edge")[1]))
+    ax, ay = float(F.value("turret", "axis_x")), float(F.value("turret", "axis_y"))
+    ge = d["geometry"]
+    _put(ge, "turret_centre_x", ax)
+    _put(ge, "ring_z", float(F.value("hull", "deck_z")))
+    so = ge["solids"]["value"]
+    for name, b in so.items():
+        if not isinstance(b, dict):
+            continue
+        if b.get("attach") == "turret":                 # turret forward, like the turret air mesh
+            (u0, u1), (v0, v1), wz = b["box"]
+            so[name] = [[ax + u0, ax + u1], [ay + v0, ay + v1], list(wz)]
+        else:
+            c = F.value("drivetrain", b["centre"])
+            so[name] = [[c[i] - b["size"][i] / 2, c[i] + b["size"][i] / 2] for i in range(3)]
     # inner walls of the panels (hull_inner = outer shape - armour, vehicle_frame.yaml); the
-    # sponson floor 1.275, the front ends 1.00 / 0.95, the sloping front plate and the turret
-    # roof stay as interior.yaml writes them (no frame item)
+    # sponson floor 1.275, the front ends, the nose, glacis and front plate and the turret
+    # roof's height stay as interior.yaml writes them (no frame item)
     fw = float(F.value("hull_inner", "firewall_front_x"))
     lo = float(F.value("hull_inner", "lower_half_width"))
     up = float(F.value("hull_inner", "upper_half_width"))
@@ -99,8 +116,13 @@ def _apply_frame(d):
         wall(f"side_low_{sd}", sg * lo, (fw, pn[f"side_low_{sd}"]["u"][2]), (fl, pn[f"side_low_{sd}"]["v"][2]))
         wall(f"sponson_bot_{sd}", None, (fw, pn[f"sponson_bot_{sd}"]["u"][2]), (lo, up) if sg > 0 else (-up, -lo))
         wall(f"side_up_{sd}", sg * up, (fw, pn[f"side_up_{sd}"]["u"][2]), (pn[f"side_up_{sd}"]["v"][1], rf))
-    wall("front", None, (-up, up), (fl, rf))
+    wall("front", None, (-lo, lo), (fl, pn["front"]["v"][2]))
+    wall("glacis", None, None, (-lo, lo))
+    wall("front_upper", None, (-up, up), (pn["front_upper"]["v"][1], rf))
     wall("firewall", fw, (-up, up), (fl, rf))
+    r_in = float(F.value("turret", "rear_radius")) - float(F.value("armor", "turret_wall"))
+    wall("turret_roof", None, (ax - r_in, ax + float(F.value("turret", "front_x_offset")) - float(F.value("armor", "turret_front"))),
+         (ay - r_in, ay + r_in))
     wall("roof", rf, (fw, pn["roof"]["u"][2]), (-up, up))
     return d
 

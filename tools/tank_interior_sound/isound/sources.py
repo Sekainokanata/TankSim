@@ -113,7 +113,8 @@ def drivetrain(script, pre, lead=1.0):
     out = []
     for name in ("gearbox_case", "steering_case", "brake_L", "brake_R", "linkage", "hydraulics",
                  "main_clutch", "coupling_L", "coupling_R"):
-        meta = {"solid": "gearbox_steering"} if name in ("gearbox_case", "steering_case") else {}
+        solid = {"gearbox_case": "gearbox", "steering_case": "steering_gear"}.get(name)
+        meta = {"solid": solid} if solid else {}
         out.append(Src(name, "int_ac", p[name], tuple(DR.POS[name]), group="drivetrain", meta=meta))
     for name in ("final_drive_L", "final_drive_R", "hull_front"):
         out.append(Src(name, "ext_ac", p[name], tuple(DR.POS[name]), group="drivetrain"))

@@ -143,15 +143,15 @@ shock:
 # ---------------------------------------------------------------- 砲塔の装甲(爆風・後座で振動する面)
 turret_armor:
   # 各面: [幅, 高さ, 厚さ] m、中心位置、法線(外向き)
-  mantlet:   {value: {size: [1.40, 0.75, 0.12]}, unit: m, status: estimated, source: "砲防盾 120 mm(史実調査報告書 表、場所により 90〜200 mm)。中心は砲の軸の高さ 2.195(Hamby、tank_common)、x は砲塔前端 −0.24(旋回軸 −1.300 + 前方 1.060、tank_common)の 0.14 m 前に張り出す推定"}
-  front:     {value: {size: [1.80, 0.80, 0.10]}, unit: m, status: estimated, source: "砲塔前面 100 mm。x = 旋回軸 −1.300 + 1.060(tank_common の turret.front_x_offset)、z = 砲塔の底 1.790 と天板 2.625 の中"}
-  side_L:    {value: {size: [2.30, 0.82, 0.08]}, unit: m, status: estimated, source: "側面・後面 80 mm の馬蹄形の 1 枚板を、左・右・後の 3 枚の平板で近似。y = 外形半径 1.370 から板厚と傾きの分 0.12 内側"}
+  mantlet:   {value: {size: [1.58, 0.55, 0.12]}, unit: m, status: confirmed, source: "砲防盾。幅 1.580・高さ 0.550 は確定(砲塔 CAD cad/params/turret.yaml mantlet)、厚さは 120 mm(場所により 90〜200)。位置は vehicle_frame.yaml weapon_interior.armor_mantlet。2026-12-22 に旧 [1.40, 0.75] から変更"}
+  front:     {value: {size: [1.66, 0.57, 0.10]}, unit: m, status: estimated, source: "砲塔前面 100 mm。幅は側板の外面の間(左 0.878・右 0.783)、高さは砲塔の高さ 0.815 から天板の下がり 0.145 と下縁の切上げ 0.105 を引いた値(砲塔 CAD)。旧 [1.80, 0.80]"}
+  side_L:    {value: {size: [2.30, 0.82, 0.08]}, unit: m, status: estimated, source: "側面・後面 80 mm の馬蹄形の 1 枚板を、左・右・後の 3 枚の平板で近似。y = 外形半径 1.160 から板厚と傾きの分 0.12 内側"}
   side_R:    {value: {size: [2.30, 0.82, 0.08]}, unit: m, status: estimated, source: "同上"}
-  rear:      {value: {size: [1.60, 0.82, 0.08]}, unit: m, status: estimated, source: "同上。x = 旋回軸 −1.300 − 1.370 + 0.04"}
+  rear:      {value: {size: [1.60, 0.82, 0.08]}, unit: m, status: estimated, source: "同上。x = 旋回軸 − 外形半径 1.160 + 0.04"}
   roof:      {value: {size: [2.20, 1.80, 0.025]}, unit: m, status: estimated, source: "砲塔天板 25 mm(1944 年 3 月まで。Tiger 131 は初期型)。z = tank_common の turret.roof_z"}
   eta:       {value: 0.004, unit: "", status: estimated, source: "溶接構造の厚板の損失係数(内装・乗員・弾薬で 0.002〜0.01)"}
   eta_roof:  {value: 0.01, unit: "", status: estimated, source: "天板 25 mm はハッチ・換気扇・視察装置が付き、厚板より減衰が大きいとして 0.01"}
-  trunnion:  {value: [-0.600, 0.0, 2.195], ref: {vframe: [gun, trunnion]}, unit: m, status: estimated, source: "砲耳。tank_common/vehicle_frame.yaml の gun.trunnion(旋回軸 −1.300 の 0.700 m 前、hull.yaml)。旧値 −0.25 は砲口 3.65 からの推定で廃止"}
+  trunnion:  {value: [-0.600, 0.0, 2.195], ref: {vframe: [gun, trunnion]}, unit: m, status: estimated, source: "砲耳。tank_common/vehicle_frame.yaml の gun.trunnion(旋回軸の 1.180 m 前、砲塔 CAD)。旧値 −0.25 は砲口 3.65 からの推定で廃止"}
 
 # ---------------------------------------------------------------- 車内の取付位置
 # 2026-12-18 に tank_common/vehicle_frame.yaml の weapon_interior 節へ移した(本拠レビュー v4)。ここには書かない。

@@ -21,12 +21,12 @@ sys.path.insert(0, str(HERE))
 import bempp_cl.api as bempp  # noqa
 from bempp_cl.api.operators.boundary import helmholtz, sparse  # noqa
 from bempp_cl.api.operators.potential import helmholtz as hpot  # noqa
-from geometry import envelope, mesh  # noqa
+from geometry import H, envelope, mesh  # noqa
 from rhs import assemble as rhs_assemble  # noqa
 from build123d import export_step  # noqa
 
 C = 343.0
-AXIS_X = -1.300          # turret axis, m (hull frame), centre of the observation sphere
+AXIS_X = H.TR.axis_x / 1000   # turret axis, m (hull frame), centre of the observation sphere
 R_OBS = 100.0
 AZ_OBS = np.arange(0, 360, 10.0)                 # 0 = forward (+X), 90 = left (+Y)
 EL_OBS = np.array([0, 5, 10, 20, 30, 45, 60, 75, 90.0])

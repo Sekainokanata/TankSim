@@ -24,81 +24,86 @@ overall:
   length_no_gun:      {value: 6316, unit: mm, status: confirmed, source: "R 2章 全長(車体のみ)6,316。US は 20 ft 8.5 in = 6,312"}
   length_with_gun:    {value: 8450, unit: mm, status: confirmed, source: "R 2章。砲を前に向けたとき"}
   gun_overhang:       {value: 2146, unit: mm, status: confirmed, source: "US Handbook: Gun overhang 7 ft 0.5 in"}
-  hull_height:        {value: 1780, unit: mm, status: confirmed, source: "R 2章 車体高 1,780(Hamby)。地面から車体天板の上面まで、と解釈"}
+  hull_height:        {value: 1800, unit: mm, status: confirmed, source: "地上高 470 + 底板 25 + 側板高 1,280 + 天板 25(B Hull-dims-1、Overall-height-early)。砲塔天板 2,625 − 砲塔 815 − すき間 10 と一致。2026-12-22 に旧 1,780(Hamby)から変更"}
   turret_roof_height: {value: 2625, unit: mm, status: confirmed, source: "B Roof-height: 地面から砲塔天板の平らな上面まで 2,625(ドイツの図面に直接記載)。初期の 25 mm 天板"}
   turret_hull_gap:    {value: 10,   unit: mm, status: confirmed, source: "B Roof-height / Turret-dimensions: 砲塔と車体の隙間は公称 10 mm"}
   line_of_fire:       {value: 2195, unit: mm, status: confirmed, source: "R 2章 射線高 2,195、Hamby"}
   ground_clearance:   {value: 470,  unit: mm, status: confirmed, source: "R 2章、D 656/21 S.37(L の引用)、B Roof-height。車体底板の下面"}
-  front_extreme_x:    {value: 1250, unit: mm, status: estimated, source: "起動輪の前端 690+457 に履帯の厚さ約 76 を足した 1,223 より少し前に車体の鼻先が出ると仮定。後端は X = 1250 - 6316 = -5066(マフラーの後端)"}
+  front_extreme_x:    {value: 1167, unit: mm, status: confirmed, source: "鼻先(上部ノーズ板の上端)。車体 CAD のスレッドの読み(tiger1.info Hull-dims、D 656/21 p.72)。2026-12-22 に変更、旧 1,250"}
 
 lower_hull:   # 履帯の間の車体(下部車体)。側面は 60 mm
-  outer_half_width:   {value: 960,  unit: mm, status: estimated, source: "L layout.yaml hull_side_y: 車体下部外幅 1,920(B の Hull-dims-1 図を以前のスレッドが読んだ値)"}
+  outer_half_width:   {value: 960,  unit: mm, status: confirmed, source: "下部の外幅 1,920(B Hull-dims-1、D 656/21 p.72)"}
   side_thickness:     {value: 60,   unit: mm, status: confirmed, source: "R 3章 車体下部側面 60 mm 0°(US は 62)"}
   belly_thickness:    {value: 25,   unit: mm, status: confirmed, source: "R 3章 底面 25 mm、B Welded-hull-plates"}
   side_below_belly:   {value: 5,    unit: mm, status: confirmed, source: "B Hull-dimensions: 側板は底板より 5 mm 下に出る(モデルでは省略)"}
-  nose_top:           {value: [1250, 1230], unit: mm, status: estimated, source: "上部ノーズ板(100 mm、25°)の上端。高さは写真の比率から(上部前面板の下端と同じ高さに近い)"}
-  nose_bottom_z:      {value: 780,  unit: mm, status: estimated, source: "上部ノーズ板の下端の高さ。起動輪軸(Z 699)のすぐ上。写真の比率"}
+  nose_top:           {value: [1167, 1287], unit: mm, status: confirmed, source: "上部ノーズ板(100 mm、25°)の上端。車体 CAD のスレッドの読み(tiger1.info Hull-dims、D 656/21 p.72)。2026-12-22 に変更、旧 [1250, 1230]"}
+  nose_bottom_z:      {value: 668,  unit: mm, status: confirmed, source: "上部ノーズ板の下の角(X 878)。車体 CAD のスレッドの読み(tiger1.info Hull-dims、D 656/21 p.72)。2026-12-22 に変更、旧 780"}
   nose_angle:         {value: 25,   unit: deg, status: confirmed, source: "R 3章 車体下部前面 100 mm 24〜25°、Hamby 24°、Jentz 25°"}
   nose_thickness:     {value: 100,  unit: mm, status: confirmed, source: "R 3章"}
   lower_nose_angle:   {value: 60,   unit: deg, status: confirmed, source: "US Handbook: Lower nose plate 62 mm at 60°"}
   lower_nose_thickness: {value: 60, unit: mm, status: confirmed, source: "US 62 mm(実測は設計より 1〜2 mm 厚い。R 3章)"}
-  glacis_depth:       {value: 300,  unit: mm, status: estimated, source: "上部ノーズ板の上端から上部前面板の下端までの水平距離。写真の比率"}
+  glacis_depth:       {value: 784,  unit: mm, status: derived, source: "ノーズ上端 1,167 − 前面板の下端 383。旧 300(写真の比率)"}
   glacis_angle:       {value: 80,   unit: deg, status: confirmed, source: "R 3章 グラシス 60 mm 80〜81°、US 62 mm at 80°"}
   glacis_thickness:   {value: 60,   unit: mm, status: confirmed, source: "R 3章"}
-  rear_plate_top_x:   {value: -4740, unit: mm, status: estimated, source: "後面板の上端。誘導輪軸 -4250 + 半径 350 + 履帯 76 = -4676 の少し後ろ。マフラー(外径約 300)を付けた後端が -5066 になる位置。伝搬のフォルダの推定 -4700 と整合"}
-  rear_plate_bottom_z: {value: 600, unit: mm, status: estimated, source: "後面板の下端。その下は短い傾斜底板(B Hull-dimensions: small angled bottom plate)"}
+  rear_plate_top_x:   {value: -4688, unit: mm, status: confirmed, source: "後面板の外面の、天板の高さでの位置(上端は Z 1,826 で -4,692)。車体 CAD のスレッドの読み(tiger1.info Hull-dims、D 656/21 p.72)。2026-12-22 に変更、旧 -4,740"}
+  rear_plate_bottom_z: {value: 622, unit: mm, status: confirmed, source: "後面板の下の角(X -4,501)。車体 CAD のスレッドの読み(tiger1.info Hull-dims、D 656/21 p.72)。2026-12-22 に変更、旧 600"}
   rear_angle:         {value: 9,    unit: deg, status: confirmed, source: "R 3章 車体後面 80 mm 8〜9°(下端が前に入るアンダーカット。US は 20° と書く)"}
   rear_thickness:     {value: 80,   unit: mm, status: confirmed, source: "R 3章"}
-  rear_bottom_x:      {value: -4350, unit: mm, status: estimated, source: "傾斜底板が底面に接する位置。写真の比率"}
+  rear_bottom_x:      {value: -4320, unit: mm, status: estimated, source: "傾斜底板が底面に接する位置。車体 CAD のスレッドの読み(tiger1.info Hull-dims、D 656/21 p.72)。2026-12-22 に変更、旧 -4,350"}
   rear_bottom_thickness: {value: 60, unit: mm, status: estimated, source: "後部の傾斜底板。下部側面と同じと仮定"}
 
 superstructure:   # 履帯の上に張り出した上部車体(スポンソン)
-  outer_half_width:   {value: 1570, unit: mm, status: estimated, source: "輸送用履帯での車幅 3,140(R 2章、鉄道限界 3,150 以内)を上部車体の幅とみなした。戦闘用履帯の外縁は ±1,773.5 で、上部車体より約 200 mm 外に出る"}
+  outer_half_width:   {value: 1570, unit: mm, status: confirmed, source: "上部車体の外幅 3,140(B Hull-dims-1、D 656/21 p.72)"}
   side_thickness:     {value: 80,   unit: mm, status: confirmed, source: "R 3章 車体上部側面 80 mm 0°"}
   sponson_floor_z:    {value: 1250, unit: mm, status: estimated, source: "張り出しの下面。起動輪(軸 X 690・Z 699、外径 914)に巻き付いた履帯の上端 699 + 457 + 76 = 1232 が張り出しの下に入るので、その 18 mm 上。中間では上側の履帯(転輪上端 876 + 約 76 = 952)との間に約 300 mm の隙間ができ、側面写真の見え方と合う。上部側面板の高さは 1780 - 1250 = 530"}
   sponson_floor_thickness: {value: 25, unit: mm, status: estimated, source: "天板・底板と同じ 25 mm と仮定"}
   roof_thickness:     {value: 25,   unit: mm, status: confirmed, source: "R 3章 車体上面 25 mm、B Turret-seating-ring"}
-  front_angle:        {value: 10,   unit: deg, status: confirmed, source: "R 3章 上部前面(操縦手前)100 mm 9〜10°"}
+  front_angle:        {value: 9,   unit: deg, status: confirmed, source: "前面板の下端 (383, 1,425) と上端 (315, 1,855) から。R 3章 9〜10°"}
   front_thickness:    {value: 100,  unit: mm, status: confirmed, source: "R 3章"}
-  front_plate_base:   {value: [950, 1283], unit: mm, status: estimated, source: "上部前面板の下端(グラシスとの継ぎ目)。ノーズ上端から glacis_depth と 80°で決まる"}
-  firewall_x:         {value: -2560, unit: mm, status: estimated, source: "戦闘室と機関室の隔壁。砲塔リング後端(-2350)の後ろ、機関室の長さ約 2.2 m(HL230 の長さ 1,000 + ラジエーター・ファン)"}
+  front_plate_base:   {value: [383, 1425], unit: mm, status: confirmed, source: "上部前面板の下端(グラシスとの継ぎ目)。ノーズ上端から glacis_depth と 80° で決まる。車体 CAD のスレッドの読み(tiger1.info Hull-dims、D 656/21 p.72)。2026-12-22 に変更、旧 [950, 1283]"}
+  firewall_x:         {value: -2927, unit: mm, status: estimated, source: "隔壁の主板(厚さ 10)。図の読み ±10(B HullLevel1/2)。中央の幅 約 1,000 の凹みは 130 後ろ。旧 -2,560"}
   firewall_thickness: {value: 10,   unit: mm, status: estimated, source: "隔壁は装甲ではない鋼板と仮定"}
+  firewall_recess:    {value: [1000, 130], unit: mm, status: estimated, source: "隔壁の中央の凹み(幅、後ろへの深さ)。エンジンの前の冷却用の空間(B Firewall)。車体 CAD のスレッドの図の読み"}
   front_bulkhead_x:   {value: 150, unit: mm, status: estimated, source: "操縦手・無線手の区画と戦闘室の境(実車には壁はなく、変速機の後端の目安)。車内音のフォルダで区画分けに使う"}
 
 turret_ring:
-  axis_x:             {value: -1300, unit: mm, status: estimated, source: "砲塔の旋回軸。前の操縦手・無線手ハッチと後ろの機関室の間に、リング外径約 2,100 が収まる位置。砲を前に向けたとき砲口が X = 1250 + 2146 = 3396 になることとも整合(下の gun.breech)"}
-  bore_diameter:      {value: 1850, unit: mm, status: conflict, source: "R 7.3 砲塔リング径 約 1,850 [要確認]。Fprado は砲塔径 190 cm"}
+  axis_x:             {value: -1928, unit: mm, status: confirmed, source: "旋回軸。B Suspension-7 の記入寸法(操向装置の出力軸 X 520 から 2,448)、Hull-dims-7(天板後端の切欠き X -4,643 から 2,715 前)。旧 -1,300 は写真の比率"}
+  bore_diameter:      {value: 1836, unit: mm, status: confirmed, source: "砲塔 CAD(cad/params/turret.yaml)。初期型の玉軸受の内径(B Turret-bearing-early)。旧 1,850"}
   bearing_od:         {value: 2100, unit: mm, status: confirmed, source: "D 11章 旋回用玉軸受は外径 2,100、40 mm 球 113 個(D 656/22)"}
 
 turret:
-  rear_radius:        {value: 1370, unit: mm, status: estimated, source: "側面・後面の曲げ板(80 mm)の外半径。曲げ部は旋回軸を中心とする(B Turret-asymmetry)。上部車体の幅 3,140 に対して砲塔幅 2,740 になる値を写真の比率から"}
+  rear_radius:        {value: 1160, unit: mm, status: confirmed, source: "側面・後面の曲げ板(80 mm)の外半径。砲塔 CAD(cad/params/turret.yaml)(B Turret-dims-1)。旧 1,370"}
   wall_thickness:     {value: 80,   unit: mm, status: confirmed, source: "R 3章 砲塔側面・後面 80 mm 0°、1枚板の馬蹄形"}
-  front_x_offset:     {value: 1060, unit: mm, status: estimated, source: "旋回軸から前面板の外面(下端)まで。写真の比率"}
-  front_half_width:   {value: 1030, unit: mm, status: estimated, source: "前面板の半幅。側面の直線部は前に向かって狭まる(写真)"}
-  front_angle:        {value: 10,   unit: deg, status: confirmed, source: "R 3章 砲塔前面 100 mm 8〜10°(Hamby 8°、Jentz 10°)"}
+  front_x_offset:     {value: 1240, unit: mm, status: estimated, source: "旋回軸から前面板の外面まで = 砲耳 1,180 + 60。砲塔 CAD(cad/params/turret.yaml)。旧 1,060"}
+  front_half_width:   {value: [878, 783], unit: mm, status: estimated, source: "前面板の位置での側板の外面 [左, 右]。曲げ板(半径 1,160)から左 14.5°・右 20° でまっすぐ狭まる(B Turret-dims-1)。旧 1,030(左右対称)"}
+  front_angle:        {value: 5,   unit: deg, status: confirmed, source: "前面板の傾き 5°(D 656/22 p.8、砲塔 CAD(cad/params/turret.yaml))。旧 10"}
   front_thickness:    {value: 100,  unit: mm, status: confirmed, source: "R 3章"}
   roof_thickness:     {value: 25,   unit: mm, status: confirmed, source: "R 3章 初期 25 mm(1944年3月から 40 mm)。Tiger 131 は 1943年2月の初期型"}
-  wall_height:        {value: 825,  unit: mm, status: estimated, source: "砲塔の底(車体天板 1780 + 隙間 10 = 1790)から天板上面 2625 までの 835 から天板 25 を引いた高さを側壁とし、天板を載せる"}
-  mantlet_width:      {value: 1900, unit: mm, status: estimated, source: "写真の比率(前面板よりやや狭い)"}
-  mantlet_height:     {value: 720,  unit: mm, status: estimated, source: "写真の比率"}
+  roof_break_x:       {value: 325,  unit: mm, status: confirmed, source: "旋回軸から、天板が前へ下がり始める線まで。砲塔 CAD(cad/params/turret.yaml)(B Turret-dims-2)"}
+  roof_slope:         {value: 9,    unit: deg, status: confirmed, source: "その線から前の天板の下がり。同上"}
+  wall_height:        {value: 790,  unit: mm, status: derived, source: "砲塔の底(1,810)から天板上面 2,625 までの 815 から天板 25 を引いた高さ(砲塔 CAD(cad/params/turret.yaml) shell.wall_height)"}
+  mantlet_width:      {value: 1580, unit: mm, status: confirmed, source: "左 845 + 右 735。砲塔 CAD(cad/params/turret.yaml)(B TurretProfileDimensions)。旧 1,900"}
+  mantlet_height:     {value: 550,  unit: mm, status: confirmed, source: "同上。旧 720"}
   mantlet_thickness:  {value: 120,  unit: mm, status: confirmed, source: "R 3章 防盾 120 mm(場所により 90〜200)"}
   mantlet_left_extra: {value: 110,  unit: mm, status: confirmed, source: "B Turret-dimensions: 防盾は左側が 110 mm 広い"}
-  cupola_center:      {value: [-560, 560], unit: mm, status: estimated, source: "車長キューポラの中心(旋回軸から X, Y)。左後方(R 7.3)、写真の比率"}
-  cupola_outer_diameter: {value: 720, unit: mm, status: estimated, source: "初期のドラム型キューポラ。写真の比率"}
-  cupola_height:      {value: 260,  unit: mm, status: estimated, source: "全高 2,885〜3,000(R 2章)から天板 2,625 を引いた値の下限"}
-  cupola_wall:        {value: 80,   unit: mm, status: confirmed, source: "R 3章 キューポラ円筒部 80 mm"}
-  loader_hatch_center: {value: [-200, -560], unit: mm, status: estimated, source: "装填手の天板ハッチ(右前寄り)。写真の比率"}
-  loader_hatch_diameter: {value: 520, unit: mm, status: estimated, source: "写真の比率"}
+  mantlet_front_x:    {value: 1442, unit: mm, status: estimated, source: "旋回軸から防盾の前面まで = 砲耳 1,180 + 262。砲塔 CAD(cad/params/turret.yaml)(D 656/22 Bild 22 の縮尺)"}
+  cupola_center:      {value: [-420, 540], unit: mm, status: confirmed, source: "車長キューポラの中心(旋回軸から X, Y)。砲塔 CAD(cad/params/turret.yaml)(B DrumCupola、TurretProfileDimensions)。旧 [-560, 560]"}
+  cupola_outer_diameter: {value: 840, unit: mm, status: confirmed, source: "初期の円筒形キューポラ。砲塔 CAD(cad/params/turret.yaml)(B DrumCupola2)。旧 720"}
+  cupola_height:      {value: 265,  unit: mm, status: confirmed, source: "砲塔 CAD(cad/params/turret.yaml)(B TurretProfileDimensions)。旧 260"}
+  cupola_wall:        {value: 72.5,   unit: mm, status: derived, source: "(外径 840 − 内径 695) / 2。砲塔 CAD(cad/params/turret.yaml)"}
+  loader_hatch_center: {value: [-100, -650], unit: mm, status: confirmed, source: "装填手ハッチの中心。砲塔 CAD(cad/params/turret.yaml)(B EarlyLoadersHatch3)。左右 500 × 前後 350 の角の丸い四角。旧 [-200, -560]"}
+  loader_hatch_diameter: {value: 470, unit: mm, status: derived, source: "500 × 350 の角の丸い四角と同じ面積の円の径"}
 
 gun:
   bore:               {value: 88,   unit: mm, status: confirmed, source: "R 8.1"}
   bore_length:        {value: 4928, unit: mm, status: confirmed, source: "R 8.1 砲身長 4,928〜4,930(L/56)"}
-  muzzle_tip_x_turret_forward: {value: 3396, unit: mm, status: estimated, source: "前端 1250 + 砲の張り出し 2146(US)。全長 8,450 から後端 -5066 を引いた 3,384 と 12 mm で整合"}
-  muzzle_od:          {value: 150,  unit: mm, status: estimated, source: "砲口付近の砲身外径。写真の比率(口径 88 の約 1.7 倍)"}
-  root_od:            {value: 240,  unit: mm, status: estimated, source: "防盾から出た所の砲身外径。写真の比率"}
-  trunnion_x_offset:  {value: 700,  unit: mm, status: estimated, source: "旋回軸から砲耳軸まで。防盾の曲面の中心"}
+  muzzle_tip_x_turret_forward: {value: 3368, unit: mm, status: estimated, source: "旋回軸 -1,927 + 5,296。砲塔 CAD(cad/params/turret.yaml) の制退器の前端。旧 3,396"}
+  muzzle_od:          {value: 130,  unit: mm, status: estimated, source: "制退器の後ろの砲身外径。砲塔 CAD(cad/params/turret.yaml)(D 656/22 Bild 6 の縮尺)。旧 150"}
+  root_od:            {value: 190,  unit: mm, status: estimated, source: "外筒の前端。砲塔 CAD(cad/params/turret.yaml)。旧 240"}
+  trunnion_x_offset:  {value: 1180,  unit: mm, status: confirmed, source: "旋回軸から砲耳軸まで。砲塔 CAD(cad/params/turret.yaml)(B Turret-dims-2)。旧 700"}
 
-muzzle_brake:   # 二重バッフル(D 7.1)。CFD 用の形状
+muzzle_brake:   # 二重バッフル(D 7.1)。CFD(2026-12-16・17)を計算したときの形のまま。実物の寸法は砲塔 CAD(長さ 530、最大径 290、窓 2 組)
+  vent_centre_from_tip: {value: 222, unit: mm, status: estimated, source: "前端から左右の窓の中央まで(窓の中心 130 と 315 の平均、砲塔 CAD(cad/params/turret.yaml))。砲口の音源の位置に使う"}
   length:             {value: 400,  unit: mm, status: estimated, source: "写真の比率(砲身外径 150 の約 2.7 倍)"}
   outer_diameter:     {value: 230,  unit: mm, status: estimated, source: "写真の比率(口径の約 2.6 倍)"}
   bore_hole:          {value: 96,   unit: mm, status: estimated, source: "バッフルの弾が通る孔。口径 88 + 8"}
@@ -120,12 +125,12 @@ engine_deck:
   fan_diameter:       {value: 445,  unit: mm, status: confirmed, source: "D 11章 直径約 445 mm(17.5 in)"}
   intake_grille:      {value: [-3500, 0], unit: mm, status: estimated, source: "機関室デッキ中央の吸気格子。伝搬のフォルダと同じ"}
 
-crew:   # 耳の位置(X, Y, Z)。乗車姿勢の推定
+crew:   # 耳の位置。driver・radio_operator は車体座標 (X, Y, Z)、砲塔の 3 人は砲塔座標(旋回軸から前、左、地面からの高さ)。乗車姿勢の推定
   driver:   {value: [560, 550, 1470], unit: mm, status: estimated, source: "左前。上部前面板の内面(X 約 860)から 300 mm 後ろ、視察窓の高さ"}
   radio_operator: {value: [560, -550, 1450], unit: mm, status: estimated, source: "右前。前方機銃の後ろ"}
-  gunner:   {value: [-850, 520, 2050], unit: mm, status: estimated, source: "砲の左、照準器 TZF 9b の接眼部の少し後ろ(砲を前に向けたとき)"}
-  commander: {value: [-1860, 560, 2380], unit: mm, status: estimated, source: "左後方のキューポラの下、座った姿勢"}
-  loader:   {value: [-1500, -650, 2250], unit: mm, status: estimated, source: "砲の右、立った姿勢"}
+  gunner:   {value: [450, 480, 2050], unit: mm, status: estimated, source: "砲の左、照準器 TZF 9b(孔は砲身の左 480)の接眼部の少し後ろ。砲塔座標。旧 [450, 520, 2050]"}
+  commander: {value: [-420, 540, 2380], unit: mm, status: estimated, source: "左後方のキューポラの真下、座った姿勢。砲塔座標。旧 [-560, 560, 2380]"}
+  loader:   {value: [-200, -650, 2250], unit: mm, status: estimated, source: "砲の右、立った姿勢。砲塔座標(値は旧と同じ)"}
 
 hull_mg:
   ball_mount: {value: [895, -550, 1500], unit: mm, status: estimated, source: "上部前面板の右(無線手の前)の球形銃架。写真の比率"}

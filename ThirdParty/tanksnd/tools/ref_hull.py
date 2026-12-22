@@ -14,7 +14,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE / "tools"))
-from hull_lookup import Hull  # noqa: E402
+from hull_lookup import AXIS_X, Hull  # noqa: E402
 from pyroot import PY_ROOT  # noqa: E402
 
 F = [5.0, 20.0, 22.0, 25.0, 30.0, 47.0, 100.0, 180.0, 250.0, 300.0, 1000.0, 8000.0]
@@ -29,7 +29,7 @@ def main():
         r = float(rng.uniform(3, 300))
         a = float(rng.uniform(-np.pi, np.pi))
         z = float(rng.choice([0.0, 1.6, rng.uniform(-2, 60)]))
-        L = [-1.3 + r * np.cos(a), r * np.sin(a), z]
+        L = [AXIS_X + r * np.cos(a), r * np.sin(a), z]
         t = float(rng.choice([0.0, 90.0, 180.0, 270.0, rng.uniform(-400, 400)]))
         b = h.band_db(h.names[si], L, t)
         g = h.gain_db(h.names[si], L, t, F)

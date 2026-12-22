@@ -12,7 +12,7 @@ common:
 geometry:
   source:             {value: mesh, unit: "-", status: estimated, source: "mesh = ../tank_hull_model/out/stl の車内の空気(前部区画、戦闘室、砲塔の 3 つ、砲塔前向き)をこのプログラムでボクセルにする(14:05 UTC に兄弟スレッドが用意)。boxes = 下の箱と円柱の組み合わせ(最初の仮の形、比較用に残す)"}
   mesh_paths:         {value: [tank_hull_model/out/stl/cavity_driver_compartment.stl, tank_hull_model/out/stl/cavity_fighting_compartment.stl, tank_hull_model/out/stl/cavity_turret_az000.stl], unit: "-", status: estimated, source: "兄弟スレッドの車体モデル(寸法の多くは写真の比率からの推定、tank_hull_model/README.md 3 章)。機関室は防火壁の向こうなので入れない"}
-  ring_z:             {value: 1.78, unit: m, status: estimated, source: "車体の天板の上面(1,780 mm)。砲塔の空気(底 1,790)と車体の空気(天井 1,755)の間を旋回リングの円でつなぐ"}
+  ring_z:             {value: 1.80, unit: m, status: estimated, source: "車体の天板の上面。実行時は vehicle_frame.yaml hull.deck_z から読む(ここは控え)。砲塔の空気(底 1,810)と車体の空気(天井 1,775)の間を旋回リングの円でつなぐ"}
   grid:               {value: 0.075, unit: m, status: estimated, source: "500 Hz で 1 波長 9 セル、800 Hz で 5.7 セル(差分の分散誤差は 500 Hz で約 2 %)"}
   centre_y:           {value: 0.0, unit: m, status: confirmed, source: "車両座標(tank_common/vehicle_frame.yaml)の車体中心線 Y = 0。旧座標(左履帯中心 = 0)では -1.411"}
   # 戦闘室と操縦室(下部の箱): 前面板の内側から防火壁まで
@@ -21,9 +21,9 @@ geometry:
   tub_z:              {value: [0.50, 1.755], unit: m, status: estimated, source: "床は最低地上高 470 mm + 床板 25 mm。天井は車体高 1,780 mm から天板 25 mm を引いた値"}
   sponson_half_width: {value: 1.49, unit: m, status: estimated, source: "上部車体の外幅を輸送用の幅 3,140 mm と同程度とし、側面 80 mm を引いた半幅"}
   sponson_z:          {value: [1.10, 1.755], unit: m, status: estimated, source: "張り出しの底は履帯の上面(約 0.95 m)より上。写真から"}
-  turret_centre_x:    {value: -1.30, unit: m, status: estimated, source: "車体モデルの砲塔の旋回軸 X = -1300 mm(tank_hull_model/README.md 1 章)"}
+  turret_centre_x:    {value: -1.927, unit: m, status: estimated, source: "砲塔の旋回軸。実行時は vehicle_frame.yaml turret.axis_x から読む(ここは控え)"}
   turret_inner_radius: {value: 0.98, unit: m, status: estimated, source: "旋回リング径 約 1,850 mm(要確認)より少し広い。側面は 80 mm の 1 枚板"}
-  ring_radius:        {value: 0.925, unit: m, status: estimated, source: "旋回リング径 1,850 mm の半分(史実調査報告書 7.3、要確認)"}
+  ring_radius:        {value: 0.918, unit: m, status: confirmed, source: "旋回リングの玉軸受の内径 1,836 mm の半分(cad/params/turret.yaml ring.bearing_inner)"}
   turret_front_x:     {value: -0.40, unit: m, status: estimated, source: "砲塔前面板 100 mm の内側。防盾の裏"}
   turret_roof_z:      {value: 2.62, unit: m, status: estimated, source: "全高 2,885〜3,000 mm からキューポラの高さを引き、天板 25 mm を引いた値"}
   cupola_xy:          {value: [-1.75, 0.551], unit: m, status: estimated, source: "車長キューポラは砲塔の左後方(史実調査報告書 7.3)。中心から左へ 0.55 m、後ろへ 0.50 m"}
@@ -32,14 +32,15 @@ geometry:
   # 中の大きな物(空気でないセル)
   solids:
     value:
-      gearbox_steering: [[-0.10, 0.85], [-0.419, 0.421], [0.50, 1.05]]
-      gun_breech:       [[-1.80, -0.50], [-0.209, 0.211], [1.92, 2.32]]
-      ammo_left:        [[-2.20, -0.60], [1.321, 1.561], [1.12, 1.60]]
-      ammo_right:       [[-2.20, -0.60], [-1.559, -1.319], [1.12, 1.60]]
+      gearbox:          {centre: gearbox_case, size: [1.05, 0.44, 0.50]}      # 中心は vehicle_frame.yaml の drivetrain 節、大きさは CAD
+      steering_gear:    {centre: steering_case, size: [0.40, 0.72, 0.63]}
+      gun_breech:       {attach: turret, box: [[-0.04, 1.18], [-0.21, 0.21], [2.03, 2.36]]}   # 砲塔座標(旋回軸から前、左、高さ)。砲尾の後端から砲耳まで
+      ammo_left:        [[-2.56, -0.96], [1.321, 1.561], [1.12, 1.60]]
+      ammo_right:       [[-2.56, -0.96], [-1.559, -1.319], [1.12, 1.60]]
       radio_set:        [[0.20, 0.70], [-1.139, -0.739], [1.15, 1.50]]
     unit: m
     status: estimated
-    source: "変速機と操向装置の箱(駆動系 housing_dims)、主砲の閉鎖機、張り出しの弾薬架、無線機 FuG 5。x, y, z の範囲。配置は写真と配置図から"
+    source: "変速機と操向装置の箱(2026-12-22 に CAD の位置と大きさで 2 つに分けた。docs/drivetrain_cad_2026-12-22.md)、主砲の閉鎖機と揺架(cad/params/turret.yaml)、張り出しの弾薬架(隔壁との間隔を保って一緒に動かした)、無線機 FuG 5。x, y, z の範囲。配置は写真と配置図から"
 
 absorption:          # 車内の吸音率(壁・乗員・座席・弾薬・衣服をまとめた平均)
   bands_hz:          {value: [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000], unit: Hz, status: confirmed, source: "オクターブ帯"}
@@ -69,16 +70,18 @@ modes:
 
 panels:              # 車内に面した装甲板。単純支持の長方形板として扱う(仮)。normal は車内へ向く向き。tol = 面からこの距離までのボクセルの面を板とみなす(斜めの板の階段を拾う)
   value:
-    floor:          {plane: [z, 0.495], u: [x, -2.555, 1.00], v: [y, -0.9, 0.9], h: 0.025, normal: +z}
-    side_low_L:     {plane: [y, 0.9], u: [x, -2.555, 1.00], v: [z, 0.495, 1.275], h: 0.060, normal: -y}
-    side_low_R:     {plane: [y, -0.9], u: [x, -2.555, 1.00], v: [z, 0.495, 1.275], h: 0.060, normal: +y}
-    sponson_bot_L:  {plane: [z, 1.275], u: [x, -2.555, 0.95], v: [y, 0.9, 1.49], h: 0.025, normal: +z}
-    sponson_bot_R:  {plane: [z, 1.275], u: [x, -2.555, 0.95], v: [y, -1.49, -0.9], h: 0.025, normal: +z}
-    side_up_L:      {plane: [y, 1.49], u: [x, -2.555, 0.95], v: [z, 1.275, 1.755], h: 0.080, normal: -y}
-    side_up_R:      {plane: [y, -1.49], u: [x, -2.555, 0.95], v: [z, 1.275, 1.755], h: 0.080, normal: +y}
-    front:          {plane: [x, 0.85], tol: 0.45, u: [y, -1.49, 1.49], v: [z, 0.495, 1.755], h: 0.100, normal: -x}
-    firewall:       {plane: [x, -2.555], u: [y, -1.49, 1.49], v: [z, 0.495, 1.755], h: 0.010, normal: +x}
-    roof:           {plane: [z, 1.755], u: [x, -2.555, 1.00], v: [y, -1.49, 1.49], h: 0.025, normal: -z}
+    floor:          {plane: [z, 0.495], u: [x, -2.555, 0.55], v: [y, -0.9, 0.9], h: 0.025, normal: +z}
+    side_low_L:     {plane: [y, 0.9], u: [x, -2.555, 0.95], v: [z, 0.495, 1.275], h: 0.060, normal: -y}
+    side_low_R:     {plane: [y, -0.9], u: [x, -2.555, 0.95], v: [z, 0.495, 1.275], h: 0.060, normal: +y}
+    sponson_bot_L:  {plane: [z, 1.275], u: [x, -2.555, 0.28], v: [y, 0.9, 1.49], h: 0.025, normal: +z}
+    sponson_bot_R:  {plane: [z, 1.275], u: [x, -2.555, 0.28], v: [y, -1.49, -0.9], h: 0.025, normal: +z}
+    side_up_L:      {plane: [y, 1.49], u: [x, -2.555, 0.28], v: [z, 1.275, 1.755], h: 0.080, normal: -y}
+    side_up_R:      {plane: [y, -1.49], u: [x, -2.555, 0.28], v: [z, 1.275, 1.755], h: 0.080, normal: +y}
+    front:          {plane: [x, 0.95], tol: 0.25, u: [y, -0.9, 0.9], v: [z, 0.495, 1.25], h: 0.100, normal: -x}      # 上部ノーズ板(履帯の間)
+    glacis:         {plane: [z, 1.31], tol: 0.12, u: [x, 0.36, 1.06], v: [y, -0.9, 0.9], h: 0.060, normal: -z}
+    front_upper:    {plane: [x, 0.27], tol: 0.12, u: [y, -1.49, 1.49], v: [z, 1.275, 1.755], h: 0.100, normal: -x}     # 操縦手の前の板
+    firewall:       {plane: [x, -2.555], tol: 0.17, u: [y, -1.49, 1.49], v: [z, 0.495, 1.755], h: 0.010, normal: +x}
+    roof:           {plane: [z, 1.755], u: [x, -2.555, 0.25], v: [y, -1.49, 1.49], h: 0.025, normal: -z}
     turret_roof:    {plane: [z, 2.55], tol: 0.10, u: [x, -2.59, -0.34], v: [y, -1.289, 1.291], h: 0.025, normal: -z}
   unit: m
   status: estimated

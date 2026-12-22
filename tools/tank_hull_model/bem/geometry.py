@@ -15,9 +15,9 @@ import gmsh  # noqa
 def envelope(az):
     tur = H.turret_local()
     TU, GN, OV = H.TU, H.GN, H.OV
-    xt, zt = GN.trunnion_x_offset, OV.line_of_fire
+    zt = OV.line_of_fire
     x0 = TU.front_x_offset - 80
-    x1 = TU.front_x_offset + TU.mantlet_thickness + 40
+    x1 = TU.mantlet_front_x
     mant = Pos((x0 + x1) / 2, TU.mantlet_left_extra / 2, zt) * Box(x1 - x0, TU.mantlet_width, TU.mantlet_height)
     t = H.place_turret({"t": tur["turret_outer"] + mant}, az)["t"]
     body = H.hull_outer() + t + H.mufflers()
