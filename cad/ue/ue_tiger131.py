@@ -379,6 +379,12 @@ def course() -> dict:
         raise RuntimeError(f"one mesh expected: {paths}")
     mesh = unreal.load_asset(paths[0])
     mesh.set_material(0, _ground_material("M_Course", (0.20, 0.165, 0.115), (0.25, 0.21, 0.15)))
+    # with Nanite the collision is the reduced fallback mesh, up to 13 cm below the ground that one sees
+    editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    nanite = editor.get_nanite_settings(mesh)
+    if nanite.enabled:
+        nanite.enabled = False
+        editor.set_nanite_settings(mesh, nanite, True)
     mesh.get_editor_property("body_setup").set_editor_property("collision_trace_flag",
                                                                unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
     unreal.EditorAssetLibrary.save_directory(COURSE_CONTENT)

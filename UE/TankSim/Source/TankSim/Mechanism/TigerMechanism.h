@@ -50,6 +50,7 @@ class TANKSIM_API ATigerMechanism : public AActor
 
 public:
 	ATigerMechanism();
+	ATigerMechanism(FVTableHelper& Helper);       // in the .cpp, where FTigerGround is complete
 	virtual ~ATigerMechanism() override;
 
 	/** Drive over the ground when play begins; off: run on the stand. */

@@ -49,7 +49,7 @@ namespace
 class FTigerGround : public TigerDrive::IGround
 {
 public:
-	FTigerGround(UWorld* InWorld, double InAbove) : World(InWorld), Above(InAbove) { Cells.SetNum(Size * Size); }
+	FTigerGround(UWorld* InWorld, double InAbove) : Above(InAbove), World(InWorld) { Cells.SetNum(Size * Size); }
 
 	virtual double Height(double X, double Y) override
 	{
@@ -88,6 +88,8 @@ private:
 };
 
 ATigerMechanism::~ATigerMechanism() = default;
+
+ATigerMechanism::ATigerMechanism(FVTableHelper& Helper) : Super(Helper) {}
 
 ATigerMechanism::ATigerMechanism()
 {
