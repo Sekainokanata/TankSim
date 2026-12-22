@@ -1,0 +1,839 @@
+#include "TigerDrive.h"
+
+#include <cmath>
+#include <cstring>
+
+namespace TigerDrive
+{
+	namespace
+	{
+		constexpr double Pi = 3.14159265358979323846;
+		constexpr double G = 9.81;
+		constexpr double ToRpm = 30.0 / Pi;
+
+		double Clamp(double X, double A, double B) { return X < A ? A : X > B ? B : X; }
+		double Dot(const FVec& A, const FVec& B) { return A.X * B.X + A.Y * B.Y + A.Z * B.Z; }
+		FVec Cross(const FVec& A, const FVec& B) { return {A.Y * B.Z - A.Z * B.Y, A.Z * B.X - A.X * B.Z, A.X * B.Y - A.Y * B.X}; }
+		double Length(const FVec& A) { return std::sqrt(Dot(A, A)); }
+		FVec Unit(const FVec& A) { const double L = Length(A); return L > 1e-12 ? A * (1.0 / L) : FVec(0, 0, 1); }
+	}
+
+	FVec FQuatD::Rotate(const FVec& V) const
+	{
+		const FVec U(X, Y, Z);
+		const FVec T = Cross(U, V) * 2.0;
+		return V + T * W + Cross(U, T);
+	}
+
+	FVec FQuatD::Unrotate(const FVec& V) const
+	{
+		const FQuatD B{W, -X, -Y, -Z};
+		return B.Rotate(V);
+	}
+
+	// ------------------------------------------------------------- values ----
+
+	namespace
+	{
+		struct FField { const char* Name; double* To; int Count; bool bZeroAllowed; };
+
+		int Fields(FParams& P, FField* Out)
+		{
+			int N = 0;
+			auto One = [&](const char* Name, double& V, bool bZero = false) { Out[N++] = {Name, &V, 1, bZero}; };
+			auto Many = [&](const char* Name, double* V, int Count) { Out[N++] = {Name, V, Count, true}; };
+			One("mass", P.Mass); One("centre_x", P.CentreX); One("centre_z", P.CentreZ);
+			One("ixx", P.Ixx); One("iyy", P.Iyy); One("izz", P.Izz); One("unsprung", P.Unsprung);
+			Many("station_x", P.StationX, Stations); Many("pivot_x_left", P.PivotX[0], Stations); Many("pivot_x_right", P.PivotX[1], Stations);
+			One("pivot_z", P.PivotZ); One("arm_length", P.ArmLength); One("arm_angle", P.ArmAngle); Many("bar_rate", P.BarRate, Stations);
+			One("track_y", P.TrackY); One("wheel_radius", P.WheelRadius); One("wheel_z", P.WheelZ);
+			One("pin_offset", P.PinOffset); One("pitch", P.Pitch);
+			One("sprocket_x", P.SprocketX); One("sprocket_z", P.SprocketZ); One("sprocket_radius", P.SprocketRadius); One("sprocket_teeth", P.SprocketTeeth);
+			One("idler_x", P.IdlerX); One("idler_z", P.IdlerZ); One("idler_radius", P.IdlerRadius); One("grouser", P.Grouser);
+			Many("rest_pin", P.RestPin, 2); One("rest_pin_index", P.RestPinIndex, true); One("rest_sag", P.RestSag);
+			One("bump_travel", P.BumpTravel); One("bump_stiffness", P.BumpStiffness); One("max_travel", P.MaxTravel);
+			One("damper_rebound", P.DamperRebound); One("arm_friction", P.ArmFriction);
+			One("wheel_stiffness", P.WheelStiffness); One("wheel_damping", P.WheelDamping);
+			One("belt_stiffness", P.BeltStiffness); One("belt_damping", P.BeltDamping);
+			One("track_stiffness", P.TrackStiffness); One("track_damping", P.TrackDamping);
+			One("friction_long", P.FrictionLong); One("friction_lat", P.FrictionLat);
+			One("shear_stiffness", P.ShearStiffness); One("shear_damping", P.ShearDamping); One("rolling", P.Rolling);
+			Many("curve_rpm", P.CurveRpm, CurvePoints); Many("curve_nm", P.CurveNm, CurvePoints);
+			One("engine_friction", P.EngineFriction); One("engine_friction_per_rpm", P.EngineFrictionPerRpm);
+			One("idle_rpm", P.IdleRpm); One("governor_rpm", P.GovernorRpm); One("max_rpm", P.MaxRpm);
+			Many("fan_power", P.FanPower, 2); One("fan_ref_rpm", P.FanRefRpm);
+			One("engine_inertia", P.EngineInertia); One("input_inertia", P.InputInertia); One("side_inertia", P.SideInertia);
+			One("main_inertia", P.MainInertia); One("delta_inertia", P.DeltaInertia);
+			One("clutch_capacity", P.ClutchCapacity); One("bite_rpm", P.BiteRpm); One("full_rpm", P.FullRpm);
+			One("steer_capacity", P.SteerCapacity); One("steer_time", P.SteerTime); One("brake_capacity", P.BrakeCapacity);
+			One("gun_impulse", P.GunImpulse);
+			Many("main_per_side", P.MainPerSide, 2); One("out_per_sprocket", P.OutPerSprocket); Many("support_per_side", P.SupportPerSide, 2);
+			Many("gear_ratio", P.GearRatio, 13); Many("steer_ratio", P.SteerRatio, 5);
+			return N;
+		}
+	}
+
+	bool FParams::Set(const char* Name, const double* Values, int Count)
+	{
+		FField F[80];
+		const int N = Fields(*this, F);
+		for (int K = 0; K < N; ++K)
+		{
+			if (std::strcmp(F[K].Name, Name) == 0)
+			{
+				const bool bCurve = F[K].Count == CurvePoints;
+				if (Count != F[K].Count && !(bCurve && Count >= 2 && Count < CurvePoints))
+				{
+					return false;
+				}
+				for (int I = 0; I < Count; ++I)
+				{
+					F[K].To[I] = Values[I];
+				}
+				if (bCurve)
+				{
+					CurveCount = Count;
+				}
+				return true;
+			}
+		}
+		return false;
+	}
+
+	const char* FParams::Missing() const
+	{
+		FParams Copy = *this;
+		FField F[80];
+		const int N = Fields(Copy, F);
+		for (int K = 0; K < N; ++K)
+		{
+			if (!F[K].bZeroAllowed && *F[K].To == 0.0)
+			{
+				return F[K].Name;
+			}
+		}
+		return CurveCount < 2 ? "curve_rpm" : BarRate[0] == 0.0 ? "bar_rate" : GearRatio[5] == 0.0 ? "gear_ratio"
+			: MainPerSide[0] == 0.0 ? "main_per_side" : SupportPerSide[0] == 0.0 ? "support_per_side" : nullptr;
+	}
+
+	// --------------------------------------------------------------- hull ----
+
+	const char* FDrive::Init(const FParams& InParams)
+	{
+		P = InParams;
+		if (const char* Name = P.Missing())
+		{
+			return Name;
+		}
+		Centre = {P.CentreX, 0.0, P.CentreZ};
+		SprungMass = P.Mass - 2 * Stations * P.Unsprung;
+		Inertia = FVec(P.Ixx, P.Iyy, P.Izz) * (SprungMass / P.Mass);
+		// load of the wheels in the CAD position: falls evenly from one end to the other, with the
+		// weight and the moment of the hull; the preload of each bar follows from it
+		double Mean = 0, Square = 0;
+		for (double X : P.StationX) { Mean += X / Stations; }
+		for (double X : P.StationX) { Square += (X - Mean) * (X - Mean); }
+		const double Lever = P.ArmLength * std::cos(P.ArmAngle);
+		for (int I = 0; I < Stations; ++I)
+		{
+			const double Spring = SprungMass * G / 2 * (1.0 / Stations + (P.CentreX - Mean) * (P.StationX[I] - Mean) / Square);
+			Preload[I] = Spring * Lever;
+			RestLoad[I] = Spring + P.Unsprung * G;
+			RestSag[I] = RestLoad[I] / P.WheelStiffness;
+		}
+		// the links lie on sprocket and idler (half a turn each) as chords
+		TrackLength = Links * P.Pitch + Pi * P.Pitch * P.Pitch / 24 * (1 / P.SprocketRadius + 1 / P.IdlerRadius);
+		return nullptr;
+	}
+
+	void FDrive::Place(double X, double Y, double Yaw, IGround& Ground)
+	{
+		// plane through the ground under the four corner wheels
+		const double C = std::cos(Yaw), S = std::sin(Yaw);
+		const double Front = P.StationX[0], Rear = P.StationX[Stations - 1];
+		auto H = [&](double Along, double Left) { return Ground.Height(X + C * Along - S * Left, Y + S * Along + C * Left); };
+		const double FL = H(Front, P.TrackY), FR = H(Front, -P.TrackY), RL = H(Rear, P.TrackY), RR = H(Rear, -P.TrackY);
+		const double SlopeX = (FL + FR - RL - RR) / 2 / (Front - Rear), SlopeY = (FL + RL - FR - RR) / 2 / (2 * P.TrackY);
+		const double Pitch = -std::atan(SlopeX), Roll = std::atan(SlopeY);
+		const double Cy = std::cos(Yaw / 2), Sy = std::sin(Yaw / 2), Cp = std::cos(Pitch / 2), Sp = std::sin(Pitch / 2),
+			Cr = std::cos(Roll / 2), Sr = std::sin(Roll / 2);
+		Turn = {Cy * Cp * Cr + Sy * Sp * Sr, Cy * Cp * Sr - Sy * Sp * Cr, Cy * Sp * Cr + Sy * Cp * Sr, Sy * Cp * Cr - Cy * Sp * Sr};
+		const double Level = (FL + FR) / 2 - SlopeX * Front;
+		Position = FVec(X, Y, Level) + Turn.Rotate(Centre);
+		Velocity = Spin = Acceleration = SpinRate = FVec();
+		Crank = P.IdleRpm / ToRpm;
+		Side[0] = Side[1] = Clutch = EngineTorque = 0;
+		CrankAngle = SideAngle[0] = SideAngle[1] = 0;
+		SteerNow = 0;
+		SteerGrip = 1;
+		for (double& L : Lambda) { L = 0; }
+		for (int Sd = 0; Sd < 2; ++Sd)
+		{
+			Traction[Sd] = 0;
+			for (int I = 0; I < Stations; ++I)
+			{
+				FWheel& W = Wheels[Sd][I];
+				W = FWheel();
+				W.Load = RestLoad[I];
+				W.AxleX = P.StationX[I];
+				W.AxleZ = P.WheelZ;
+			}
+		}
+	}
+
+	FVec FDrive::Origin() const
+	{
+		return Position - Turn.Rotate(Centre);
+	}
+
+	double FDrive::ForwardSpeed() const
+	{
+		return Turn.Unrotate(Velocity).X;
+	}
+
+	/**
+	 * A track that has become too short, because wheels hang down or are pushed up, pulls on all it runs round.
+	 * Fx, Fz: force on sprocket, wheels 1 to 8 and idler. Slack (sagging) tracks give nothing.
+	 */
+	void FDrive::TightTrack(const FWheel* Row, double* Fx, double* Fz) const
+	{
+		constexpr int N = Stations + 2;
+		double C[N][2], R[N];
+		C[0][0] = P.SprocketX; C[0][1] = P.SprocketZ; R[0] = P.SprocketRadius;
+		C[N - 1][0] = P.IdlerX; C[N - 1][1] = P.IdlerZ; R[N - 1] = P.IdlerRadius;
+		for (int I = 0; I < Stations; ++I) { C[I + 1][0] = Row[I].AxleX; C[I + 1][1] = Row[I].AxleZ; R[I + 1] = P.WheelRadius + P.PinOffset; }
+
+		// lower run from the sprocket back to the idler, then the upper run over the wheels that reach it;
+		// a round of circles with the track on the outside, so the turns add up to one revolution
+		int Round[2 * N], M = 0;
+		for (int I = 0; I < N; ++I) { Round[M++] = I; }
+		const int Lower = M;
+		for (int I = N - 2; I >= 0; --I)
+		{
+			while (M > Lower)
+			{
+				const int A = Round[M - 2], B = Round[M - 1];
+				const double Za = C[A][1] + R[A], Zb = C[B][1] + R[B], Zi = C[I][1] + R[I];
+				if ((Zb - Za) * (C[I][0] - C[A][0]) > (Zi - Za) * (C[B][0] - C[A][0])) { break; }
+				--M;
+			}
+			Round[M++] = I;
+		}
+		double Dir[2 * N][2], Sum = 0;
+		for (int K = 0; K + 1 < M; ++K)
+		{
+			const int A = Round[K], B = Round[K + 1];
+			const double Dx = C[B][0] - C[A][0], Dz = C[B][1] - C[A][1], D2 = Dx * Dx + Dz * Dz, Dr = R[A] - R[B];
+			const double Line = std::sqrt(D2 - Dr * Dr);
+			// direction of the tangent with both circles on its right
+			Dir[K][0] = (Dx * Line + Dz * Dr) / D2;
+			Dir[K][1] = (Dz * Line - Dx * Dr) / D2;
+			Sum += Line;
+		}
+		for (int K = 0; K + 1 < M; ++K)
+		{
+			const int J = K == 0 ? M - 2 : K - 1;        // the round closes on the sprocket
+			const double Turned = std::atan2(Dir[J][1] * Dir[K][0] - Dir[J][0] * Dir[K][1], Dir[J][0] * Dir[K][0] + Dir[J][1] * Dir[K][1]);
+			Sum += R[Round[K]] * Turned;
+		}
+		for (int I = 0; I < N; ++I) { Fx[I] = Fz[I] = 0; }
+		const double Over = Sum - TrackLength;
+		if (Over <= 0)
+		{
+			return;
+		}
+		double Rate = 0;
+		for (int K = 0; K + 1 < M; ++K)
+		{
+			const int J = K == 0 ? M - 2 : K - 1, I = Round[K];
+			const double X = Dir[K][0] - Dir[J][0], Z = Dir[K][1] - Dir[J][1];
+			Fx[I] += X;
+			Fz[I] += Z;
+			if (I > 0 && I < N - 1) { Rate -= Z * Row[I - 1].Rate; }
+		}
+		double Pull = P.TrackStiffness * Over + P.TrackDamping * Rate;
+		Pull = Pull > 0 ? Pull : 0;
+		for (int I = 0; I < N; ++I) { Fx[I] *= Pull; Fz[I] *= Pull; }
+	}
+
+	/** A force on the hull, both in the vehicle frame. */
+	void FDrive::Push(const FVec& InForce, const FVec& Point)
+	{
+		Force = Force + InForce;
+		Moment = Moment + Cross(Point - Centre, InForce);
+	}
+
+	/**
+	 * How deep a circle in the plane of travel (world) stands in the ground, mean of three lines across the
+	 * track. Reach: how far before and behind the axle the ground is looked at.
+	 */
+	double FDrive::Contact(IGround& Ground, const FVec& C, double Radius, double Reach, FVec& Normal, FVec& Point) const
+	{
+		FVec F = Turn.Rotate({1, 0, 0});
+		F.Z = 0;
+		F = Unit(F);
+		const FVec L(-F.Y, F.X, 0);
+		constexpr int N = 4;                     // steps to each side
+		constexpr double Across = 0.24;
+		double Sum = 0;
+		FVec Mean;
+		for (int R = -1; R <= 1; ++R)
+		{
+			double Depth[2 * N + 1], Drop[2 * N + 1];
+			int Best = 0;
+			for (int K = -N; K <= N; ++K)
+			{
+				const double U = Reach * K / N;
+				const double Down = C.Z - Ground.Height(C.X + F.X * U + L.X * R * Across, C.Y + F.Y * U + L.Y * R * Across);
+				Drop[K + N] = Down;
+				Depth[K + N] = Down > 0 ? Radius - std::sqrt(U * U + Down * Down) : Radius - Down;
+				if (Depth[K + N] > Depth[Best]) { Best = K + N; }
+			}
+			double At = Best, Deep = Depth[Best], Down = Drop[Best];
+			if (Best > 0 && Best < 2 * N)
+			{
+				const double A = Depth[Best - 1], B = Depth[Best], D = Depth[Best + 1], Bend = A - 2 * B + D;
+				if (Bend < -1e-12)
+				{
+					const double T = Clamp(0.5 * (A - D) / Bend, -0.5, 0.5);
+					At += T;
+					Deep = B - 0.25 * (A - D) * T;
+					Down += T >= 0 ? T * (Drop[Best + 1] - Down) : -T * (Drop[Best - 1] - Down);
+				}
+			}
+			const double U = Reach * (At - N) / N;
+			const double W = Deep > 0 ? Deep : 0;
+			Sum += Deep / 3;
+			Mean = Mean + (Down > 0.02 ? Unit(FVec(-F.X * U, -F.Y * U, Down)) : FVec(0, 0, 1)) * (W + 1e-9);
+		}
+		Normal = Unit(Mean);
+		Point = C - Normal * Radius;
+		return Sum;
+	}
+
+	void FDrive::Step(double Seconds, const FInput& In, IGround& Ground)
+	{
+		if (!(Seconds > 0))
+		{
+			return;
+		}
+		const int N = static_cast<int>(std::ceil(Clamp(Seconds, 0.0, 0.25) / 0.0005 - 1e-9));
+		const double Dt = Clamp(Seconds, 0.0, 0.25) / N;
+		for (int K = 0; K < N; ++K)
+		{
+			SubStep(Dt, In, Ground);
+		}
+	}
+
+	void FDrive::SubStep(double Dt, const FInput& In, IGround& Ground)
+	{
+		const FVec Speed = Turn.Unrotate(Velocity);
+		const FVec Down = Turn.Unrotate({0, 0, -G});
+		const double BeltRadius = P.Pitch * P.SprocketTeeth / (2 * Pi);
+		Force = FVec();
+		Moment = FVec();
+		double Carried[2] = {};
+		Traction[0] = Traction[1] = 0;
+
+		auto At = [&](const FVec& R) { return Speed + Cross(Spin, R - Centre); };
+
+		for (int Sd = 0; Sd < 2; ++Sd)
+		{
+			const double Y = Sd == 0 ? P.TrackY : -P.TrackY;
+			const double Belt = Side[Sd] * BeltRadius;
+			double PullX[Stations + 2], PullZ[Stations + 2];
+			TightTrack(Wheels[Sd], PullX, PullZ);
+			Push({PullX[0], 0, PullZ[0]}, {P.SprocketX, Y, P.SprocketZ});
+			Push({PullX[Stations + 1], 0, PullZ[Stations + 1]}, {P.IdlerX, Y, P.IdlerZ});
+			for (int I = 0; I < Stations; ++I)
+			{
+				FWheel& W = Wheels[Sd][I];
+				const FVec Axle(W.AxleX, Y, W.AxleZ);
+				FVec Normal, Point;
+				const double Deep = Contact(Ground, Position + Turn.Rotate(Axle - Centre), P.WheelZ, 0.3, Normal, Point) + RestSag[I];
+				const FVec N = Turn.Unrotate(Normal);
+				const FVec Foot = Axle - N * P.WheelZ;
+				FVec V = At(Foot);
+				V.Z += W.Rate;
+
+				double Load = 0;
+				FVec Grip;
+				if (Deep > 0)
+				{
+					Load = P.WheelStiffness * Deep - P.WheelDamping * Dot(V, N);
+					Load = Load > 0 ? Load : 0;
+				}
+				if (Load > 0)
+				{
+					// grip: a spring along and across the track that starts to slide at the friction limit
+					const FVec Along = Unit(FVec(1, 0, 0) - N * N.X);
+					const FVec Across = Cross(N, Along);
+					const double Slide[2] = {Dot(V, Along) - Belt, Dot(V, Across)};
+					const double Limit[2] = {P.FrictionLong * Load, P.FrictionLat * Load};
+					double F[2], Over = 0;
+					for (int K = 0; K < 2; ++K)
+					{
+						W.Slip[K] += Slide[K] * Dt;
+						F[K] = -P.ShearStiffness * W.Slip[K] - P.ShearDamping * Slide[K];
+						Over += (F[K] / Limit[K]) * (F[K] / Limit[K]);
+					}
+					if (Over > 1)
+					{
+						for (int K = 0; K < 2; ++K)
+						{
+							F[K] /= std::sqrt(Over);
+							W.Slip[K] = -(F[K] + P.ShearDamping * Slide[K]) / P.ShearStiffness;
+							const double Most = Limit[K] / P.ShearStiffness;
+							W.Slip[K] = Clamp(W.Slip[K], -Most, Most);
+						}
+					}
+					Traction[Sd] += F[0];
+					Grip = Along * F[0] + Across * F[1];
+				}
+				else
+				{
+					W.Slip[0] = W.Slip[1] = 0;
+				}
+				W.Load = Load;
+				Carried[Sd] += Load;
+				const FVec Total = N * Load + Grip;
+				Push({Total.X, Total.Y, 0}, Foot);       // the arm carries it over; the vertical part goes through the bar
+
+				// torsion bar, stop, shock absorber
+				const double Angle = P.ArmAngle + (P.PivotX[Sd][I] < P.StationX[I] ? W.Arm : -W.Arm);
+				const double Lever = P.ArmLength * std::cos(Angle);
+				double Spring = (Preload[I] + P.BarRate[I] * (P.ArmAngle - Angle)) / Lever;
+				Spring += P.ArmFriction * std::tanh(W.Rate / 0.02);
+				if (I == 0 || I == Stations - 1)
+				{
+					Spring += W.Rate < 0 ? P.DamperRebound * W.Rate : 0;
+					Spring += W.Rise > P.BumpTravel ? P.BumpStiffness * (W.Rise - P.BumpTravel) : 0;
+				}
+				Spring += W.Rise > P.MaxTravel ? 3 * P.BumpStiffness * (W.Rise - P.MaxTravel) : 0;
+				Push({PullX[I + 1], 0, Spring}, Axle);
+
+				const FVec R = Axle - Centre;
+				const double Carrier = Acceleration.Z + SpinRate.X * R.Y - SpinRate.Y * R.X;
+				W.Rate += ((Total.Z + PullZ[I + 1] - Spring) / P.Unsprung + Down.Z - Carrier) * Dt;
+				W.Rate = Clamp(W.Rate, -15, 15);
+				const double Low = P.ArmLength * (std::sin(P.ArmAngle) - 0.95), High = P.ArmLength * (std::sin(P.ArmAngle) + 0.8);
+				W.Rise = Clamp(W.Rise + W.Rate * Dt, Low, High);
+				const double Now = std::asin(Clamp(std::sin(P.ArmAngle) - W.Rise / P.ArmLength, -0.99, 0.99));
+				const double Lead = P.PivotX[Sd][I] < P.StationX[I] ? 1.0 : -1.0;
+				W.Arm = Lead * (Now - P.ArmAngle);
+				W.AxleX = P.PivotX[Sd][I] + Lead * P.ArmLength * std::cos(Now);
+				W.AxleZ = P.WheelZ + W.Rise;
+			}
+
+			// the track in front of the first and behind the last wheel: sprocket, idler and two places between
+			const FWheel& First = Wheels[Sd][0];
+			const FWheel& Last = Wheels[Sd][Stations - 1];
+			const double Outer = P.SprocketRadius + P.Grouser, OuterIdler = P.IdlerRadius + P.Grouser;
+			for (int K = 0; K < 6; ++K)
+			{
+				const bool bFront = K < 3;
+				const double T = (K % 3) / 3.0;          // 0: at the end wheel of the hull, else on the way to the road wheel
+				const double Ex = bFront ? P.SprocketX : P.IdlerX, Ez = bFront ? P.SprocketZ : P.IdlerZ, Er = bFront ? Outer : OuterIdler;
+				const FWheel& Road = bFront ? First : Last;
+				// a circle that rolls between the two along their common tangent
+				const FVec Mid(Ex + (Road.AxleX - Ex) * T, Y, Ez + (Road.AxleZ - Ez) * T);
+				const double Radius = Er + (P.WheelZ - Er) * T;
+				FVec Normal, Point;
+				const double Deep = Contact(Ground, Position + Turn.Rotate(Mid - Centre), Radius, 0.36, Normal, Point);
+				if (Deep <= 0)
+				{
+					continue;
+				}
+				const FVec N = Turn.Unrotate(Normal);
+				const FVec Foot = Mid - N * Radius;
+				const FVec V = At(Foot);
+				double Load = P.BeltStiffness * Deep - P.BeltDamping * Dot(V, N);
+				Load = Load > 0 ? Load : 0;
+				const FVec Along = Unit(FVec(1, 0, 0) - N * N.X);
+				const FVec Across = Cross(N, Along);
+				const double A = Dot(V, Along) - Belt, B = Dot(V, Across);
+				const double Size = std::sqrt(A * A + B * B + 0.04);
+				const double Fa = -P.FrictionLong * Load * A / Size, Fb = -P.FrictionLat * Load * B / Size;
+				Traction[Sd] += Fa;
+				Carried[Sd] += Load;
+				Push(N * Load + Along * Fa + Across * Fb, Foot);
+			}
+		}
+
+		if (Length(In.GunForce) > 0)
+		{
+			Push(In.GunForce, In.GunPoint);
+		}
+
+		Drivetrain(Dt, In, Carried);
+
+		// the wheels hang on the hull sideways and lengthwise but not vertically
+		Acceleration = {Force.X / P.Mass + Down.X, Force.Y / P.Mass + Down.Y, Force.Z / SprungMass + Down.Z};
+		const FVec H(Inertia.X * Spin.X, Inertia.Y * Spin.Y, Inertia.Z * Spin.Z);
+		const FVec Gyro = Cross(Spin, H);
+		SpinRate = {(Moment.X - Gyro.X) / Inertia.X, (Moment.Y - Gyro.Y) / Inertia.Y, (Moment.Z - Gyro.Z) / Inertia.Z};
+		Velocity = Velocity + Turn.Rotate(Acceleration) * Dt;
+		Spin = Spin + SpinRate * Dt;
+		Position = Position + Velocity * Dt;
+		const FQuatD Q = Turn;
+		const double Hx = Spin.X * Dt / 2, Hy = Spin.Y * Dt / 2, Hz = Spin.Z * Dt / 2;
+		Turn = {Q.W - Q.X * Hx - Q.Y * Hy - Q.Z * Hz, Q.X + Q.W * Hx + Q.Y * Hz - Q.Z * Hy,
+			Q.Y + Q.W * Hy + Q.Z * Hx - Q.X * Hz, Q.Z + Q.W * Hz + Q.X * Hy - Q.Y * Hx};
+		const double L = std::sqrt(Turn.W * Turn.W + Turn.X * Turn.X + Turn.Y * Turn.Y + Turn.Z * Turn.Z);
+		Turn = {Turn.W / L, Turn.X / L, Turn.Y / L, Turn.Z / L};
+
+		CrankAngle += Crank * Dt;
+		SideAngle[0] += Side[0] * Dt;
+		SideAngle[1] += Side[1] * Dt;
+	}
+
+	// --------------------------------------------------------- drivetrain ----
+
+	double FDrive::Curve(double Rpm) const
+	{
+		const int N = static_cast<int>(P.CurveCount);
+		if (Rpm <= P.CurveRpm[0])
+		{
+			return P.CurveNm[0] * Clamp(Rpm / P.CurveRpm[0], 0, 1);
+		}
+		for (int K = 1; K < N; ++K)
+		{
+			if (Rpm <= P.CurveRpm[K])
+			{
+				const double T = (Rpm - P.CurveRpm[K - 1]) / (P.CurveRpm[K] - P.CurveRpm[K - 1]);
+				return P.CurveNm[K - 1] + (P.CurveNm[K] - P.CurveNm[K - 1]) * T;
+			}
+		}
+		return P.CurveNm[N - 1];
+	}
+
+	void FDrive::Drivetrain(double Dt, const FInput& In, const double Roll[2])
+	{
+		const int Gear = In.Gear < -4 ? -4 : In.Gear > 8 ? 8 : In.Gear;
+		const int Steer = In.Steer < 0 || In.Steer > 4 ? 0 : In.Steer;
+		const double Gears = P.GearRatio[Gear + 4];
+		const double Ratio[2] = {Gears * P.MainPerSide[0], Gears * P.MainPerSide[1]};      // input shaft over each sprocket
+		const double Rpm = Crank * ToRpm;
+		const double InputRpm = (Ratio[0] * Side[0] + Ratio[1] * Side[1]) * ToRpm;
+
+		// the driver's foot on the clutch
+		double Want = 0;
+		if (Gear != 0 && !In.bShifting)
+		{
+			const double Bite = Clamp((Rpm - P.BiteRpm) / (P.FullRpm - P.BiteRpm), 0, 1);
+			Want = In.Throttle > 0.02 ? Bite * Bite : 0;
+			const double Rolling = Clamp((InputRpm - P.BiteRpm + 50) / 100, 0, 1);
+			Want = Want > Rolling ? Want : Rolling;
+		}
+		Clutch += Clamp(Want - Clutch, -Dt / 0.1, Dt / 0.4);
+
+		// engine: throttle, governor, idling; while shifting the driver matches the speed of the next gear
+		const double Loss = P.EngineFriction + P.EngineFrictionPerRpm * Rpm;
+		const double Turns = Rpm / P.FanRefRpm;
+		const double Aux = Crank > 1 ? P.FanPower[In.FanStage == 2 ? 1 : 0] * Turns * Turns * Turns / Crank : 0;
+		const double Full = Curve(Rpm);
+		const double Hold = (Loss + Aux) / (Full + Loss);
+		double Throttle = Clamp(In.Throttle, 0, 1);
+		if (In.bShifting)
+		{
+			const double Target = Gear != 0 ? Clamp(InputRpm, P.IdleRpm, P.GovernorRpm) : P.IdleRpm;
+			Throttle = Clamp(Hold + (Target - Rpm) / 200, 0, 1);
+		}
+		const double Idle = Clamp(Hold + (P.IdleRpm - Rpm) / 150, 0, 1);
+		Throttle = Throttle > Idle ? Throttle : Idle;
+		Throttle *= Clamp((P.GovernorRpm + 100 - Rpm) / 100, 0, 1);
+		EngineTorque = Throttle * (Full + Loss) - Loss - Aux;
+
+		// steering clutches: the old pair opens at once, the new one fills
+		if (Steer != SteerNow)
+		{
+			SteerNow = Steer;
+			SteerGrip = 0;
+			Lambda[1] = 0;
+		}
+		SteerGrip = Clamp(SteerGrip + Dt / P.SteerTime, 0, 1);
+
+		// inertia of crank, left and right side, coupled by the differential parts
+		const double Jd = P.DeltaInertia * P.OutPerSprocket * P.OutPerSprocket / 4, Ji = P.InputInertia, Jm = P.MainInertia;
+		auto J = [&](int K, int L)
+		{
+			return Jm * P.MainPerSide[K] * P.MainPerSide[L] + Ji * Ratio[K] * Ratio[L] + (K == L ? P.SideInertia + Jd : -Jd);
+		};
+		const double Det = J(0, 0) * J(1, 1) - J(0, 1) * J(0, 1);
+		const double Ie = 1 / P.EngineInertia, Il = J(1, 1) / Det, Ir = J(0, 0) / Det, Ib = -J(0, 1) / Det;
+		const double Radius = P.Pitch * P.SprocketTeeth / (2 * Pi);
+		const double T[3] = {EngineTorque * Dt, -Traction[0] * Radius * Dt, -Traction[1] * Radius * Dt};
+		double W[3] = {Crank + Ie * T[0], Side[0] + Il * T[1] + Ib * T[2], Side[1] + Ib * T[1] + Ir * T[2]};
+
+		// clutches and brakes as limited constraints between the three speeds
+		const double* S = P.SupportPerSide;
+		const double Rows[4][3] = {{1, -Ratio[0], -Ratio[1]}, {-P.SteerRatio[Steer], S[0], S[1]}, {0, 1, 0}, {0, 0, 1}};
+		const double SteerMost = P.SteerCapacity * SteerGrip * std::fabs(P.OutPerSprocket / (S[0] - S[1]));
+		const double Brake = P.BrakeCapacity * Clamp(In.Brake, 0, 1);
+		const double Most[4] = {Gear != 0 && !In.bShifting ? P.ClutchCapacity * Clutch * Dt : 0, SteerMost * Dt,
+			(Brake + P.Rolling * Roll[0] * Radius) * Dt, (Brake + P.Rolling * Roll[1] * Radius) * Dt};
+		double Back[4][3], Mass[4];
+		for (int K = 0; K < 4; ++K)
+		{
+			const double* R = Rows[K];
+			Back[K][0] = Ie * R[0];
+			Back[K][1] = Il * R[1] + Ib * R[2];
+			Back[K][2] = Ib * R[1] + Ir * R[2];
+			Mass[K] = 1 / (R[0] * Back[K][0] + R[1] * Back[K][1] + R[2] * Back[K][2]);
+			Lambda[K] = Clamp(Lambda[K], -Most[K], Most[K]);
+			for (int L = 0; L < 3; ++L) { W[L] += Back[K][L] * Lambda[K]; }
+		}
+		for (int Pass = 0; Pass < 20; ++Pass)
+		{
+			for (int K = 0; K < 4; ++K)
+			{
+				const double* R = Rows[K];
+				const double Old = Lambda[K];
+				Lambda[K] = Clamp(Old - Mass[K] * (R[0] * W[0] + R[1] * W[1] + R[2] * W[2]), -Most[K], Most[K]);
+				for (int L = 0; L < 3; ++L) { W[L] += Back[K][L] * (Lambda[K] - Old); }
+			}
+		}
+		Crank = W[0] > 0 ? W[0] : 0;
+		Side[0] = W[1];
+		Side[1] = W[2];
+	}
+
+	// -------------------------------------------------------- track shape ----
+
+	void FTrackShape::Add(double X, double Z)
+	{
+		if (Count > 0)
+		{
+			const double Dx = X - Poly[Count - 1][0], Dz = Z - Poly[Count - 1][1];
+			if (Dx * Dx + Dz * Dz < 1e-14) { return; }
+		}
+		if (Count < MaxPoints)
+		{
+			Poly[Count][0] = X;
+			Poly[Count][1] = Z;
+			++Count;
+		}
+	}
+
+	/** Counter-clockwise from one point of a circle to another. */
+	void FTrackShape::Arc(const double C[2], double R, const double From[2], const double To[2])
+	{
+		const double A0 = std::atan2(From[1] - C[1], From[0] - C[0]);
+		double A1 = std::atan2(To[1] - C[1], To[0] - C[0]);
+		while (A1 < A0 - 1e-9) { A1 += 2 * Pi; }
+		const int N = static_cast<int>((A1 - A0) / (0.25 * Pi / 180));
+		for (int K = 0; K <= N; ++K)
+		{
+			const double A = N > 0 ? A0 + (A1 - A0) * K / N : A0;
+			Add(C[0] + R * std::cos(A), C[1] + R * std::sin(A));
+		}
+		Add(To[0], To[1]);
+	}
+
+	namespace
+	{
+		struct FCircle { double C[2]; double R; };
+
+		/** Line from circle A to circle B with both on its left (a radius of 0 makes that end a point). */
+		void Tangent(const FCircle& A, const FCircle& B, double Pa[2], double Pb[2])
+		{
+			const double D[2] = {B.C[0] - A.C[0], B.C[1] - A.C[1]};
+			const double Dist = std::sqrt(D[0] * D[0] + D[1] * D[1]);
+			const double U[2] = {D[0] / Dist, D[1] / Dist}, Right[2] = {U[1], -U[0]};
+			const double S = Clamp((A.R - B.R) / Dist, -1, 1), Q = std::sqrt(1 - S * S);
+			for (int K = 0; K < 2; ++K)
+			{
+				const double N = S * U[K] + Q * Right[K];
+				Pa[K] = A.C[K] + A.R * N;
+				Pb[K] = B.C[K] + B.R * N;
+			}
+		}
+	}
+
+	void FTrackShape::Polygon(const FParams& P, const FWheel* Wheels)
+	{
+		Count = 0;
+		const double Rw = P.WheelRadius + P.PinOffset;
+		// lower run: idler, wheels from the last to the first, sprocket
+		FCircle Run[Stations + 2];
+		Run[0] = {{P.IdlerX, P.IdlerZ}, P.IdlerRadius};
+		Run[Stations + 1] = {{P.SprocketX, P.SprocketZ}, P.SprocketRadius};
+		for (int I = 0; I < Stations; ++I)
+		{
+			const FWheel& W = Wheels[Stations - 1 - I];
+			Run[I + 1] = {{W.AxleX, W.AxleZ}, Rw};
+		}
+		double Leave[Stations + 2][2], Reach[Stations + 2][2];
+		for (int Pass = 0; Pass < 2; ++Pass)
+		{
+			for (int I = 0; I <= Stations; ++I) { Tangent(Run[I], Run[I + 1], Leave[I], Reach[I + 1]); }
+			if (Pass == 1) { break; }
+			for (int I = 1; I <= Stations; ++I)
+			{
+				// a wheel that stands higher than its neighbours: the ground presses the track against it in one point
+				FCircle& C = Run[I];
+				const double A = std::atan2(Reach[I][1] - C.C[1], Reach[I][0] - C.C[0]), B = std::atan2(Leave[I][1] - C.C[1], Leave[I][0] - C.C[0]);
+				const double Turned = std::remainder(B - A, 2 * Pi);
+				if (Turned < 0)
+				{
+					const double M = A + Turned / 2;
+					C = {{C.C[0] + C.R * std::cos(M), C.C[1] + C.R * std::sin(M)}, 0.0};
+				}
+			}
+		}
+		for (int I = 1; I <= Stations; ++I)
+		{
+			if (Run[I].R > 0) { Arc(Run[I].C, Run[I].R, Reach[I], Leave[I]); }
+			else { Add(Run[I].C[0], Run[I].C[1]); }
+		}
+
+		// upper run, see _upper_run in cad/tiger_cad/layout.py: a chain with the curvature SagNow that lies on the wheels
+		const FCircle Ends[2] = {Run[Stations + 1], Run[0]};
+		double Slope[2] = {0, 0}, Hull[Stations + 2][2] = {}, Lines[Stations + 2] = {}, E[2][2] = {};
+		int N = 0;
+		for (int Pass = 0; Pass < 12; ++Pass)
+		{
+			for (int K = 0; K < 2; ++K)
+			{
+				const double L = std::sqrt(1 + Slope[K] * Slope[K]);
+				E[K][0] = Ends[K].C[0] - Ends[K].R * Slope[K] / L;
+				E[K][1] = Ends[K].C[1] + Ends[K].R / L;
+			}
+			N = 0;
+			for (int I = -1; I <= Stations; ++I)
+			{
+				double X, Z;
+				if (I < 0) { X = E[0][0]; Z = E[0][1]; }
+				else if (I == Stations) { X = E[1][0]; Z = E[1][1]; }
+				else
+				{
+					X = Wheels[I].AxleX;
+					Z = Wheels[I].AxleZ + Rw;
+					if (X >= E[0][0] || X <= E[1][0]) { continue; }
+				}
+				const double U = Z - SagNow * X * X / 2;
+				while (N > 1 && (Hull[N - 1][1] - Hull[N - 2][1]) * (X - Hull[N - 2][0]) >= (U - Hull[N - 2][1]) * (Hull[N - 1][0] - Hull[N - 2][0]))
+				{
+					--N;
+				}
+				Hull[N][0] = X;
+				Hull[N][1] = U;
+				++N;
+			}
+			for (int K = 0; K + 1 < N; ++K) { Lines[K] = (Hull[K + 1][1] - Hull[K][1]) / (Hull[K + 1][0] - Hull[K][0]); }
+			Slope[0] = Lines[0] + SagNow * E[0][0];
+			Slope[1] = Lines[N - 2] + SagNow * E[1][0];
+		}
+		Arc(Ends[0].C, Ends[0].R, Reach[Stations + 1], E[0]);
+		for (int K = 0; K + 1 < N; ++K)
+		{
+			constexpr int Parts = 32;
+			for (int J = 0; J < Parts; ++J)
+			{
+				const double X = Hull[K][0] + (Hull[K + 1][0] - Hull[K][0]) * J / Parts;
+				Add(X, Hull[K][1] + Lines[K] * (X - Hull[K][0]) + SagNow * X * X / 2);
+			}
+		}
+		Arc(Ends[1].C, Ends[1].R, E[1], Leave[0]);
+	}
+
+	/** Pins from Start on, each PitchNow (straight) from the one before; how far the last one falls short of Start (m, + = beyond). */
+	double FTrackShape::Walk(const FParams& P, double PitchNow, const double Start[2])
+	{
+		int K = 0;
+		double Best = 1e30;
+		for (int I = 0; I < Count; ++I)
+		{
+			const int J = (I + 1) % Count;
+			const double Mx = (Poly[I][0] + Poly[J][0]) / 2 - Start[0], Mz = (Poly[I][1] + Poly[J][1]) / 2 - Start[1];
+			if (Mx * Mx + Mz * Mz < Best) { Best = Mx * Mx + Mz * Mz; K = I; }
+		}
+		double Cur[2] = {Start[0], Start[1]};
+		Raw[0][0] = Cur[0];
+		Raw[0][1] = Cur[1];
+		for (int L = 1; L <= Links; ++L)
+		{
+			for (int Guard = 0; Guard < 2 * MaxPoints; ++Guard)
+			{
+				const double* A = Poly[K % Count];
+				const double* B = Poly[(K + 1) % Count];
+				const double Bx = B[0] - Cur[0], Bz = B[1] - Cur[1];
+				if (Bx * Bx + Bz * Bz >= PitchNow * PitchNow)
+				{
+					const double D[2] = {B[0] - A[0], B[1] - A[1]}, F[2] = {A[0] - Cur[0], A[1] - Cur[1]};
+					const double Aa = D[0] * D[0] + D[1] * D[1], Bb = 2 * (F[0] * D[0] + F[1] * D[1]), Cc = F[0] * F[0] + F[1] * F[1] - PitchNow * PitchNow;
+					const double Q = Bb * Bb - 4 * Aa * Cc;
+					const double S = (-Bb + std::sqrt(Q > 0 ? Q : 0)) / (2 * Aa);
+					Cur[0] = A[0] + S * D[0];
+					Cur[1] = A[1] + S * D[1];
+					break;
+				}
+				++K;
+			}
+			Raw[L][0] = Cur[0];
+			Raw[L][1] = Cur[1];
+		}
+		const double Rx = Start[0] - P.SprocketX, Rz = Start[1] - P.SprocketZ, R = std::sqrt(Rx * Rx + Rz * Rz);
+		return ((Cur[0] - Start[0]) * -Rz + (Cur[1] - Start[1]) * Rx) / R;
+	}
+
+	bool FTrackShape::Update(const FParams& P, const FWheel* Wheels, double SprocketAngle)
+	{
+		// links run against their numbers when the tank goes forward
+		const double Travel = -SprocketAngle * P.SprocketTeeth / (2 * Pi);       // pitches
+		const double Whole = std::floor(Travel);
+		const double A = (Travel - Whole) * 2 * Pi / P.SprocketTeeth;
+		const double Dx = P.RestPin[0] - P.SprocketX, Dz = P.RestPin[1] - P.SprocketZ;
+		const double Start[2] = {P.SprocketX + std::cos(A) * Dx - std::sin(A) * Dz, P.SprocketZ + std::sin(A) * Dx + std::cos(A) * Dz};
+
+		// the sag that closes the loop; more sag = longer line = the last pin falls short (negative)
+		auto Try = [&](double SagIn) { SagNow = SagIn; Polygon(P, Wheels); return Walk(P, P.Pitch, Start); };
+		if (SagNow <= 0) { SagNow = P.RestSag; }
+		double Low = 0, High = MostSag;
+		double X = SagNow, F = Try(X), Slope = 0;
+		bool bClosed = std::fabs(F) < 2e-6, bTight = false;
+		for (int K = 0; K < 40 && !bClosed; ++K)
+		{
+			(F > 0 ? Low : High) = X;
+			double Next = Slope < 0 ? X - F / Slope : X * (F > 0 ? 1.1 : 0.9);
+			if (!(Next > Low && Next < High)) { Next = (Low + High) / 2; }
+			const double Fn = Try(Next);
+			Slope = Next != X ? (Fn - F) / (Next - X) : 0;
+			X = Next;
+			F = Fn;
+			bClosed = std::fabs(F) < 2e-6;
+			if (High < 1e-4) { bTight = true; break; }
+		}
+		PitchUsed = P.Pitch;
+		if (!bClosed)
+		{
+			// pulled straight (or no room left for more sag): the rest is taken up by the pins
+			double Pitch = P.Pitch;
+			if (bTight) { F = Try(1e-6); }
+			double Gain = 1.0 / Links;
+			for (int K = 0; K < 12 && std::fabs(F) > 2e-6; ++K)
+			{
+				const double Next = Pitch - F * Gain, Fn = Walk(P, Next, Start);
+				if (std::fabs(Fn - F) > 1e-12) { Gain = Clamp((Next - Pitch) / (Fn - F), 0.2 / Links, 2.0 / Links); }
+				Pitch = Next;
+				F = Fn;
+			}
+			if (std::fabs(F) > 1e-3)
+			{
+				SagNow = P.RestSag;
+				return false;
+			}
+			PitchUsed = Pitch;
+			if (bTight) { SagNow = 1e-3; }
+		}
+		// link k has gone Whole pins further
+		const int Shift = static_cast<int>(std::fmod(Whole, Links)) - static_cast<int>(P.RestPinIndex);
+		for (int K = 0; K <= Links; ++K)
+		{
+			const int From = ((K + Shift) % Links + Links) % Links;
+			Pins[K][0] = Raw[From][0];
+			Pins[K][1] = Raw[From][1];
+		}
+		return true;
+	}
+}

@@ -1,25 +1,36 @@
-// Moves every mechanism of the Tiger 131 together, by the tooth counts and linkages of the CAD.
+// Moves every mechanism of the Tiger 131 together, by the tooth counts and linkages of the CAD, and
+// drives the vehicle over the ground.
 //
 // The data come from cad/build_rig.py (Content/TankSim/Rig/tiger131_rig.json): "channels" say where
-// each mechanism stands (crank angle, angle of every shaft of the drivetrain, turret, gun, recoil),
-// a table gives the speed of each channel over the crank for every gear and steering position, and
-// every moving part has a chain of joints driven by the channels. Nothing here has a ratio of its own.
+// each mechanism stands (crank angle, angle of every shaft of the drivetrain, arms of the road wheels,
+// turret, gun, recoil), a table gives the speed of each channel for the speeds of crank and sprockets in
+// every gear and steering position, and every moving part has a chain of joints driven by the channels.
+// Nothing here has a ratio of its own.
 //
-// The actor only sets the transforms of the part actors under the root actor "Tiger131" (relative to
-// their parents, so the vehicle itself may stand anywhere). cad/ue/ue_tiger131.py mechanism() places it
-// and gives it the part actors.
+// On the ground the speeds of crank and sprockets, the place of the vehicle and the arms come from
+// TigerDrive.h, which feels the ground by line traces. On the stand (bDrive off, or in the editor) the
+// crank turns at EngineRpm, all clutches closed, and the tracks run on the spot.
 //
-// Keys while playing (the default pawn flies with W A S D E Q and the mouse):
-//   Page Up / Down  engine speed      1..8, N, R  gear (R again: next reverse gear)
-//   U / O           steer left / right: large radius, again: small radius, other side: straight
+// The actor sets the transforms of the part actors under the root actor "Tiger131" relative to their
+// parents, and on the ground that of the actor on top of them. cad/ue/ue_tiger131.py mechanism() places
+// it and gives it the part actors.
+//
+// Keys while playing
+//   V               camera: at the vehicle (mouse turns, wheel zooms) / free (W A S D E Q and the mouse)
+//   at the vehicle: W throttle, S brake, A / D steer with the large radius, with Shift the small one
+//   Page Up / Down  hand throttle (on the stand: engine speed)
+//   1..8, N, R      gear (R again: next reverse gear), G  shift up and down by itself
+//   U / O           steer left / right and keep it: large radius, again: small radius, other side: straight
 //   J / L           turret by the oil motor      , / .  by the hand wheel
 //   I / K           gun up / down     F  fire (recoil)     B  fan stage
 //   T               time 1, 1/10, 1/100               H  show all, without shell, moving parts only
+//   Home            back to the start
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "TigerDrive.h"
 #include "TigerMechanism.generated.h"
 
 /** Steering of the L 600 C; the order of "steers" in the rig file. */
@@ -29,6 +40,9 @@ enum class ETigerSteer : uint8 { Straight, LeftLarge, LeftSmall, RightLarge, Rig
 UENUM(BlueprintType)
 enum class ETigerCover : uint8 { All, NoShell, MovingOnly };
 
+class UCameraComponent;
+class FTigerGround;
+
 UCLASS()
 class TANKSIM_API ATigerMechanism : public AActor
 {
@@ -36,8 +50,23 @@ class TANKSIM_API ATigerMechanism : public AActor
 
 public:
 	ATigerMechanism();
+	virtual ~ATigerMechanism() override;
 
-	/** Crankshaft speed (rpm); the console variable TankSim.EngineRpm wins when it is >= 0. */
+	/** Drive over the ground when play begins; off: run on the stand. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
+	bool bDrive = true;
+
+	/** On the ground, 0..1. The keys and the hand throttle add to these. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "0", ClampMax = "1"))
+	float Throttle = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "0", ClampMax = "1"))
+	float Brake = 0.f;
+
+	/** Shift between the forward gears by engine speed. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
+	bool bAutoShift = true;
+
+	/** On the stand: crankshaft speed (rpm); the console variable TankSim.EngineRpm wins when it is >= 0. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "0", ClampMax = "3000"))
 	float EngineRpm = 800.f;
 
@@ -106,7 +135,7 @@ public:
 
 	/** Put every mechanism at these channel values (deg, mm) at once; for tests. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
-	bool SetChannels(const TArray<double>& Values);
+	bool SetChannels(const TArray<double>& InValues);
 
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	TArray<double> GetChannels() const { return Channels; }
@@ -115,7 +144,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void Advance(float Seconds);
 
-	/** Everything back to the CAD position, all channels 0. */
+	/** Put the vehicle on the ground where it stands and drive from now on; ResetPose ends it. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	bool BeginDrive();
+
+	/** On the ground: x, y, z (m), pitch, roll, yaw (rad), speed (m/s), engine (rpm), clutch, right-handed as TigerDrive.h. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	TArray<double> GetDriveState() const;
+
+	/** Everything back to the CAD position and the start, all channels 0. */
 	UFUNCTION(BlueprintCallable, CallInEditor, Category = "Tiger")
 	void ResetPose();
 
@@ -125,7 +162,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetCover(ETigerCover Cover);
 
-	/** Speed of the vehicle from the two sprockets (km/h). */
+	/** Speed of the vehicle, on the stand that of the tracks (km/h). */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	float GetSpeedKmh() const;
 
@@ -174,22 +211,32 @@ private:
 		TWeakObjectPtr<USceneComponent> Component;
 	};
 
-	/** One round of the track; link K stands at K pitches plus the travel. */
+	/** Links of one side; their places follow from the wheels and the travel. */
 	struct FTrack
 	{
 		TArray<FTerm, TInlineAllocator<3>> Terms;     // in pitches
-		int32 StepsPerPitch = 16;
-		TArray<FQuat> Rotation;
+		TArray<FQuat> Rotation;                       // CAD position
 		TArray<FVector> Location;
 		TArray<FName> Names;
 		TArray<TWeakObjectPtr<USceneComponent>> Links;
-		double Input = TNumericLimits<double>::Max();
+		int32 Arms[TigerDrive::Stations] = {};        // channels
+		TigerDrive::FTrackShape Shape;
+		double RestPins[TigerDrive::Links + 1][2] = {};
+		double Inputs[TigerDrive::Stations + 1] = {}; // what the links were last set to
 	};
 
 	bool Load();
 	void Resolve();
 	void Pose(bool bAll);
-	void SetRow(int32 InGear, ETigerSteer InSteer, TArray<double>& OutRates, TArray<double>& OutRings) const;
+	void PoseTrack(FTrack& Track, int32 Side, bool bAll);
+	void Place(USceneComponent& Component, const FQuat& Rotation, const FVector& Location, const FVector& Scale) const;
+	void SetRow(int32 InGear, ETigerSteer InSteer, TArray<double>& OutMotion, FVector2D& OutSides, TArray<double>& OutRings) const;
+	void StartShift(int32 InGear);
+	void StepDrive(double Seconds);
+	void AutoShift(double Seconds);
+	void DriveKeys(float Seconds);
+	void MoveCamera(float Seconds);
+	void SetView(bool bAtVehicle);
 	double Sum(TArrayView<const FTerm> Terms) const;
 	float EffectiveRpm() const;
 	void Bindings();
@@ -205,17 +252,19 @@ private:
 	TArray<FName> Covers[2];                      // hidden by NoShell / MovingOnly
 	TArray<int32> Gears;
 	int32 SteerCount = 0;
-	TArray<TArray<double>> SpeedRows, RingRows;   // Gears x Steer
+	TArray<TArray<double>> MotionRows, SideRows, RingRows;   // Gears x Steer
+	TArray<int32> MotionChannels;
 	TArray<int32> RingChannels;
 	TArray<TArray<FClaws>> Claws;                 // per gear
 	double ClawPitch = 30.0;
 	double FanStages[2] = {1.0, 1.5};
 	double MmPerSprocketDeg = 0;
 	double ElevationMin = 0, ElevationMax = 0, RecoilMax = 0, TraverseMax = 0;
-	int32 ChCrank = 0, ChFan = 0, ChOil = 0, ChHand = 0, ChElevation = 0, ChRecoil = 0, ChLeft = 0, ChRight = 0;
+	int32 ChCrank = 0, ChFan = 0, ChOil = 0, ChHand = 0, ChElevation = 0, ChRecoil = 0;
 
 	TArray<double> Channels;                      // deg or mm since the CAD position, never wrapped
-	TArray<double> Rates, RatesFrom, RatesTo;     // per crank turn, now / before / after the change
+	TArray<double> Motion, MotionFrom, MotionTo;  // per crank, left and right sprocket: now / before / after the change
+	FVector2D Sides, SidesFrom, SidesTo;          // sprockets over crank with all clutches closed
 	TArray<double> RingsFrom, RingsTo;
 	TArray<double> LineUp;                        // still to turn for each joined pair, deg
 	double Shift = 1.0;                           // 0..1 through the change
@@ -223,4 +272,24 @@ private:
 	ETigerSteer ShownSteer = ETigerSteer::Straight;
 	double RecoilClock = -1.0;
 	ETigerCover CoverNow = ETigerCover::All;
+	bool bGearChange = false;                     // the running change is one of the gear, not only of the steering
+
+	// on the ground
+	TigerDrive::FParams Values;
+	TigerDrive::FDrive Drive;
+	TUniquePtr<FTigerGround> Ground;
+	bool bOnGround = false;
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> Vehicle;                   // the actor on top of the parts
+	FTransform VehicleStart, VehicleHome;
+	FVector Trunnion = FVector::ZeroVector;       // m, right-handed
+	double TurretAxisX = 0;
+	double SinceShift = 0;
+
+	UPROPERTY(VisibleAnywhere, Category = "Tiger")
+	TObjectPtr<UCameraComponent> Camera;
+	bool bVehicleView = false, bKeySteer = false;
+	float KeyThrottle = 0.f, KeyBrake = 0.f, HandThrottle = 0.f;
+	double ViewYaw = 30.0, ViewPitch = -14.0, ViewDistance = 1100.0;
+	FVector ViewCentre = FVector::ZeroVector;
 };

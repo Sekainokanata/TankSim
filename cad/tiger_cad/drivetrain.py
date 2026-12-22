@@ -199,6 +199,27 @@ def body_speeds(gear: int | None, steer: str = "straight", reverse: bool = False
     return _bodies(speeds(gear, steer, reverse, idle_nan=idle_nan))
 
 
+def motion(gear: int | None, steer: str = "straight", reverse: bool = False) -> dict[str, np.ndarray]:
+    """Speed of every body per unit speed of the engine shaft, the left and the right
+    sprocket (+ = forward), with the rings of this gear in and the main clutch and the
+    steering clutches free to slip. Keeps every mesh, also while a clutch slips."""
+    names, rows, _, clutch = equations(gear, steer, reverse, 1.0)
+    unit = np.eye(len(names))
+    at = names.index
+    a = list(rows[~clutch][1:])                        # the first row is IN = engine
+    a += [unit[at(x)] - unit[at(y)] for x, y in (ol.joined(gear, reverse) if gear else [])]
+    # the drum of the steering clutches goes with the support shaft
+    a += [unit[at("clutch")] - (unit[at(STEER[steer][1])] if len(STEER[steer]) > 1 else 0)]
+    a = np.vstack([a, unit[at("IN")], unit[at("sprocket_L")], unit[at("sprocket_R")]])
+    rhs = np.zeros((len(a), 3))
+    rhs[-3:] = np.eye(3)
+    x, *_ = np.linalg.lstsq(a, rhs, rcond=None)
+    if np.abs(a @ x - rhs).max() > 1e-9:
+        raise ValueError(f"no motion for {gear} {steer} reverse={reverse}")
+    cols = [_bodies(dict(zip(names, x[:, k].tolist()))) for k in range(3)]
+    return {n: np.array([c[n] for c in cols]) for n in cols[0]}
+
+
 def claw_corrections(gear: int, reverse: bool = False) -> list[tuple[str, str, dict[str, float]]]:
     """For every pair of bodies that the claw rings join in this gear: small turns
     of all bodies that turn the first by 1 against the second, leave the other

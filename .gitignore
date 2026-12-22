@@ -65,3 +65,6 @@ ThirdParty/tanksnd/data/interior/
 
 # Whole vehicle for the Unreal import: made again by blender/assemble_tiger131.py
 blender/export/tiger131.glb
+
+# Stand-alone check of the driving model
+sim/out/

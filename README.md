@@ -46,11 +46,19 @@ python build.py out
 
 CAD を変えたら同じ順にやり直せばよい。UE の Outliner では `Turret`、`Gun_elevating`、`Gun_recoiling`、`body_*`(駆動系の回る物)がそれぞれの軸を原点に持ち、ローカル Z 軸で回る(`Gun_recoiling` はローカル Z に滑る)。
 
-### 機構の連動
-エンジン、変速機、操向装置、最終減速機、履帯、砲塔の歯車は、CAD の歯数とリンクの寸法のとおりに一緒に動く。
-1. `cad/` で `python build_rig.py out` … CAD の計算から動きの表 `out/vehicle/rig.json` を作り、任意の状態で CAD と比べる(`build_vehicle.py` のあとに実行)。
-2. UE の Python で `ue_tiger131.py` の `mechanism()` … レベルにアクター `Mechanism`(`Source/TankSim/Mechanism/TigerMechanism.h`)を置く。`build()` は自動でこれも行う。`check_mechanism()` で全部品の位置と全段・全操向の回転比を検査する。
+### 機構の連動と走行
+エンジン、変速機、操向装置、最終減速機、履帯、砲塔の歯車は、CAD の歯数とリンクの寸法のとおりに一緒に動く。車両は履帯が地面をつかむ力で走り、転輪16軸がトーションバーで上下する。
+1. `cad/` で `python build_rig.py out` … CAD の計算から動きの表 `out/vehicle/rig.json` を作り、任意の状態で CAD と比べる(`build_vehicle.py` のあとに実行)。走行の値(質量、ばね、摩擦、制動)は `params/drive.yaml` と `tools/tank_drivetrain_sound/params/drivetrain.yaml` から入る。
+2. `cad/` で `python build_course.py out` … 試験場(波形路、片側の起伏、段差 0.5 m と 0.79 m、20° と 30° の坂、横に傾いた路面)を作る。
+3. UE の Python で `ue_tiger131.py` の `mechanism()` と `course()` … レベルにアクター `Mechanism`(`Source/TankSim/Mechanism/TigerMechanism.h`)と試験場を置く。`build()` は自動でこれも行う。`check_mechanism()` で全部品の位置と全段・全操向の回転比、`check_drive()` で走行を、再生せずに検査する。
 
-再生中のキー: `Page Up/Down` 回転数、`1`〜`8`・`N`・`R` 段、`U`/`O` 左右の操向(もう一度で小半径)、`J`/`L` 油圧旋回、`,`/`.` 手回し旋回、`I`/`K` 俯仰、`F` 発砲(後座だけ)、`B` ファンの段、`T` 時間 1・1/10・1/100、`H` 外板を隠す・動く部品だけ。エディタのまま動かすときは `Mechanism` の `Preview In Editor` を入れる。
+走行の計算 `TigerDrive.cpp` は UE なしでも検査できる(加速、最高速度、段ごとの旋回半径、坂、段差、履帯の形):
+`cmake -S sim/drive_check -B sim/out`、`cmake --build sim/out --config Release`、`python sim/drive_check/check.py <drive_check の実行ファイル> cad/out/vehicle/drive.txt`
 
-歯数にない値(変速にかかる時間、後座と復座の時間、砲塔の油圧ポンプの回転比 0.38)は推定。車両は地面の上を進まず、その場で履帯が回る。
+再生中のキー:
+- 走る: `W` アクセル、`S` ブレーキ、`A`/`D` 操向(`Shift` と一緒で小半径、`N` ではその場で旋回)、`G` 自動変速の入切、`1`〜`8`・`N`・`R` 段、`Page Up/Down` 手アクセル、`U`/`O` 操向を保つ(もう一度で小半径)、`Home` 出発点へ戻る。
+- 見る: マウスで回す、ホイールで距離、`V` 車両のカメラと自由なカメラ(`W A S D E Q`)の切替、`H` 外板を隠す・動く部品だけ、`T` 時間 1・1/10・1/100。
+- 砲塔: `J`/`L` 油圧旋回、`,`/`.` 手回し旋回、`I`/`K` 俯仰、`F` 発砲。`B` はファンの段。
+- `Mechanism` の `Drive` を切ると、前と同じく台の上でその場で回る。エディタのまま動かすときは `Preview In Editor` を入れる。
+
+推定の値: 変速にかかる時間、後座と復座の時間、砲塔の油圧ポンプの回転比 0.38、摩擦係数、緩衝器とゴムのばね、スイングアームの厚さ 80 mm。まだ計算しないもの: 土の沈みこみ、駆動力で張った履帯が転輪を押す力、砲塔の向きによる重心の移動。走行の音とはまだつながっていない。

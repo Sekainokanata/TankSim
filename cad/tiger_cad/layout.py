@@ -11,10 +11,12 @@ position is solved so that exactly `links_per_side` links close the loop.
 """
 from __future__ import annotations
 
+from functools import lru_cache
 from dataclasses import dataclass, field
 from math import asin, atan2, cos, pi, radians, sin
 
 import numpy as np
+from scipy.optimize import brentq
 
 from . import running_gear as rg
 from .params import load
@@ -128,15 +130,6 @@ def station_rows(i: int) -> list[tuple[str, float]]:
 # --------------------------------------------------------------------------
 # track path
 # --------------------------------------------------------------------------
-def _circles(idler_x: float) -> list[tuple[float, float, float]]:
-    t2 = pin_line_offset()
-    circ = [(SPL.x, rg.SP.center_height, rg.sprocket_pitch_radius()),
-            (idler_x, IDL.z, rg.P["idler"].diameter / 2 + t2)]
-    zc = wheel_centre_height()
-    circ += [(station_x(i), zc, rg.RW.diameter / 2 + t2) for i in range(int(ST.count))]
-    return circ
-
-
 def _ext_tangent(ca, ra, cb, rb):
     """Tangent points of the line leaving circle A towards circle B with both
     circles on the left of the direction of travel (a counter-clockwise
@@ -161,45 +154,56 @@ def _arc(c, r, p_in, p_out, step_deg=0.25) -> list[np.ndarray]:
     return [np.array([c[0] + r * cos(a), c[1] + r * sin(a)]) for a in np.linspace(a0, a1, n + 1)]
 
 
-def top_supports() -> list[int]:
-    """Stations (0-based) whose road wheels carry the upper track run."""
-    first, last = (int(v) for v in str(rg.TR.top_run_supported_stations).split("-"))
-    return list(range(first - 1, last))
+def _upper_run(idler_x: float, sag: float, samples: int = 32) -> list[np.ndarray]:
+    """Upper run from the sprocket to the idler (x falls).
+
+    D 656/21 p.71 and D 656/23 p.36: no return rollers; the run sags a little,
+    starts to lie on the second road wheel and lies on all but the first and
+    the last. A chain with weight w and horizontal tension H has the curvature
+    sag = w / H (1/mm) where nothing carries it. In u = z - sag x^2 / 2 its free
+    parts are straight, so it is the upper hull of the wheel tops and the ends."""
+    t2 = pin_line_offset()
+    ends = ((SPL.x, rg.SP.center_height, rg.sprocket_pitch_radius()), (idler_x, IDL.z, rg.P["idler"].diameter / 2 + t2))
+    tops = [(station_x(i), wheel_centre_height() + rg.RW.diameter / 2 + t2) for i in range(int(ST.count))]
+    slope = [0.0, 0.0]                                 # dz/dx where the run leaves the end circles
+    for _ in range(12):
+        a, b = ((x - r * m / np.hypot(1, m), z + r / np.hypot(1, m)) for (x, z, r), m in zip(ends, slope))
+        hull: list[tuple[float, float]] = []
+        for x, z in [a, *(p for p in tops if b[0] < p[0] < a[0]), b]:
+            u = z - sag * x * x / 2
+            while len(hull) > 1 and (hull[-1][1] - hull[-2][1]) * (x - hull[-2][0]) >= \
+                    (u - hull[-2][1]) * (hull[-1][0] - hull[-2][0]):
+                hull.pop()                             # not above the line between its neighbours
+            hull.append((x, u))
+        k = [(q[1] - p[1]) / (q[0] - p[0]) for p, q in zip(hull, hull[1:])]
+        slope = [k[0] + sag * a[0], k[-1] + sag * b[0]]
+    out = []
+    for (x0, u0), (x1, _), g in zip(hull, hull[1:], k):
+        out += [np.array([x, u0 + g * (x - x0) + sag * x * x / 2]) for x in np.linspace(x0, x1, samples + 1)[:-1]]
+    return [*out, np.array(b)]
 
 
-def belt_polygon(idler_x: float) -> np.ndarray:
+def belt_polygon(idler_x: float, sag: float) -> np.ndarray:
     """Pin line of the track as a closed polygon, counter-clockwise in the
-    X-Z plane seen from +Y (bottom run goes forward).
-
-    D 656/21 p.71: no return rollers; the upper run lies on all road wheels
-    except the first and the last. Between the sprocket or idler and the
-    first or last supporting wheel the run is taken as straight (the links
-    may kink at the support, as a chain does)."""
+    X-Z plane seen from +Y (bottom run goes forward)."""
     t2 = pin_line_offset()
     zc = wheel_centre_height()
     rw = rg.RW.diameter / 2 + t2
     spr = (np.array([SPL.x, rg.SP.center_height]), rg.sprocket_pitch_radius())
     idl = (np.array([idler_x, IDL.z]), rg.P["idler"].diameter / 2 + t2)
-    n = int(ST.count)
     first = (np.array([station_x(0), zc]), rw)
-    last = (np.array([station_x(n - 1), zc]), rw)
-    sup = [np.array([station_x(i), zc + rw]) for i in top_supports()]
+    last = (np.array([station_x(int(ST.count) - 1), zc]), rw)
+    up = _upper_run(idler_x, sag)
 
-    # tangent points, following the loop: idler -> last wheel (bottom run
-    # starts) -> first wheel -> sprocket -> supports -> idler
+    # following the loop: last wheel (bottom run starts) -> first wheel ->
+    # sprocket -> upper run -> idler
     i_out, l_in = _ext_tangent(*idl, *last)
     f_out, s_in = _ext_tangent(*first, *spr)
-    s_out, _ = _ext_tangent(*spr, sup[0], 0.0)
-    _, i_in = _ext_tangent(sup[-1], 0.0, *idl)
-    l_out = last[0] + np.array([0.0, -rw])     # bottom of the last wheel
-    f_in = first[0] + np.array([0.0, -rw])     # bottom of the first wheel
-
-    pts = []
-    pts += _arc(*last, l_in, l_out)
-    pts += _arc(*first, f_in, f_out)
-    pts += _arc(*spr, s_in, s_out)
-    pts += sup
-    pts += _arc(*idl, i_in, i_out)
+    pts = _arc(*last, l_in, last[0] + np.array([0.0, -rw]))
+    pts += _arc(*first, first[0] + np.array([0.0, -rw]), f_out)
+    pts += _arc(*spr, s_in, up[0])
+    pts += up
+    pts += _arc(*idl, up[-1], i_out)
     # drop consecutive duplicates
     out = [pts[0]]
     for q in pts[1:]:
@@ -208,10 +212,10 @@ def belt_polygon(idler_x: float) -> np.ndarray:
     return np.array(out)
 
 
-def end_wheel_gaps(idler_x: float) -> tuple[float, float]:
+def end_wheel_gaps(idler_x: float, sag: float) -> tuple[float, float]:
     """Clearance between the upper run and the first / last road wheel
     (D 656/21: about a hand's breadth at the right track tension)."""
-    poly = belt_polygon(idler_x)
+    poly = belt_polygon(idler_x, sag)
     top = poly[poly[:, 1] > wheel_centre_height()]
     wheel_top = wheel_centre_height() + rg.RW.diameter / 2
     gaps = []
@@ -260,13 +264,12 @@ def link_matrix(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return frame(mid + zd * pin_line_offset(), xd, np.cross(zd, xd), zd)
 
 
-def track_phase(f: float, rest: tuple | None = None) -> np.ndarray:
+def track_phase(f: float) -> np.ndarray:
     """Pins of the running track after every link has moved on by the fraction f of a
     pitch in the direction of the link numbers. The sprocket has then turned by exactly
-    f teeth, so the pins it carries stay in its gaps. The rest of the loop closes with a
-    pitch that differs from the real one by a few hundredths of a millimetre (the slack
-    a chain takes up in its sag). Same order as Layout.track_pins."""
-    ix, pins, _ = rest or solve_track()
+    f teeth, so the pins it carries stay in its gaps; the sag of the upper run changes a
+    little to close the loop. Same order as Layout.track_pins."""
+    ix, pins, _, sag = solve_track()
     n, c = len(pins), np.array([SPL.x, rg.SP.center_height])
     r = rg.sprocket_pitch_radius()
     on = [k for k in range(n) if abs(np.linalg.norm(pins[k] - c) - r) < 1e-3]
@@ -274,50 +277,42 @@ def track_phase(f: float, rest: tuple | None = None) -> np.ndarray:
     a = f * 2 * pi / rg.SP.teeth
     d = pins[k0] - c
     start = c + np.array([cos(a) * d[0] - sin(a) * d[1], sin(a) * d[0] + cos(a) * d[1]])
-    poly = belt_polygon(ix)
+    along = np.array([start[1] - c[1], c[0] - start[0]]) / r      # against the travel
 
-    def gap(pitch):
-        q = place_pins(poly, n, pitch, start)
-        back = q[n] - start
-        return float(back @ np.array([-sin(a) * d[0] - cos(a) * d[1], cos(a) * d[0] - sin(a) * d[1]])) / r, q
-    lo_, hi_ = rg.TR.pitch - 0.3, rg.TR.pitch + 0.3
-    for _ in range(40):
-        mid = (lo_ + hi_) / 2
-        lo_, hi_ = (mid, hi_) if gap(mid)[0] < 0 else (lo_, mid)
-    g, q = gap((lo_ + hi_) / 2)
+    def gap(sag_):
+        q = place_pins(belt_polygon(ix, sag_), n, rg.TR.pitch, start)
+        return float((q[n] - start) @ along), q
+    # more sag = longer line = the last pin falls short
+    g, q = gap(brentq(lambda c_: gap(c_)[0], sag * 0.5, sag * 1.5, xtol=1e-12))
     assert abs(g) < 1e-3 and np.linalg.norm(q[n] - start) < 1e-2, (f, g)
     return np.roll(q[:n], k0, axis=0)
 
 
-def solve_track(n_links: int | None = None):
-    n = int(n_links or rg.TR.links_per_side)
-    pitch = rg.TR.pitch
+@lru_cache(maxsize=1)
+def solve_track() -> tuple[float, np.ndarray, float, float]:
+    """(idler x, pins, closing error, sag): the idler stands where the track of 96
+    links closes and hangs over the first road wheel at the height that D 656/21
+    gives for the right tension (a hand's breadth)."""
+    n = int(rg.TR.links_per_side)
     # start the chain at the bottom of the first road wheel
     start = np.array([station_x(0), wheel_centre_height() - rg.RW.diameter / 2 - pin_line_offset()])
 
-    def closure(ix: float) -> float:
-        pins = place_pins(belt_polygon(ix), n, pitch, start)
-        # pins[n] should coincide with pins[0]; signed by direction of travel
-        # along the loop: positive = chain too short to close.
-        gap = pins[n] - pins[0]
-        return float(np.linalg.norm(gap)) * (1 if _ahead(pins[n - 1], pins[n], pins[0]) else -1)
+    def closure(ix: float, sag: float):
+        pins = place_pins(belt_polygon(ix, sag), n, rg.TR.pitch, start)
+        # pins[n] should coincide with pins[0]; positive = chain too short to close
+        gap = float(np.linalg.norm(pins[n] - pins[0])) * (1 if _ahead(pins[n - 1], pins[n], pins[0]) else -1)
+        return gap, pins
 
-    lo, hi = IDL.x_initial + 400, IDL.x_initial - 400  # closer idler = slack
-    f_lo, f_hi = closure(lo), closure(hi)
-    if f_lo * f_hi > 0:
-        raise RuntimeError(f"idler bracket failed: {f_lo:.1f}, {f_hi:.1f}")
-    for _ in range(50):
-        mid = (lo + hi) / 2
-        f_mid = closure(mid)
-        if f_lo * f_mid <= 0:
-            hi, f_hi = mid, f_mid
-        else:
-            lo, f_lo = mid, f_mid
-        if abs(hi - lo) < 0.01:
-            break
-    ix = (lo + hi) / 2
-    pins = place_pins(belt_polygon(ix), n, pitch, start)
-    return ix, pins[:n], float(np.linalg.norm(pins[n] - pins[0]))
+    def sag_for(ix):                                   # more sag = longer belt line
+        return brentq(lambda c: closure(ix, c)[0], 0.0, 5e-3, xtol=1e-12)
+
+    ix = brentq(lambda x: IDL.first_wheel_gap - end_wheel_gaps(x, sag_for(x))[0], IDL.x_drawing + 40,
+                IDL.x_drawing + 80, xtol=1e-3)
+    sag = sag_for(ix)
+    err, pins = closure(ix, sag)
+    if abs(err) > 0.01:
+        raise RuntimeError(f"the track does not close: {err:.3f} mm at x = {ix:.1f}")
+    return ix, pins[:n], abs(err), sag
 
 
 def _ahead(prev, last, first) -> bool:
@@ -334,7 +329,7 @@ def build_layout(side: str = "L") -> Layout:
     about the vehicle centre line (see mirror_to_right)."""
     lay = Layout()
     inst = lay.instances
-    ix, pins, err = solve_track()
+    ix, pins, err, sag = solve_track()
     lay.idler_x, lay.track_pins, lay.closure_error = ix, pins, err
 
     # sprocket and idler, axle along world Y, centred on the 520 mm section
@@ -387,9 +382,10 @@ def build_layout(side: str = "L") -> Layout:
         "closure_gap_mm": round(err, 3),
         "wheel_centre_height_mm": round(zc, 1),
         "sprocket_to_idler_mm": round(SPL.x - ix, 1),
+        "track_sag_1_per_m": round(sag * 1000, 4),
         "idler_x_vs_drawing_mm": round(ix - IDL.x_drawing, 1),
-        "gap_first_wheel_mm": round(end_wheel_gaps(ix)[0], 1),
-        "gap_last_wheel_mm": round(end_wheel_gaps(ix)[1], 1),
+        "gap_first_wheel_mm": round(end_wheel_gaps(ix, sag)[0], 1),
+        "gap_last_wheel_mm": round(end_wheel_gaps(ix, sag)[1], 1),
     }
     if side == "R":
         mirror_to_right(lay)

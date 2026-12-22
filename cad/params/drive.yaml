@@ -1,0 +1,41 @@
+# 走行の計算(build_rig.py → UE の TigerDrive)に使う値。寸法と歯数は CAD から、エンジンのトルク、
+# クラッチ、ブレーキ、慣性、転がり抵抗は tools/tank_drivetrain_sound/params/drivetrain.yaml から取る。
+# ここにはそのどちらにもない値だけを書く。値の形式は running_gear.yaml と同じ。
+mass:
+  vehicle:          {value: 57000, unit: kg, status: confirmed, source: "D 656/21 S.37: 戦闘重量 57 t"}
+  cad:              {value: 49632, unit: kg, status: estimated, source: "CAD の全部品の体積 × 密度(2026-12-22)。残り 7.4 t は乗員、弾薬、燃料、水、油、工具、未作成の装備で、CAD の重心にあると仮定"}
+  centre_x:         {value: -1964, unit: mm, status: estimated, source: "同じ計算の重心。第1転輪軸から後ろへ(接地長の中央 -1802.5 の 161 後ろ)"}
+  centre_z:         {value: 1243, unit: mm, status: estimated, source: "同。地面から"}
+  inertia_xx:       {value: 82700, unit: kg m2, status: estimated, source: "同じ計算の慣性モーメント 72,004 × 57.0/49.6(前後軸まわり = 横揺れ)"}
+  inertia_yy:       {value: 188600, unit: kg m2, status: estimated, source: "同 164,193 × 57.0/49.6(縦揺れ)"}
+  inertia_zz:       {value: 224300, unit: kg m2, status: estimated, source: "同 195,268 × 57.0/49.6(旋回)。駆動系の音の値 2.5e5 は箱としての概算"}
+  unsprung_wheel:   {value: 330, unit: kg, status: estimated, source: "1軸: 転輪3枚 204(CAD)+ アームの外側 約 35 + 接地側の履帯 5.7 枚分の一部 約 91"}
+
+suspension:
+  shear_modulus:    {value: 79300, unit: MPa, status: confirmed, source: "ばね鋼の一般的な値"}
+  bump_travel:      {value: 160, unit: mm, status: estimated, source: "最前と最後のアームがゴムの止めに当たるまでの上がり。緩衝器の行程 160(Byrden)と同程度とした。止めが4か所(各側の最前と最後)にあることと材質は Byrden Bump stops で確認"}
+  bump_stiffness:   {value: 3.0e6, unit: N/m, status: estimated, source: "ゴムの塊。ばね定数 2.5e5 の 12 倍"}
+  max_travel:       {value: 230, unit: mm, status: estimated, source: "止めのないアームの上がりの限度(転輪が上側の履帯に当たる前)"}
+  damper_rebound:   {value: 70000, unit: N s/m, status: estimated, source: "転輪の位置で。HT90 は下がるときだけ効く(Byrden Shock absorbers)。力の値は資料になく、縦揺れの減衰比が約 0.25 になる値"}
+  arm_friction:     {value: 1000, unit: N, status: estimated, source: "アームの軸受の摩擦を転輪の位置の力で。静荷重の約 3 %"}
+
+contact:
+  wheel_stiffness:  {value: 6.0e6, unit: N/m, status: estimated, source: "1軸のゴムタイヤ3枚と履板・硬い地面の直列。静荷重 35 kN で約 6 mm"}
+  wheel_damping:    {value: 18000, unit: N s/m, status: estimated, source: "減衰比 約 0.2"}
+  belt_stiffness:   {value: 1.5e6, unit: N/m, status: estimated, source: "転輪の前後で張っている履帯が障害物に当たるときのばね(1点あたり)"}
+  belt_damping:     {value: 25000, unit: N s/m, status: estimated, source: "推定"}
+  track_stiffness:  {value: 2.0e6, unit: N/m, status: estimated, source: "張り切った履帯1周のばね(ピン97本のたわみと誘導輪のアーム)。ゆるんでいる間は 0"}
+  track_damping:    {value: 15000, unit: N s/m, status: estimated, source: "推定"}
+  friction_long:    {value: 0.75, unit: "", status: estimated, source: "乾いた締まった土での履帯の粘着係数。一般に 0.7〜0.9"}
+  friction_lat:     {value: 0.55, unit: "", status: estimated, source: "横すべりの抵抗係数。駆動系の音の turn_coeff 0.5(コンクリート〜締まった土)に近い値"}
+  shear_stiffness:  {value: 5.0e5, unit: N/m, status: estimated, source: "1軸の接地面の前後左右のばね。車両全体で 8e6 N/m(駆動系の音の track_stiffness と同じ)"}
+  shear_damping:    {value: 15000, unit: N s/m, status: estimated, source: "推定"}
+
+driver:
+  clutch_bite_rpm:  {value: 700, unit: rpm, status: estimated, source: "発進でクラッチがつながり始めるエンジン回転"}
+  clutch_full_rpm:  {value: 1600, unit: rpm, status: estimated, source: "滑りながらでも全部の力でつなぐ回転"}
+  shift_time:       {value: 0.8, unit: s, status: estimated, source: "変速にかかる時間。資料なし"}
+  max_engine_rpm:   {value: 3000, unit: rpm, status: confirmed, source: "D 656/27: 3,000 を超えない。これを超える段へは入れない"}
+
+gun:
+  impulse:          {value: 8000, unit: N s, status: estimated, source: "弾 10.2 kg × 773 m/s + 装薬 2.5 kg のガス 約 3,100 = 約 11,000 から、砲口制退器の分 約 27 % を引いた値"}

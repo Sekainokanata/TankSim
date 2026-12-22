@@ -35,4 +35,4 @@ sprocket:
 idler:
   z:                {value: 670,  unit: mm, status: estimated, source: "Byrden 図面: トーションバー軸線の 75 mm 上(軸線は地面から約 595)"}
   x_drawing:        {value: -4265, unit: mm, status: estimated, source: "Byrden 図面: S+4955(左の最終アーム軸 +290、290 は実測で不確か)"}
-  x_initial:        {value: -4265, unit: mm, status: estimated, source: "解の探索の初期値。実際の位置は履帯96枚がぴったり一周する点を計算(誘導輪は張り調整機構)"}
+  first_wheel_gap:  {value: 85, unit: mm, status: estimated, source: "正しい張りで上側の履帯と第1転輪の間は手のひらの幅(D 656/21 S.71)。誘導輪の実際の位置は、履帯96枚が一周し、このすき間になる点を計算する(誘導輪は張り調整機構)"}

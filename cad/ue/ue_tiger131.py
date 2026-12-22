@@ -9,6 +9,8 @@ Run inside the Unreal Editor (Python), no play session running:
     t.check_pose()       # turret, gun and recoil against turret/poses.json, then back to 0
     t.mechanism()        # the actor that moves all gears together (build() does this too when rig.json exists)
     t.check_mechanism()  # every part in the states of rig_samples.json, all gears and steering positions
+    t.course()           # ground pattern and test course of cad/build_course.py
+    t.check_drive()      # drives in the editor: standing still, over the course, back to the start
     t.view("front")      # hides what the view leaves out and places the camera; see VIEWS
     t.shot("front")      # writes blender/export/ue_tiger131_front.png a few frames later
     t.view(None)         # everything visible again
@@ -26,6 +28,7 @@ from __future__ import annotations
 import json
 import math
 import shutil
+import time
 from pathlib import Path
 
 import unreal
@@ -39,6 +42,8 @@ CONTENT = "/Game/TankSim/Tiger131"
 TOP = "Tiger131"
 MECHANISM = "Mechanism"
 RIG = CAD / "vehicle" / "rig.json"                      # cad/build_rig.py
+COURSE = CAD / "course" / "course.glb"                  # cad/build_course.py
+COURSE_CONTENT = "/Game/TankSim/Course"
 RIG_COPY = ROOT / "UE" / "TankSim" / "Content" / "TankSim" / "Rig" / "tiger131_rig.json"
 SCENE = "Tiger131_scene"    # the glTF scene comes in as one more actor above the root node, with the same name
 
@@ -104,23 +109,52 @@ def _data() -> dict:
 
 # ---- build ----------------------------------------------------------------
 
-def _floor_material():
-    """Plain grey of the brightness of dry ground, so that the exposure suits the vehicle."""
-    path = f"{CONTENT}/M_Floor"
+def _ground_material(name: str, dark, light):
+    """Squares of 5 m in two shades close to each other, so that one sees the vehicle move."""
+    path = f"{COURSE_CONTENT}/{name}"
     if unreal.EditorAssetLibrary.does_asset_exist(path):
         return unreal.load_asset(path)
-    mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_Floor", CONTENT, unreal.Material,
+    mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, COURSE_CONTENT, unreal.Material,
                                                                   unreal.MaterialFactoryNew())
     lib = unreal.MaterialEditingLibrary
-    color = lib.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -300, 0)
-    color.set_editor_property("constant", unreal.LinearColor(0.16, 0.15, 0.135, 1))
-    lib.connect_material_property(color, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    rough = lib.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 200)
+
+    def node(kind, x, y, **inputs):
+        e = lib.create_material_expression(mat, kind, x, y)
+        for pin, source in inputs.items():
+            if not lib.connect_material_expressions(source, "", e, "" if pin == "one" else pin):
+                raise RuntimeError(f"{name}: cannot connect {pin} of {kind.__name__}")
+        return e
+
+    size = node(unreal.MaterialExpressionConstant, -1300, 150)
+    size.set_editor_property("r", 1000.0)
+    square = node(unreal.MaterialExpressionFrac, -1000, 0, one=node(
+        unreal.MaterialExpressionDivide, -1150, 0, A=node(unreal.MaterialExpressionWorldPosition, -1300, 0), B=size))
+    halves = []
+    for k, axis in enumerate("rg"):
+        mask = node(unreal.MaterialExpressionComponentMask, -850, 150 * k, one=square)
+        for c in "rgba":
+            mask.set_editor_property(c, c == axis)
+        half = node(unreal.MaterialExpressionConstant, -850, 80 + 150 * k)
+        half.set_editor_property("r", 0.5)
+        halves.append(node(unreal.MaterialExpressionStep, -700, 150 * k, X=mask, Y=half))
+    odd = node(unreal.MaterialExpressionAbs, -400, 0, one=node(unreal.MaterialExpressionSubtract, -550, 0, A=halves[0], B=halves[1]))
+    colors = []
+    for k, rgb in enumerate((dark, light)):
+        colors.append(node(unreal.MaterialExpressionConstant3Vector, -400, 150 + 150 * k))
+        colors[-1].set_editor_property("constant", unreal.LinearColor(*rgb, 1))
+    lib.connect_material_property(node(unreal.MaterialExpressionLinearInterpolate, -200, 0, A=colors[0], B=colors[1], Alpha=odd),
+                                  "", unreal.MaterialProperty.MP_BASE_COLOR)
+    rough = node(unreal.MaterialExpressionConstant, -200, 300)
     rough.set_editor_property("r", 0.95)
     lib.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
     lib.recompile_material(mat)
     unreal.EditorAssetLibrary.save_asset(path)
     return mat
+
+
+def _floor_material():
+    """Of the brightness of dry ground, so that the exposure suits the vehicle."""
+    return _ground_material("M_Ground", (0.135, 0.125, 0.11), (0.175, 0.165, 0.15))
 
 
 def _surroundings() -> None:
@@ -205,6 +239,8 @@ def build(nanite: bool = True) -> dict:
     out = {"actors": len(new), "meshes": len(meshes)}
     if RIG.exists():
         out |= mechanism()
+    if COURSE.exists():
+        out |= course()
     unreal.log(f"[tiger131] {out}")
     return out
 
@@ -327,6 +363,42 @@ def mechanism() -> dict:
     return out
 
 
+def course() -> dict:
+    """The obstacles of build_course.py and the ground pattern, in the level of the vehicle."""
+    if not COURSE.exists():
+        raise RuntimeError(f"{COURSE} is missing: run cad/build_course.py")
+    params = unreal.ImportAssetParameters()
+    params.set_editor_property("is_automated", True)
+    params.set_editor_property("replace_existing", True)
+    manager = unreal.InterchangeManager.get_interchange_manager_scripted()
+    if not manager.import_asset(COURSE_CONTENT, unreal.InterchangeManager.create_source_data(str(COURSE)), params):
+        raise RuntimeError("the import of the course failed, see the output log")
+    paths = [p for p in unreal.EditorAssetLibrary.list_assets(COURSE_CONTENT)
+             if isinstance(unreal.load_asset(p), unreal.StaticMesh)]
+    if len(paths) != 1:
+        raise RuntimeError(f"one mesh expected: {paths}")
+    mesh = unreal.load_asset(paths[0])
+    mesh.set_material(0, _ground_material("M_Course", (0.20, 0.165, 0.115), (0.25, 0.21, 0.15)))
+    mesh.get_editor_property("body_setup").set_editor_property("collision_trace_flag",
+                                                               unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+    unreal.EditorAssetLibrary.save_directory(COURSE_CONTENT)
+    have = _by_label().get("TestCourse", [])
+    actor = have[0] if have else _actors().spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0))
+    actor.set_actor_label("TestCourse")
+    actor.static_mesh_component.set_static_mesh(mesh)
+    actor.static_mesh_component.set_collision_profile_name("BlockAll")
+    _find(["Floor"])["Floor"].static_mesh_component.set_material(0, _floor_material())
+    _levels().save_current_level()
+
+    want = json.loads((COURSE.parent / "course.json").read_text(encoding="utf-8"))["box"]
+    box = mesh.get_bounding_box()
+    have = (box.min.x, -box.max.y, box.min.z, box.max.x, -box.min.y, box.max.z)
+    error = max(abs(h - 100 * w) for h, w in zip(have, want[0] + want[1]))
+    out = {"course_size_error_cm": round(error, 4), "ok": error < 0.05}
+    (unreal.log if out["ok"] else unreal.log_error)(f"[tiger131] {out}")
+    return out
+
+
 def check_mechanism() -> dict:
     """Every part against the matrices of build_rig.py; then the running of the gears by itself."""
     rig = json.loads(RIG.read_text(encoding="utf-8"))
@@ -336,6 +408,8 @@ def check_mechanism() -> dict:
     keep = {k: actor.get_editor_property(k) for k in ("engine_rpm", "gear", "steer", "time_scale", "fan_stage",
                                                       "traverse_rate", "hand_traverse_rate", "elevation_rate")}
     out, ok = {"poses": []}, names == rig["channels"]
+    links = sum(len(t["links"]) for t in rig["tracks"].values())
+    place = {n: k for k, n in enumerate(rig["motion_channels"])}
     try:
         for s in json.loads((RIG.parent / "rig_samples.json").read_text(encoding="utf-8")):
             actor.set_channels(s["channels"])
@@ -343,7 +417,8 @@ def check_mechanism() -> dict:
             t, r = max(err, key=lambda n: err[n][0]), max(err, key=lambda n: err[n][1])
             out["poses"].append({"parts": len(err), "location_cm": round(err[t][0], 5), "part": t,
                                  "axes": round(err[r][1], 6), "axes_part": r})
-            ok &= len(err) == len(parts) and err[t][0] < 0.005 and err[r][1] < 1e-3
+            # without the links where the arms stand off the CAD position
+            ok &= len(err) in (len(parts), len(parts) - links) and err[t][0] < 0.005 and err[r][1] < 1e-3
 
         actor.reset_pose()
         for k in ("traverse_rate", "hand_traverse_rate", "elevation_rate"):
@@ -364,8 +439,10 @@ def check_mechanism() -> dict:
                 actor.advance(0.5)
                 b = actor.get_channels()
                 crank = b[ix["crank"]] - a[ix["crank"]]
-                row = rig["speeds"][g * len(steers) + s]
-                rate_error = max([rate_error] + [abs((b[k] - a[k]) / crank - row[k]) for n, k in ix.items()
+                case = g * len(steers) + s
+                row, by = rig["motion"][case], (1.0, *rig["sides"][case])
+                want = {n: sum(row[3 * place[n] + j] * by[j] for j in range(3)) if n in place else 0.0 for n in ix}
+                rate_error = max([rate_error] + [abs((b[k] - a[k]) / crank - want[n]) for n, k in ix.items()
                                                  if n not in ("crank", "fan")])
                 for c in rig["claws"][g]:
                     off = (b[ix[c["a"]]] - b[ix[c["b"]]] - c["at"]) / rig["claw_pitch"]
@@ -380,6 +457,61 @@ def check_mechanism() -> dict:
         actor.reset_pose()
     out["ok"] = ok
     (unreal.log if ok else unreal.log_error)(f"[tiger131] mechanism {out}")
+    return out
+
+
+def check_drive(seconds: float = 45.0) -> dict:
+    """Drive in the editor without playing: rest, first gear on the flat, on over the course, then home."""
+    actor = _find([MECHANISM])[MECHANISM]
+    data = _data()
+    parts = _find([i["name"] for i in data["instances"]])
+    keep = {k: actor.get_editor_property(k) for k in ("gear", "steer", "time_scale", "throttle", "brake", "auto_shift", "fan_stage",
+                                                      "traverse_rate", "hand_traverse_rate", "elevation_rate")}
+    step, out = 1 / 60, {}
+
+    def worst():
+        err = {i["name"]: _error(parts[i["name"]], i["matrix"]) for i in data["instances"]}
+        n = max(err, key=lambda k: err[k][0])
+        return round(err[n][0], 4), n
+
+    def run(time):
+        rows = []
+        for _ in range(round(time / step)):
+            actor.advance(step)
+            rows.append(list(actor.get_drive_state()))
+        return rows
+
+    try:
+        for k in ("traverse_rate", "hand_traverse_rate", "elevation_rate", "throttle", "brake"):
+            actor.set_editor_property(k, 0.0)
+        actor.set_editor_property("time_scale", 1.0)
+        actor.set_editor_property("fan_stage", 1)
+        actor.set_editor_property("steer", unreal.TigerSteer.STRAIGHT)
+        actor.set_editor_property("gear", 0)
+        actor.set_editor_property("auto_shift", False)
+        if not actor.begin_drive():
+            raise RuntimeError("the vehicle cannot drive, see the output log")
+        run(2.0)
+        out["standing_cm"] = worst()
+        actor.set_editor_property("gear", 1)
+        actor.set_editor_property("throttle", 0.6)
+        out["x_after_8_s"] = round(run(8.0)[-1][0], 4)          # sim/drive_check gives the same on flat ground
+        actor.set_editor_property("auto_shift", True)
+        start = time.perf_counter()
+        rows = run(seconds)
+        out["ms_per_frame"] = round(1000 * (time.perf_counter() - start) / len(rows), 3)
+        out["course"] = {"x": round(rows[-1][0], 2), "y": round(rows[-1][1], 3), "highest": round(max(r[2] for r in rows), 3),
+                         "pitch_deg": [round(math.degrees(f(r[3] for r in rows)), 1) for f in (min, max)],
+                         "roll_deg": [round(math.degrees(f(r[4] for r in rows)), 1) for f in (min, max)],
+                         "fastest_kmh": round(3.6 * max(r[6] for r in rows), 1)}
+    finally:
+        for k, v in keep.items():
+            actor.set_editor_property(k, v)
+        actor.reset_pose()
+    out["home_cm"] = worst()
+    ok = out["standing_cm"][0] < 0.1 and out["home_cm"][0] < 0.01
+    out["ok"] = ok
+    (unreal.log if ok else unreal.log_error)(f"[tiger131] drive {out}")
     return out
 
 

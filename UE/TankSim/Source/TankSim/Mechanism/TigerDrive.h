@@ -1,0 +1,187 @@
+// Motion of the Tiger over the ground: engine, clutch, gears, both tracks, sixteen sprung road
+// wheels and the hull, and the shape of the tracks that follows from the wheels.
+//
+// Engine independent C++ (no UE types, no std containers), so that it can be checked
+// outside Unreal: sim/drive_check. All numbers come from cad/build_rig.py ("drive" in the rig file).
+//
+// Frame: right-handed, X forward, Y left, Z up, SI units, angles in radians. The vehicle frame is the
+// one of the CAD: origin at the axis of the first road wheels, on the ground, in the centre plane.
+//
+// What is modelled
+//   hull       rigid body with six degrees of freedom
+//   wheels     each arm moves against its torsion bar (bar rate from diameter and length, preload from
+//              the load in the CAD position); shock absorbers on the first and last arms act on rebound
+//              only, rubber stops there; tyres and ground are one spring
+//   tracks     the lower run grips the ground at each wheel with a limited friction force (spring, then
+//              sliding), so the tank drives, slips, skids round in turns and holds on slopes; the parts
+//              in front of the first and behind the last wheel also touch obstacles. A track that has
+//              become tight because wheels hang down holds them back
+//   drive      engine with its torque curve, main clutch, gear, the steering unit and brakes as clutches
+//              between three speeds: crankshaft, left and right sprocket. The ratios are those of the CAD
+// Not modelled: soil deformation, tension of the driven track on wheels and arms, turret weight shift.
+
+#pragma once
+
+namespace TigerDrive
+{
+	constexpr int Stations = 8;
+	constexpr int Links = 96;
+	constexpr int MaxPoints = 2400;          // polygon of one track
+	constexpr int CurvePoints = 16;
+
+	struct FVec
+	{
+		double X = 0, Y = 0, Z = 0;
+		FVec() = default;
+		FVec(double InX, double InY, double InZ) : X(InX), Y(InY), Z(InZ) {}
+		FVec operator+(const FVec& B) const { return {X + B.X, Y + B.Y, Z + B.Z}; }
+		FVec operator-(const FVec& B) const { return {X - B.X, Y - B.Y, Z - B.Z}; }
+		FVec operator*(double S) const { return {X * S, Y * S, Z * S}; }
+	};
+
+	struct FQuatD
+	{
+		double W = 1, X = 0, Y = 0, Z = 0;
+		FVec Rotate(const FVec& V) const;
+		FVec Unrotate(const FVec& V) const;
+	};
+
+	/** Height of the ground (m); called some hundred times per step. */
+	class IGround
+	{
+	public:
+		virtual ~IGround() = default;
+		virtual double Height(double X, double Y) = 0;
+	};
+
+	/** All values by name, see Set. Lengths in m, angles in rad, forces in N. */
+	struct FParams
+	{
+		double Mass = 0, CentreX = 0, CentreZ = 0, Ixx = 0, Iyy = 0, Izz = 0, Unsprung = 0;
+		double StationX[Stations] = {}, PivotX[2][Stations] = {}, PivotZ = 0, ArmLength = 0, ArmAngle = 0;
+		double BarRate[Stations] = {};       // N m/rad
+		double TrackY = 0, WheelRadius = 0, WheelZ = 0;
+		double PinOffset = 0, Pitch = 0;     // pin line above the wheel side of a link
+		double SprocketX = 0, SprocketZ = 0, SprocketRadius = 0, SprocketTeeth = 0;
+		double IdlerX = 0, IdlerZ = 0, IdlerRadius = 0, Grouser = 0;   // Grouser: pin line to the ground side
+		double RestPin[2] = {};              // a pin on the sprocket in the CAD position (x, z)
+		double RestPinIndex = 0;
+		double RestSag = 0;                  // curvature of the hanging upper run, 1/m
+		double BumpTravel = 0, BumpStiffness = 0, MaxTravel = 0, DamperRebound = 0, ArmFriction = 0;
+		double WheelStiffness = 0, WheelDamping = 0, BeltStiffness = 0, BeltDamping = 0;
+		double TrackStiffness = 0;           // N/m, whole round of one track once it is tight
+		double TrackDamping = 0;             // N s/m
+		double FrictionLong = 0, FrictionLat = 0, ShearStiffness = 0, ShearDamping = 0, Rolling = 0;
+		double CurveRpm[CurvePoints] = {}, CurveNm[CurvePoints] = {}, CurveCount = 0;
+		double EngineFriction = 0, EngineFrictionPerRpm = 0, IdleRpm = 0, GovernorRpm = 0, MaxRpm = 0;
+		double FanPower[2] = {}, FanRefRpm = 3000;                     // all fans at the reference speed, by stage
+		double EngineInertia = 0, InputInertia = 0, SideInertia = 0, MainInertia = 0, DeltaInertia = 0;
+		double ClutchCapacity = 0, BiteRpm = 0, FullRpm = 0, SteerCapacity = 0, SteerTime = 0, BrakeCapacity = 0;
+		double GunImpulse = 0;
+		// ratios per engine or per sprocket, all angles about axes that make forward positive
+		double MainPerSide[2] = {};          // gearbox output over the left and the right sprocket
+		double OutPerSprocket = 0;           // steering output over sprocket
+		double SupportPerSide[2] = {};       // support shaft over the left and the right sprocket
+		double GearRatio[13] = {};           // input shaft over gearbox output, gears -4 .. 8 (0: neutral)
+		double SteerRatio[5] = {};           // support shaft over crank, by steering position
+
+		/** False when the name is unknown or the count is wrong. */
+		bool Set(const char* Name, const double* Values, int Count);
+		/** Name of a value that is still missing (0 where it must not be), or null. */
+		const char* Missing() const;
+	};
+
+	struct FInput
+	{
+		double Throttle = 0;                 // 0..1
+		double Brake = 0;                    // 0..1
+		int Gear = 0;                        // -4..8
+		int Steer = 0;                       // 0 straight, 1 left large, 2 left small, 3 right large, 4 right small
+		bool bShifting = false;              // rings are out: no drive
+		int FanStage = 1;
+		FVec GunForce;                       // on the trunnions, vehicle frame
+		FVec GunPoint;
+	};
+
+	struct FWheel
+	{
+		double Rise = 0, Rate = 0;           // of the axle over the CAD position, along the vehicle's Z (m, m/s)
+		double Arm = 0;                      // turn of the arm about +Y from the CAD position (rad)
+		double Load = 0;                     // from the ground (N)
+		double Slip[2] = {};                 // stretch of the grip along and across the track (m)
+		double AxleX = 0, AxleZ = 0;         // vehicle frame
+	};
+
+	class FDrive
+	{
+	public:
+		/** Null when ready, else what is wrong. */
+		const char* Init(const FParams& InParams);
+		/** Put the vehicle down at rest: origin of the vehicle frame above (X, Y), heading Yaw. */
+		void Place(double X, double Y, double Yaw, IGround& Ground);
+		void Step(double Seconds, const FInput& In, IGround& Ground);
+
+		/** Origin of the vehicle frame in the world. */
+		FVec Origin() const;
+		FQuatD Rotation() const { return Turn; }
+		double ForwardSpeed() const;         // m/s
+		double YawRate() const { return Spin.Z; }
+
+		double Crank = 0;                    // rad/s
+		double Side[2] = {};                 // sprockets, left and right, + = forward
+		double CrankAngle = 0, SideAngle[2] = {};
+		double Clutch = 0;                   // 0..1, how far the main clutch is closed
+		double EngineTorque = 0;             // N m
+		double Traction[2] = {};             // forward force of the ground on each track (N)
+		FWheel Wheels[2][Stations];
+		const FParams& Params() const { return P; }
+
+	private:
+		void SubStep(double Dt, const FInput& In, IGround& Ground);
+		void Drivetrain(double Dt, const FInput& In, const double Roll[2]);
+		double Curve(double Rpm) const;
+		double Contact(IGround& Ground, const FVec& Centre, double Radius, double Reach, FVec& Normal, FVec& Point) const;
+		void TightTrack(const FWheel* Row, double* Fx, double* Fz) const;
+		void Push(const FVec& Force, const FVec& Point);
+
+		FParams P;
+		FVec Position, Velocity;             // centre of gravity, world
+		FQuatD Turn;
+		FVec Spin;                           // vehicle frame
+		FVec Centre;                         // centre of gravity in the vehicle frame
+		FVec Inertia;
+		double SprungMass = 0;
+		double Preload[Stations] = {}, RestLoad[Stations] = {}, RestSag[Stations] = {};
+		double TrackLength = 0;
+		FVec Force, Moment;                  // of the step, world and vehicle frame
+		FVec Acceleration, SpinRate;         // of the last step, vehicle frame (without gravity)
+		double SteerGrip = 1;
+		int SteerNow = 0;
+		double Lambda[4] = {};
+	};
+
+	/** The pins of one track in the vehicle's X-Z plane. */
+	class FTrackShape
+	{
+	public:
+		/**
+		 * Rises of the road wheel axles (their X from the arm angle) and the turn of the sprocket since the
+		 * CAD position (rad, + = forward) -> Pins[k], the first pin of link k (from 0), and Pins[Links]=Pins[0].
+		 * False when the track cannot be closed (it then keeps the last shape).
+		 */
+		bool Update(const FParams& P, const FWheel* Wheels, double SprocketAngle);
+		double Pins[Links + 1][2] = {};
+		double PitchUsed = 0;                // m; the difference to the real pitch is the stretch
+		double SagNow = 0;                   // curvature of the hanging part, weight over tension (1/m)
+
+	private:
+		static constexpr double MostSag = 8.0;
+		void Polygon(const FParams& P, const FWheel* Wheels);
+		void Add(double X, double Z);
+		void Arc(const double C[2], double R, const double From[2], const double To[2]);
+		double Walk(const FParams& P, double Pitch, const double Start[2]);
+		double Poly[MaxPoints][2] = {};
+		double Raw[Links + 1][2] = {};
+		int Count = 0;
+	};
+}

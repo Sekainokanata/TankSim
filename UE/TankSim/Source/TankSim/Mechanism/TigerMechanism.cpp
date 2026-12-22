@@ -1,10 +1,12 @@
 #include "TigerMechanism.h"
 
+#include "Camera/CameraComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/FileHelper.h"
@@ -36,13 +38,67 @@ namespace
 	}
 
 	double Smooth(double T) { return T * T * (3.0 - 2.0 * T); }
+
+	FTransform ToTransform(const TigerDrive::FVec& O, const TigerDrive::FQuatD& Q)
+	{
+		return FTransform(FQuat(-Q.X, Q.Y, -Q.Z, Q.W), ToUE(O.X, O.Y, O.Z) * 100.0);
+	}
 }
+
+/** Heights from line traces from above, kept on a grid and read in between. */
+class FTigerGround : public TigerDrive::IGround
+{
+public:
+	FTigerGround(UWorld* InWorld, double InAbove) : World(InWorld), Above(InAbove) { Cells.SetNum(Size * Size); }
+
+	virtual double Height(double X, double Y) override
+	{
+		const double U = X / Step, V = Y / Step;
+		const int32 I = FMath::FloorToInt32(U), J = FMath::FloorToInt32(V);
+		const double A = U - I, B = V - J;
+		return (1 - A) * ((1 - B) * At(I, J) + B * At(I, J + 1)) + A * ((1 - B) * At(I + 1, J) + B * At(I + 1, J + 1));
+	}
+
+	/** Where the traces start (m); from well above the vehicle. */
+	double Above = 0;
+
+private:
+	static constexpr int32 Size = 256;             // cells kept each way: 25 m, the vehicle is 8 m long
+	static constexpr double Step = 0.1;            // m
+	struct FCell { int32 I = MIN_int32, J = MIN_int32; double Z = 0; };
+
+	double At(int32 I, int32 J)
+	{
+		FCell& Cell = Cells[(I & (Size - 1)) * Size + (J & (Size - 1))];
+		if (Cell.I != I || Cell.J != J)
+		{
+			Cell.I = I;
+			Cell.J = J;
+			const FVector Top = ToUE(I * Step, J * Step, Above) * 100.0;
+			FHitResult Hit;
+			const bool bHit = World.IsValid() && World->LineTraceSingleByObjectType(Hit, Top, Top - FVector(0, 0, 10000),
+				FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(TigerGround), true));
+			Cell.Z = bHit ? Hit.ImpactPoint.Z / 100.0 : Above - 100.0;
+		}
+		return Cell.Z;
+	}
+
+	TWeakObjectPtr<UWorld> World;
+	TArray<FCell> Cells;
+};
+
+ATigerMechanism::~ATigerMechanism() = default;
 
 ATigerMechanism::ATigerMechanism()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickGroup = TG_PrePhysics;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
+	Camera->SetupAttachment(RootComponent);
+	Camera->SetUsingAbsoluteLocation(true);
+	Camera->SetUsingAbsoluteRotation(true);
+	Camera->SetFieldOfView(60.f);
 }
 
 // ---------------------------------------------------------------- data ----
@@ -92,8 +148,6 @@ bool ATigerMechanism::Load()
 	ChHand = Index.FindChecked(TEXT("hand"));
 	ChElevation = Index.FindChecked(TEXT("elevation"));
 	ChRecoil = Index.FindChecked(TEXT("recoil"));
-	ChLeft = Index.FindChecked(TEXT("fd_L_carrier"));
-	ChRight = Index.FindChecked(TEXT("fd_R_carrier"));
 
 	auto ReadTerms = [&Index](const TSharedPtr<FJsonObject>& O, auto& Out)
 	{
@@ -160,21 +214,59 @@ bool ATigerMechanism::Load()
 	}
 
 	Tracks.Reset();
-	for (const auto& Pair : Root->GetObjectField(TEXT("paths"))->Values)
+	Values = TigerDrive::FParams();
+	for (const auto& Pair : Root->GetObjectField(TEXT("drive"))->Values)
 	{
-		const TSharedPtr<FJsonObject> O = Pair.Value->AsObject();
+		TArray<double> Numbers;
+		for (const TSharedPtr<FJsonValue>& V : Pair.Value->AsArray())
+		{
+			Numbers.Add(V->AsNumber());
+		}
+		const FString Name(Pair.Key);
+		if (!Values.Set(TCHAR_TO_UTF8(*Name), Numbers.GetData(), Numbers.Num()))
+		{
+			UE_LOG(LogTigerMechanism, Error, TEXT("the rig file has a value the program does not know: %s"), *Name);
+			return false;
+		}
+	}
+	if (const char* Missing = Drive.Init(Values))
+	{
+		UE_LOG(LogTigerMechanism, Error, TEXT("the rig file lacks the value %s"), UTF8_TO_TCHAR(Missing));
+		return false;
+	}
+	for (const TCHAR* const Side : {TEXT("L"), TEXT("R")})
+	{
+		const TSharedPtr<FJsonObject> O = Root->GetObjectField(TEXT("tracks"))->GetObjectField(FString(TEXT("track_")) + Side);
 		FTrack& T = Tracks.AddDefaulted_GetRef();
-		T.StepsPerPitch = static_cast<int32>(O->GetIntegerField(TEXT("steps")));
 		ReadTerms(O->GetObjectField(TEXT("terms")), T.Terms);
 		for (const TSharedPtr<FJsonValue>& V : O->GetArrayField(TEXT("links")))
 		{
 			T.Names.Add(FName(*V->AsString()));
 		}
-		for (const TSharedPtr<FJsonValue>& V : O->GetArrayField(TEXT("matrices")))
+		for (const TSharedPtr<FJsonValue>& V : O->GetArrayField(TEXT("rest")))
 		{
 			FVector Scale;       // 1: links are not scaled
 			ReadFrame(V->AsArray(), T.Rotation.AddDefaulted_GetRef(), T.Location.AddDefaulted_GetRef(), Scale);
 		}
+		TigerDrive::FWheel Row[TigerDrive::Stations];
+		for (int32 K = 0; K < TigerDrive::Stations; ++K)
+		{
+			T.Arms[K] = Index.FindChecked(FString::Printf(TEXT("arm_%s%d"), Side, K + 1));
+			Row[K].AxleX = Values.StationX[K];
+			Row[K].AxleZ = Values.WheelZ;
+		}
+		if (T.Names.Num() != TigerDrive::Links || T.Rotation.Num() != TigerDrive::Links || !T.Shape.Update(Values, Row, 0.0))
+		{
+			UE_LOG(LogTigerMechanism, Error, TEXT("the track of side %s does not close"), Side);
+			return false;
+		}
+		FMemory::Memcpy(T.RestPins, T.Shape.Pins, sizeof(T.RestPins));
+	}
+	{
+		const TSharedPtr<FJsonObject> Gun = Root->GetObjectField(TEXT("gun"));
+		const TArray<TSharedPtr<FJsonValue>>& P = Gun->GetArrayField(TEXT("trunnion"));
+		Trunnion = FVector(P[0]->AsNumber(), P[1]->AsNumber(), P[2]->AsNumber()) / 1000.0;
+		TurretAxisX = Gun->GetNumberField(TEXT("axis_x")) / 1000.0;
 	}
 
 	const TSharedPtr<FJsonObject> Hide = Root->GetObjectField(TEXT("covers"));
@@ -194,7 +286,13 @@ bool ATigerMechanism::Load()
 		Gears.Add(static_cast<int32>(V->AsNumber()));
 	}
 	SteerCount = Root->GetArrayField(TEXT("steers")).Num();
-	ReadRows(Root->GetArrayField(TEXT("speeds")), SpeedRows);
+	ReadRows(Root->GetArrayField(TEXT("motion")), MotionRows);
+	ReadRows(Root->GetArrayField(TEXT("sides")), SideRows);
+	MotionChannels.Reset();
+	for (const TSharedPtr<FJsonValue>& V : Root->GetArrayField(TEXT("motion_channels")))
+	{
+		MotionChannels.Add(Index.FindChecked(V->AsString()));
+	}
 	ReadRows(Root->GetArrayField(TEXT("rings")), RingRows);
 	ClawPitch = Root->GetNumberField(TEXT("claw_pitch"));
 	Claws.Reset();
@@ -230,8 +328,9 @@ bool ATigerMechanism::Load()
 	Channels.Init(0.0, ChannelNames.Num());
 	ShownGear = 0;
 	ShownSteer = ETigerSteer::Straight;
-	SetRow(ShownGear, ShownSteer, RatesTo, RingsTo);
-	Rates = RatesFrom = RatesTo;
+	SetRow(ShownGear, ShownSteer, MotionTo, SidesTo, RingsTo);
+	Motion = MotionFrom = MotionTo;
+	Sides = SidesFrom = SidesTo;
 	RingsFrom = RingsTo;
 	Shift = 1.0;
 	bLoaded = true;
@@ -259,6 +358,17 @@ void ATigerMechanism::Resolve()
 			T.Links.Add(Find(Name));
 			Missing += T.Links.Last().IsValid() ? 0 : 1;
 		}
+	}
+	if (Vehicle == nullptr && Movers.Num() > 0)
+	{
+		const TObjectPtr<AActor>* Part = Parts.Find(Movers[0].Name);
+		AActor* Top = Part ? Part->Get() : nullptr;
+		while (Top && Top->GetAttachParentActor())
+		{
+			Top = Top->GetAttachParentActor();
+		}
+		Vehicle = Top;
+		VehicleStart = Top ? Top->GetActorTransform() : FTransform::Identity;
 	}
 	if (Missing > 0)
 	{
@@ -294,6 +404,7 @@ bool ATigerMechanism::Bind(const TArray<FName>& Names, const TArray<AActor*>& Ac
 	}
 	Modify();
 	Parts.Reset();
+	Vehicle = nullptr;
 	for (int32 K = 0; K < Names.Num(); ++K)
 	{
 		if (Actors[K])
@@ -320,10 +431,11 @@ TArray<FName> ATigerMechanism::GetChannelNames()
 
 // -------------------------------------------------------------- motion ----
 
-void ATigerMechanism::SetRow(int32 InGear, ETigerSteer InSteer, TArray<double>& OutRates, TArray<double>& OutRings) const
+void ATigerMechanism::SetRow(int32 InGear, ETigerSteer InSteer, TArray<double>& OutMotion, FVector2D& OutSides, TArray<double>& OutRings) const
 {
 	const int32 Row = Gears.Find(InGear) * SteerCount + FMath::Min(static_cast<int32>(InSteer), SteerCount - 1);
-	OutRates = SpeedRows[Row];
+	OutMotion = MotionRows[Row];
+	OutSides = FVector2D(SideRows[Row][0], SideRows[Row][1]);
 	OutRings = RingRows[Row];
 }
 
@@ -381,34 +493,76 @@ void ATigerMechanism::Pose(bool bAll)
 				Location = J.Origin + Turn.RotateVector(Location - J.Origin);
 			}
 		}
-		Component->SetRelativeTransform(FTransform(Rotation.GetNormalized(), Location, Scale));
+		Place(*Component, Rotation.GetNormalized(), Location, Scale);
 	}
 
-	for (FTrack& T : Tracks)
+	for (int32 K = 0; K < Tracks.Num(); ++K)
 	{
-		const double Travel = Sum(T.Terms);
-		if (!bAll && Travel == T.Input)
+		PoseTrack(Tracks[K], K, bAll);
+	}
+	if (bOnGround && Vehicle)
+	{
+		// moves everything below as well, once
+		const FTransform Now = VehicleStart * ToTransform(Drive.Origin(), Drive.Rotation());
+		USceneComponent* Top = Vehicle->GetRootComponent();
+		Top->SetRelativeLocation_Direct(Now.GetLocation());
+		Top->SetRelativeRotation_Direct(Now.Rotator());
+		Top->UpdateComponentToWorld();
+	}
+}
+
+/** On the ground the whole vehicle moves afterwards, so the parts do not need to be brought up to date one by one. */
+void ATigerMechanism::Place(USceneComponent& Component, const FQuat& Rotation, const FVector& Location, const FVector& Scale) const
+{
+	if (bOnGround)
+	{
+		Component.SetRelativeLocation_Direct(Location);
+		Component.SetRelativeRotation_Direct(Rotation.Rotator());
+		Component.SetRelativeScale3D_Direct(Scale);
+	}
+	else
+	{
+		Component.SetRelativeTransform(FTransform(Rotation, Location, Scale));
+	}
+}
+
+void ATigerMechanism::PoseTrack(FTrack& T, int32 Side, bool bAll)
+{
+	using namespace TigerDrive;
+	double Inputs[Stations + 1];
+	Inputs[Stations] = Sum(T.Terms);
+	FWheel Row[Stations];
+	for (int32 K = 0; K < Stations; ++K)
+	{
+		Inputs[K] = Channels[T.Arms[K]];
+		const double Lead = Values.PivotX[Side][K] < Values.StationX[K] ? 1.0 : -1.0;
+		const double Angle = Values.ArmAngle + Lead * FMath::DegreesToRadians(Inputs[K]);
+		Row[K].AxleX = Values.PivotX[Side][K] + Lead * Values.ArmLength * FMath::Cos(Angle);
+		Row[K].AxleZ = Values.WheelZ + Values.ArmLength * (FMath::Sin(Values.ArmAngle) - FMath::Sin(Angle));
+	}
+	if (!bAll && FMemory::Memcmp(Inputs, T.Inputs, sizeof(Inputs)) == 0)
+	{
+		return;
+	}
+	FMemory::Memcpy(T.Inputs, Inputs, sizeof(Inputs));
+	// links run against their numbers when the sprocket turns forward
+	T.Shape.Update(Values, Row, -Inputs[Stations] * UE_DOUBLE_TWO_PI / Values.SprocketTeeth);
+	for (int32 K = 0; K < T.Links.Num(); ++K)
+	{
+		USceneComponent* Component = T.Links[K].Get();
+		if (!Component)
 		{
 			continue;
 		}
-		T.Input = Travel;
-		const int32 N = T.Location.Num();
-		for (int32 K = 0; K < T.Links.Num(); ++K)
-		{
-			USceneComponent* Component = T.Links[K].Get();
-			if (!Component)
-			{
-				continue;
-			}
-			double U = FMath::Fmod((K + Travel) * T.StepsPerPitch, static_cast<double>(N));
-			U = U < 0.0 ? U + N : U;
-			const int32 I = FMath::FloorToInt32(U);
-			const int32 A = I % N, B = (I + 1) % N;
-			const double F = U - I;
-			Component->SetRelativeTransform(FTransform(
-				FQuat::FastLerp(T.Rotation[A], T.Rotation[B], F).GetNormalized(),
-				FMath::Lerp(T.Location[A], T.Location[B], F)));
-		}
+		const double* A = T.Shape.Pins[K];
+		const double* B = T.Shape.Pins[K + 1];
+		const double* RestA = T.RestPins[K];
+		const double* RestB = T.RestPins[K + 1];
+		// turn about the pin: right-hand angle about +Y (left) takes Z to X
+		const double Angle = FMath::Atan2(B[0] - A[0], B[1] - A[1]) - FMath::Atan2(RestB[0] - RestA[0], RestB[1] - RestA[1]);
+		const FQuat Turn(FVector(0, 1, 0), Angle);
+		const FVector From(RestA[0] * 100.0, 0, RestA[1] * 100.0), To(A[0] * 100.0, 0, A[1] * 100.0);
+		Place(*Component, (Turn * T.Rotation[K]).GetNormalized(), To + Turn.RotateVector(T.Location[K] - From), FVector::OneVector);
 	}
 }
 
@@ -418,6 +572,111 @@ float ATigerMechanism::EffectiveRpm() const
 	const float Value = Override ? Override->GetFloat() : -1.f;
 	return FMath::Clamp(Value >= 0.f ? Value : EngineRpm, 0.f, 3000.f);
 }
+
+void ATigerMechanism::StartShift(int32 InGear)
+{
+	MotionFrom = Motion;
+	SidesFrom = Sides;
+	for (int32 K = 0; K < RingChannels.Num(); ++K)
+	{
+		RingsFrom[K] = Channels[RingChannels[K]];
+	}
+	// a steering change while the gear is still changing does not close the main clutch early
+	bGearChange = InGear != ShownGear || (bGearChange && Shift < 1.0);
+	SinceShift = 0.0;
+	ShownGear = InGear;
+	ShownSteer = Steer;
+	SetRow(ShownGear, ShownSteer, MotionTo, SidesTo, RingsTo);
+	Shift = 0.0;
+	LineUp.Reset();
+}
+
+// --------------------------------------------------------- on the ground ----
+
+bool ATigerMechanism::BeginDrive()
+{
+	ResetPose();
+	if (!bLoaded || !Vehicle)
+	{
+		return false;
+	}
+	const FVector At = VehicleStart.GetLocation() / 100.0;
+	const double Yaw = -FMath::DegreesToRadians(VehicleStart.Rotator().Yaw);
+	Ground = MakeUnique<FTigerGround>(GetWorld(), At.Z + 5.0);
+	Drive.Place(At.X, -At.Y, Yaw, *Ground);
+	// from here on the actor on top gets the place of the vehicle; keep what it was turned or scaled besides
+	VehicleHome = VehicleStart;
+	VehicleStart = FTransform(FQuat::Identity, FVector::ZeroVector, VehicleHome.GetScale3D());
+	bOnGround = true;
+	SinceShift = 0.0;
+	Pose(true);
+	return true;
+}
+
+void ATigerMechanism::StepDrive(double Seconds)
+{
+	TigerDrive::FInput In;
+	In.Throttle = FMath::Clamp(FMath::Max3(Throttle, KeyThrottle, HandThrottle), 0.f, 1.f);
+	In.Brake = FMath::Clamp(FMath::Max(Brake, KeyBrake), 0.f, 1.f);
+	In.Throttle *= 1.0 - In.Brake;
+	In.Gear = ShownGear;
+	In.Steer = static_cast<int32>(ShownSteer);
+	In.bShifting = bGearChange && Shift < 1.0;
+	In.FanStage = FanStage;
+	if (RecoilClock >= 0.0 && RecoilClock < RecoilSeconds)
+	{
+		const double Traverse = FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand]);
+		const double Up = FMath::DegreesToRadians(Channels[ChElevation]);
+		// what is left of the recoil time, so that the whole impulse arrives with any frame time
+		const double Push = Values.GunImpulse / RecoilSeconds * FMath::Min(1.0, (RecoilSeconds - RecoilClock) / Seconds);
+		const double C = FMath::Cos(Traverse), S = FMath::Sin(Traverse), Out = Trunnion.X - TurretAxisX;
+		In.GunForce = {-Push * FMath::Cos(Up) * C, -Push * FMath::Cos(Up) * S, -Push * FMath::Sin(Up)};
+		In.GunPoint = {TurretAxisX + C * Out, S * Out, Trunnion.Z};
+	}
+	Ground->Above = Drive.Origin().Z + 5.0;
+	Drive.Step(Seconds, In, *Ground);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		for (int32 K = 0; K < TigerDrive::Stations; ++K)
+		{
+			Channels[Tracks[Side].Arms[K]] = FMath::RadiansToDegrees(Drive.Wheels[Side][K].Arm);
+		}
+	}
+}
+
+/** The next gear by the speed the engine has, or would have with the clutch closed. */
+void ATigerMechanism::AutoShift(double Seconds)
+{
+	SinceShift += Shift < 1.0 ? 0.0 : Seconds;
+	const double PerCrank = SidesTo.X + SidesTo.Y;
+	if (!bAutoShift || Gear < 1 || Gear != ShownGear || SinceShift < 0.4 || FMath::Abs(PerCrank) < 1e-9)
+	{
+		return;
+	}
+	const double Rpm = (Drive.Side[0] + Drive.Side[1]) / PerCrank * 30.0 / UE_DOUBLE_PI;
+	const bool bPull = FMath::Max3(Throttle, KeyThrottle, HandThrottle) > 0.3f && FMath::Max(Brake, KeyBrake) < 0.05f;
+	if (Rpm > 2450.0 && bPull && Gear < Gears.Last() && Drive.Clutch > 0.9)
+	{
+		++Gear;
+	}
+	else if (Rpm < 1250.0 && Gear > 1)
+	{
+		--Gear;
+	}
+}
+
+TArray<double> ATigerMechanism::GetDriveState() const
+{
+	if (!bOnGround)
+	{
+		return {};
+	}
+	const TigerDrive::FVec O = Drive.Origin(), X = Drive.Rotation().Rotate({1, 0, 0}), Y = Drive.Rotation().Rotate({0, 1, 0});
+	return {O.X, O.Y, O.Z, FMath::Asin(-X.Z), FMath::Asin(Y.Z), FMath::Atan2(X.Y, X.X), Drive.ForwardSpeed(),
+		Drive.Crank * 30.0 / UE_DOUBLE_PI, Drive.Clutch};
+}
+
+// ------------------------------------------------------- run of the time ----
 
 void ATigerMechanism::Advance(float Seconds)
 {
@@ -430,19 +689,14 @@ void ATigerMechanism::Advance(float Seconds)
 	{
 		return;
 	}
+	if (bOnGround)
+	{
+		AutoShift(Dt);
+	}
 	const int32 WantGear = FMath::Clamp(Gear, Gears[0], Gears.Last());
 	if (WantGear != ShownGear || Steer != ShownSteer)
 	{
-		RatesFrom = Rates;
-		for (int32 K = 0; K < RingChannels.Num(); ++K)
-		{
-			RingsFrom[K] = Channels[RingChannels[K]];
-		}
-		ShownGear = WantGear;
-		ShownSteer = Steer;
-		SetRow(ShownGear, ShownSteer, RatesTo, RingsTo);
-		Shift = 0.0;
-		LineUp.Reset();
+		StartShift(WantGear);
 	}
 	// A change of gear, as in the OLVAR: rings out, shafts to the new speeds, claws over gaps, rings in.
 	const double Before = Shift;
@@ -453,11 +707,23 @@ void ATigerMechanism::Advance(float Seconds)
 	auto Part = [](double X, double From, double To) { return Smooth(FMath::Clamp((X - From) / (To - From), 0.0, 1.0)); };
 	// every row of the table keeps all meshes, and so does any mixture of two rows
 	const double Mix = Part(Shift, 0.15, 0.6);
-	const double Crank = EffectiveRpm() * 6.0 * Dt;      // rpm * 360 / 60, deg
-	for (int32 K = 0; K < Rates.Num(); ++K)
+	for (int32 K = 0; K < Motion.Num(); ++K)
 	{
-		Rates[K] = FMath::Lerp(RatesFrom[K], RatesTo[K], Mix);
-		Channels[K] += Rates[K] * Crank;
+		Motion[K] = FMath::Lerp(MotionFrom[K], MotionTo[K], Mix);
+	}
+	Sides = FMath::Lerp(SidesFrom, SidesTo, Mix);
+	double Crank = EffectiveRpm() * 6.0 * Dt;            // rpm * 360 / 60, deg
+	FVector2D Turned = Sides * Crank;
+	if (bOnGround)
+	{
+		const double Was[3] = {Drive.CrankAngle, Drive.SideAngle[0], Drive.SideAngle[1]};
+		StepDrive(Dt);
+		Crank = FMath::RadiansToDegrees(Drive.CrankAngle - Was[0]);
+		Turned = FVector2D(FMath::RadiansToDegrees(Drive.SideAngle[0] - Was[1]), FMath::RadiansToDegrees(Drive.SideAngle[1] - Was[2]));
+	}
+	for (int32 K = 0; K < MotionChannels.Num(); ++K)
+	{
+		Channels[MotionChannels[K]] += Motion[3 * K] * Crank + Motion[3 * K + 1] * Turned.X + Motion[3 * K + 2] * Turned.Y;
 	}
 	if (Before < 1.0 && Shift > 0.6)
 	{
@@ -503,14 +769,14 @@ void ATigerMechanism::Advance(float Seconds)
 	Pose(false);
 }
 
-bool ATigerMechanism::SetChannels(const TArray<double>& Values)
+bool ATigerMechanism::SetChannels(const TArray<double>& InValues)
 {
-	if (!Load() || Values.Num() != Channels.Num())
+	if (!Load() || bOnGround || InValues.Num() != Channels.Num())
 	{
 		return false;
 	}
 	Resolve();
-	Channels = Values;
+	Channels = InValues;
 	Pose(true);
 	return true;
 }
@@ -525,11 +791,22 @@ void ATigerMechanism::ResetPose()
 	Channels.Init(0.0, ChannelNames.Num());
 	ShownGear = 0;
 	ShownSteer = ETigerSteer::Straight;
-	SetRow(ShownGear, ShownSteer, RatesTo, RingsTo);
-	Rates = RatesFrom = RatesTo;
+	SetRow(ShownGear, ShownSteer, MotionTo, SidesTo, RingsTo);
+	Motion = MotionFrom = MotionTo;
+	Sides = SidesFrom = SidesTo;
 	RingsFrom = RingsTo;
 	Shift = 1.0;
 	RecoilClock = -1.0;
+	bGearChange = false;
+	if (bOnGround)
+	{
+		bOnGround = false;
+		VehicleStart = VehicleHome;
+		if (Vehicle)
+		{
+			Vehicle->SetActorTransform(VehicleStart);
+		}
+	}
 	Pose(true);
 }
 
@@ -572,9 +849,11 @@ float ATigerMechanism::GetSpeedKmh() const
 	{
 		return 0.f;
 	}
-	// the two final drives are counted outwards, so they turn opposite ways when driving straight
-	const double PerCrank = (Rates[ChLeft] - Rates[ChRight]) / 2.0;
-	return static_cast<float>(PerCrank * EffectiveRpm() * 6.0 * MmPerSprocketDeg * 3600.0 / 1e6);
+	if (bOnGround)
+	{
+		return static_cast<float>(Drive.ForwardSpeed() * 3.6);
+	}
+	return static_cast<float>((Sides.X + Sides.Y) / 2.0 * EffectiveRpm() * 6.0 * MmPerSprocketDeg * 3600.0 / 1e6);
 }
 
 // ----------------------------------------------------------- game side ----
@@ -583,16 +862,23 @@ void ATigerMechanism::BeginPlay()
 {
 	Super::BeginPlay();
 	ResetPose();
+	if (bDrive && BeginDrive() && bAutoShift && Gear == 0)
+	{
+		Gear = 1;
+	}
 	if (bKeys)
 	{
 		Bindings();
+		SetView(bOnGround);
 	}
 }
 
 void ATigerMechanism::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	DriveKeys(DeltaSeconds);
 	Advance(DeltaSeconds);
+	MoveCamera(DeltaSeconds);
 	if (bShowStatus)
 	{
 		ShowStatus();
@@ -609,6 +895,89 @@ void ATigerMechanism::PostEditChangeProperty(FPropertyChangedEvent& Event)
 	}
 }
 #endif
+
+/** Keys that are held, only while the camera is at the vehicle. */
+void ATigerMechanism::DriveKeys(float Seconds)
+{
+	const APlayerController* Player = bKeys && GetWorld()->IsGameWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	const bool bHeld = Player && bVehicleView && bOnGround;
+	auto Down = [&](const FKey& Key) { return bHeld && Player->IsInputKeyDown(Key); };
+	auto Foot = [&](float& Pedal, bool bPressed, float Time)
+	{
+		Pedal = FMath::Clamp(Pedal + (bPressed ? Seconds : -2.f * Seconds) / Time, 0.f, 1.f);
+	};
+	Foot(KeyThrottle, Down(EKeys::W), 0.5f);
+	Foot(KeyBrake, Down(EKeys::S), 0.4f);
+	const bool bLeft = Down(EKeys::A), bRight = Down(EKeys::D);
+	if (bLeft != bRight)
+	{
+		const bool bSmall = Down(EKeys::LeftShift) || Down(EKeys::RightShift) || Gear == 0;
+		Steer = bLeft ? (bSmall ? ETigerSteer::LeftSmall : ETigerSteer::LeftLarge)
+			: (bSmall ? ETigerSteer::RightSmall : ETigerSteer::RightLarge);
+		bKeySteer = true;
+	}
+	else if (bKeySteer)
+	{
+		Steer = ETigerSteer::Straight;
+		bKeySteer = false;
+	}
+}
+
+void ATigerMechanism::SetView(bool bAtVehicle)
+{
+	APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	if (!Player)
+	{
+		return;
+	}
+	APawn* Pawn = Player->GetPawn();
+	if (bVehicleView && !bAtVehicle && Pawn)
+	{
+		// the free camera goes on from here
+		Pawn->SetActorLocation(Camera->GetComponentLocation());
+		Player->SetControlRotation(Camera->GetComponentRotation());
+	}
+	bVehicleView = bAtVehicle;
+	ViewCentre = FVector::ZeroVector;
+	MoveCamera(0.f);                                   // also takes the view
+	if (!bAtVehicle && Pawn)
+	{
+		Player->SetViewTarget(Pawn);
+		Pawn->EnableInput(Player);
+	}
+}
+
+void ATigerMechanism::MoveCamera(float Seconds)
+{
+	APlayerController* Player = bVehicleView ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!Player || !Vehicle)
+	{
+		return;
+	}
+	if (Player->GetViewTarget() != this)               // the pawn came later and took the view
+	{
+		Player->SetViewTarget(this);
+		if (APawn* Pawn = Player->GetPawn()) { Pawn->DisableInput(Player); }
+	}
+	float X = 0.f, Y = 0.f;
+	Player->GetInputMouseDelta(X, Y);
+	ViewYaw += 2.0 * X;
+	ViewPitch = FMath::Clamp(ViewPitch + 2.0 * Y, -80.0, 5.0);
+	// follows heading and place, but not every nod of the hull
+	const FTransform At = bOnGround ? ToTransform(Drive.Origin(), Drive.Rotation()) : VehicleStart;
+	const FVector Middle = At.TransformPosition(FVector(-160.0, 0.0, 130.0));
+	const double Blend = Seconds > 0.f && !ViewCentre.IsZero() ? 1.0 - FMath::Exp(-Seconds / 0.15) : 1.0;
+	ViewCentre = FVector(Middle.X, Middle.Y, FMath::Lerp(ViewCentre.Z, Middle.Z, Blend));
+	const double Heading = At.TransformVectorNoScale(FVector::ForwardVector).Rotation().Yaw;
+	const FRotator Look(ViewPitch, Heading + ViewYaw, 0.0);
+	FVector Eye = ViewCentre - Look.Vector() * ViewDistance;
+	FHitResult Hit;
+	if (GetWorld()->LineTraceSingleByObjectType(Hit, ViewCentre, Eye, FCollisionObjectQueryParams(ECC_WorldStatic)))
+	{
+		Eye = Hit.ImpactPoint + Hit.ImpactNormal * 20.0;
+	}
+	Camera->SetWorldLocationAndRotation(Eye, Look);
+}
 
 void ATigerMechanism::KeySteer(bool bLeft)
 {
@@ -648,14 +1017,31 @@ void ATigerMechanism::Bindings()
 	{
 		On(Digits[K], IE_Pressed, [this, K] { Gear = K + 1; });
 	}
+	On(EKeys::V, IE_Pressed, [this] { SetView(!bVehicleView); });
+	On(EKeys::MouseScrollUp, IE_Pressed, [this] { ViewDistance = FMath::Max(ViewDistance / 1.15, 350.0); });
+	On(EKeys::MouseScrollDown, IE_Pressed, [this] { ViewDistance = FMath::Min(ViewDistance * 1.15, 6000.0); });
+	On(EKeys::G, IE_Pressed, [this] { bAutoShift = !bAutoShift; });
+	On(EKeys::Home, IE_Pressed, [this]
+	{
+		const bool bWasOnGround = bOnGround;
+		ResetPose();
+		HandThrottle = 0.f;
+		if (bWasOnGround) { BeginDrive(); }
+	});
 	On(EKeys::N, IE_Pressed, [this] { Gear = 0; });
 	On(EKeys::R, IE_Pressed, [this] { Gear = Gear < 0 && Gear > -4 ? Gear - 1 : -1; });
 	On(EKeys::U, IE_Pressed, [this] { KeySteer(true); });
 	On(EKeys::O, IE_Pressed, [this] { KeySteer(false); });
 	for (const EInputEvent Event : {IE_Pressed, IE_Repeat})
 	{
-		On(EKeys::PageUp, Event, [this] { EngineRpm = FMath::Min(EngineRpm + 100.f, 3000.f); });
-		On(EKeys::PageDown, Event, [this] { EngineRpm = FMath::Max(EngineRpm - 100.f, 0.f); });
+		On(EKeys::PageUp, Event, [this]
+		{
+			(bOnGround ? HandThrottle : EngineRpm) = bOnGround ? FMath::Min(HandThrottle + 0.1f, 1.f) : FMath::Min(EngineRpm + 100.f, 3000.f);
+		});
+		On(EKeys::PageDown, Event, [this]
+		{
+			(bOnGround ? HandThrottle : EngineRpm) = bOnGround ? FMath::Max(HandThrottle - 0.1f, 0.f) : FMath::Max(EngineRpm - 100.f, 0.f);
+		});
 	}
 	auto Hold = [&On](FKey Key, float& Value, float Rate)
 	{
@@ -685,10 +1071,14 @@ void ATigerMechanism::ShowStatus() const
 		TEXT("right, large radius"), TEXT("right, small radius")};
 	const FString GearText = ShownGear == 0 ? FString(TEXT("N")) : ShownGear > 0 ? FString::FromInt(ShownGear)
 		: FString::Printf(TEXT("R%d"), -ShownGear);
-	const double Rpm = EffectiveRpm();
+	const double Rpm = bOnGround ? Drive.Crank * 30.0 / UE_DOUBLE_PI : EffectiveRpm();
+	const double Left = bOnGround ? Drive.Side[0] * 30.0 / UE_DOUBLE_PI : Sides.X * Rpm;
+	const double Right = bOnGround ? Drive.Side[1] * 30.0 / UE_DOUBLE_PI : Sides.Y * Rpm;
+	const FString Pedals = !bOnGround ? FString(TEXT("on the stand")) : FString::Printf(TEXT("throttle %.0f %%  brake %.0f %%  clutch %.0f %%%s"),
+		100.f * FMath::Max3(Throttle, KeyThrottle, HandThrottle), 100.f * FMath::Max(Brake, KeyBrake), 100.0 * Drive.Clutch,
+		bAutoShift ? TEXT("  shifts by itself") : TEXT(""));
 	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 0.f, FColor::Yellow, FString::Printf(
-		TEXT("engine %.0f rpm   gear %s   %s   %.1f km/h   sprockets L %.1f  R %.1f rpm   turret %.1f deg   gun %.1f deg   fan stage %d   time x%g"),
-		Rpm, *GearText, SteerText[static_cast<int32>(ShownSteer)], GetSpeedKmh(),
-		Rates[ChLeft] * Rpm, -Rates[ChRight] * Rpm, Channels[ChOil] + Channels[ChHand],
-		Channels[ChElevation], FMath::Clamp(FanStage, 1, 2), TimeScale));
+		TEXT("engine %.0f rpm   gear %s   %s   %.1f km/h   sprockets L %.1f  R %.1f rpm   %s   turret %.1f deg   gun %.1f deg   fan stage %d   time x%g"),
+		Rpm, *GearText, SteerText[static_cast<int32>(ShownSteer)], GetSpeedKmh(), Left, Right, *Pedals,
+		Channels[ChOil] + Channels[ChHand], Channels[ChElevation], FMath::Clamp(FanStage, 1, 2), TimeScale));
 }

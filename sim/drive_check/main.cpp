@@ -1,0 +1,150 @@
+// Runs TigerDrive on simple grounds and writes what happens, for check.py.
+//
+//   drive_check <drive.txt> <ground> [events...]
+//   drive_check <drive.txt> belt <pitches...>     pins of the left track after this travel, wheels at rest
+//
+// ground: flat | slope:<deg> (up along X from 10 m) | step:<x>:<height> | side:<deg> (left side higher) |
+//         waves:<length>:<height> | one:<x>:<length>:<height> (bumps under the left track only)
+// events: t=<s> with any of throttle= brake= gear= steer= fan= fire=1 end=1, for example
+//         t=0 gear=1 throttle=1 t=3 gear=2 t=10 end=1
+// Output: CSV, 50 lines per second.
+
+#include "TigerDrive.h"
+
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <vector>
+
+using namespace TigerDrive;
+
+namespace
+{
+	struct FGround : IGround
+	{
+		std::string Kind = "flat";
+		double A = 0, B = 0, C = 0;
+		double Height(double X, double Y) override
+		{
+			const double Pi = 3.14159265358979323846;
+			if (Kind == "slope") { return X > 10 ? (X - 10) * std::tan(A * Pi / 180) : 0; }
+			if (Kind == "side") { return Y * std::tan(A * Pi / 180); }
+			if (Kind == "step") { return X > A ? B : 0; }
+			if (Kind == "waves") { return X > 10 ? B / 2 * (1 - std::cos(2 * Pi * (X - 10) / A)) : 0; }
+			if (Kind == "one") { return Y > 0 && X > A && X < A + B ? C / 2 * (1 - std::cos(2 * Pi * (X - A) / B)) : 0; }
+			return 0;
+		}
+	};
+}
+
+int main(int Argc, char** Argv)
+{
+	if (Argc < 3) { std::fprintf(stderr, "usage: drive_check <drive.txt> <ground> [events]\n"); return 2; }
+	FParams P;
+	std::ifstream In(Argv[1]);
+	for (std::string Line; std::getline(In, Line);)
+	{
+		std::istringstream S(Line);
+		std::string Name;
+		int N = 0;
+		S >> Name >> N;
+		std::vector<double> V(N);
+		for (double& X : V) { S >> X; }
+		if (!S || !P.Set(Name.c_str(), V.data(), N)) { std::fprintf(stderr, "bad value: %s\n", Line.c_str()); return 2; }
+	}
+	FGround Ground;
+	{
+		std::string Text = Argv[2];
+		for (char& Ch : Text) { if (Ch == ':') { Ch = ' '; } }
+		std::istringstream S(Text);
+		S >> Ground.Kind >> Ground.A >> Ground.B >> Ground.C;
+	}
+	auto Drive = std::make_unique<FDrive>();
+	if (const char* Error = Drive->Init(P)) { std::fprintf(stderr, "missing: %s\n", Error); return 2; }
+	Drive->Place(0, 0, 0, Ground);
+	auto Left = std::make_unique<FTrackShape>(), Right = std::make_unique<FTrackShape>();
+	if (Ground.Kind == "belt")
+	{
+		for (int K = 3; K < Argc; ++K)
+		{
+			if (!Left->Update(P, Drive->Wheels[0], -std::atof(Argv[K]) * 2 * 3.14159265358979323846 / P.SprocketTeeth)) { return 1; }
+			for (const auto& Pin : Left->Pins) { std::printf("%.9f %.9f ", Pin[0], Pin[1]); }
+			std::printf("\n");
+		}
+		return 0;
+	}
+
+	FInput Input;
+	double Shift = 0, End = Argc > 3 ? 1e9 : 10, FireTime = -1, Next = 0, Busy = 0, BusyTrack = 0;
+	int Event = 3, Frames = 0;
+	bool bOpen = true;
+	std::printf("t,x,y,z,roll,pitch,yaw,speed,yaw_rate,rpm,torque,clutch,side_l,side_r,traction_l,traction_r,track_ok,pitch_l,sag_l,low_l");
+	for (int Sd = 0; Sd < 2; ++Sd) { for (int I = 1; I <= Stations; ++I) { std::printf(",rise_%c%d,load_%c%d", "lr"[Sd], I, "lr"[Sd], I); } }
+	std::printf("\n");
+	const double Dt = 1.0 / 60;
+	for (double T = 0; T < End; T += Dt)
+	{
+		while (Event < Argc)
+		{
+			const char* E = Argv[Event];
+			const char* V = std::strchr(E, '=');
+			if (!V) { std::fprintf(stderr, "bad event %s\n", E); return 2; }
+			const std::string Key(E, V - E);
+			const double X = std::atof(V + 1);
+			if (Key == "t")
+			{
+				if (X > T + 1e-9) { break; }
+			}
+			else if (Key == "throttle") { Input.Throttle = X; }
+			else if (Key == "brake") { Input.Brake = X; }
+			else if (Key == "steer") { Input.Steer = static_cast<int>(X); }
+			else if (Key == "fan") { Input.FanStage = static_cast<int>(X); }
+			else if (Key == "gear") { Input.Gear = static_cast<int>(X); Shift = 0.8; }
+			else if (Key == "fire") { FireTime = 0; }
+			else if (Key == "end") { End = T; bOpen = false; }
+			else { std::fprintf(stderr, "bad event %s\n", E); return 2; }
+			++Event;
+		}
+		if (!bOpen) { break; }
+		if (Event >= Argc && End > 1e8) { End = T + 5; }          // no end given
+		Input.bShifting = Shift > 0;
+		Shift -= Dt;
+		Input.GunForce = FVec();
+		if (FireTime >= 0 && FireTime < 0.1)
+		{
+			Input.GunForce = FVec(-P.GunImpulse / 0.1, 0, 0);
+			Input.GunPoint = FVec(-0.75, 0, 2.2);
+			FireTime += Dt;
+		}
+		const auto A = std::chrono::steady_clock::now();
+		Drive->Step(Dt, Input, Ground);
+		const auto B = std::chrono::steady_clock::now();
+		const bool bOk = Left->Update(P, Drive->Wheels[0], Drive->SideAngle[0]) && Right->Update(P, Drive->Wheels[1], Drive->SideAngle[1]);
+		const auto C = std::chrono::steady_clock::now();
+		Busy += std::chrono::duration<double>(B - A).count();
+		BusyTrack += std::chrono::duration<double>(C - B).count();
+		++Frames;
+		if (T >= Next - 1e-9)
+		{
+			Next += 0.02;
+			const FVec O = Drive->Origin();
+			const FQuatD Q = Drive->Rotation();
+			const FVec X = Q.Rotate({1, 0, 0}), Y = Q.Rotate({0, 1, 0});
+			double Low = 1e9;
+			for (const auto& Pin : Left->Pins) { Low = Pin[1] < Low ? Pin[1] : Low; }
+			std::printf("%.3f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.2f,%.1f,%.3f,%.4f,%.4f,%.0f,%.0f,%d,%.6f,%.4f,%.4f", T, O.X, O.Y, O.Z,
+				std::asin(Y.Z), std::asin(-X.Z), std::atan2(X.Y, X.X), Drive->ForwardSpeed(), Drive->YawRate(), Drive->Crank * 30 / 3.14159265358979,
+				Drive->EngineTorque, Drive->Clutch, Drive->Side[0], Drive->Side[1], Drive->Traction[0], Drive->Traction[1], bOk, Left->PitchUsed, Left->SagNow, Low);
+			for (int Sd = 0; Sd < 2; ++Sd) { for (const FWheel& W : Drive->Wheels[Sd]) { std::printf(",%.5f,%.0f", W.Rise, W.Load); } }
+			std::printf("\n");
+		}
+	}
+	std::fprintf(stderr, "%d frames, per frame: motion %.3f ms, both tracks %.3f ms\n", Frames, 1000 * Busy / Frames, 1000 * BusyTrack / Frames);
+	return 0;
+}
