@@ -26,9 +26,10 @@ from itertools import combinations
 from pathlib import Path
 
 import numpy as np
-from build123d import Box, Pos, export_brep, export_gltf, export_step, import_brep, import_step
+from build123d import Box, Pos, export_brep, export_step, import_brep, import_step
 
 from build import place, transformed, triangles
+from glb import export_gltf
 from raster import render_solid
 from tiger_cad import hull as hu
 from tiger_cad import layout as lo

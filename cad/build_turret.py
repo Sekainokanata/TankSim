@@ -25,9 +25,10 @@ from math import pi, sin
 from pathlib import Path
 
 import numpy as np
-from build123d import Box, Pos, export_brep, export_gltf, export_step, import_brep
+from build123d import Box, Pos, export_brep, export_step, import_brep
 
 from build import COLORS, place, transformed, triangles
+from glb import export_gltf
 from raster import render_solid
 from tiger_cad import turret as tu
 

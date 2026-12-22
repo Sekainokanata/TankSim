@@ -22,9 +22,10 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from build123d import CenterOf, export_gltf, export_step
+from build123d import CenterOf, export_step
 
 from build import COLORS, place, render, transformed, triangles
+from glb import export_gltf
 from tiger_cad import engine as en
 
 STEEL = en.P["materials"].steel_density

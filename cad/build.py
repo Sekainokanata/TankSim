@@ -23,9 +23,10 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
-from build123d import Location, Plane, export_gltf, export_step  # noqa: E402
+from build123d import Location, Plane, export_step  # noqa: E402
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection  # noqa: E402
 
+from glb import export_gltf  # noqa: E402
 from tiger_cad import layout as lo  # noqa: E402
 from tiger_cad import running_gear as rg  # noqa: E402
 
