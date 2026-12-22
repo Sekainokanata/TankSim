@@ -27,9 +27,10 @@ from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
-from build123d import export_brep, export_gltf, export_step, import_brep
+from build123d import export_brep, export_step, import_brep
 
 from build import COLORS, place, transformed, triangles
+from glb import export_gltf
 from section_view import render
 from tiger_cad import drivetrain as dt
 from tiger_cad import final_drive as fd

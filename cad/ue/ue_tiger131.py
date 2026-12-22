@@ -34,6 +34,7 @@ SHOTS = ROOT / "blender" / "export"
 LEVEL = "/Game/TankSim/Maps/Tiger131"
 CONTENT = "/Game/TankSim/Tiger131"
 TOP = "Tiger131"
+SCENE = "Tiger131_scene"    # the glTF scene comes in as one more actor above the root node, with the same name
 
 _SKIN = [f"hull_{n}" for n in ("roof", "engine_hatch", "rear_cover", "air_cap", "snorkel_cap", "intake_cap",
                                "ventilator")] + \
@@ -95,11 +96,30 @@ def _data() -> dict:
 
 # ---- build ----------------------------------------------------------------
 
+def _floor_material():
+    """Plain grey of the brightness of dry ground, so that the exposure suits the vehicle."""
+    path = f"{CONTENT}/M_Floor"
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        return unreal.load_asset(path)
+    mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_Floor", CONTENT, unreal.Material,
+                                                                  unreal.MaterialFactoryNew())
+    lib = unreal.MaterialEditingLibrary
+    color = lib.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -300, 0)
+    color.set_editor_property("constant", unreal.LinearColor(0.16, 0.15, 0.135, 1))
+    lib.connect_material_property(color, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    rough = lib.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 200)
+    rough.set_editor_property("r", 0.95)
+    lib.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    lib.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_asset(path)
+    return mat
+
+
 def _surroundings() -> None:
     """Light, sky and a plain floor. The scenery comes later."""
     s = _actors()
-    sun = s.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 800), unreal.Rotator(0, -42, -145))
-    sun.set_actor_label("Sun")
+    sun = s.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 800), unreal.Rotator(0, -42, 145))
+    sun.set_actor_label("Sun")                                  # from the left front, the side the views look at
     c = sun.light_component
     c.set_mobility(unreal.ComponentMobility.MOVABLE)
     c.set_editor_property("intensity", 8.0)
@@ -112,10 +132,16 @@ def _surroundings() -> None:
     floor = s.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, -50))
     floor.set_actor_label("Floor")
     floor.static_mesh_component.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Cube"))
-    floor.set_actor_scale3d(unreal.Vector(200, 200, 1))
+    floor.static_mesh_component.set_material(0, _floor_material())
+    floor.static_mesh_component.set_editor_property("cast_shadow", False)       # streaks of shadow far away
+    floor.set_actor_scale3d(unreal.Vector(5000, 5000, 1))        # to the horizon: below it the sky is black
     ppv = s.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
     ppv.set_actor_label("Exposure")
     ppv.set_editor_property("unbound", True)
+    look = ppv.get_editor_property("settings")
+    look.set_editor_property("override_auto_exposure_bias", True)
+    look.set_editor_property("auto_exposure_bias", 0.4)         # the default of 1 burns out the paint and the alloy
+    ppv.set_editor_property("settings", look)
     start = s.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(900, -700, 100), unreal.Rotator(0, 0, 142))
     start.set_actor_label("PlayerStart")
 
@@ -126,7 +152,7 @@ def build(nanite: bool = True) -> dict:
     if unreal.EditorAssetLibrary.does_asset_exist(LEVEL):
         if not _levels().load_level(LEVEL):
             raise RuntimeError(f"cannot open {LEVEL}")
-        old = _by_label().get(TOP, [])
+        old = [a for n in (SCENE, TOP) for a in _by_label().get(n, []) if a.get_attach_parent_actor() is None]
         for top in old:
             for a in reversed(_below(top)):
                 _actors().destroy_actor(a)
@@ -145,6 +171,9 @@ def build(nanite: bool = True) -> dict:
         raise RuntimeError("the scene import failed, see the output log")
 
     new = [a for a in _actors().get_all_level_actors() if a not in before]
+    for a in new:
+        if a.get_actor_label() == TOP and a.get_attach_parent_actor() is None:
+            a.set_actor_label(SCENE)
     meshes = {}
     for a in new:
         root = a.root_component
@@ -183,10 +212,10 @@ def _error(actor, m) -> tuple[float, float]:
     """Distance of the origin (cm) and largest difference of the axes (1 = 100 %)."""
     cols, t = _frame(m)
     w = actor.get_actor_transform()
-    o = w.transform_position(unreal.Vector(0, 0, 0))
+    o = w.transform_location(unreal.Vector(0, 0, 0))
     e_axis = 0.0
     for c in range(3):
-        p = w.transform_position(unreal.Vector(*[100.0 if k == c else 0.0 for k in range(3)]))
+        p = w.transform_location(unreal.Vector(*[100.0 if k == c else 0.0 for k in range(3)]))
         d = ((p.x - o.x) / 100, (p.y - o.y) / 100, (p.z - o.z) / 100)
         e_axis = max(e_axis, *(abs(d[r] - cols[c][r]) for r in range(3)))
     return math.dist((o.x, o.y, o.z), t), e_axis
