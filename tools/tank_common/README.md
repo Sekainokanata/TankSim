@@ -32,20 +32,24 @@
 | 点 | vehicle 座標 (m) | status |
 |---|---|---|
 | 左右の履帯の中心 | Y = ±1.411 | confirmed(履帯中心間 2,822) |
-| 起動輪軸 | (0.690, ±1.411, 0.699) | X confirmed、Z conflict |
-| 誘導輪軸 | (−4.2501, ±1.411, 0.670) | estimated(履帯 96 枚の閉合) |
+| 起動輪軸 | (0.690, ±1.411, 0.797) | confirmed(2026-12-22、旧 Z 0.699) |
+| 誘導輪軸 | (−4.2201, ±1.411, 0.670) | estimated(履帯 96 枚の閉合) |
 | 第 i 転輪軸 | X = −0.515·(i−1)、Z 0.476 | 間隔 confirmed |
-| 車体の天板(機関室デッキ) | Z = **1.780** | confirmed |
-| デッキの格子の音源点 | Z = 1.840(天板の 60 mm 上) | estimated |
-| エンジンの吸気の出口(天板の吸気スリット) | (−3.500, 0, 1.850)(天板 1.78 + 風よけフード約 0.07、2026-12-17 本拠の回答 1-4) | estimated |
-| 砲塔の旋回軸 | (−1.300, 0) | estimated |
-| 砲塔の底 / 天板 | Z = 1.790 / 2.625 | derived / confirmed |
-| 砲塔のリング歯車のかみ合い / 外殻の放射の点 | (−1.300, 0, 1.790) / (−1.300, 0, 2.208)(2026-12-17 本拠レビュー v2 T3) | estimated / derived |
+| 車体の天板(機関室デッキ) | Z = **1.800** | confirmed(2026-12-22、旧 1.780) |
+| デッキの格子の音源点 | Z = 1.860(天板の 60 mm 上。格子の実際の上面は Z 1.825) | estimated |
+| 排気の出口の音源点(マフラー 2 基) | (−4.840, ±0.375, 1.980) | Y confirmed、X・Z estimated |
+| 冷却ファンの吹出し(片側 2 基が左右に並ぶ) | (−4.405, ±0.804 と ±1.260, 1.860) | estimated |
+| エンジンの吸気の出口(天板の吸気スリット) | (−3.500, 0, 1.870)(天板 1.80 + 風よけフード約 0.07) | estimated |
+| 砲塔の旋回軸 | (**−1.928**, 0) | confirmed(2026-12-22、旧 −1.300) |
+| 機関室の隔壁 | X = −2.927(中央の下側は 0.130 後ろへくぼむ) | estimated(±0.01) |
+| 前面下部の板の下端 | X = 0.383 | confirmed |
+| 砲塔の底 / 天板 | Z = 1.810 / 2.625 | derived / confirmed |
+| 砲塔のリング歯車のかみ合い / 外殻の放射の点 | (−1.928, 0, 1.810) / (−1.928, 0, 2.218) | estimated / derived |
 | 射線高 | Z = **2.195** | confirmed |
-| 砲耳 | (−0.600, 0, 2.195) | estimated |
-| 砲口制退器の中央(砲塔 0°) | (3.196, 0, 2.195) | estimated(`sources.json` が正) |
-| 駆動系の部品(変速機・操向機・ブレーキ・主クラッチ・継手・最終減速機・前面板) | yaml の `drivetrain` 節(2026-12-17 追加) | estimated |
-| 補機の部品(ファンの吸気格子・ファンの変速機・発電機・旋回ポンプ・旋回機の箱・手回しハンドル) | yaml の `auxiliary` 節(2026-12-17 追加) | estimated |
+| 砲耳 | (−0.748, 0, 2.195) | estimated |
+| 砲口制退器の中央(砲塔 0°) | (3.146, 0, 2.195) | estimated(`sources.json` が正) |
+| 駆動系の部品(変速機・操向機・ブレーキ・主クラッチ・継手・最終減速機・前面板) | yaml の `drivetrain` 節(2026-12-22 に駆動系 CAD の位置へ変更) | estimated |
+| 補機の部品(ファンの吸気格子・ファンの変速機・発電機・旋回ポンプ・旋回機の箱・手回しハンドル) | yaml の `auxiliary` 節(2026-12-22 に砲塔 CAD の位置へ変更) | estimated |
 
 ## 4. 使い方
 
@@ -55,11 +59,11 @@ Python:
 import sys; sys.path.insert(0, "/mnt/project-files/tank_common")   # PC では D:\TankSim\tools\tank_common
 import vframe
 F = vframe.load()                       # 環境変数 TANK_VEHICLE_FRAME で別の yaml を指せる
-F.value("hull", "deck_z")               # 1.78
+F.value("hull", "deck_z")               # 1.80
 F.from_sound_legacy([-3.2, -0.26, 1.95])
 F.muzzle_position(az_deg=30, el_deg=5)  # 砲塔と砲の向きを入れた砲口
 F.source("exhaust_L", az=0)             # sources.json の音源(÷1000 済み)
-F.drivetrain("main_clutch")             # 駆動系の部品の位置 (-0.30, 0, 0.55)
+F.drivetrain("main_clutch")             # 駆動系の部品の位置 (-0.49, 0, 0.788)
 F.drivetrain_positions()                # 駆動系の全部品
 ```
 
@@ -83,5 +87,6 @@ C++ / UE: yaml の値を読むか、`muzzle_position` と同じ式(砲耳を中�
 
 ## 2026-12-18 追加(本拠レビュー v4)
 - 新しい節: armor(板厚)、nose、hull_inner(内壁 = 外形 − 板厚)、interior(車内の点)、mounts、hatches、weapon_interior(武装の車内の取付位置)。
-- 値から出せるものは `expr`(または `expr_x/y/z`、`uvw_expr`)に式を書き、`value` と並べている。`F.check()` が全部を照合する(`python3 vframe.py` で確認、合わなければ終了コード 1)。値を変えたら式の側も確かめること。
+- 値から出せるものは `expr`(または `expr_x/y/z`、`uvw_expr`)に式を書き、`value` と並べている。`F.check()` が全部を照合する(`python3 vframe.py` で確認、合わなければ終了コード 1)。値を変えたら `python3 vframe.py --update` で式のある値を書き直す(2026-12-22 追加)。
+- 2026-12-22 に砲塔・駆動系・車体の CAD の寸法へ合わせた。変えた値と根拠は `作業メモ_2026-12-22_CADに合わせた位置.md`。
 - 砲塔に付く点は `attach: turret` と `uvw` を持つ。`F.point("hatches", "commander", az)` で旋回後の位置、`F.hatch_normal(name, az)` で法線。

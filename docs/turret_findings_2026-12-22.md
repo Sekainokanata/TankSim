@@ -4,7 +4,7 @@
 その結果、`tools/tank_common/vehicle_frame.yaml` などの今の値と合わない点が出た。
 **音の計算に関わるため、こちらでは値を変えていない。** 出典の細目は turret.yaml の source 欄にある。
 
-**2026-12-22 追記**: 下の「旋回装置の歯数」は音の計算に反映した(`tools/tank_aux_sound/params/auxiliary.yaml`、`ThirdParty/tanksnd`)。「位置」の表はまだ反映していない。
+**2026-12-22 追記**: 下の「旋回装置の歯数」は音の計算に反映した(`tools/tank_aux_sound/params/auxiliary.yaml`、`ThirdParty/tanksnd`)。「位置」の表も同じ日に反映した。旋回軸 −1.928(確定)と隔壁 −2.927(±0.01)は車体 CAD の作業で決め、`vehicle_frame.yaml`・車体の回り込みの表・車内の伝達を計算し直した(`tools/tank_common/作業メモ_2026-12-22_CADに合わせた位置.md`)。下の「今の値」は反映前の値。
 
 ## 位置(vehicle_frame.yaml、単位 m)
 
