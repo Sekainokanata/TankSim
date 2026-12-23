@@ -18,7 +18,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cad"))
 from tiger_cad import layout as lo                       # noqa: E402
 
-PROGRAM, VALUES = sys.argv[1], sys.argv[2]
+PROGRAM, VALUES = str(Path(sys.argv[1]).resolve()), sys.argv[2]
 P = {k: [float(x) for x in v] for k, _, *v in (line.split() for line in Path(VALUES).read_text().splitlines())}
 PITCH_RADIUS = P["pitch"][0] * P["sprocket_teeth"][0] / (2 * np.pi)
 RESULTS = []

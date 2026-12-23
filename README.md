@@ -71,7 +71,7 @@ CAD を変えたら同じ順にやり直せばよい。UE の Outliner では `T
 - 音は画面より約 0.1 秒遅れる(不ぞろいなフレーム時間をならすため)。
 - 操縦手の席の音には `ThirdParty/tanksnd/data/interior` が要る(各 PC で焼く。`ThirdParty/tanksnd/INTEGRATION.md` §13)。
 - UE なしの検査: `cmake -S sound/drive_check -B sound/out/drive_check`、`cmake --build sound/out/drive_check --config Release`、`python sound/drive_check/check.py <drive_sound_check の実行ファイル> cad/out/vehicle/drive.txt`
-- 録音とヘッドホンの最大は、車外 50 Pa、操縦手の席 200 Pa。UE の試験場の走行(2026-12-23、ハッチ閉)では、席の平均が停車中 75 dB、走行中 113 dB(113 dB(A))、変速の最大が 76 Pa。段差 0.5 m(356 Pa)と、坂で6速から2速に落とす所(257 Pa)だけは 200 Pa を超え、超えた分はなめらかに抑える。車外(11 m 後ろ)は停車中 76 dB、走行中 105 dB、最大 31 Pa。
+- 録音とヘッドホンの最大は、車外 50 Pa、操縦手の席 200 Pa。UE の試験場の走行(2026-12-23、ハッチ閉)では、席の平均が停車中 75 dB、走行中 110 dB(107 dB(A))、最大は変速の 82 Pa。段差 0.5 m は 42 Pa、坂で6速から2速に落とす所は 57 Pa。車外(11 m 後ろ)は停車中 76 dB、走行中 105 dB、最大 30 Pa。録音は `sound/samples/drive_*_2026-12-23c.m4a`。
 - 席では床の 25 Hz と 40 Hz の鳴りが変速の音のほとんどを占めていたが、床を補強材入りの板にするなどして直した(25 Hz 帯 112 → 74 dB、40 Hz 帯 119 → 81 dB。`tools/tank_interior_sound/作業メモ_2026-12-23_床とエンジンの経路.md`)。席のエンジンの音は駆動系よりまだ約 20 dB(A) 小さい。
-- 段差の 356 Pa は、変速中に 0.12 秒だけ全力でかかるブレーキの摩擦音だった。摩擦音を約 25 dB 下げた(2026-12-23。`tools/tank_drivetrain_sound/作業メモ_2026-12-23_ブレーキの音.md`)。UE なしの計算では席の最大が 357 → 133 Pa。上の UE の値と録音は直す前のもの。
+- 段差の所で 356 Pa まで跳ねていたのは、自動変速の間に 0.12 秒だけ全力でかかるブレーキの摩擦音だった(2026-12-23)。摩擦音を約 25 dB 下げ(`tools/tank_drivetrain_sound/作業メモ_2026-12-23_ブレーキの音.md`)、回りすぎを抑えるブレーキは変速中には踏まず、踏み込みに 0.4 秒かけるようにした(`TigerDrive.cpp`)。
 - まだないもの: 始動、発砲、段差で車体が打つ音、坂での反射(音の側の地面は平ら)。履帯が空回りするときの地面のこすれ。
