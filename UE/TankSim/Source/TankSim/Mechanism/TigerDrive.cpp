@@ -475,12 +475,13 @@ namespace TigerDrive
 		const FVec L(-Ahead.Y, Ahead.X, 0);
 		const double V = Velocity.X * Ahead.X + Velocity.Y * Ahead.Y;
 		const double Way = V >= 0 ? P.PatchLength : -P.PatchLength;
-		double Here = 0, There = 0;
+		double Here = 0, There = 0, Behind = 0;
 		for (int R = -1; R <= 1; ++R)
 		{
 			const double X = Foot.X + L.X * R * Across, Y = Foot.Y + L.Y * R * Across;
 			Here += Ruts.Depth(X, Y) / 3;
 			There += Ruts.Depth(X + Ahead.X * Way, Y + Ahead.Y * Way) / 3;
+			Behind += Ruts.Depth(X - Ahead.X * Way, Y - Ahead.Y * Way) / 3;
 		}
 		const double Area = P.TrackWidth * P.PatchLength;
 		const double Own = K > 0 && Load > 0 ? std::pow(Load / (Area * K), 1 / N) : 0;
@@ -489,14 +490,19 @@ namespace TigerDrive
 		Hold = FVec();
 		if (K > 0 && Load > 0 && Sink > 0)
 		{
-			Ruts.Press(Foot.X, Foot.Y, L.X, L.Y, P.TrackWidth / 2, Sink);
-			if (Sink > There)
+			// a rut deeper than this load presses is only driven through, not pressed on along the way
+			const double Pressed = Sink < Own ? Sink : Own;
+			Ruts.Press(Foot.X, Foot.Y, L.X, L.Y, P.TrackWidth / 2, Pressed);
+			if (Pressed > There)
 			{
 				// work of pressing a strip of the width of the track, per metre of way
-				const double F = P.TrackWidth * K / (N + 1) * (std::pow(Sink, N + 1) - std::pow(There, N + 1));
+				const double F = P.TrackWidth * K / (N + 1) * (std::pow(Pressed, N + 1) - std::pow(There, N + 1));
 				Hold = Ahead * (-F * std::tanh(V / 0.1));
 				Compaction += F;
 			}
+			// up and down in such a rut: the weight on its slope
+			const double Rise = (There > Own ? There : Own) - (Behind > Own ? Behind : Own);
+			Hold = Hold + Ahead * (Load * Rise / (2 * Way));
 		}
 		return Sink;
 	}
