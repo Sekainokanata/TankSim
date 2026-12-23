@@ -4,6 +4,12 @@
 // Kinds of ground come from the tags of the actors in the level: "SoilFirm" on the floor (a dry field);
 // actors with "SoilSoft" (wet loam) and "SoilHard" (a road) are boxes that say where on the floor
 // it is different, on whole tiles of 4 m. Everything without a tag is hard.
+//
+// "SoilLand" on a landscape (terrain/ue_land.py) takes the place of the floor: points every metre, on whole
+// metres, and the kinds of ground of each square metre in Content/TankSim/Terrain/<label>_soil.r8. The fine
+// tiles lie on its slopes. Two render targets beside that file tell the materials what the tracks have done:
+// RT_Tiles (one point for each 4 m) where the landscape makes room for a fine tile, and RT_Pressed (0.5 m)
+// where the plants lie flat.
 
 #pragma once
 
@@ -13,6 +19,7 @@
 class UMaterialInterface;
 class UProceduralMeshComponent;
 class UStaticMeshComponent;
+class UTextureRenderTarget2D;
 
 class FTigerSoil
 {
@@ -23,12 +30,18 @@ public:
 	/** 0 hard, 1 firm field, 2 soft; for a point (m, right-handed) on this actor. */
 	int32 Kind(const AActor* Actor, double X, double Y) const;
 
-	/** Take the place of the floor until End, which has to come before this goes. The parts drawn belong to Owner. */
+	/** Take the place of the floor, or of the land under the tiles, until End, which has to come before this goes. The parts drawn belong to Owner. */
 	void Begin(AActor& Owner, UMaterialInterface* Material);
 	void Update(TigerDrive::FRuts& Ruts);
 	void End();
 
 private:
+	bool OnLand() const { return LandKinds.Num() > 0; }
+	int32 KindOnLand(double X, double Y) const;
+	double LandHeight(int32 X, int32 Y) const;        // m, by a trace; whole metres
+	void DrawTileOnLand(const TigerDrive::FRuts& Ruts, int32 K);
+	void ShowTile(FIntPoint Place, bool bThere) const;
+
 	struct FArea { int32 I0, I1, J0, J1, Kind; };     // tiles, I1 and J1 not included
 	static constexpr double Size = TigerDrive::FRuts::Cells * TigerDrive::FRuts::Grid;   // m
 
@@ -37,7 +50,10 @@ private:
 	void DrawSheet();
 	UProceduralMeshComponent* NewMesh();
 
-	TWeakObjectPtr<AActor> Floor;
+	TWeakObjectPtr<AActor> Floor;                     // or the landscape
+	TArray<uint8> LandKinds;                          // rows from north to south; 0 hard, 1 firm, 2 soft
+	int32 LandHalf = 0;                               // m
+	TWeakObjectPtr<UTextureRenderTarget2D> TileMask, Pressed;
 	TArray<FArea> Areas;
 	double FloorZ = 0;                                // m
 	TWeakObjectPtr<AActor> Owner;

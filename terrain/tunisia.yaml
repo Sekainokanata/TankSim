@@ -1,0 +1,60 @@
+# Point 174 (Gueriat el Atach), Tunisia, 24 April 1943: the hill where Tiger 131 was abandoned.
+# Frame of all outputs: metres, X east, Y north, Z above the sea (EGM2008); the origin is the centre of the square.
+# confidence: confirmed / derived / estimated, as in cad/params.
+
+centre:                                    # EPSG:32632 (UTM 32N); grid north is 0.4 deg west of true north here
+  value: [565200, 4058000]
+  why: Point 174, Point 151 and the place of the tank all lie well inside
+half: 1008                                 # m; 2017 points of 1 m are 32 x 32 components of 63 quads of a UE landscape
+
+sources:
+  dem: Copernicus DEM GLO-30 (DSM, about 30 m), tiles N36 E009 and E010, https://registry.opendata.aws/copernicus-dem/
+  image: Sentinel-2 L2A, tile 32SNF, 2026-04-19 (the same week of the year), https://registry.opendata.aws/sentinel-2-l2a-cogs/
+  map: Tunisia 1:50,000 sheet 27 Medjez-el-Bab, GSGS 4225, 1942, from a French map of 1938, https://maps.lib.utexas.edu/maps/ams/tunisia_50k/
+  places: D. Byrden, https://tiger1.info/event-page/131-captured and https://tiger1.info/EN/131-captured-where.html
+  credit: >
+    Contains Copernicus DEM data (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018, provided under
+    COPERNICUS by the European Union and ESA; all rights reserved. Contains modified Copernicus Sentinel data 2026.
+
+places:                                    # latitude, longitude; confidence: derived (from photographs, by the source)
+  tiger_left: [36.668132, 9.730604]        # about where the crew left it
+  tiger_photo: [36.668587, 9.731962]       # photographs of 6 May 1943
+  point_174: [36.667433, 9.731849]
+  point_151: [36.661958, 9.725351]
+
+track:                                     # cart track Medjez-el-Bab - Montarnaud, on the map of 1942 and still there
+  # x, y; read from the image of 2026, the line agrees with the map; confirmed (width and ruts: estimated)
+  line: [[-1870, -1025], [-1668, -903], [-1501, -710], [-1291, -570], [-1008, -403], [-652, -177], [-452, -70], [-252, 17], [-85, 140],
+         [82, 297], [281, 397], [448, 490], [615, 583], [682, 623], [798, 717], [992, 833], [1281, 990], [1448, 1073]]
+  width: 3.2
+  rut_depth: 0.05
+  rut_gauge: 1.5
+  shoulder: 5.0                            # m over which the cut and fill meet the slope
+  level_over: 25                           # m, length along which the track is evened out
+
+gullies:                                   # dry beds of the map (blue dashes); place from the flow of water on the DEM; depth estimated
+  from_area: 25000                         # m2 that drain through a point before a bed begins
+  depth_at_1ha: 0.18
+  power: 0.45
+  most: 2.2
+  width_by_depth: 5.0
+
+relief:                                    # what the 30 m of the DEM cannot show; estimated
+  # wavelength m, height (standard deviation) m on fields, on rough ground
+  waves: [[48, 0.10, 0.22], [22, 0.05, 0.15], [10, 0.025, 0.10], [5, 0.012, 0.06]]
+
+curvature_radius: 7430000                  # m; earth with refraction, so that far hills sink behind the horizon as they do
+
+rings:                                     # the land outside: half size and step (m); the innermost one meets the square
+  - [4032, 24]
+  - [12096, 96]
+  - [40320, 288]
+
+fields:                                    # estimated: the reports of 1943 speak of corn on these slopes, no map shows the fields
+  direction: 28                            # deg from east, along the track
+  along: [180, 520]
+  across: [90, 260]
+  kinds:                                   # height in m and ripeness (0 green, 1 straw) in the last week of April
+    wheat: {share: 0.50, height: 0.80, ripe: 0.22, sown: true}
+    barley: {share: 0.20, height: 0.70, ripe: 0.62, sown: true}
+    fallow: {share: 0.30, height: 0.30, ripe: 0.45, sown: false}
