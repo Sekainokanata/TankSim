@@ -102,8 +102,9 @@ def main() -> int:
               f"{name}: engine speed off by {np.sqrt((off**2).mean()):.0f} rpm rms, {np.abs(off).max():.0f} at most")
         check(np.abs(d["speed"] - d["game_speed"]).max() < 0.01, f"{name}: track speed off by {np.abs(d['speed'] - d['game_speed']).max():.4f} m/s at most")
         if name in ("course", "uneven", "turn"):
-            met = d["hits"][-1]
-            check(met <= d["game_hits"][-1] <= met + 3, f"{name}: the track met the ground {d['game_hits'][-1]:.0f} times, heard {met:.0f} times")
+            blows, due, hits, wrong = (int(d[c][-1]) for c in ("blows", "due", "hits", "wrong_hits"))
+            check(due == hits > 0 and wrong == 0, f"{name}: the track met the ground {blows} times, {blows - due} of them together with a harder "
+                  f"one at the same place; {hits} heard, {wrong} of them wrong")
         if name == "course":
             i = int(np.argmin(d["accel_x"]))
             step = 48000 * t[i] + np.arange(-2400, 9600)
