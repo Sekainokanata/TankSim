@@ -989,7 +989,7 @@ void DrivetrainSound::init(const DrivetrainParams& P, uint64_t seed) {
     stN_ = prm.get("steering.clutch_capacity") / (stDrum_ * muSt * stR_);
     for (int j = 0; j < 4; ++j) stClutch_[j].init(stR_, muSt, 0.03, seed * 1000 + 3 + j);
     brR_ = prm.get("brakes.mean_radius");
-    for (int s = 0; s < 2; ++s) brake_[s].init(brR_, prm.get("brakes.mu_kinetic"), rough, seed * 1000 + 8 + s);
+    for (int s = 0; s < 2; ++s) brake_[s].init(brR_, prm.get("brakes.mu_kinetic"), prm.get("brakes.roughness"), seed * 1000 + 8 + s);
     mcR_ = prm.get("main_clutch.mean_radius");
     mainClutch_.init(mcR_, prm.get("main_clutch.mu_kinetic"), rough, seed * 1000 + 10);
     pumpTeeth_ = int(prm.get("steering.pump_teeth"));

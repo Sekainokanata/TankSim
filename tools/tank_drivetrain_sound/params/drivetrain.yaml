@@ -116,6 +116,8 @@ brakes:           # Argus ディスクブレーキ(左右)
   normal_force_max: {value: 40000, unit: N, status: estimated, source: "0.5 g の減速(左右合計 280 kN)で起動輪 1 側 58 kN·m、ディスク軸 5.4 kN·m"}
   disc_radius:      {value: 0.25, unit: m, status: estimated, source: "推定"}
   disc_thickness:   {value: 0.020, unit: m, status: estimated, source: "推定"}
+  disc_eta:         {value: 0.05, unit: "", status: estimated, source: "2026-12-23 新設。両面を木・ゴムのライニングに押された円板の減衰(ライニングが振動を吸う)。旧 0.006 は押されていない鋼の円板の値"}
+  roughness:        {value: 0.02, unit: "", status: estimated, source: "2026-12-23 新設(旧は friction_noise の 0.12)。広い面で当たるライニングでは揺れが面の中で打ち消し合う。全力のブレーキで 1 m 約 105 dB(A) になる値。鉄道車両のブレーキの実測 110〜116 dB(A)(0.3 m、ORE 1977。FRA の WMATA 報告 1981 の表 3.1)の上の端に合わせた"}
 
 final_drive:
   housing_dims:     {value: [0.60, 0.60, 0.35], unit: m, status: estimated, source: "車体の外側(起動輪の内側)に出ている最終減速機の箱。写真から"}

@@ -97,8 +97,8 @@ def banks():
     hull = Bank("hull", np.r_[f1, f2], np.r_[M1, M2], np.r_[r1, r2], eta_h, seed=15)
     fd_, Md, rd = disc_modes(P("brakes", "disc_radius"), P("brakes", "disc_thickness"))
     eta_d = P("friction_noise", "disc_eta")
-    brL = Bank("brake_L", fd_ * 1.00, Md, rd, eta_d * 3, seed=16)
-    brR = Bank("brake_R", fd_ * 1.02, Md, rd, eta_d * 3, seed=17)
+    brL = Bank("brake_L", fd_ * 1.00, Md, rd, P("brakes", "disc_eta"), seed=16)
+    brR = Bank("brake_R", fd_ * 1.02, Md, rd, P("brakes", "disc_eta"), seed=17)
     fc, Mc, rc = disc_modes(P("friction_noise", "clutch_plate_radius"), P("friction_noise", "clutch_plate_thickness"))
     clutch = Bank("main_clutch", fc, Mc * 0.5, rc, eta_d * 2, seed=18)   # 2 steel plates ring together (approx.)
     fr, Mr, rr = rod_modes(0.8, 0.025)
@@ -208,7 +208,8 @@ def sources(tr, events, seed=7):
     # ---- brakes -----------------------------------------------------------
     for side, ws, Tb, Nb in (("L", tr["w5"], tr["T_bL"], tr["N_bL"]), ("R", tr["w6"], tr["T_bR"], tr["N_bR"])):
         v = ws * ifd * P("brakes", "mean_radius")
-        f = FR.friction_force(Tb, v, Nb, P("brakes", "mu_kinetic"), P("brakes", "mean_radius"), rng)
+        f = FR.friction_force(Tb, v, Nb, P("brakes", "mu_kinetic"), P("brakes", "mean_radius"), rng,
+                              rough=P("brakes", "roughness"))
         add(f"brake_{side}", "pad", f)
         add("steering", f"brake_mount_{side}", 0.3 * f)
         stems[f"brake_{side}_rms_N"] = float(np.sqrt((f ** 2).mean()))
