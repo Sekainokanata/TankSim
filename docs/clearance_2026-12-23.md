@@ -34,3 +34,6 @@
 外装品、車体の上の物、砲を変えたら、`cad/` で `python build_vehicle.py out`、`python check_clearance.py out --gun`(約4分)、`python build_rig.py out` の順に行う。
 履帯の側は、`drive_check cad/out/vehicle/drive.txt step:6:0.79 t=0 shape=step.txt gear=1 throttle=1 t=25 end=1` のように形を書き出し、`python check_clearance.py out --track step.txt ...`(10通りで約3分)。
 結果は `out/clearance/report.md`。
+
+## UE での結果
+取り込み済み。`check()`、`check_looks()`、`check_mechanism()`、`check_pose()`、`check_drive()` はすべて合格。砲を −5° まで下げると、油圧旋回は左 150.8° で、手回しは左 150.7° と 209.2°(右回り)で止まる。約 −4.6° まで上げるとまた回る。止まっている間の旋回の音に途切れや急な変化はない。
