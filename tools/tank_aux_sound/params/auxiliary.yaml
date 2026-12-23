@@ -66,7 +66,7 @@ turret:
   max_rate:         {value: 6.0, unit: deg/s, status: confirmed, source: "設計書 11章(D 656/22 PDF p.7、p.19): 最高 6°/s、1 回転 60 秒"}
   rate_ref_engine_rpm: {value: 2000.0, unit: rpm, status: estimated, source: "6°/s を出すエンジン回転。ポンプはエンジン駆動なので旋回速度は回転に比例する。基準の回転は資料に無い(要確認)"}
   max_eccentricity: {value: 0.006, unit: m, status: confirmed, source: "設計書 6章・11章: 偏心量 最大 6 mm"}
-  inertia:          {value: 13000.0, unit: kg m2, status: estimated, source: "砲塔 約 11 t、回転半径 約 1.09 m(砲身を含む)"}
+  inertia:          {value: 18600.0, unit: kg m2, status: estimated, source: "2026-12-23 走行の計算が砲塔 CAD から求めた旋回軸まわりの値(UE の旋回の計算と同じ値に合わせる)。旧 13,000 は砲塔 約 11 t、回転半径 約 1.09 m の概算"}
   mass:             {value: 11000.0, unit: kg, status: estimated, source: "砲塔(砲・装備を含む)"}
   bearing_mu:       {value: 0.005, unit: "", status: estimated, source: "大径の玉軸受の転がり抵抗(グリースとシール込み)"}
   extra_friction:   {value: 250.0, unit: N m, status: estimated, source: "シール、電線の摺動など"}
