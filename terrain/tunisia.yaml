@@ -43,6 +43,17 @@ relief:                                    # what the 30 m of the DEM cannot sho
   # wavelength m, height (standard deviation) m on fields, on rough ground
   waves: [[48, 0.10, 0.22], [22, 0.05, 0.15], [10, 0.025, 0.10], [5, 0.012, 0.06]]
 
+later:                                     # what was built after 1943 and is taken out of the pictures of the land outside
+  motorway:                                # A3, built in the 2000s; x, y in m, read from the image
+    line: [[-866, -4170], [-746, -4040], [-391, -3661], [-75, -3346], [241, -3002], [556, -2628],
+           [832, -2332], [1128, -2123], [1405, -2008], [1720, -1941], [1977, -1933], [2312, -1988],
+           [2628, -2075], [2943, -2154], [3338, -2198], [3653, -2166], [4040, -2067]]
+    half_width: 60
+  lakes:                                   # behind dams of the 1980s (the largest: Sidi Salem); box: x, y from-to in m; the land is copied from "from" (m away)
+    - {box: [-39800, -24600, -10500, 5900], from: [14500, -1500]}
+    - {box: [-15900, -8500, 31300, 37000], from: [-6000, -7500]}
+    - {box: [-12800, -7800, 20000, 23800], from: [-6000, 3500]}
+
 curvature_radius: 7430000                  # m; earth with refraction, so that far hills sink behind the horizon as they do
 
 rings:                                     # the land outside: half size and step (m); the innermost one meets the square

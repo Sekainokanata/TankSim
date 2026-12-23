@@ -158,6 +158,45 @@ def to_srgb(linear: np.ndarray) -> np.ndarray:
     return np.round(255 * np.where(v < 0.0031308, 12.92 * v, 1.055 * v ** (1 / 2.4) - 0.055)).astype("u1")
 
 
+def without_later(later: dict, linear: np.ndarray, half: float, name: str) -> np.ndarray:
+    """The picture of the land without the motorway and the lakes behind dams that were not there in 1943."""
+    rows, cols = np.mgrid[:linear.shape[0], :linear.shape[1]].astype(float)
+    step = 2 * half / linear.shape[0]
+    x, y = (cols + 0.5) * step - half, half - (rows + 0.5) * step
+    take = lambda a, b: np.stack([ndimage.map_coordinates(linear[..., k], [(half - b) / step - 0.5, (a + half) / step - 0.5], order=1, mode="nearest")
+                                  for k in range(3)], axis=-1)
+    if name == "near":
+        line, wide = np.array(later["motorway"]["line"], float), later["motorway"]["half_width"]
+        long = np.r_[0, np.cumsum(np.hypot(*np.diff(line, axis=0).T))]
+        fine = np.arange(0, long[-1], 2.0)
+        line = ndimage.gaussian_filter1d(np.column_stack([np.interp(fine, long, line[:, k]) for k in (0, 1)]), 40, axis=0, mode="nearest")
+        far, nearest = cKDTree(line).query(np.column_stack([x.ravel(), y.ravel()]))
+        far, foot = far.reshape(x.shape), line[nearest].reshape(*x.shape, 2)
+        # mirrored at the edge of the strip: the fields run on up to the middle
+        out = np.stack([x, y], axis=-1) - foot
+        out /= np.maximum(far, 1e-6)[..., None]
+        new = take(foot[..., 0] + out[..., 0] * (2 * wide - far), foot[..., 1] + out[..., 1] * (2 * wide - far))
+        return np.where((far < wide)[..., None], new, linear)
+    picture = linear.copy()
+    for lake in later["lakes"]:
+        west, east, south, north = lake["box"]
+        smooth = ndimage.gaussian_filter(linear, (2, 2, 0))
+        grey = linear[..., 1]
+        mean = ndimage.uniform_filter(grey, 7)
+        rough = np.sqrt(np.maximum(ndimage.uniform_filter(grey * grey, 7) - mean ** 2, 0)) / mean
+        red, green, blue = np.moveaxis(smooth, -1, 0)
+        water = (green > 1.08 * red) & ((rough < 0.06) | (blue > 0.88 * red))            # green, and even or bluish
+        water &= (x > west) & (x < east) & (y > south) & (y < north)
+        water = ndimage.binary_opening(water, iterations=2)
+        label, count = ndimage.label(water)
+        sizes = ndimage.sum(water, label, range(1, count + 1))
+        water = ndimage.binary_dilation(np.isin(label, 1 + np.flatnonzero(sizes > 0.04 * sizes.max())), iterations=5)
+        soft = np.clip(ndimage.gaussian_filter(ndimage.binary_dilation(water, iterations=2).astype(float), 2), 0, 1)[..., None]
+        picture = picture * (1 - soft) + take(x + lake["from"][0], y + lake["from"][1]) * soft
+        print("lake:", round(water.sum() * step * step / 1e6, 1), "km2")
+    return picture
+
+
 def main() -> None:
     p = yaml.safe_load((HERE / "tunisia.yaml").read_text(encoding="utf-8"))
     rng = np.random.default_rng(174)
@@ -247,7 +286,9 @@ def main() -> None:
     to_2k(np.round(plants).astype("u1"), Image.NEAREST).save(OUT / "fields.png")
     for name, side in (("near", 2048), ("far", 4096)):
         # the colours of the satellite image: 255 is a reflectance of 0.355
-        linear = np.load(HERE / f"data/image_{name}.npz")["rgb"].transpose(1, 2, 0) / 255 * 0.355
+        data = np.load(HERE / f"data/image_{name}.npz")
+        linear = data["rgb"].transpose(1, 2, 0) / 255 * 0.355
+        linear = without_later(p["later"], linear, float(data["half"]), name)
         Image.fromarray(to_srgb(linear)).resize((side, side), Image.BICUBIC).save(OUT / f"outside_{name}.png")
 
     np.savez_compressed(OUT / "work.npz", z=z.astype("f4"), base=base.astype("f4"), cut=cut.astype("f4"), cover=cover8, soil=soil[::-1])
