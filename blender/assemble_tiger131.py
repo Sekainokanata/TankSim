@@ -157,6 +157,7 @@ def main() -> dict:
     for area in (a for screen in bpy.data.screens for a in screen.areas):
         for space in area.spaces:
             if space.type == "FILE_BROWSER" and space.params:
+                space.params.directory = b"/" * 1000            # the short value alone leaves the old text behind it
                 space.params.directory = b"//"
     bpy.ops.wm.save_as_mainfile(filepath=str(blend), compress=True)
     # The glTF exporter reads bpy.context.active_object, which a script run through the
