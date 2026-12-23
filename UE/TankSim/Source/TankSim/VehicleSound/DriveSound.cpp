@@ -68,6 +68,7 @@ namespace DriveSound
 			bShot = true;
 			Shot = Moment.Shot;
 		}
+		bPulled = bPulled || Moment.bCoax;
 		if (Index >= 0 && Num - Index >= Size)
 		{
 			Index = -1;                       // nobody has read for a long time
@@ -158,8 +159,10 @@ namespace DriveSound
 		Out.Motion.drive.jump = bJump ? 1 : 0;
 		Out.Time = Now;
 		Out.bFires = bShot;                   // at once, not Behind: nothing has to be read between two moments
-		Out.Shot = Shot;
+		Out.Shot = bShot ? Shot : At(Num - 1).Shot;
 		bShot = false;
+		Out.bCoax = bPulled || At(Num - 1).bCoax;
+		bPulled = false;
 		PlaceListener(Out, bJump);
 		return true;
 	}

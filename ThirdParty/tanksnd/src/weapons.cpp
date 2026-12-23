@@ -123,6 +123,14 @@ void Weapons::load(const Json& root) {
     hi_.assign(size_t(std::ceil((maxSeg_ + 2 * 64.0 / FS + 1.0 / FS) * FS * os_)) + 16, 0.0);
 }
 
+void Weapons::useMg34() {
+    Ammo a;
+    a.name = "sS";
+    a.projectileMass = mg34("bullet_mass"); a.chargeMass = mg34("charge_mass"); a.v0 = mg34("v0"); a.length = mg34("bullet_length");
+    ammo_.assign(1, a);
+    calibre_ = mg34("bullet_d");
+}
+
 int Weapons::ammoIndex(const std::string& name) const {
     for (size_t i = 0; i < ammo_.size(); ++i) if (ammo_[i].name == name) return int(i);
     return -1;

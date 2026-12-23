@@ -227,6 +227,46 @@ int main() {
         tanksnd_weapons_free(G);
     }
 
+    // the coaxial machine gun: a burst of a second beside it and in front; nothing is allocated, three frames as one
+    {
+        auto burst = [&](double x, double y, int frames, std::vector<float>& l) {
+            tanksnd_vehicle* F = tanksnd_vehicle_create(D, 0, 800, 7, err, sizeof err);
+            tanksnd_vehicle_set_groups(F, TANKSND_GROUP_GUN);
+            tanksnd_vehicle_set_outdoor(F, 0, 0);
+            tanksnd_vehicle_hold_pose(F, 1);
+            tanksnd_vehicle_listener L{};
+            L.pos[0] = x; L.pos[1] = y; L.pos[2] = 2.265; L.left[2] = 1;
+            std::vector<float> r(l.size());
+            const int nb = int(l.size()) / N;
+            const long f0 = g_allocs.load();
+            for (int b = 0; b < nb + frames - 1; ++b) {
+                CHECK(tanksnd_vehicle_coax(F, b >= 4 && b < 4 + 188, 0) == 0, "trigger");
+                if (b < nb) tanksnd_vehicle_begin(F, b % frames, &in);
+                const int q = b - frames + 1;
+                if (q >= 0) tanksnd_vehicle_render(F, q % frames, nullptr, nullptr, nullptr, &L, &l[size_t(q * N)], &r[size_t(q * N)]);
+            }
+            CHECK(g_allocs.load() == f0, "no allocation while the machine gun fires");
+            tanksnd_vehicle_destroy(F);
+        };
+        std::vector<float> l(size_t(300 * N)), l3(l.size());
+        const double X[2] = {2.16, 30}, Y[2] = {-10.11, 5};
+        for (int k = 0; k < 2; ++k) {
+            burst(X[k], Y[k], 1, l);
+            float peak = 0;
+            for (float v : l) peak = std::max(peak, std::fabs(v));
+            std::vector<int> at;                             // the rounds: 30 ms of quiet before each
+            for (int i = 0; i < int(l.size()); ++i) if (std::fabs(l[size_t(i)]) > 0.4f * peak && (at.empty() || i - at.back() > 1440)) at.push_back(i);
+            const double way = k ? 10.0 / 755 : 10 / 340.3;  // at least
+            REPORT("machine gun heard at %.0f, %.0f m: %.0f Pa, %d bangs, the first %.0f ms after the trigger, %.1f ms apart", X[k], Y[k], peak,
+                   int(at.size()), (at[0] - 4 * N) / 48.0, (at.back() - at[0]) / 48.0 / (double(at.size()) - 1));
+            CHECK(at.size() == (k ? 30 : 15), "rounds in a second; in front the bullet is heard before the blast");
+            CHECK((at[0] - 4 * N) / 48000.0 > 0.039 + way && (at[0] - 4 * N) / 48000.0 < 0.039 + 0.15, "the first round");
+            CHECK(k ? peak > 150 && peak < 350 : peak > 350 && peak < 750, "level (Python: 732 Pa at 10 m beside, 343 Pa of shock wave in front, before air and head)");
+        }
+        burst(X[1], Y[1], 3, l3);
+        CHECK(l == l3, "the machine gun with three frames gives the same samples");
+    }
+
     // inside without a bank stays outside; the forces are there for the interior's points
     {
         out.inside = 1;

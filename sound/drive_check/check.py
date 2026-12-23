@@ -3,8 +3,8 @@
     python sound/drive_check/check.py <drive_sound_check program> <drive.txt> [out folder]
 
 Runs four scenes side by side and compares what the sound's drivetrain did with what the driving model gave;
-the others fire the main gun, twice while driving and once standing (what comes back from the hills), and stop
-the engine, start it and drive off.
+the others fire the main gun, twice while driving and once standing (what comes back from the hills), and the machine
+gun, and stop the engine, start it and drive off.
 """
 import os
 import subprocess
@@ -23,6 +23,7 @@ SCENES = {
     "start": ("flat", f"gear=0 hold=1 t={STOP} engine=0 t={START_AT} engine=1 t=12 gear=1 auto=1 throttle=1 t=16 end=1"),
     "gun": ("flat", "azimuth=20 elevation=3 " + START + "".join(f"t={t} fire=1 " for t in SHOTS) + "t=17 end=1"),
     "echo": ("flat", "gear=0 hold=1 t=3 fire=1 t=6 end=1"),
+    "coax": ("flat", "gear=0 hold=1 t=2 coax=1 t=3 coax=0 t=5 end=1"),
     "course": ("course", START + "t=26 end=1"),
     "brake": ("flat", START + "t=9 throttle=0 t=9.5 brake=1 t=12 brake=0 throttle=1 t=16 home=1 t=18 end=1"),
     "turn": ("flat", "gear=1 hold=1 t=1 throttle=1 t=4 steer=1 t=6 steer=4 t=8 steer=0 throttle=0 brake=1 t=10 gear=-1 brake=0 throttle=1 "
@@ -77,6 +78,16 @@ def main() -> int:
             check(all(a > b + 1 for a, b in zip(out_loud, out_loud[1:])) and hills[3] > before + 12 and hills[4] > before + 5,
                   f"echo: {', '.join(f'{v:.0f}' for v in hills)} dB up to 1.6 s after the shot, idling {before:.0f}; "
                   f"played at {', '.join(f'{v:.0f}' for v in out_loud)} dBFS")
+        elif name == "coax":
+            loud = np.abs(raw).max(1)
+            on, i = [], 0
+            for i in np.flatnonzero(loud > 0.4 * loud.max()):
+                if not on or i - on[-1] > 1440:
+                    on.append(i)
+            gap = np.diff(on) / 48
+            check(len(on) in (15, 16) and 60 < gap.min() and gap.max() < 73 and 20 < loud.max() < 120,
+                  f"coax: {len(on)} rounds in a second, {gap.min():.0f} to {gap.max():.0f} ms apart, {loud.max():.0f} Pa behind the turret; "
+                  f"played up to {np.abs(played).max():.2f}")
         elif name == "start":
             def level(a: float, b: float) -> float:
                 return 10 * np.log10((raw[int(a * 48000):int(b * 48000)] ** 2).mean() / 4e-10 + 1e-9)

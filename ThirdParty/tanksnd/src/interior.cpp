@@ -173,7 +173,7 @@ static std::vector<float> readF32(const std::string& path, size_t count) {
     return v;
 }
 
-void InteriorBank::load(const std::string& dir, const std::string& crew, const std::vector<std::string>& want) {
+void InteriorBank::load(const std::string& dir, const std::string& crew, const std::vector<std::string>& want, bool cutEnd) {
     Json idx = Json::load(dir + "/index.json");
     if (int(idx["fs"].num()) != 48000) throw std::runtime_error("interior: fs must be 48000");
     const int taps = int(idx["taps"].num());
@@ -198,6 +198,12 @@ void InteriorBank::load(const std::string& dir, const std::string& crew, const s
     irs_.resize(states_.size() * reps_.size() * 2);
     for (size_t st = 0; st < states_.size(); ++st) {
         auto v = readF32(dir + "/" + idx["files"][crew + "/" + states_[st]].str(), reps_.size() * 2 * size_t(taps));
+        // The responses come from spectra with zero-phase band gains: what would be heard before the sound
+        // stands at the end, 1.3 s late, 40 dB down. After a gun that is louder than the idling engine.
+        const int gone = taps - 5500, fade = 7200;
+        for (size_t r = 0; cutEnd && r < 2 * reps_.size(); ++r)
+            for (int i = std::max(gone - fade, 0); i < taps; ++i)
+                v[r * size_t(taps) + size_t(i)] *= i < gone ? float(0.5 + 0.5 * std::cos(3.14159265358979 * (i - gone + fade) / fade)) : 0.f;
         for (size_t r = 0; r < reps_.size(); ++r)
             for (int e = 0; e < 2; ++e)
                 pconv::partition(&v[(r * 2 + e) * size_t(taps)], taps, p2_, irs_[(st * reps_.size() + r) * 2 + e], f1, f2);

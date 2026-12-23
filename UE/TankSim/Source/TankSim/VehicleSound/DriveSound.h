@@ -29,7 +29,8 @@ namespace DriveSound
 		int FanStage = 1;
 		int Engine = TANKSND_ENGINE_RUN;          // TANKSND_ENGINE_*
 		bool bFires = false;                      // the main gun is fired in this frame; from Next: now
-		tanksnd_vehicle_shot Shot = {};
+		tanksnd_vehicle_shot Shot = {};           // the elevation is always filled in
+		bool bCoax = false;                       // the trigger of the coaxial machine gun is pressed
 	};
 
 	/** What the vehicle and the driver do now; the turret and the listener stay with the caller. */
@@ -69,7 +70,7 @@ namespace DriveSound
 		int ListenerLag = 0;
 		tanksnd_vehicle_listener Late[MaxLag + 1] = {};
 		int LateNum = 0;
-		bool bShot = false;
+		bool bShot = false, bPulled = false;      // since the last block
 		tanksnd_vehicle_shot Shot = {};
 		double Distance = -1;
 	};

@@ -87,7 +87,8 @@ class InteriorBank {
 public:
     // dir: the folder of index.json (data/interior). crew: one name of index.json "crew".
     // states: names to load (empty = all in the files for that crew).
-    void load(const std::string& dir, const std::string& crew, const std::vector<std::string>& states = {});
+    // cutEnd: without the last 0.2 s of the responses, where their acausal part stands (interior.cpp).
+    void load(const std::string& dir, const std::string& crew, const std::vector<std::string>& states = {}, bool cutEnd = true);
     int repCount() const { return int(reps_.size()); }
     int repIndex(const std::string& id) const;            // -1 if unknown
     int repForSource(const std::string& source) const;    // -1 if unknown

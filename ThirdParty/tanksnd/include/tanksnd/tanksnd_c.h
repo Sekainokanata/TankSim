@@ -26,7 +26,8 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 10  /* 10 (2026-12-24): echoes of the shot from data/surroundings.json, tanksnd_prop_set_minimum_phase;
+#define TANKSND_API_VERSION 11  /* 11 (2026-12-24): the coaxial machine gun (tanksnd_vehicle_coax);
+                                 * 10 (2026-12-24): echoes of the shot from data/surroundings.json, tanksnd_prop_set_minimum_phase;
                                  * 9 (2026-12-23): engine off and started by the electric starter (tanksnd_vehicle_engine);
                                  * 8 (2026-12-23): the main gun fired from the vehicle (tanksnd_vehicle_fire), tanksnd_prop_set_position;
                                  * 7 (2026-12-23): follows a vehicle the host moves (tanksnd_vehicle_follow), reverse gears -2..-4;
@@ -438,6 +439,12 @@ typedef struct tanksnd_vehicle_shot {
     double delay_s;
 } tanksnd_vehicle_shot;
 int tanksnd_vehicle_fire(tanksnd_vehicle* v, const tanksnd_vehicle_shot* s);
+/* API 11: the coaxial MG 34. Between the blocks: whether the trigger is pressed from the next block on, and
+ * where the gun points (rad, + = up); the turret from the input of begin. The gun runs its cycle by itself: it
+ * fires from the open bolt, the first round 39 ms after the trigger, then 900 a minute, and stops with the bolt
+ * at the rear. The belt never ends. Outside: blast and, in front, the bullet's shock wave, each for the place
+ * of the listener, and echoes; inside: data/coax.*. 0 = ok, -1 = no data. */
+int tanksnd_vehicle_coax(tanksnd_vehicle* v, int trigger, double elevation);
 /* API 9: the engine, between the blocks. STOP: the ignition is off. START: the electric starter turns the
  * engine from standstill until it runs, then it is RUN (the state after create). Only for a vehicle that
  * follows a host: the crank speed stays the host's (motion.drive.crank, fuel 0 while the ignition is off or

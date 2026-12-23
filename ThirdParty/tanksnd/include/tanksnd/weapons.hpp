@@ -79,6 +79,8 @@ public:
     static constexpr int FS = 48000;
     void load(const Json& root);         // data/weapons.json
     bool loaded() const { return !fir_.empty(); }
+    void useMg34();                      // after load: fires the rounds of the MG 34 instead (ammo 0)
+    double mg34(const char* key) const { return P("mg34", key); }
 
     // parameters
     double p0() const { return p0_; }

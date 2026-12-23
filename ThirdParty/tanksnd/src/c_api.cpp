@@ -37,9 +37,11 @@ struct tanksnd_data {
     Json mix;                    // data/vehicle_mix.json (API 6, vehicle_mix.cpp)
     Json surroundings;           // data/surroundings.json (echo.cpp), null without it
     GunData gun;                 // data/weapons.json, gun_shot.json, gun_shot.i16 (API 8)
+    CoaxData coax;               // data/coax.json, coax.i16 (API 11)
 };
 const EngineStartParams* tanksnd::dataStart(const tanksnd_data* d) { return d ? &d->estart : nullptr; }
 const GunData* tanksnd::dataGun(const tanksnd_data* d) { return d && d->gun.loaded() ? &d->gun : nullptr; }
+const CoaxData* tanksnd::dataCoax(const tanksnd_data* d) { return d && d->gun.loaded() && d->coax.loaded() ? &d->coax : nullptr; }
 const Json* tanksnd::dataSurroundings(const tanksnd_data* d) { return d && !d->surroundings.isNull() ? &d->surroundings : nullptr; }
 const Json* tanksnd::dataVehicleMix(const tanksnd_data* d) { return d && d->hasMix ? &d->mix : nullptr; }
 struct tanksnd_track { TrackSide t; };
@@ -116,6 +118,7 @@ tanksnd_data* tanksnd_data_load(const char* dir, char* err, int len) {
         if (fileExists(d + "/hull.json")) { x.hull.load(Json::load(d + "/hull.json")); x.hasHull = true; }
         if (fileExists(d + "/surroundings.json")) x.surroundings = Json::load(d + "/surroundings.json");
         if (fileExists(d + "/weapons.json") && fileExists(d + "/gun_shot.json")) x.gun.load(d);
+        if (fileExists(d + "/coax.json")) x.coax.load(d);
     });
 }
 void tanksnd_data_free(tanksnd_data* d) { delete d; }
