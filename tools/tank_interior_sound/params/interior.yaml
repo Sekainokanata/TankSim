@@ -70,7 +70,19 @@ modes:
 
 panels:              # 車内に面した装甲板。単純支持の長方形板として扱う(仮)。normal は車内へ向く向き。tol = 面からこの距離までのボクセルの面を板とみなす(斜めの板の階段を拾う)
   value:
-    floor:          {plane: [z, 0.495], u: [x, -2.555, 0.55], v: [y, -0.9, 0.9], h: 0.025, normal: +z}
+    floor:          # 2026-12-23: the belly plate with its welded struts (was one plain plate: 24 / 39 Hz)
+      plane: [z, 0.495]
+      u: [x, -2.555, 0.459]     # front end: where the lower nose plate starts (tank_hull_model lower_profile, inner face)
+      v: [y, -0.9, 0.9]
+      h: 0.025
+      normal: +z
+      model: grid               # paths.GridPanel: plate + struts on a 40 mm grid
+      grid_h: 0.04
+      edges: {u0: ss, u1: clamped, v0: clamped, v1: clamped}   # u0 = firewall line (the belly goes on under it), u1 = nose 100 mm, v = lower sides 60 mm
+      stiffeners:
+        cross: {at: [-0.514, -1.029, -1.544, -2.059], h: 0.135, t: 0.010, flange: 0.515, notch: {at: -0.514, half_width: 0.30, depth: 0.060}}
+        long:  {at: [0.465, -0.465], h: 0.190, t: 0.008, flange: 0.90}
+      eta_coupling_100hz: 0.03
     side_low_L:     {plane: [y, 0.9], u: [x, -2.555, 0.95], v: [z, 0.495, 1.21], h: 0.060, normal: -y}
     side_low_R:     {plane: [y, -0.9], u: [x, -2.555, 0.95], v: [z, 0.495, 1.21], h: 0.060, normal: +y}
     sponson_bot_L:  {plane: [z, 1.23], tol: 0.16, u: [x, -2.555, 0.28], v: [y, 0.9, 1.49], h: 0.025, normal: +z}
@@ -80,12 +92,13 @@ panels:              # 車内に面した装甲板。単純支持の長方形板
     front:          {plane: [x, 0.95], tol: 0.25, u: [y, -0.9, 0.9], v: [z, 0.495, 1.25], h: 0.100, normal: -x}      # 上部ノーズ板(履帯の間)
     glacis:         {plane: [z, 1.31], tol: 0.12, u: [x, 0.36, 1.06], v: [y, -0.9, 0.9], h: 0.060, normal: -z}
     front_upper:    {plane: [x, 0.27], tol: 0.12, u: [y, -1.49, 1.49], v: [z, 1.34, 1.755], h: 0.100, normal: -x}     # 操縦手の前の板
+    firewall_recess: {plane: [x, -3.052], tol: 0.05, u: [y, -0.505, 0.505], v: [z, 0.495, 1.32], h: 0.008, normal: +x, model: grid, grid_h: 0.03, edges: {u0: clamped, u1: clamped, v0: clamped, v1: clamped}}   # 2026-12-23: 隔壁のくぼみの奥の板(エンジンの前の支えが付く)。幅 1.010、床から 0.825、厚さ 8 mm(cad/params/hull.yaml firewall recess_*、確定)。縁はくぼみの側板・天井と床に溶接(固定)。面は下の firewall とも重なる(機関室の音の通り道はこれまでどおり firewall で計算)
     firewall:       {plane: [x, -2.555], tol: 0.17, u: [y, -1.49, 1.49], v: [z, 0.495, 1.755], h: 0.010, normal: +x}
     roof:           {plane: [z, 1.755], u: [x, -2.555, 0.25], v: [y, -1.49, 1.49], h: 0.025, normal: -z}
     turret_roof:    {plane: [z, 2.55], tol: 0.10, u: [x, -2.59, -0.34], v: [y, -1.289, 1.291], h: 0.025, normal: -z}
   unit: m
   status: estimated
-  source: "車体モデル(tank_hull_model の cavity_*.stl)の内面に合わせた: 床 Z 495(地上高 470 + 25)、下部側面 ±900 mm(60 mm)、張り出しの床 Z 1,275、上部側面 ±1,490 mm(80 mm)、防火壁 X -2,555(10 mm、非装甲と仮定)、天板 Z 1,755、前面は下部ノーズからグラシス・上部前面板までの斜めの板をまとめて 100 mm の 1 枚とした(仮)。砲塔の側壁は力が入らないので板にしない"
+  source: "車体モデル(tank_hull_model の cavity_*.stl)の内面に合わせた: 床 Z 495(地上高 470 + 25)、下部側面 ±900 mm(60 mm)、張り出しの床 Z 1,275、上部側面 ±1,490 mm(80 mm)、防火壁 X -2,555(10 mm、非装甲と仮定)、天板 Z 1,755、前面は下部ノーズからグラシス・上部前面板までの斜めの板をまとめて 100 mm の 1 枚とした(仮)。砲塔の側壁は力が入らないので板にしない。2026-12-23 床: 底板 25 mm に溶接した補強材を入れた(cad/params/hull.yaml structure: 横の補強材 4 本 135 × 10 mm、前端 X −0.514・間隔 0.515 は確定(B:Struts-5、B:Floor-struts)、最前の 1 本の変速機の逃げ 半幅 0.30・深さ 0.06 は推定。縦の補強材 2 本 Y ±0.465 は確定、高さ 0.190・厚さ 0.008 は推定)。補強材の効く幅(flange)は横が間隔 0.515、縦が 0.90(推定)。縁: 側板 60 mm と前の板 100 mm は固定(溶接、板が床の 2.4 倍以上厚い)、隔壁の線は単純支持(底板は隔壁の下を機関室へ続く)。eta_coupling_100hz: 床から隣の板(隔壁の下の機関室の底板、側板)へ逃げる振動のエネルギーを損失係数にしたもの。SEA の結合損失係数 η = c_g L τ / (π ω A)(Cremer・Heckl「Structure-Borne Sound」の板の縁の透過): 100 Hz で c_g 313 m/s、隔壁の線 1.8 m で τ 0.5、側板の縁 6.9 m で τ 0.05、面積 6.25 m² から 0.023 + 0.009 = 0.03。周波数の −1/2 乗で減る。推定"
 
 steel:
   E:                {value: 2.10e+11, unit: Pa, status: confirmed, source: "設計書 11 章"}
@@ -106,6 +119,21 @@ paths:               # 構造の伝わり方(車体の FEM ができたら置き
   hull_path_trim_db: {value: 0.0, unit: dB, status: provisional, source: "2026-12-17 本拠の判断(追補 3-4): 履帯の車外の −7.4 dB(TRIM)は車体を伝わる力には掛けず、この経路に別の係数を持つ。対象は履帯の車体を伝わる力すべて(転輪のアーム軸受・トーションバー・起動輪の取付)。初期値 0 dB、最終値は本拠が車内の動画で決める"}
   sprocket_share:    {value: 0.25, unit: "-", status: estimated, source: "起動輪の噛み合いの力のうち前面板の曲げに入る割合"}
   gearbox_mount_points: {value: [[0.85, 0.21, 0.55], [0.85, -0.21, 0.55], [0.40, 0.41, 0.50], [0.40, -0.41, 0.50]], unit: m, status: estimated, source: "変速機と操向装置の取付。前面板の下と床(駆動系の mount 力を 4 点に分ける)。2026-12-18 v4: 実行時は vehicle_frame.yaml mounts.gearbox から(控え)。旧 Y 0.211 / −0.209、0.411 / −0.409"}
+  engine_support:
+    value:
+      ring_point: [-3.052, 0.0, 0.865]
+      front_stiffness_n_per_m: 5.0e+6
+      rear_stiffness_n_per_m: 2.5e+6
+      block_surface_m2: 5.0
+      radiation_efficiency: 1.0
+      displacement_lp_hz: 20.0
+      body_hp_hz: 250.0
+      rear_decorrelation: {seed: 20261230, sections: 6, band_hz: [150.0, 6000.0]}
+    unit: "m, N/m, m2, -, Hz"
+    status: estimated
+    source: "2026-12-23 新設。エンジン本体の振動が支えを通って車内の壁に入る経路(sources.engine_support_forces)。前の支え = 隔壁のくぼみの奥の板(8 mm)の孔(半径 215 mm、ボルト 12 本)にはずみ車側の輪が付く(cad/params/hull.yaml firewall、docs/engine_aux_cad_2026-12-22.md「はずみ車側の輪(隔壁に固定)」、確定)。点はくぼみの奥の板の前面(X −3.052、簡略の車体の空気の面)と、クランク軸の高さ(床の上面 0.495 + 0.370、確定)。後ろの支え = 機関室の床の 2 本の柱(同、ダンパー側の枠)。力は床の点 mount_points_floor に engine_junction 0.35 を掛けて入れる。ばね: ゴムの支え(D 656/21 p.31)、エンジンの横揺れの 22 Hz(paths.engine_mount_fn)と横揺れの慣性 約 110〜190 kg m²(1,200 kg、幅 0.95 × 高さ 1.0 m の箱)、足の間隔 0.90 m から 1 か所 4〜9 × 10⁶ N/m。前の輪 5 × 10⁶(推定)、後ろの柱は 2 本で同じ重さを分けるので各 2.5 × 10⁶(推定)。本体の振動の速さ: 機関室の音源(engine_block、1 m の音圧)の放射パワー W = 4π p² / ρc を、放射面積 5 m²(HL 230 の外形 1.3 × 0.95 × 1.0 m の底と前を除いた面、推定)・放射効率 1(200 Hz より上、推定)で割る。displacement_lp_hz: 速さから変位への積分を 1 極の低域通過で近似する角周波数(250 Hz より下は切るので、20 Hz なら誤差 1 % 未満)。body_hp_hz: エンジン本体がそれ自身で曲がる・ねじれる最初の振動より下では本体は 1 つの塊として支えの上で動くので、この経路には入れない(その動きは横揺れの経路 engine_mount_* が受け持つ)。1.3 m の V12 のクランク室の最初の曲げ・ねじれを 250〜400 Hz と見てその下の端(推定)。2 次の高域通過。400 Hz にすると走行中のエンジンの音は 5 dB 小さい"
+  gearbox_mount_hp_hz: {value: 260.0, unit: Hz, status: estimated, source: "2026-12-23 新設。変速機・操向装置の取付けへ渡す力の下限。駆動系の mount の力は箱の中の力(かみ合い、つめ、クラッチ)の和で、箱が一体で動く周波数(箱の壁の最初の振動 操向装置 260 Hz・変速機 323 Hz、tank_drivetrain_sound の banks())より下では箱の中で打ち消し合い、取付けには伝わらない。2 次の高域通過(それより下は周波数の 2 乗で小さくなる、質量とばねの 1 自由度の伝達と同じ傾き)。旧: 0 Hz まで全部を渡していた"}
+  gearbox_mount_decorrelation: {value: {seed: 20261223, sections: 6, band_hz: [200.0, 8000.0]}, unit: "-", status: estimated, source: "2026-12-23 新設。4 点の取付けの力を同じ向き・同じ位相にしない。箱の壁の振動は点ごとに位相がばらばらなので、点ごとに別の全域通過フィルタ(2 次 × 6、中心は 200 Hz〜8 kHz に対数で散らす、幅 1/3 オクターブ)を掛け、全体のパワーが変わらないよう各点の振幅を 1/√4 = 0.5 にした(旧: 同じ信号の 0.25 倍を 4 点、パワーは同じでも位相がそろうので床の対称な振動だけを強く揺らした)。null にすると旧の位相のそろった配り方"}
   pump_floor_point:  {value: [-1.30, 0.211, 0.495], unit: m, status: estimated, source: "砲塔床のポンプの直下の床(補機の traverse_pump)。2026-12-18 v4: 実行時は vehicle_frame.yaml interior.pump_floor_point から(控え)。旧 [-1.25, 0.211, 0.50] は X が 0.05 m ずれていた"}
 
 engine_bay:          # 防火壁の後ろの空間(空気伝搬で防火壁を通る音)

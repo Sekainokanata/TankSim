@@ -17,7 +17,8 @@ Python の試作(クラウド)です。PC 側でこのフォルダを `D:\TankSi
 ```
 既存の音源(変えずに呼ぶ)                     isound/sources.py
   駆動系 dtsound.render.sources  → 変速機・操向装置の箱、主クラッチ、ドラム継手 L/R など(車内の音源、補正なし)、
-                                   最終減速機・前面板(車外)、取付の力(床と前面板への力)
+                                   最終減速機・前面板(車外)、取付の力(床と前面板への力。2026-12-23 から箱の最初の
+                                   壁の振動 260 Hz より上だけ、4 点それぞれ別の位相: sources.mount_filters)
   履帯 tsound.render.render_side → 車外の音源(起動輪・誘導輪・転輪 …、tsound の仮の係数 TRIM を掛ける)。側板の放射の代わりに、
                                    転輪ごとの接触力を下部側面・反対側の側板(トーションバー)・前面板への力にする
                                    (この力には TRIM を掛けず、paths.hull_path_trim_db を掛ける。2026-12-17 本拠の判断、初期値 0 dB・仮)
@@ -26,6 +27,11 @@ Python の試作(クラウド)です。PC 側でこのフォルダを `D:\TankSi
                                    2026-12-18 から吸気も v1 の res.intake。v1 が吸気を返さないときだけ estart の吸気)
                                    代用のまま: チェーンの T_eng の脈動 → 取付 → 防火壁・床への力、
                                    estart の 12 気筒 → ブロックの放射(機関室)
+                                   2026-12-23 から、エンジン本体の振動(ブロックの放射から出した表面の速さ × 支えのばね、
+                                   250 Hz より上)→ 隔壁のくぼみの奥の板の輪(engine_support_ring、板 firewall_recess)と
+                                   後ろの柱 2 本(engine_support_post0/1、床、engine_junction): sources.engine_support_forces
+  床(板 floor)                   2026-12-23 から補強材入りの底板(paths.GridPanel、横 4 本・縦 2 本、cad/params/hull.yaml)。
+                                   旧の 1 枚の板(1 次 24 Hz)は 1 次 140 Hz に。作業メモ_2026-12-23_床とエンジンの経路.md
   閉じたハッチ                    → 2026-12-18 から、閉じたハッチごとに縁のすき間の開口 <名前>_leak(params closed_leak_radius)。
                                    全音源にかかる。ISOUND_HATCH_LEAK=0 で外せる
   補機 auxsound                  → ファン・吸気口(車外)、ファンの歯車箱・発電機(機関室)、

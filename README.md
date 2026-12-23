@@ -73,4 +73,5 @@ CAD を変えたら同じ順にやり直せばよい。UE の Outliner では `T
 - UE なしの検査: `cmake -S sound/drive_check -B sound/out/drive_check`、`cmake --build sound/out/drive_check --config Release`、`python sound/drive_check/check.py <drive_sound_check の実行ファイル> cad/out/vehicle/drive.txt`
 - 録音とヘッドホンの最大は、車外 50 Pa、操縦手の席 200 Pa。席では巡航中が 10〜20 Pa、変速で最大 200 Pa ほど。段差や急ブレーキではそれを超えることがあり、超えた分はなめらかに抑える。
 - 操縦手の席の変速の音は、ほとんどが床の 25 Hz と 40 Hz の鳴り。変速機の取付けの力が床を1枚の板として揺らす計算(板の損失係数 0.01、取付け4点が同じ向き)なので、実車より大きいと見られる。席に届くエンジンの音(約 75 dB)は逆に小さすぎると見られる。どちらも車内の音の計算(`tools/tank_interior_sound`)の推定値による。
+  - 2026-12-23 に直した(床を補強材入りの板に、取付けの力は箱の振動より上だけ・4 点別の位相、エンジン本体の振動を隔壁の輪と後ろの柱から入れた)。Python の場面では変速 109.4 → 101.2 dB(dB(A) は 99.7 → 100.0)、走行中のエンジンは 54〜56 → 75〜81 dB(A)。上の UE の値は直す前のもので、`data/interior` を焼き直してから測り直す(`tools/tank_interior_sound/作業メモ_2026-12-23_床とエンジンの経路.md`)。
 - まだないもの: 始動、発砲、段差で車体が打つ音、坂での反射(音の側の地面は平ら)。履帯が空回りするときの地面のこすれ。

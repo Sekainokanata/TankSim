@@ -1,7 +1,8 @@
 // The whole vehicle in one object (C API 6, tanksnd_vehicle_*): the parts of this library plus the
 // host's engine sound, put together as the Python scenes do it.
 //   outside  tank_propagation_sound tprop.sources / scripts/make_full_mix.py, ears of tprop.ear
-//   inside   tank_interior_sound isound.sources (the structure-borne forces and the engine block)
+//   inside   tank_interior_sound isound.sources (the structure-borne forces, the engine block and, since
+//            2026-12-23, the engine supports and the filtered gearbox mounts)
 // Settings: data/vehicle_mix.json (tools/bake_vehicle_mix.py).
 #include <algorithm>
 #include <array>
@@ -31,6 +32,18 @@ struct Destroy {
     void operator()(tanksnd_prop* p) const { tanksnd_prop_destroy(p); }
 };
 template <class T> using Handle = std::unique_ptr<T, Destroy>;
+
+Sos sosOf(const Json& rows) {              // scipy sos rows [b0, b1, b2, 1, a1, a2] (empty: pass through)
+    Sos s;
+    if (rows.size() > s.s.size()) throw std::runtime_error("vehicle_mix.json: more than 8 sections");
+    for (size_t i = 0; i < rows.size(); ++i) {
+        const std::vector<double> r = rows[i].numArray();
+        if (r.size() != 6) throw std::runtime_error("vehicle_mix.json: a section needs 6 numbers");
+        s.s[i].b0 = r[0] / r[3]; s.s[i].b1 = r[1] / r[3]; s.s[i].b2 = r[2] / r[3]; s.s[i].a1 = r[4] / r[3]; s.s[i].a2 = r[5] / r[3];
+    }
+    s.n = int(rows.size());
+    return s;
+}
 
 const char* wheelPart(double x) {          // isound.sources.track: which wheel point a source at X joins
     static const char* k[3] = {"front", "mid", "rear"};
@@ -201,6 +214,12 @@ struct tanksnd_vehicle {
     Biquad mountRoll;
     int engF[4] = {}, gbF[4] = {}, armF[2][8] = {}, barF[2][8] = {}, sprF[2] = {};     // Frame::sig indices
     double engG[4] = {}, gbG[4] = {}, armShare = 1, barShare = 0.5, sprShare = 0.25, trans = 0.3;
+    // 2026-12-23: the gearbox mounts get the force above the cases' first wall mode only, each with its own
+    // phase (isound.sources.mount_filters); the engine body's vibration through its supports
+    // (isound.sources.engine_support_forces): the ring on the firewall and the two rear posts
+    Sos gbHp, gbAp[4], supHp, supAp[2];
+    int supF[3] = {};
+    double supG[3] = {}, supA = 0, supX = 0;
     std::vector<int> stations;
     OnePoleLP stLp[2][8], spLp[2];
     // state
@@ -350,11 +369,26 @@ struct tanksnd_vehicle {
             mountRoll.a1 = (2 * wn * wn - 2 * K * K) / a0; mountRoll.a2 = (K * K - 2 * z * wn * K + wn * wn) / a0;
             mountHp = butterHigh(2, M["hp_hz"].num());
             const double g = M["junction"].num() / M["spacing_m"].num();
+            const Json& G = J["gearbox_mounts"];
+            gbHp = sosOf(G["hp_sos"]);
             for (size_t i = 0; i < 4; ++i) {
                 engF[i] = force(M["points"][i][0].str(), TANKSND_GROUP_ENGINE);
                 engG[i] = g * M["points"][i][1].num();
-                gbF[i] = force(J["gearbox_mounts"][i][0].str(), TANKSND_GROUP_DRIVETRAIN);
-                gbG[i] = J["gearbox_mounts"][i][1].num();
+                const Json& q = G["points"][i];
+                gbF[i] = force(q["name"].str(), TANKSND_GROUP_DRIVETRAIN);
+                gbG[i] = q["gain"].num();
+                gbAp[i] = sosOf(q["allpass_sos"]);
+            }
+            const Json& S = J["engine_support"];
+            supHp = sosOf(S["hp_sos"]);
+            supA = S["lp_a"].num();
+            supF[0] = force(S["ring"]["name"].str(), TANKSND_GROUP_ENGINE);
+            supG[0] = S["ring"]["gain"].num();
+            for (size_t i = 0; i < 2; ++i) {
+                const Json& q = S["posts"][i];
+                supF[1 + i] = force(q["name"].str(), TANKSND_GROUP_ENGINE);
+                supG[1 + i] = q["gain"].num();
+                supAp[i] = sosOf(q["allpass_sos"]);
             }
         }
         const Json& T = J["track_structure"];
@@ -434,12 +468,18 @@ struct tanksnd_vehicle {
         auto at = [&](int i) { return fr.sig[size_t(i)].data(); };
         const double* T = tanksnd_drivetrain_engine_torque(drive.get());
         const double* mf = tanksnd_drivetrain_mount_force(drive.get());
+        const float* blk = fr.sig[size_t(atEng) + 3].data();          // the engine block (EngineBlock::process)
         for (int k = 0; k < N; ++k) {
             const double F = mountRoll.tick(mountHp.tick(T[k]));
+            const double m = gbHp.tick(mf[k]);
             for (int i = 0; i < 4; ++i) {
                 at(engF[i])[k] = float(engG[i] * F);
-                at(gbF[i])[k] = float(gbG[i] * mf[k]);
+                at(gbF[i])[k] = float(gbG[i] * gbAp[i].tick(m));
             }
+            supX = (1 - supA) * supHp.tick(blk[k]) + supA * supX;                   // displacement of the block (x K / wc in the gain)
+            at(supF[0])[k] = float(supG[0] * supX);
+            at(supF[1])[k] = float(supG[1] * supAp[0].tick(supX));
+            at(supF[2])[k] = float(supG[2] * supAp[1].tick(supX));
         }
         for (int s = 0; s < 2; ++s) {
             for (int i : stations) {
