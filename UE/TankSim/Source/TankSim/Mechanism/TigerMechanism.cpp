@@ -1,5 +1,7 @@
 #include "TigerMechanism.h"
 
+#include "TigerSoil.h"
+
 #include "../VehicleSound/DriveSound.h"
 #include "../VehicleSound/TankVehicleSoundComponent.h"
 
@@ -40,6 +42,19 @@ namespace
 		Location = ToUE(At(0, 3), At(1, 3), At(2, 3)) / 10.0;
 	}
 
+	double DeepestWheel(const TigerDrive::FDrive& Drive)
+	{
+		double Sink = 0.0;
+		for (const auto& Side : Drive.Wheels)
+		{
+			for (const TigerDrive::FWheel& W : Side)
+			{
+				Sink = FMath::Max(Sink, W.Sink);
+			}
+		}
+		return Sink;
+	}
+
 	double Smooth(double T) { return T * T * (3.0 - 2.0 * T); }
 
 	FTransform ToTransform(const TigerDrive::FVec& O, const TigerDrive::FQuatD& Q)
@@ -52,14 +67,19 @@ namespace
 class FTigerGround : public TigerDrive::IGround
 {
 public:
-	FTigerGround(UWorld* InWorld, double InAbove) : Above(InAbove), World(InWorld) { Cells.SetNum(Size * Size); }
+	FTigerGround(UWorld* InWorld, const FTigerSoil* InSoil, double InAbove) : Above(InAbove), World(InWorld), Kinds(InSoil) { Cells.SetNum(Size * Size); }
 
 	virtual double Height(double X, double Y) override
 	{
 		const double U = X / Step, V = Y / Step;
 		const int32 I = FMath::FloorToInt32(U), J = FMath::FloorToInt32(V);
 		const double A = U - I, B = V - J;
-		return (1 - A) * ((1 - B) * At(I, J) + B * At(I, J + 1)) + A * ((1 - B) * At(I + 1, J) + B * At(I + 1, J + 1));
+		return (1 - A) * ((1 - B) * At(I, J).Z + B * At(I, J + 1).Z) + A * ((1 - B) * At(I + 1, J).Z + B * At(I + 1, J + 1).Z);
+	}
+
+	virtual int Soil(double X, double Y) override
+	{
+		return Kinds ? At(FMath::RoundToInt32(X / Step), FMath::RoundToInt32(Y / Step)).Kind : 0;
 	}
 
 	/** Where the traces start (m); from well above the vehicle. */
@@ -68,9 +88,9 @@ public:
 private:
 	static constexpr int32 Size = 256;             // cells kept each way: 25 m, the vehicle is 8 m long
 	static constexpr double Step = 0.1;            // m
-	struct FCell { int32 I = MIN_int32, J = MIN_int32; double Z = 0; };
+	struct FCell { int32 I = MIN_int32, J = MIN_int32, Kind = 0; double Z = 0; };
 
-	double At(int32 I, int32 J)
+	const FCell& At(int32 I, int32 J)
 	{
 		FCell& Cell = Cells[(I & (Size - 1)) * Size + (J & (Size - 1))];
 		if (Cell.I != I || Cell.J != J)
@@ -82,11 +102,13 @@ private:
 			const bool bHit = World.IsValid() && World->LineTraceSingleByObjectType(Hit, Top, Top - FVector(0, 0, 10000),
 				FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionQueryParams(SCENE_QUERY_STAT(TigerGround), true));
 			Cell.Z = bHit ? Hit.ImpactPoint.Z / 100.0 : Above - 100.0;
+			Cell.Kind = bHit && Kinds ? Kinds->Kind(Hit.GetActor(), I * Step, J * Step) : 0;
 		}
-		return Cell.Z;
+		return Cell;
 	}
 
 	TWeakObjectPtr<UWorld> World;
+	const FTigerSoil* Kinds;                       // null: all of it is hard
 	TArray<FCell> Cells;
 };
 
@@ -162,6 +184,17 @@ bool ATigerMechanism::Load()
 	ChHand = Index.FindChecked(TEXT("hand"));
 	ChElevation = Index.FindChecked(TEXT("elevation"));
 	ChRecoil = Index.FindChecked(TEXT("recoil"));
+	ChShaft = Index.FindChecked(TEXT("shaft"));
+	ChBilge = Index.FindChecked(TEXT("bilge"));
+	ChSelector = Index.FindChecked(TEXT("selector"));
+	{
+		const TSharedPtr<FJsonObject> Lever = Root->GetObjectField(TEXT("turret_lever"));
+		ConeOpen[0] = Lever->GetArrayField(TEXT("open"))[0]->AsNumber();
+		ConeOpen[1] = Lever->GetArrayField(TEXT("open"))[1]->AsNumber();
+		ClawsEnter = Lever->GetArrayField(TEXT("claws"))[0]->AsNumber();
+		PumpPitch = Lever->GetNumberField(TEXT("claw_pitch"));
+		PumpRate = Lever->GetNumberField(TEXT("pump_rate"));
+	}
 
 	auto ReadTerms = [&Index](const TSharedPtr<FJsonObject>& O, auto& Out)
 	{
@@ -616,7 +649,13 @@ bool ATigerMechanism::BeginDrive()
 	}
 	const FVector At = VehicleStart.GetLocation() / 100.0;
 	const double Yaw = -FMath::DegreesToRadians(VehicleStart.Rotator().Yaw);
-	Ground = MakeUnique<FTigerGround>(GetWorld(), At.Z + 5.0);
+	Ground.Reset();
+	if (Soil)
+	{
+		Soil->End();
+	}
+	Soil = bSoil ? MakeUnique<FTigerSoil>(*GetWorld()) : nullptr;
+	Ground = MakeUnique<FTigerGround>(GetWorld(), Soil.Get(), At.Z + 5.0);
 	Drive.Place(At.X, -At.Y, Yaw, *Ground);
 	// from here on the actor on top gets the place of the vehicle; keep what it was turned or scaled besides
 	VehicleHome = VehicleStart;
@@ -627,6 +666,11 @@ bool ATigerMechanism::BeginDrive()
 	}
 	bOnGround = true;
 	SinceShift = 0.0;
+	if (Soil && GetWorld()->IsGameWorld())
+	{
+		Soil->Begin(*this, SoilMaterial);
+		Soil->Update(Drive.Ruts);
+	}
 	Pose(true);
 	return true;
 }
@@ -643,6 +687,9 @@ TigerDrive::FInput ATigerMechanism::Pedals() const
 	In.FanStage = FanStage;
 	In.bIgnition = bIgnition;
 	In.StartTime = StartClock;
+	In.Traverse = TraverseRate / TraverseMax;
+	In.HandAngle = FMath::DegreesToRadians(Channels[ChHand]);
+	In.bTurretDrive = TurretDriveIn();
 	return In;
 }
 
@@ -679,7 +726,7 @@ TArray<double> ATigerMechanism::GetDriveState() const
 	}
 	const TigerDrive::FVec O = Drive.Origin(), X = Drive.Rotation().Rotate({1, 0, 0}), Y = Drive.Rotation().Rotate({0, 1, 0});
 	return {O.X, O.Y, O.Z, FMath::Asin(-X.Z), FMath::Asin(Y.Z), FMath::Atan2(X.Y, X.X), Drive.ForwardSpeed(),
-		Drive.Crank * 30.0 / UE_DOUBLE_PI, Drive.Clutch};
+		Drive.Crank * 30.0 / UE_DOUBLE_PI, Drive.Clutch, DeepestWheel(Drive), Drive.Compaction, static_cast<double>(Drive.Ruts.Num())};
 }
 
 // ------------------------------------------------------- run of the time ----
@@ -728,6 +775,15 @@ void ATigerMechanism::Advance(float Seconds)
 	Sides = FMath::Lerp(SidesFrom, SidesTo, Mix);
 	double Crank = EffectiveRpm() * 6.0 * Dt;            // rpm * 360 / 60, deg
 	FVector2D Turned = Sides * Crank;
+	const double WasShaft = Turret().ShaftAngle;
+	if (!bOnGround)
+	{
+		const int32 Steps = FMath::CeilToInt32(Dt / 0.002);
+		for (int32 K = 0; K < Steps; ++K)
+		{
+			StandTurret.Step(Values, Dt / Steps, FMath::DegreesToRadians(Crank / Dt), Pedals(), 0.0);
+		}
+	}
 	if (bOnGround)
 	{
 		const double Was[3] = {Drive.CrankAngle, Drive.SideAngle[0], Drive.SideAngle[1]};
@@ -774,10 +830,7 @@ void ATigerMechanism::Advance(float Seconds)
 	Channels[ChCrank] += Crank;
 	Channels[ChFan] += Crank * FanStages[FMath::Clamp(FanStage, 1, 2) - 1];
 
-	if (EngineTurnsPump())
-	{
-		Channels[ChOil] += FMath::Clamp<double>(TraverseRate, -TraverseMax, TraverseMax) * Dt;
-	}
+	StepTurret(Dt, WasShaft);
 	Channels[ChHand] += HandTraverseRate * Dt;
 	Channels[ChElevation] = FMath::Clamp(Channels[ChElevation] + ElevationRate * Dt, ElevationMin, ElevationMax);
 	if (RecoilClock >= 0.0)
@@ -789,6 +842,47 @@ void ATigerMechanism::Advance(float Seconds)
 		RecoilClock = Back >= 1.0 && RecoilClock >= ReloadSeconds ? -1.0 : RecoilClock;
 	}
 	Pose(false);
+	if (Soil && bOnGround)
+	{
+		Soil->Update(Drive.Ruts);
+	}
+}
+
+bool ATigerMechanism::TurretDriveIn() const
+{
+	return Channels[ChSelector] < ConeOpen[0] / 2 || Channels[ChSelector] > (ConeOpen[1] + 2.0) / 2;
+}
+
+/** The turret by its oil gear; the lever, which waits for the shaft before the claws of the bilge pump; the pump. */
+void ATigerMechanism::StepTurret(double Dt, double WasShaft)
+{
+	const TigerDrive::FTurret& Oil = Turret();
+	Channels[ChOil] = FMath::RadiansToDegrees(Oil.Angle);
+	Channels[ChShaft] = FMath::RadiansToDegrees(Oil.ShaftAngle);
+	double& Lever = Channels[ChSelector];
+	double To = FMath::Clamp(TurretLever, 0, 2);
+	if (Lever <= ClawsEnter && To > ClawsEnter && FMath::Abs(Oil.Shaft) > 3.0)      // rad/s, about 30 rpm
+	{
+		To = 1.0;
+	}
+	Lever += FMath::Clamp(To - Lever, -2.5 * Dt, 2.5 * Dt);
+
+	double& Pump = Channels[ChBilge];
+	const double Turn = FMath::RadiansToDegrees(Oil.ShaftAngle - WasShaft);
+	if (Lever > 1.0)
+	{
+		// the claws find their gaps, then they turn together
+		const bool bIn = Lever >= ClawsEnter;
+		Pump += bIn ? Turn : 0.0;
+		const double Off = Channels[ChShaft] - Pump;
+		Pump += (Off - FMath::RoundToDouble(Off / PumpPitch) * PumpPitch) * (bIn ? 1.0 : (Lever - 1.0) / (ClawsEnter - 1.0));
+		BilgeSpeed = bIn ? Turn / Dt : 0.0;
+	}
+	else
+	{
+		BilgeSpeed *= FMath::Exp(-Dt / 0.3);
+		Pump += BilgeSpeed * Dt;
+	}
 }
 
 bool ATigerMechanism::SetChannels(const TArray<double>& InValues)
@@ -822,6 +916,14 @@ void ATigerMechanism::ResetPose()
 	bSoundFire = false;
 	bIgnition = true;
 	StartClock = -1.0;
+	TurretLever = 0;
+	StandTurret = TigerDrive::FTurret();
+	StandTurret.Shaft = EffectiveRpm() * UE_DOUBLE_PI / 30.0;
+	BilgeSpeed = 0.0;
+	if (Soil)
+	{
+		Soil->End();
+	}
 	bSoundJump = true;
 	bGearChange = false;
 	if (bOnGround)
@@ -862,12 +964,6 @@ void ATigerMechanism::SwitchEngine()
 		bIgnition = true;
 		StartClock = 0.0;
 	}
-}
-
-/** The oil pump of the turret hangs on the engine. */
-bool ATigerMechanism::EngineTurnsPump() const
-{
-	return !bOnGround || (bIgnition && StartClock < 0.0);
 }
 
 void ATigerMechanism::SetCover(ETigerCover Cover)
@@ -925,6 +1021,18 @@ void ATigerMechanism::BeginPlay()
 	}
 }
 
+void ATigerMechanism::EndPlay(const EEndPlayReason::Type Reason)
+{
+	if (Soil)
+	{
+		Soil->End();
+	}
+	bOnGround = false;
+	Ground.Reset();
+	Soil.Reset();
+	Super::EndPlay(Reason);
+}
+
 void ATigerMechanism::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -978,7 +1086,7 @@ void ATigerMechanism::SendSound(float Seconds)
 	}
 	M.Motion.drive.jump = bSoundJump ? 1 : 0;
 	bSoundJump = false;
-	M.Input.traverse_pedal = EngineTurnsPump() ? TraverseRate / TraverseMax : 0.0;
+	M.Input.traverse_pedal = TurretDriveIn() && (!bOnGround || (bIgnition && StartClock < 0.0)) ? TraverseRate / TraverseMax : 0.0;
 	M.Input.turret_azimuth = FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand]);
 	M.bFires = bFires;
 	M.Shot.turret_azimuth = M.Input.turret_azimuth;
@@ -1178,6 +1286,7 @@ void ATigerMechanism::Bindings()
 	Hold(EKeys::K, ElevationRate, -2.f);
 	On(EKeys::F, IE_Pressed, [this] { Fire(); });
 	On(EKeys::X, IE_Pressed, [this] { SwitchEngine(); });
+	On(EKeys::P, IE_Pressed, [this] { TurretLever = (TurretLever + 1) % 3; });
 	On(EKeys::B, IE_Pressed, [this] { FanStage = FanStage == 1 ? 2 : 1; });
 	On(EKeys::M, IE_Pressed, [this]
 	{
@@ -1211,4 +1320,21 @@ void ATigerMechanism::ShowStatus() const
 		TEXT("engine %.0f rpm%s   gear %s   %s   %.1f km/h   sprockets L %.1f  R %.1f rpm   %s   turret %.1f deg   gun %.1f deg%s   fan stage %d   time x%g   sound %s"),
 		Rpm, !bIgnition ? TEXT(" (off)") : StartClock >= 0.0 ? TEXT(" (starting)") : TEXT(""), *GearText, SteerText[static_cast<int32>(ShownSteer)], GetSpeedKmh(), Left, Right, *Pedals,
 		Channels[ChOil] + Channels[ChHand], Channels[ChElevation], RecoilClock >= 0.0 ? TEXT(", loading") : TEXT(""), FMath::Clamp(FanStage, 1, 2), TimeScale, *Heard));
+
+	const TigerDrive::FTurret& T = Turret();
+	const double Lever = Channels[ChSelector];
+	const FString Coupled = TurretLever == 2 && Lever < ClawsEnter ? FString(TEXT("waits until the shaft stands"))
+		: Lever >= ConeOpen[1] ? FString::Printf(TEXT("bilge pump %.0f rpm, no water"), FMath::Abs(BilgeSpeed) / 6.0 * PumpRate)
+		: TurretDriveIn() ? FString(TEXT("turret")) : FString(TEXT("off"));
+	FString Below;
+	if (bOnGround)
+	{
+		static const TCHAR* const Kind[TigerDrive::Soils] = {TEXT("hard"), TEXT("field"), TEXT("soft soil")};
+		const TigerDrive::FWheel& Middle = Drive.Wheels[0][TigerDrive::Stations / 2];
+		Below = FString::Printf(TEXT("   ground %s, tracks %.0f mm in it, ruts take %.1f kN"), Kind[FMath::Clamp(Middle.Soil, 0, TigerDrive::Soils - 1)],
+			1000.0 * DeepestWheel(Drive), Drive.Compaction / 1000.0);
+	}
+	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()) + (1ull << 40), 0.f, FColor::Yellow, FString::Printf(
+		TEXT("turret drive: %s   %.1f deg/s   oil %.0f bar%s%s"), *Coupled, FMath::RadiansToDegrees(T.Rate), FMath::Abs(T.Pressure) / 1e5,
+		T.Relief != 0.0 ? TEXT(" (safety valve open)") : TEXT(""), *Below));
 }

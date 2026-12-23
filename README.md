@@ -25,7 +25,7 @@ python build.py out
 - `python build_engine_body.py out` エンジン本体(クランクケース・シリンダー、ライナー、主軸受、ヘッド、カム軸、弁とロッカー、歯車列、はずみ車、ダンパー、吸排気マニホールド)。寸法は `params/engine_body.yaml`。圧縮比と 720° ぶんの部品の重なりも検査し、`out/engine_body/report.md` に書く。
 - `python build_engine_aux.py out` エンジンの補機(ファン駆動、磁石発電機、水・油・燃料ポンプ、オイルクーラー、オイルタンク、発電機、始動機、エアフィルター、排気管の覆い、点火線)。先に `build_engine_body.py` を同じ出力先へ実行する。寸法は `params/engine_aux.yaml`、軸の位置と回転比は `tiger_cad/aux_layout.py`。まとめは `docs/engine_aux_cad_2026-12-22.md`。
 - `python build_engine_bay.py out` 機関室の壁に付く物(ファンの歯車箱と自在軸、ファンの箱の中の軸、燃料の管)。車両座標。先に上の3つを同じ出力先へ実行する。検査は車体・エンジンのほか、出力先にある走行装置・駆動系・砲塔とも行う。寸法は `params/engine_bay.yaml`。まとめは `docs/engine_bay_cad_2026-12-23.md`。
-- `python build_propshaft.py out` エンジンと変速機をつなぐ推進軸2本、砲塔の下の歯車箱、変速機から砲塔への自在軸、旋回床の中央の継手。車両座標。先に `build_engine_body.py` と `build_drivetrain.py` を同じ出力先へ実行する。寸法は `params/propshaft.yaml`。まとめは `docs/propshaft_cad_2026-12-23.md`。
+- `python build_propshaft.py out` エンジンと変速機をつなぐ推進軸2本、砲塔の下の歯車箱、変速機から砲塔への自在軸、旋回床の中央の継手、床下の排水ポンプと切り替えレバー。車両座標。先に `build_engine_body.py` と `build_drivetrain.py` を同じ出力先へ実行する。寸法は `params/propshaft.yaml`。まとめは `docs/propshaft_cad_2026-12-23.md`。
 - エンジンの3つは同じ座標系で、`assembly_*.json` の行列をそのまま重ねられる。弁の開きとロッカーの角度は `valve_train.csv`。
 
 ## 砲塔

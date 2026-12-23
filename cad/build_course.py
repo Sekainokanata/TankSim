@@ -15,6 +15,8 @@ from pathlib import Path
 import numpy as np
 
 HALF = 4.0                      # half width of a lane
+# where the floor is not the dry field: whole tiles of 4 m of cad/ue _soil() and TigerSoil.h; x and y in m
+AREAS = {"Road": {"tag": "SoilHard", "x": (-200, 600), "y": (32, 40)}, "SoftSoil": {"tag": "SoilSoft", "x": (12, 72), "y": (-44, -32)}}
 
 
 def ramp(height: float, deg: float) -> float:
@@ -108,7 +110,7 @@ def main(out: Path) -> None:
     points, normals = (np.concatenate(v) for v in zip(*parts))
     write_glb(folder / "course.glb", points, normals)
     box = [points.min(axis=0).tolist(), points.max(axis=0).tolist()]
-    (folder / "course.json").write_text(json.dumps({"box": box, "triangles": len(points) // 3}), encoding="utf-8")
+    (folder / "course.json").write_text(json.dumps({"box": box, "triangles": len(points) // 3, "areas": AREAS}), encoding="utf-8")
     print(f"{folder / 'course.glb'}: {len(points) // 3} triangles, {box}")
 
 

@@ -21,7 +21,8 @@
 //   Page Up / Down  hand throttle (on the stand: engine speed)
 //   1..8, N, R      gear (R again: next reverse gear), G  shift up and down by itself
 //   U / O           steer left / right and keep it: large radius, again: small radius, other side: straight
-//   J / L           turret by the oil motor      , / .  by the hand wheel
+//   J / L           turret by the oil motor (faster with the engine)      , / .  by the hand wheel
+//   P               lever of the turret drive: turret / off / bilge pump
 //   I / K           gun up / down     F  fire (recoil)     B  fan stage
 //   T               time 1, 1/10, 1/100               H  show all, without shell, moving parts only
 //   M               sound: outside at the camera / at the driver's seat / off
@@ -43,6 +44,8 @@ enum class ETigerCover : uint8 { All, NoShell, MovingOnly };
 
 class UCameraComponent;
 class FTigerGround;
+class FTigerSoil;
+class UMaterialInterface;
 
 /** Where the vehicle is heard from. */
 UENUM(BlueprintType)
@@ -89,9 +92,22 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "1", ClampMax = "2"))
 	int32 FanStage = 1;
 
-	/** Turret by the oil motor (deg/s, + = left; at most 6). */
+	/** Foot plate of the gunner, + = left: 6 is all the way down. The oil gear then turns the turret by about 6 deg/s
+	 *  with the engine at 2,000 rpm, by 2.5 at idling, and less against a slope. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "-6", ClampMax = "6"))
 	float TraverseRate = 0.f;
+
+	/** Lever behind the gearbox: 0 the turret is coupled to it, 1 off, 2 bilge pump (the turret's shafts turn along). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "0", ClampMax = "2"))
+	int32 TurretLever = 0;
+
+	/** The ground gives way where the level says so (tags SoilFirm, SoilSoft, SoilHard, see TigerSoil.h); off: all of it is hard. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
+	bool bSoil = true;
+
+	/** For the ground with its ruts; reads the vertex colour. */
+	UPROPERTY(EditAnywhere, Category = "Tiger")
+	TObjectPtr<UMaterialInterface> SoilMaterial;
 
 	/** Turret by the hand wheels (deg/s, + = left); half a degree per turn of the wheel. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "-1", ClampMax = "1"))
@@ -168,7 +184,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	bool BeginDrive();
 
-	/** On the ground: x, y, z (m), pitch, roll, yaw (rad), speed (m/s), engine (rpm), clutch, right-handed as TigerDrive.h. */
+	/** On the ground: x, y, z (m), pitch, roll, yaw (rad), speed (m/s), engine (rpm), clutch, right-handed as TigerDrive.h;
+	 *  then the deepest of the wheels in the ground (m), the force that making the ruts costs (N) and the tiles with ruts. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	TArray<double> GetDriveState() const;
 
@@ -198,6 +215,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 private:
 	enum class EJoint : uint8 { Rotate, Slide, Scale };
@@ -267,7 +285,10 @@ private:
 	void Bindings();
 	void ShowStatus() const;
 	void SendSound(float Seconds);
-	bool EngineTurnsPump() const;
+	void StepTurret(double Dt, double WasShaft);
+	const TigerDrive::FTurret& Turret() const { return bOnGround ? Drive.Turret : StandTurret; }
+	/** The cone clutch between gearbox and turret drive closes. */
+	bool TurretDriveIn() const;
 
 	void KeySteer(bool bLeft);
 
@@ -287,7 +308,10 @@ private:
 	double FanStages[2] = {1.0, 1.5};
 	double MmPerSprocketDeg = 0;
 	double ElevationMin = 0, ElevationMax = 0, RecoilMax = 0, TraverseMax = 0;
-	int32 ChCrank = 0, ChFan = 0, ChOil = 0, ChHand = 0, ChElevation = 0, ChRecoil = 0;
+	int32 ChCrank = 0, ChFan = 0, ChOil = 0, ChHand = 0, ChElevation = 0, ChRecoil = 0, ChShaft = 0, ChBilge = 0, ChSelector = 0;
+
+	double ConeOpen[2] = {}, ClawsEnter = 0;          // of the lever: the cone is wide open from .. to; the claws of the pump begin
+	double PumpPitch = 0, PumpRate = 0;               // of its claws, deg of the crank; pump over crank
 
 	TArray<double> Channels;                      // deg or mm since the CAD position, never wrapped
 	TArray<double> Motion, MotionFrom, MotionTo;  // per crank, left and right sprocket: now / before / after the change
@@ -307,7 +331,10 @@ private:
 	// on the ground
 	TigerDrive::FParams Values;
 	TigerDrive::FDrive Drive;
+	TigerDrive::FTurret StandTurret;              // on the stand the turret drive runs without the vehicle
+	double BilgeSpeed = 0;                        // deg of the crank per s, behind the claws
 	TUniquePtr<FTigerGround> Ground;
+	TUniquePtr<FTigerSoil> Soil;
 	bool bOnGround = false;
 	UPROPERTY(Transient)
 	TObjectPtr<AActor> Vehicle;                   // the actor on top of the parts
