@@ -5,6 +5,7 @@
 //
 // ground: flat | slope:<deg> (up along X from 10 m) | step:<x>:<height> | side:<deg> (left side higher) |
 //         waves:<length>:<height> | one:<x>:<length>:<height> (bumps under the left track only)
+//         soil:<0 hard | 1 firm field | 2 soft>:<any of these> , for example soil:2:flat
 // events: t=<s> with any of throttle= brake= gear= steer= fan= hold= auto= traverse=
 //         turret=<0|1, cone clutch of its drive> fire=1 end=1, for example
 //         t=0 gear=1 throttle=1 t=3 gear=2 t=10 end=1
@@ -41,6 +42,8 @@ namespace
 			if (Kind == "one") { return Y > 0 && X > A && X < A + B ? C / 2 * (1 - std::cos(2 * Pi * (X - A) / B)) : 0; }
 			return 0;
 		}
+		int Soil(double, double) override { return Type; }
+		int Type = 0;
 	};
 }
 
@@ -62,6 +65,7 @@ int main(int Argc, char** Argv)
 	FGround Ground;
 	{
 		std::string Text = Argv[2];
+		if (Text.rfind("soil:", 0) == 0) { Ground.Type = Text[5] - '0'; Text = Text.substr(7); }
 		for (char& Ch : Text) { if (Ch == ':') { Ch = ' '; } }
 		std::istringstream S(Text);
 		S >> Ground.Kind >> Ground.A >> Ground.B >> Ground.C;
@@ -87,8 +91,8 @@ int main(int Argc, char** Argv)
 	int Event = 3, Frames = 0;
 	bool bOpen = true, bAuto = false;
 	double Since = 0;
-	std::printf("t,x,y,z,roll,pitch,yaw,speed,yaw_rate,rpm,torque,clutch,side_l,side_r,traction_l,traction_r,track_ok,pitch_l,sag_l,low_l,gear,turret,turret_rate,oil,relief,turret_shaft");
-	for (int Sd = 0; Sd < 2; ++Sd) { for (int I = 1; I <= Stations; ++I) { std::printf(",rise_%c%d,load_%c%d", "lr"[Sd], I, "lr"[Sd], I); } }
+	std::printf("t,x,y,z,roll,pitch,yaw,speed,yaw_rate,rpm,torque,clutch,side_l,side_r,traction_l,traction_r,track_ok,pitch_l,sag_l,low_l,gear,turret,turret_rate,oil,relief,turret_shaft,compaction");
+	for (int Sd = 0; Sd < 2; ++Sd) { for (int I = 1; I <= Stations; ++I) { std::printf(",rise_%c%d,load_%c%d,sink_%c%d,slip_%c%d", "lr"[Sd], I, "lr"[Sd], I, "lr"[Sd], I, "lr"[Sd], I); } }
 	std::printf("\n");
 	const double Dt = 1.0 / 60;
 	for (double T = 0; T < End; T += Dt)
@@ -153,11 +157,11 @@ int main(int Argc, char** Argv)
 			const FVec X = Q.Rotate({1, 0, 0}), Y = Q.Rotate({0, 1, 0});
 			double Low = 1e9;
 			for (const auto& Pin : Left->Pins) { Low = Pin[1] < Low ? Pin[1] : Low; }
-			std::printf("%.3f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.2f,%.1f,%.3f,%.4f,%.4f,%.0f,%.0f,%d,%.6f,%.4f,%.4f,%d,%.6f,%.6f,%.0f,%.7f,%.3f", T, O.X, O.Y, O.Z,
+			std::printf("%.3f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.2f,%.1f,%.3f,%.4f,%.4f,%.0f,%.0f,%d,%.6f,%.4f,%.4f,%d,%.6f,%.6f,%.0f,%.7f,%.3f,%.0f", T, O.X, O.Y, O.Z,
 				std::asin(Y.Z), std::asin(-X.Z), std::atan2(X.Y, X.X), Drive->ForwardSpeed(), Drive->YawRate(), Drive->Crank * 30 / 3.14159265358979,
 				Drive->EngineTorque, Drive->Clutch, Drive->Side[0], Drive->Side[1], Drive->Traction[0], Drive->Traction[1], bOk, Left->PitchUsed, Left->SagNow, Low, Input.Gear,
-				Drive->Turret.Angle, Drive->Turret.Rate, Drive->Turret.Pressure, Drive->Turret.Relief, Drive->Turret.Shaft);
-			for (int Sd = 0; Sd < 2; ++Sd) { for (const FWheel& W : Drive->Wheels[Sd]) { std::printf(",%.5f,%.0f", W.Rise, W.Load); } }
+				Drive->Turret.Angle, Drive->Turret.Rate, Drive->Turret.Pressure, Drive->Turret.Relief, Drive->Turret.Shaft, Drive->Compaction);
+			for (int Sd = 0; Sd < 2; ++Sd) { for (const FWheel& W : Drive->Wheels[Sd]) { std::printf(",%.5f,%.0f,%.4f,%.4f", W.Rise, W.Load, W.Sink, W.Slip[0]); } }
 			std::printf("\n");
 		}
 	}

@@ -268,7 +268,7 @@ def drive_values(cases: list[dict]) -> dict:
     P, N = load("drive"), yaml.safe_load(SOUND.read_text(encoding="utf-8"))
     n = {a: {b: e["value"] for b, e in v.items() if isinstance(e, dict) and "value" in e} for a, v in N.items()
          if isinstance(v, dict)}
-    M, S, C, D, SU, SP = P["mass"], P["suspension"], P["contact"], P["driver"], rg.SU, rg.SP
+    M, S, C, D, S0, SU, SP = P["mass"], P["suspension"], P["contact"], P["driver"], P["ground"], rg.SU, rg.SP
     ix, pins, _, sag = lo.solve_track()
     r = rg.sprocket_pitch_radius()
     centre = np.array([lo.SPL.x, SP.center_height])
@@ -304,8 +304,11 @@ def drive_values(cases: list[dict]) -> dict:
         "bump_travel": S.bump_travel / 1000, "bump_stiffness": S.bump_stiffness, "max_travel": S.max_travel / 1000,
         "damper_rebound": S.damper_rebound, "arm_friction": S.arm_friction,
         **{a: getattr(C, a) for a in ("wheel_stiffness", "wheel_damping", "belt_stiffness", "belt_damping", "track_stiffness",
-                                      "track_damping", "friction_long",
-                                      "friction_lat", "shear_stiffness", "shear_damping")},
+                                      "track_damping", "shear_damping")},
+        **{a: getattr(S0, a) for a in ("friction_long", "friction_lat", "cohesion", "shear_length")},
+        "soil_modulus": np.array(S0.kc, float) / (rg.TR.width / 1000) + np.array(S0.kphi, float), "soil_exponent": S0.exponent,
+        "soil_weight": S0.weight, "track_width": rg.TR.width / 1000, "patch_length": S0.patch_length / 1000,
+        "gear_loss": P["drive_loss"].gears,
         "rolling": n["running"]["rolling_coeff"],
         "curve_rpm": e["torque_curve_rpm"], "curve_nm": e["torque_curve_nm"],
         "engine_friction": e["friction_nm"], "engine_friction_per_rpm": e["friction_per_rpm"],

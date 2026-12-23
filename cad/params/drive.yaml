@@ -26,10 +26,25 @@ contact:
   belt_damping:     {value: 60000, unit: N s/m, status: estimated, source: "推定"}
   track_stiffness:  {value: 2.0e6, unit: N/m, status: estimated, source: "張り切った履帯1周のばね(ピン97本のたわみと誘導輪のアーム)。ゆるんでいる間は 0"}
   track_damping:    {value: 15000, unit: N s/m, status: estimated, source: "推定"}
-  friction_long:    {value: 0.75, unit: "", status: estimated, source: "乾いた締まった土での履帯の粘着係数。一般に 0.7〜0.9"}
-  friction_lat:     {value: 0.55, unit: "", status: estimated, source: "横すべりの抵抗係数。駆動系の音の turn_coeff 0.5(コンクリート〜締まった土)に近い値"}
-  shear_stiffness:  {value: 5.0e5, unit: N/m, status: estimated, source: "1軸の接地面の前後左右のばね。車両全体で 8e6 N/m(駆動系の音の track_stiffness と同じ)"}
-  shear_damping:    {value: 15000, unit: N s/m, status: estimated, source: "推定"}
+  shear_damping:    {value: 60000, unit: N s/m, status: estimated, source: "推定(減衰比 約 0.3)。まだ滑っていない分にだけ効く"}
+
+# 地面。3つの値は順に、固い地面(試験場の障害物)、締まった畑(平らな床)、軟らかい土。
+# 沈みこみは Bekker の式 p = (kc / 履帯の幅 + kphi) z^n、すべりは Janosi-Hanamoto の式 (1 - exp(-すべり / shear_length))。
+# 畑は Wong の教科書の Grenville loam(水分 24 %)、軟らかい土は Rubicon sandy loam(43 %)として知られる値。
+# 原典の表は手元にないので status は estimated
+ground:
+  exponent:         {value: [1.0, 1.01, 0.66], unit: "", status: estimated, source: "n。固い地面は沈まないので使わない"}
+  kc:               {value: [0, 60, 6900], unit: "N/m^(n+1)", status: estimated, source: "上の表"}
+  kphi:             {value: [0, 5.88e6, 7.52e5], unit: "N/m^(n+2)", status: estimated, source: "上の表。0 は沈まない地面"}
+  cohesion:         {value: [0, 3100, 3700], unit: Pa, status: estimated, source: "上の表"}
+  friction_long:    {value: [0.75, 0.573, 0.573], unit: "", status: estimated, source: "固い地面は乾いた締まった土での履帯の粘着係数(一般に 0.7〜0.9)。土は内部摩擦角 29.8° の tan"}
+  friction_lat:     {value: [0.55, 0.5, 0.5], unit: "", status: estimated, source: "横すべり。固い地面は駆動系の音の turn_coeff 0.5(コンクリート〜締まった土)に近い値。土は前後よりすこし小さいとした(歯が横向きには並んでいない)"}
+  shear_length:     {value: [0.01, 0.025, 0.025], unit: m, status: estimated, source: "力が 63 % 出るまでのすべり。Wong: 締まった砂質土で約 1 cm、ゆるい土で約 2.5 cm"}
+  weight:           {value: 16000, unit: N/m3, status: estimated, source: "土の単位体積重量"}
+  patch_length:     {value: 260, unit: mm, status: estimated, source: "1軸の荷重が広がる長さ = 履板2枚分(ピッチ 130)"}
+
+drive_loss:
+  gears:            {value: 0.11, unit: "", status: estimated, source: "クラッチから起動輪までの歯車の損失。平歯車3組 各 1.5 %、傘歯車 3 %、遊星 2 %、最終減速 3 %"}
 
 driver:
   clutch_bite_rpm:  {value: 700, unit: rpm, status: estimated, source: "発進でクラッチがつながり始めるエンジン回転"}
