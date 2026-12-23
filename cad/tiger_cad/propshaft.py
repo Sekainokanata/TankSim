@@ -91,7 +91,7 @@ def spin(m: np.ndarray, a: float) -> np.ndarray:
 BV = Bevel(int(HO.bevel_teeth), int(HO.bevel_teeth), HO.bevel_module, HO.bevel_face, HO.bevel_module)
 AUX_RATE = -ol.TO_IN.z / ol.TO_OUT.z                 # shaft to the cone clutch, about +X
 UP_RATE = -AUX_RATE                                  # upright bevel shaft, about +Z (gear 1 ahead of the axis, gear 2 above it)
-RATE = {"main": 1.0, "aux": AUX_RATE, "up": UP_RATE, "idler": -UP_RATE, "centre": UP_RATE}
+RATE = {"main": 1.0, "aux": AUX_RATE, "clutched": AUX_RATE, "up": UP_RATE, "idler": -UP_RATE, "centre": UP_RATE}
 
 REAR = Cardan("rear_shaft", MS, ENGINE_FACE, MID - HALF * X, 1.0)
 FRONT = Cardan("front_shaft", MS, MID + HALF * X, GEARBOX_FACE, 1.0)
@@ -502,7 +502,7 @@ def along(m: np.ndarray, z: float) -> np.ndarray:
 def assembly(crank: float = 0.0, selector: float = 0.0) -> list[tuple[str, str, np.ndarray, str | None]]:
     """(instance, part, matrix, body) with the crank turned by `crank` degrees. body: a key of
     RATE for parts that turn evenly about their own Z axis, "joint" for the parts of the cardan
-    shafts between the flange yokes, "pump" and "selector" for the parts of bilge.py that move by
+    shafts between the flange yokes, "pump", "sleeve" and "selector" for the parts of bilge.py that move by
 themselves, None for parts that stand still. selector: 0 turret, 1 off, 2 bilge pump; the shaft
 behind the clutch and the pump turn with the crank here in every position."""
     from . import bilge
@@ -522,7 +522,7 @@ behind the clutch and the pump turn with the crank here in every position."""
     idler = spin(idler, pi / HO.spur_teeth)
     turning = [("mid_shaft", "mid_shaft", M_MAIN, "main"), ("mid_flange_front", "mid_flange", M_MAIN, "main"),
                ("mid_flange_rear", "mid_flange", frame(MID, -X, VERT), "-main"),
-               ("bevel_shaft", "bevel_shaft", M_AUX, "aux"), ("clutch_cone", "clutch_cone", along(M_AUX, bilge.cone_open(selector) * BI["drive"].cone_travel), "aux"),
+               ("bevel_shaft", "bevel_shaft", M_AUX, "clutched"), ("clutch_cone", "clutch_cone", along(M_AUX, bilge.cone_open(selector) * BI["drive"].cone_travel), "clutched"),
                ("clutch_bell", "clutch_bell", M_AUX, "aux"),
                ("upright_shaft", "upright_shaft", M_UP, "up"), ("idler_gear", "idler_gear", idler, "idler"),
                ("centre_gear", "centre_gear", centre, "centre")]

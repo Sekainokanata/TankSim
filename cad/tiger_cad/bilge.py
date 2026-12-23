@@ -49,6 +49,10 @@ RAIL_Y = YA + ps.RAIL_Y
 
 # ---- the lever's slotted plate ------------------------------------------------------
 
+OPEN = 0.8, 1.6                                           # the cone is wide open from .. to
+CLAWS = 1.1, 1.55                                         # the claws begin to enter, are home
+
+
 def _ramp(x: float, a: float, b: float) -> float:
     t = min(max((x - a) / (b - a), 0.0), 1.0)
     return (1 - cos(pi * t)) / 2
@@ -56,11 +60,11 @@ def _ramp(x: float, a: float, b: float) -> float:
 
 def cone_open(s: float) -> float:
     """0 closed .. 1 open; lever s: 0 turret, 1 off, 2 bilge pump."""
-    return _ramp(s, 0.0, 0.8) - _ramp(s, 1.6, 2.0)
+    return _ramp(s, 0.0, OPEN[0]) - _ramp(s, OPEN[1], 2.0)
 
 
 def claws_in(s: float) -> float:
-    return _ramp(s, 1.1, 1.55)
+    return _ramp(s, *CLAWS)
 
 
 def lever_angles(s: float) -> tuple[float, float]:
@@ -401,7 +405,7 @@ def assembly(crank: float, s: float) -> list[tuple[str, str, np.ndarray, str | N
     a = radians(ps.RATE["aux"] * crank)
     c1, c2 = (radians(v) for v in lever_angles(s))
     pull = claws_in(s) * DR.claw_travel
-    out = [("pump_bevel_gear", ps.spin(M_GEAR, -a), "pump"), ("claw_sleeve", ps.spin(ps.along(M_GEAR, -pull), -a), "selector"),
+    out = [("pump_bevel_gear", ps.spin(M_GEAR, -a), "pump"), ("claw_sleeve", ps.spin(ps.along(M_GEAR, -pull), -a), "sleeve"),
            ("pump_shaft", ps.spin(M_PUMP, a), "pump"), ("bilge_pump_rotor", ps.spin(M_PUMP, a), "pump"),
            ("shift_rail", ps.along(M_AUX, pull), "selector"), ("cone_fork", ps.along(M_AUX, cone_open(s) * DR.cone_travel), "selector")]
     for k, (n, ang) in enumerate((("clutch", c1), ("pump", c2))):
