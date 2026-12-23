@@ -509,7 +509,7 @@ def check_mechanism() -> dict:
     return out
 
 
-def check_drive(seconds: float = 45.0) -> dict:
+def check_drive(seconds: float = 60.0) -> dict:
     """Drive in the editor without playing: rest, first gear on the flat, on over the course, then home."""
     actor = _find([MECHANISM])[MECHANISM]
     data = _data()
