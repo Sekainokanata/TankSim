@@ -5,6 +5,7 @@ Run inside the Unreal Editor (Python), no play session running:
     import sys; sys.path.insert(0, r"D:\\TankSim\\cad\\ue")
     import ue_tiger131 as t
     t.build()            # level /Game/TankSim/Maps/Tiger131 from blender/export/tiger131.glb
+    t._looks().check_looks()   # paint and materials (ue_tiger131_looks.py; build() puts them on)
     t.check()            # every part against assembly_vehicle.json and mesh_boxes.json
     t.check_pose()       # turret, gun and recoil against turret/poses.json, then back to 0
     t.mechanism()        # the actor that moves all gears together (build() does this too when rig.json exists)
@@ -188,6 +189,13 @@ def _surroundings() -> None:
     start.set_actor_label("PlayerStart")
 
 
+def _looks():
+    """The module beside this one, read again so that a changed file counts."""
+    import importlib
+    import ue_tiger131_looks
+    return importlib.reload(ue_tiger131_looks)
+
+
 def build(nanite: bool = True) -> dict:
     if not GLB.exists():
         raise RuntimeError(f"{GLB} is missing: run blender/assemble_tiger131.py")
@@ -234,9 +242,10 @@ def build(nanite: bool = True) -> dict:
             if not settings.enabled:
                 settings.enabled = True
                 editor.set_nanite_settings(mesh, settings, True)
+    # the glb brings plain materials: put the paint back before saving
+    out = {"actors": len(new), "meshes": len(meshes)} | _looks().looks(save=False)
     unreal.EditorAssetLibrary.save_directory(CONTENT)
     _levels().save_current_level()
-    out = {"actors": len(new), "meshes": len(meshes)}
     if RIG.exists():
         out |= mechanism()
     if COURSE.exists():

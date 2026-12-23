@@ -50,6 +50,13 @@ python build.py out
 
 CAD を変えたら同じ順にやり直せばよい。UE の Outliner では `Turret`、`Gun_elevating`、`Gun_recoiling`、`body_*`(駆動系の回る物)がそれぞれの軸を原点に持ち、ローカル Z 軸で回る(`Gun_recoiling` はローカル Z に滑る)。
 
+### 塗装と材質
+1943年4月の捕獲のころの塗装、標識、汚れを再現する。値と出典は `cad/params/looks.yaml`、まとめは `docs/looks_2026-12-23.md`。
+- 上の1〜3をそのまま行えば付く(`build()` が取り込みのあとで `cad/ue/ue_tiger131_looks.py` の `looks()` を呼ぶ)。色や粗さだけ変えたときは `build_vehicle.py` のあと UE で `looks()` だけでよい。`check_looks()` で全部品の材質と、シェーダーが通ったことを調べる。
+- 迷彩、標識、汚れの量か、車両の外形を変えたときは、`cad/` で `python build_looks.py out` を実行して絵(`cad/looks/textures/`)を作り直す(約1分。`embreex` が要る)。
+- 新しい部品は、材質の名前から自動で見え方が決まる。変えたいときは `cad/tiger_cad/looks.py` の表に足す。
+- UE なしの確認: `python blender/preview_tiger131.py front rear`(`pip install bpy pillow`)。UE と同じ `cad/looks/surface.hlsl` で描く。
+
 ### 機構の連動と走行
 エンジン、変速機、操向装置、最終減速機、履帯、砲塔の歯車は、CAD の歯数とリンクの寸法のとおりに一緒に動く。車両は履帯が地面をつかむ力で走り、転輪16軸がトーションバーで上下する。
 1. `cad/` で `python build_rig.py out` … CAD の計算から動きの表 `out/vehicle/rig.json` を作り、任意の状態で CAD と比べる(`build_vehicle.py` のあとに実行)。走行の値(質量、ばね、摩擦、制動)は `params/drive.yaml` と `tools/tank_drivetrain_sound/params/drivetrain.yaml` から入る。

@@ -1,0 +1,133 @@
+# Tiger 131 の塗装、マーキング、材質、汚れ。
+# 再現する時点: 1943-04-24 の捕獲のころ(チュニジア、第504重戦車大隊 第1中隊 131号車)。被弾の跡は入れない。
+# エンジンだけは今の Tiger 131 に載る HL 230(プロジェクトの決定)。
+#
+# status: confirmed = 資料に数値か明記あり、derived = 資料の写真を CAD の寸法に当てて計算、
+#         conflict = 資料どうしが食い違う、estimated = 推定
+#
+# 出典の略号
+#   TM5  = tankmuseum.org "Tiger 131 Restoration: Part V A Setback and a Repaint"(2018)
+#   BYR  = tiger1.info "Markings"(BOV-markings、D. Byrden)
+#   BYRi = miniatures.de "German Panzer Colours - Inside"(D. Byrden、Doyle と Jentz の調査による)
+#   PW   = panzerworld.com "German armor camouflage"(陸軍通報の訳: 1941-03-17、1942-03-25、1943-02-18)
+#   P1   = 1943 年の写真、左前から(tankmuseum.org "Capture of Tiger 131"、Tiger-131-abandoned)
+#   P2   = 同、右後ろから(同、beside a German PAK 38)
+#   P3   = 同、右後ろから、砲塔を右へ向けた物(同、is recovered from the battlefield)
+#   RAL  = RAL Classic の sRGB の近似値(gist.github.com/lunohodov/1995178)。今の色票の値で、当時の塗料とは少し違う
+
+# sRGB 0-255
+colours:
+  gelbbraun_8000:  {value: [137, 105, 63], unit: sRGB, status: conflict, source: "TM5: 後部の収納箱を外した砲塔の壁に痕跡。RAL の値。1942-03-25 の命令(PW)では在庫を使い切ったあと RAL 8020 / 7027 に替わる。現物の痕跡を優先した"}
+  graugruen_7008:  {value: [116, 95, 61], unit: sRGB, status: conflict, source: "TM5: 内側の転輪に痕跡。RAL の値。同上"}
+  primer_8012:     {value: [102, 51, 43], unit: sRGB, status: confirmed, source: "BYRi: さび止めの下塗り RAL 8012。RAL の値"}
+  elfenbein_1001:  {value: [208, 176, 132], unit: sRGB, status: confirmed, source: "BYRi、PW: 乗員室の上半分は RAL 1001。RAL の値"}
+  gearbox_7033:    {value: [127, 130, 116], unit: sRGB, status: estimated, source: "BYRi: 変速機などの灰緑は番号不明、近いのは RAL 7033"}
+  engine_black:    {value: [30, 30, 30], unit: sRGB, status: derived, source: "BYRi: Maybach のエンジンは半つやの黒。明るさは推定"}
+  marking_red:     {value: [122, 38, 30], unit: sRGB, status: estimated, source: "BYR: くすんだ赤で、車体の色と見分けにくい。番号の資料はなく、RAL 3000(167,41,32)を暗くした"}
+  marking_white:   {value: [214, 208, 196], unit: sRGB, status: estimated, source: "白。わずかに黄ばませた"}
+  marking_black:   {value: [24, 24, 25], unit: sRGB, status: estimated, source: "黒"}
+  dust:            {value: [176, 157, 126], unit: sRGB, status: estimated, source: "P1、P2: 泥よけと転輪は地面とほとんど同じ明るさ。色合いは推定(チュニジア北部の乾いた土)"}
+  mud:             {value: [112, 93, 70], unit: sRGB, status: estimated, source: "P1: 履帯の溝に草の混じった暗い土"}
+  rust:            {value: [104, 58, 34], unit: sRGB, status: estimated, source: "さび"}
+  steel:           {value: [148, 146, 142], unit: sRGB, status: estimated, source: "削った鋼の反射率 約 0.3"}
+  steel_dark:      {value: [92, 88, 84], unit: sRGB, status: estimated, source: "黒皮や酸化した鋼"}
+
+camouflage:
+  second_share:    {value: 0.333, unit: "", status: confirmed, source: "PW: 1941-03-17 の命令。黄褐 2/3、灰緑 1/3。1942-03-25 も同じ比"}
+  fade:            {value: 110, unit: mm, status: estimated, source: "PW: 境目は鋭くせず、なだらかに移す(confirmed)。ぼかしの幅は推定"}
+  warp:            {value: 330, unit: mm, status: estimated, source: "ふちの乱れ。TM5 の復元塗装の写真の感じ"}
+  # 灰緑のかたまり [x, y, z, 半径x, 半径y, 半径z](mm、車両座標、砲塔は正面)。大きさを保つために、全体で 1/3 になるように境目を合わせる
+  hull_patches:
+    value:
+      - [350, 950, 1500, 520, 480, 420]
+      - [700, -500, 1250, 420, 620, 420]
+      - [-900, 1500, 1500, 520, 420, 520]
+      - [-2500, 1450, 1350, 430, 420, 420]
+      - [-3500, 1350, 1700, 620, 460, 520]
+      - [-4600, 700, 1300, 500, 420, 560]
+      - [-350, -1500, 1650, 470, 430, 480]
+      - [-1500, -1450, 1300, 560, 420, 380]
+      - [-2800, -1500, 1650, 520, 460, 480]
+      - [-3900, -1300, 1450, 480, 520, 460]
+      - [-4650, -500, 900, 480, 520, 460]
+      - [-4000, 100, 1800, 420, 380, 300]
+      - [-600, 150, 1800, 460, 430, 300]
+      - [900, 1500, 1350, 380, 420, 380]
+      - [-2100, 0, 480, 700, 600, 400]
+      - [0, 930, 800, 600, 300, 380]
+      - [-3000, 930, 800, 700, 300, 350]
+      - [-1200, -930, 800, 700, 300, 350]
+    unit: mm
+    status: estimated
+    source: "当時の写真ではほこりでほとんど見えず、博物館も一部は推測と認めている(TM5)。形と位置は推定"
+  turret_patches:
+    value:
+      - [-1850, 1050, 2350, 330, 420, 420]
+      - [-2480, 900, 2050, 330, 380, 260]
+      - [-900, 900, 2150, 300, 380, 330]
+      - [-1500, -1000, 2100, 420, 380, 300]
+      - [-2550, -650, 2450, 360, 420, 330]
+      - [-650, -350, 2350, 260, 420, 420]
+      - [-1900, -250, 2620, 380, 420, 260]
+      - [-2420, 560, 2800, 420, 420, 260]
+      - [500, 0, 2195, 330, 260, 260]
+      - [1900, 0, 2195, 380, 260, 260]
+      - [3200, 0, 2195, 200, 260, 260]
+    unit: mm
+    status: estimated
+    source: "左後ろのピストルポートの前と上に灰緑(TM5 の 1943 年の写真と復元塗装)。ほかは推定"
+
+markings:
+  cross_centre_x:  {value: -1850, unit: mm, status: derived, source: "P1、P2 を車体側面の装甲板の四隅に当てて計算: 右 -1871、左 -1818"}
+  cross_centre_z:  {value: 1627, unit: mm, status: derived, source: "同: 右 1622、左 1632"}
+  cross_size:      {value: 250, unit: mm, status: derived, source: "同: 高さ 249 と 237、幅 232 と 226。規格の 250 とした"}
+  cross_core:      {value: 0.24, unit: "", status: derived, source: "黒い腕の幅 / 大きさ。同じ大隊の 121 号車の写真(BYR)から"}
+  cross_white:     {value: 0.13, unit: "", status: derived, source: "白い縁の幅 / 大きさ。同"}
+  cross_outline:   {value: 4, unit: mm, status: derived, source: "白の外の細い黒縁。あることは BYR に明記、幅は写真から"}
+  rear_cross_y:    {value: 740, unit: mm, status: estimated, source: "BYR: 後面の左、排気管の覆いとエアフィルターの間にあった(confirmed)。位置は写真の目測"}
+  rear_cross_z:    {value: 1380, unit: mm, status: estimated, source: "同"}
+  rhomb_x:         {value: 175, unit: mm, status: derived, source: "P1、P2: 車体側面の前の上の角。右 80〜175、左 156〜295。中心"}
+  rhomb_z:         {value: 1696, unit: mm, status: derived, source: "同: 右 1700、左 1688"}
+  rhomb_length:    {value: 115, unit: mm, status: derived, source: "同: 95〜125"}
+  rhomb_height:    {value: 68, unit: mm, status: derived, source: "同: 60〜75"}
+  rhomb_digit:     {value: 62, unit: mm, status: derived, source: "右に付く中隊番号 1 の高さ。P1"}
+  rhomb_rear_y:    {value: -1290, unit: mm, status: estimated, source: "BYR: 後面の右上にもあった(confirmed)。位置は写真の目測"}
+  rhomb_rear_z:    {value: 1690, unit: mm, status: estimated, source: "同"}
+  digit_height:    {value: 230, unit: mm, status: estimated, source: "BYR と TM5 の写真の比率"}
+  digit_stroke:    {value: 30, unit: mm, status: estimated, source: "同(高さの約 0.13)"}
+  digit_left_x:    {value: -2420, unit: mm, status: estimated, source: "砲塔の左、ピストルポートの前(TM5 の後ろからの写真)"}
+  digit_right_x:   {value: -1750, unit: mm, status: estimated, source: "砲塔の右、脱出ハッチの前。写真では見えない"}
+  digit_z:         {value: 2235, unit: mm, status: estimated, source: "壁の高さの中ほど"}
+
+# 汚れと傷。0〜1
+weather:
+  dust_up:         {value: 0.80, unit: "", status: derived, source: "P1、P2: 泥よけの上面は地面とほぼ同じ明るさ"}
+  dust_low:        {value: 0.50, unit: "", status: derived, source: "P2: 側面は下ほど白い"}
+  dust_side:       {value: 0.20, unit: "", status: estimated, source: "P1、P2: 側面の上のほうは塗装が見える"}
+  dust_turret:     {value: 0.60, unit: "", status: derived, source: "P1: 砲塔は車体より暗い。車体に対する比"}
+  dust_wheel:      {value: 0.85, unit: "", status: derived, source: "P1、P2: 転輪の外の面はほとんど土の色"}
+  edge:            {value: 0.80, unit: "", status: estimated, source: "P1: 防盾と砲塔の角に剥げ。量は推定"}
+  soot:            {value: 1.0, unit: "", status: estimated, source: "マズルブレーキの穴と排気口のまわり"}
+
+# 面の見え方。colour_a が地の色、colour_b は迷彩の2色目(なければ同じ)、chip_* は塗装が剥げた所の色
+# dust、wear、grime は、細かい汚れの地図(atlas)がない部品にかかる一様な量。atlas がある物はその地図に掛ける倍率
+looks:
+  camo:          {colour_a: gelbbraun_8000, colour_b: graugruen_7008, metal: 0, rough: 0.78, rough_var: 0.12, fine: 0.35, cast: 0.25, dust: 1, wear: 1, grime: 1, atlas: 1, status: conflict, source: "車体と砲塔の外側。つや消し(PW)"}
+  wheel_paint:   {colour_a: gelbbraun_8000, metal: 0, rough: 0.78, rough_var: 0.12, fine: 0.35, cast: 0.2, dust: 1, wear: 1, grime: 1, atlas: 1, status: derived, source: "小さい面と転輪は1色でよい(PW、1941-03-17)"}
+  wheel_paint_in: {colour_a: graugruen_7008, metal: 0, rough: 0.78, rough_var: 0.12, fine: 0.35, cast: 0.2, dust: 0.85, wear: 1, grime: 1, atlas: 1, status: derived, source: "TM5: 内側の転輪の一部に RAL 7008。どの列かは不明なので、いちばん内の列とした"}
+  ivory:         {colour_a: elfenbein_1001, metal: 0, rough: 0.45, rough_var: 0.15, fine: 0.4, cast: 0.2, dust: 0.05, wear: 0.02, grime: 0.18, atlas: 0, status: confirmed, source: "BYRi: 乗員室の上半分、砲塔の中、主砲の閉鎖機のまわり"}
+  primer:        {colour_a: primer_8012, chip_a: primer_8012, metal: 0, rough: 0.65, rough_var: 0.15, fine: 0.4, cast: 0.2, dust: 0.10, wear: 0.03, grime: 0.30, atlas: 0, status: derived, source: "BYRi: 1942 年末から車体の下半分は下塗りのまま、機関室も同じ。ごく初期の Tiger は機関室が灰緑だった例もある"}
+  floor:         {colour_a: primer_8012, chip_a: steel_dark, metal: 0, rough: 0.6, rough_var: 0.2, fine: 0.4, cast: 0.1, dust: 0.22, wear: 0.16, grime: 0.35, atlas: 0, status: estimated, source: "下塗りの床板。踏まれて地が出る"}
+  gearbox:       {colour_a: gearbox_7033, metal: 0, rough: 0.5, rough_var: 0.15, fine: 0.3, cast: 0.9, dust: 0.08, wear: 0.03, grime: 0.35, atlas: 0, status: estimated, source: "BYRi: 変速機などの箱は灰緑。鋳物の肌"}
+  engine_black:  {colour_a: engine_black, chip_a: steel_dark, metal: 0, rough: 0.42, rough_var: 0.18, fine: 0.3, cast: 0.9, dust: 0.06, wear: 0.03, grime: 0.30, atlas: 0, status: derived, source: "BYRi: エンジンは半つやの黒。鋳鉄の肌"}
+  enamel_black:  {colour_a: engine_black, chip_a: steel, metal: 0, rough: 0.35, rough_var: 0.12, fine: 0.2, cast: 0.1, dust: 0.03, wear: 0.05, grime: 0.05, atlas: 0, status: derived, source: "BYRi: 乗員室の中で動かす物(ハンドルなど)は黒"}
+  machined:      {colour_a: steel, colour_b: steel_dark, metal: 1, rough: 0.34, rough_var: 0.22, fine: 0.25, cast: 0, dust: 0, wear: 0, grime: 0.35, atlas: 0, status: estimated, source: "歯車、軸、軸受。油で少し濡れた削り肌"}
+  cast_iron:     {colour_a: steel_dark, metal: 0.8, rough: 0.55, rough_var: 0.2, fine: 0.3, cast: 0.7, dust: 0, wear: 0, grime: 0.35, atlas: 0, status: estimated, source: "塗らない鋳鉄(ライナー、弁の案内)"}
+  alloy:         {colour_a: [188, 188, 186], metal: 1, rough: 0.48, rough_var: 0.18, fine: 0.3, cast: 0.6, dust: 0.03, wear: 0, grime: 0.30, atlas: 0, status: estimated, source: "アルミ鋳物"}
+  bronze:        {colour_a: [176, 128, 72], metal: 1, rough: 0.36, rough_var: 0.18, fine: 0.25, cast: 0, dust: 0, wear: 0, grime: 0.30, atlas: 0, status: estimated, source: "青銅と銅"}
+  lining:        {colour_a: [74, 62, 50], metal: 0, rough: 0.9, rough_var: 0.1, fine: 0.8, cast: 0.2, dust: 0, wear: 0, grime: 0.2, atlas: 0, status: estimated, source: "摩擦材"}
+  rubber:        {colour_a: [34, 33, 32], metal: 0, rough: 0.8, rough_var: 0.1, fine: 0.4, cast: 0.1, dust: 0.08, wear: 0, grime: 0.1, atlas: 0, status: estimated, source: "ホースと電線"}
+  tyre:          {colour_a: [40, 39, 37], chip_a: [58, 56, 53], chip_b: [58, 56, 53], chip_metal: 0, metal: 0, rough: 0.85, rough_var: 0.1, fine: 0.7, cast: 0.5, dust: 0.6, wear: 1, grime: 1, atlas: 1, status: estimated, source: "転輪のゴム。P1、P2: 側面は土で白く、踏む面は暗い"}
+  radiator:      {colour_a: engine_black, metal: 0, rough: 0.6, rough_var: 0.15, fine: 0.5, cast: 0, dust: 0.20, wear: 0.02, grime: 0.2, atlas: 0, status: estimated, source: "黒塗りの放熱器"}
+  exhaust:       {colour_a: rust, colour_b: steel_dark, metal: 0.1, rough: 0.88, rough_var: 0.1, fine: 0.9, cast: 0.6, dust: 0.12, wear: 0, grime: 0.45, rust: 0.6, atlas: 0, status: estimated, source: "焼けてさびた排気管とマフラー"}
+  track:         {colour_a: steel_dark, chip_a: steel, chip_b: steel, metal: 0.75, rough: 0.7, rough_var: 0.18, fine: 0.4, cast: 0.9, dust: 1, wear: 1, grime: 1, rust: 0.35, mud: 1, atlas: 1, status: derived, source: "鋳鋼の履板、塗装なし。P1: 溝に土、出っ張りは光る"}

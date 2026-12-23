@@ -3,12 +3,14 @@
 usage: python build_vehicle.py [output_dir]
 
 Run build.py, build_engine.py, build_drivetrain.py, build_engine_body.py,
-build_engine_aux.py, build_turret.py, build_engine_bay.py, build_propshaft.py and build_hull.py into the same output_dir first. Needs numpy only.
+build_engine_aux.py, build_turret.py, build_engine_bay.py, build_propshaft.py and build_hull.py into the same output_dir first. Needs numpy and pyyaml only.
 
-Writes output_dir/vehicle/assembly_vehicle.json:
+Writes output_dir/vehicle/looks.json (paint and materials as numbers, from params/looks.yaml) and
+output_dir/vehicle/assembly_vehicle.json:
   nodes      the tree of the vehicle: groups, and the pivots of everything that
              turns or slides, each with its parent and its 4x4 frame
-  meshes     every part once: glb file (relative to output_dir) and material
+  meshes     every part once: glb file (relative to output_dir) and material, the name of its look
+             (tiger_cad/looks.py; "camo+zone" and "zone" are split by face in Blender)
   instances  every part instance: node, mesh and 4x4 transform
 
 All matrices are in mm in the vehicle frame (X forward, Y left, Z up, origin =
@@ -24,20 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
-# paint: outside of the vehicle; the rest is by material
-ARMOUR = {"turret_wall", "front_plate", "crossbeam", "roof", "cupola", "cupola_hatch", "loader_hatch",
-          "escape_hatch", "pistol_plug", "mantlet", "sleeve_tube", "cheek_left", "cheek_right",
-          "trunnion_left", "trunnion_right",
-          "gun_tube", "gun_jacket", "muzzle_brake"}
-HULL_PAINT = {"armour": "paint", "fitting": "paint", "deck": "paint", "fender": "paint", "inner": "primer",
-              "floor": "bare_steel", "cooling": "bare_steel", "fuel": "primer", "exhaust": "exhaust"}
-HULL_MATERIAL = {"radiator": "radiator", "alloy": "alloy"}
-ENGINE_MATERIAL = {"steel": "bare_steel", "iron": "cast_iron", "alu": "alloy", "copper": "bronze", "bronze": "bronze", "rubber": "rubber",
-                   "mesh": "bare_steel"}
-# painted sheet metal and hot parts of the auxiliaries
-ENGINE_PAINT = {"air_filter": "primer", "oil_tank": "primer", "oil_filler": "primer"} | {
-    f"exhaust_{k}_{s}": "exhaust" for k in ("shroud", "elbow", "link") for s in "LR"}
-DRIVE_MATERIAL = {"steel": "bare_steel", "cast": "gearbox", "bronze": "bronze", "lining": "lining"}
+from tiger_cad import looks
 
 
 def mat4(m) -> np.ndarray:
@@ -97,6 +86,8 @@ class Vehicle:
         path = self.out / "vehicle" / "assembly_vehicle.json"
         path.parent.mkdir(exist_ok=True)
         path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+        (path.parent / "looks.json").write_text(json.dumps(looks.resolved() | {
+            "families": {m: f for m in self.meshes if (f := looks.family(m))}}, indent=1), encoding="utf-8")
         return path
 
 
@@ -109,8 +100,10 @@ def hull(v: Vehicle, data: dict) -> None:
     parts = v.out / "hull" / "parts"
     for i in data["instances"]:
         node = v.node(f"Hull_{i['group']}", "Hull")
-        v.add(f"hull_{i['name']}", f"hull_{i['part']}", parts / f"{i['part']}.glb",
-              HULL_MATERIAL.get(i["material"]) or HULL_PAINT[i["group"]], node, mat4(i["matrix"]))
+        # the skirts are one part, but every piece has its own place in the paint
+        mesh = i["name"] if i["group"] == "fender" else i["part"]
+        v.add(f"hull_{i['name']}", f"hull_{mesh}", parts / f"{i['part']}.glb",
+              looks.HULL_PART.get(i["part"]) or looks.HULL_GROUP[i["group"]], node, mat4(i["matrix"]))
 
 
 def running_gear(v: Vehicle, where: np.ndarray) -> None:
@@ -120,9 +113,10 @@ def running_gear(v: Vehicle, where: np.ndarray) -> None:
         top = v.node(f"RunningGear_{side}", "Tiger131")
         for i in load(v.out / name)["instances"]:
             kind = next(k for p, k in kinds.items() if i["name"].startswith(p))
-            material = {"steel": "bare_steel" if i["part"].startswith("torsion_bar") else "paint"}.get(
-                i["material"], i["material"])
-            v.add(f"gear_{i['name']}", f"gear_{i['part']}", v.out / "parts" / f"{i['part']}.glb", material,
+            mesh, look = i["part"], looks.gear_look(i["part"])
+            if mesh == "road_wheel" and i["name"].endswith("_inner"):
+                mesh, look = "road_wheel_inner", "wheel_paint_in"
+            v.add(f"gear_{i['name']}", f"gear_{mesh}", v.out / "parts" / f"{i['part']}.glb", look,
                   v.node(f"{kind}_{side}", top), where @ mat4(i["matrix"]))
 
 
@@ -145,7 +139,7 @@ def drivetrain(v: Vehicle, where: np.ndarray) -> None:
             continue
         node = "Drivetrain_cases" if i["part"] in data["housings"] else \
             f"body_{i['body']}" if i["body"] in frames else "Drivetrain_fixed"
-        v.add(f"drive_{i['name']}", f"drive_{i['part']}", glb, DRIVE_MATERIAL[i["material"]], node,
+        v.add(f"drive_{i['name']}", f"drive_{i['part']}", glb, looks.DRIVE_MATERIAL[i["material"]], node,
               where @ mat4(i["matrix"]))
 
 
@@ -157,7 +151,7 @@ def engine(v: Vehicle, where: np.ndarray) -> None:
         v.node(node, top, where)
         for i in load(v.out / sub / name)["instances"]:
             v.add(f"engine_{i['name']}", f"engine_{i['part']}", v.out / sub / "parts" / f"{i['part']}.glb",
-                  ENGINE_PAINT.get(i["part"]) or ENGINE_MATERIAL[i["material"]], node, where @ mat4(i["matrix"]))
+                  looks.engine_look(i["part"], i["material"]), node, where @ mat4(i["matrix"]))
 
 
 def engine_bay(v: Vehicle) -> None:
@@ -167,7 +161,7 @@ def engine_bay(v: Vehicle) -> None:
     v.node("Fuel_pipes", top)
     for i in load(v.out / "engine_bay" / "assembly_engine_bay.json")["instances"]:
         v.add(f"bay_{i['name']}", f"bay_{i['part']}", v.out / "engine_bay" / "parts" / f"{i['part']}.glb",
-              ENGINE_MATERIAL[i["material"]], "Fan_drives" if i["group"] == "fan drive" else "Fuel_pipes", mat4(i["matrix"]))
+              looks.ENGINE_MATERIAL[i["material"]], "Fan_drives" if i["group"] == "fan drive" else "Fuel_pipes", mat4(i["matrix"]))
 
 
 def propshaft(v: Vehicle) -> None:
@@ -177,7 +171,7 @@ def propshaft(v: Vehicle) -> None:
     v.node("Propshaft_shafts", top)
     for i in load(v.out / "propshaft" / "assembly_propshaft.json")["instances"]:
         v.add(f"prop_{i['name']}", f"prop_{i['part']}", v.out / "propshaft" / "parts" / f"{i['part']}.glb",
-              ENGINE_MATERIAL[i["material"]], "Propshaft_shafts" if i["body"] else "Propshaft_case", mat4(i["matrix"]))
+              looks.ENGINE_MATERIAL[i["material"]], "Propshaft_shafts" if i["body"] else "Propshaft_case", mat4(i["matrix"]))
 
 
 def turret(v: Vehicle, where: np.ndarray) -> None:
@@ -191,7 +185,7 @@ def turret(v: Vehicle, where: np.ndarray) -> None:
     node = {"hull": "TurretRing_hull", "turret": "Turret", "elevating": "Gun_elevating", "recoiling": "Gun_recoiling"}
     for i in data["instances"]:
         v.add(f"turret_{i['name']}", f"turret_{i['part']}", v.out / "turret" / "parts" / f"{i['part']}.glb",
-              "paint" if i["part"] in ARMOUR else {"steel": "bare_steel"}.get(i["material"], i["material"]),
+              looks.turret_look(i["part"], i["material"]),
               node[i["group"]], where @ mat4(i["matrix"]))
 
 
