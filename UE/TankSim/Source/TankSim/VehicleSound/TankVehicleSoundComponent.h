@@ -113,6 +113,9 @@ public:
 	float OutsideFullScalePa = 20.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tank Sound|Listening", meta = (ClampMin = "0.1"))
 	float InsideFullScalePa = 100.f;
+	/** Turns quiet sounds (idling, the starter) up slowly, as an ear gets used to them; driving stays as it is. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tank Sound|Listening")
+	bool bLiftQuiet = false;
 
 	// ---- running
 	/** The owner follows the drivetrain's speed and yaw rate (flat ground). Off: the tank stands on a test bench. */
