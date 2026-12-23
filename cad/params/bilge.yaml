@@ -1,0 +1,52 @@
+# 床下の排水ポンプ(Lenzpumpe)と、砲塔の下の歯車箱からの動力、送水管、
+# 動力を「砲塔 - 切 - 排水ポンプ」に切り替えるレバー(Schaltung)。単位 mm、車両座標(X 前、Y 左、Z 上)。
+#
+# 出典の略号
+#   D656/21 = D 656/21(Tiger E 取扱書)、H60 = Heft 60(Tiger E 部品表。頁は印刷の頁、Tafel は図版)
+# status: confirmed = 資料に数値あり、derived = 資料の数値や周りの部品から計算、estimated = 写真の比率か推定
+
+# 歯車箱の後ろの、つめクラッチとかさ歯車
+drive:
+  apex_x:          {value: -2008, unit: mm, status: estimated, source: "ポンプの軸の位置。横の補強材(後面 -2069)とトーションバー L4(前後 -1958〜-1873)の間に入る所"}
+  bevel_teeth:     {value: 18, unit: "", status: estimated, source: "2 枚同じ(1:1)とした。大きさは H60 S.210 の「かさ歯車の軸 0.3 kg」に近づけた"}
+  bevel_module:    {value: 2.5, unit: mm, status: estimated, source: "同"}
+  bevel_face:      {value: 10, unit: mm, status: estimated, source: "同"}
+  bearing:         {value: "15x35x11", unit: mm, status: confirmed, source: "6202(H60 S.207-212 の軸受の一覧)。2 個を軸の後端とポンプの軸に当てた"}
+  shaft_radius:    {value: 12, unit: mm, status: estimated, source: "スプラインの軸の後ろの部分"}
+  claws:           {value: 4, unit: "", status: estimated, source: "Tafel 66 の写真の比率"}
+  claw_travel:     {value: 7.5, unit: mm, status: estimated, source: "つめの長さ 6 と すき間"}
+  cone_travel:     {value: 2.5, unit: mm, status: estimated, source: "円すい(12 度)が 0.5 離れる長さ"}
+
+# レバーと棒。1 本の軸に 2 つのフォーク(Tafel 66 の 23)
+selector:
+  mass:            {value: 6.0, unit: kg, status: confirmed, source: "Schaltung 一式 K 604 750 021 B 2742 U11(H60 S.207)"}
+  rail_offset:     {value: 60, unit: mm, status: estimated, source: "フォークの軸と歯車の軸の間。箱の右の外側"}
+  short_arm:       {value: 25, unit: mm, status: estimated, source: "Tafel 67 の 5 の比率"}
+  cone_arm:        {value: 60, unit: mm, status: estimated, source: "同"}
+  claw_arm:        {value: 80, unit: mm, status: estimated, source: "同"}
+  rod_radius:      {value: 4, unit: mm, status: estimated, source: "棒 2 本。長さは Tafel 67 の 6・7 で約 980"}
+  column_x:        {value: -850, unit: mm, status: estimated, source: "柱の位置。棒の長さ約 980 から、変速機のすぐ後ろ"}
+  wall_x:          {value: -678, unit: mm, status: derived, source: "柱の腕を止める、変速機の箱の後ろの面(olvar.yaml)"}
+  tube_radius:     {value: 17.5, unit: mm, status: estimated, source: "Tafel 67 の 3 の比率"}
+  tube_top:        {value: 1250, unit: mm, status: estimated, source: "柱の全長 約 740(Tafel 66 の 41)から"}
+  lever_length:    {value: 150, unit: mm, status: estimated, source: "Tafel 67 の 4 の比率"}
+  lever_angle:     {value: 35, unit: deg, status: estimated, source: "3 つの位置の間の角。推定"}
+
+pump:
+  flow:            {value: 250, unit: L/min, status: confirmed, source: "揚程 12 m、3,000 rpm で(D656/21 の技術資料)"}
+  head:            {value: 12, unit: m, status: confirmed, source: "同"}
+  speed:           {value: 3000, unit: rpm, status: confirmed, source: "同"}
+  flange_z:        {value: 741, unit: mm, status: derived, source: "かさ歯車と軸受の下"}
+  body_radius:     {value: 40, unit: mm, status: estimated, source: "Tafel 64 の 1 の比率"}
+  plate:           {value: 90, unit: mm, status: estimated, source: "上下の四角い板。同"}
+  bottom_z:        {value: 622, unit: mm, status: confirmed, source: "床板から約 12 cm 上(D656/21)。底板の上面 495"}
+  mouth_z:         {value: 512, unit: mm, status: estimated, source: "吸い込み口の網の高さ。底板のすぐ上とした"}
+
+pipe:
+  radius:          {value: 19, unit: mm, status: estimated, source: "送水管の外径 38。Tafel 64 の比率"}
+  wall:            {value: 1.5, unit: mm, status: estimated, source: "推定"}
+  outlet_z:        {value: 706, unit: mm, status: estimated, source: "縦の補強材(上端 685)を越える高さ"}
+  riser_x:         {value: -2888, unit: mm, status: estimated, source: "隔壁の前。Tafel 64 の 6 の横の部分は約 730"}
+  riser_y:         {value: -560, unit: mm, status: estimated, source: "燃料の弁箱(右、y -592 から外)の内側。右の床の切り欠きを通す。砲塔の床と一緒に回る脚(半径 1,047 まで)の外"}
+  hole_y:          {value: -640, unit: mm, status: estimated, source: "機関室の仕切り(y -566)の外側。縦の管は途中で曲がって寄る(Tafel 64 の 6 の写真にも曲がりがある)"}
+  hole_z:          {value: 1700, unit: mm, status: derived, source: "右の上の燃料タンク(前の上端 1,659)の上で隔壁を抜ける(D656/21)"}

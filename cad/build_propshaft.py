@@ -1,5 +1,5 @@
 """Build the propeller shafts of Tiger 131 and the power path to the turret: gearbox below
-the turret, its cardan shaft and the claw coupling. Checks and previews.
+the turret, its cardan shaft and the claw coupling, the bilge pump and the lever of the turret drive. Checks and previews.
 
 usage: python build_propshaft.py [output_dir] [--no-check] [--no-render] [--jobs N]
 Run build_engine_body.py and build_drivetrain.py first (their flanges); the check also takes in
@@ -30,6 +30,7 @@ from tiger_cad import hull as hu
 from tiger_cad import propshaft as ps
 
 ANGLES = (0.0, 1.9, 4.3, 7.4, 22.5, 45.0, 90.0, 137.0)          # of the crank, deg
+LEVER = (0.3, 0.8, 1.2, 1.35, 1.6, 2.0)                         # lever of the turret drive: 0 turret, 1 off, 2 bilge pump
 NEAR_HULL = ("firewall", "cross_strut", "long_strut", "floor", "belly", "lower_side", "arm_bearing", "bar_anchor")
 
 
@@ -97,14 +98,14 @@ def checks(out_dir: Path, cache: Path, jobs: int) -> tuple[dict, list]:
         print(f"  not checked against: {g}")
     files |= {k: str(v) for k, v in paths.items()}
     theirs = [t for t in theirs if t[3] != "propshaft" and "track_link" not in t[1]]
-    now = {deg: [(n, p, m.tolist(), b) for n, p, m, b in ps.assembly(deg)] for deg in ANGLES}
+    now = {(deg, s): [(n, p, m.tolist(), b) for n, p, m, b in ps.assembly(deg, s)] for deg, s in [*((d, 0.0) for d in ANGLES), *((0.0, s) for s in LEVER)]}
     jobs_ = []
-    for deg, inst in now.items():
+    for (deg, s), inst in now.items():
         for k, i in enumerate(inst):
-            other = [j[:3] for j in inst[k + 1:] if deg == 0 or i[3] or j[3]]
-            jobs_.append((f"propeller shafts - crank at {deg:g} deg", i[:3], other))
+            other = [j[:3] for j in inst[k + 1:] if (deg == 0 and s == 0) or i[3] or j[3]]
+            jobs_.append((f"propeller shafts - crank at {deg:g} deg, lever at {s:g}", i[:3], other))
     as_list = lambda items: [(n, p, np.asarray(m).tolist()) for n, p, m in items]  # noqa: E731
-    rest = [i[:3] for i in now[0.0]]
+    rest = [i[:3] for i in now[0.0, 0.0]]
     groups = [("hull", hull)] + [(g, [t[:3] for t in theirs if t[3] == g]) for g in sorted({t[3] for t in theirs} - {"turret"})]
     turret = [t[:3] for t in theirs if t[3] == "turret" and not t[0].startswith(bh.HULL_SIDE)]
     for deg in bh.TURRET_ANGLES if turret else ():
@@ -138,13 +139,19 @@ def figures(mass) -> list[tuple[str, float, str, str]]:
     shafts = total(("rear_shaft", "front_shaft"))
     bolts = 3 * mass["main_bolts"] + mass["main_studs"]
     small, small_bolts = total("aux_shaft"), 2 * mass["aux_bolts"]
-    house = sum(mass[p] for _, p, _, _ in inst) - shafts - small
+    from tiger_cad import bilge as bi
+    lever = total(("clutch_lever", "pump_lever", "clutch_rod", "pump_rod", "clutch_column", "pump_column", "lever_column", "turret_drive_lever"))
+    pump = total(("bilge", "suction"))
+    house = sum(mass[p] for _, p, _, _ in inst) - shafts - small - lever - pump
     H = ps.HO
     return [
         ("one propeller shaft without bolts", (shafts - bolts) / 2, "kg", f"{ps.MS.mass} (Heft 60 p.105)"),
         ("small cardan shaft without bolts", small - small_bolts, "kg", f"{ps.AS.mass} (Heft 60 p.207)"),
         ("gearbox below the turret, complete", house, "kg", f"{H.mass} (same)"),
         ("its case with cap and lid", mass["housing"] + mass["clutch_cap"] + mass["housing_lid"], "kg", f"{H.case_mass} (same)"),
+        ("lever of the turret drive with column and rods", lever, "kg", f"{bi.SE.mass} (same)"),
+        ("rods between column and gearbox", bi.rod_length(0), "mm", "about 980 (photo, Tafel 67)"),
+        ("bilge pump at 3000 rpm of the crank", 3000 * abs(ps.RATE["aux"]), "rpm", f"{bi.PU.flow} L/min at {bi.PU.speed} (D 656/21)"),
         ("length of a propeller shaft between flanges", ps.REAR.length + 2 * ps.MS.joint_gap, "mm", "-"),
         ("length of the small shaft between flanges", float(ps.PTO_FACE[0] - ps.AUX_FACE[0]), "mm", "756-820 (photo, Tafel 67)"),
         ("bend of the joints, propeller shafts", ps.REAR.bend, "deg", "-"),
@@ -176,6 +183,15 @@ def previews(out_dir: Path, cache: Path, prev: Path) -> None:
     sc.render(box, prev / "turret_gearbox.png", view=(0.7, -1, 0.8), size=size)
     open_ = [i for i in box if i[0] not in ("housing", "housing_lid", "clutch_cap")]
     sc.render(open_, prev / "turret_gearbox_open.png", view=(0.7, -1, 0.5), size=size)
+    from tiger_cad import bilge as bi
+    names = set(bi.PARTS)
+    pump = [i for i in mine if i[0] in names | {"housing", "bevel_shaft", "clutch_cone", "angle_right", "angle_left"}]
+    wall = [(k, m, c, 0.35) for k, m, c, _ in hull if k == "hull__firewall"]
+    sc.render(pump + wall, prev / "bilge_pump.png", view=(0.5, -1, 0.6), size=size)
+    drive = [i for i in pump if i[0] not in ("bilge_pipe_rear", "bilge_hose", "bilge_flap", "bilge_funnel", "bilge_pipe_clip", "lever_column", "clutch_column_shaft",
+                                             "pump_column_shaft", "turret_drive_lever", "clutch_rod", "pump_rod")]
+    sc.render(drive, prev / "bilge_drive.png", view=(-0.5, -1, 0.35), size=size)
+    sc.render([(*i, False) for i in drive], prev / "section_pump.png", view=(0, -1, 0), up=(0, 0, 1), size=size, clip=[(tuple(ps.APEX), (0, 1, 0))])
     for name, at, normal in (("section_main", ps.MID, (0, -1, 0)), ("section_aux", ps.APEX, (0, -1, 0)), ("section_cross", ps.APEX, (1, 0, 0))):
         cut = [(*i, False) for i in box]
         sc.render(cut, prev / f"{name}.png", view=normal, up=(0, 0, 1), size=size, clip=[(tuple(at), tuple(-np.array(normal, float)))])
@@ -224,7 +240,7 @@ def main(out_dir: Path, check: bool, render: bool, jobs: int) -> None:
     lines += [f"| {a} | {b:.4g} | {c} | {d} |" for a, b, c, d in fig]
     lines += ["", "## Interference", ""]
     if counts:
-        lines += [f"Pairs whose boxes touch; the shafts at {len(ANGLES)} angles, the turret at {len(bh.TURRET_ANGLES)}.", ""]
+        lines += [f"Pairs whose boxes touch; the shafts at {len(ANGLES)} angles, the lever at {len(LEVER) + 1} positions, the turret at {len(bh.TURRET_ANGLES)}.", ""]
         lines += [f"- {k}: {v} pairs" for k, v in counts.items()] + ["", f"Overlaps deeper than {bb.MIN_DEPTH} mm:", ""]
         lines += [f"- {a} / {b}: {v:.1f} mm3, mean depth {d:.2f} mm ({label})" for label, a, b, v, d, _ in hits] or ["- none"]
     else:

@@ -32,6 +32,7 @@ from .params import load
 P = load("hull")
 TURRET = load("turret")["placement"]
 BAY = load("engine_bay")["fuel"]                    # holes for the fuel pipes
+BILGE = load("bilge")
 O, PL, SP, RO, FF, FW, ST, EB, CO, FU, EX, FE = (P[k] for k in (
     "outline", "plates", "sponson", "roof", "front_fittings", "firewall", "structure",
     "engine_bay", "cooling", "fuel", "exhaust", "fenders"))
@@ -398,6 +399,9 @@ def firewall():
     holes = [(k * (BAY.valve_y + j * BAY.valve_pitch / 2), BAY.valve_z + BAY.spindle_dz, 6.5) for k in (-1, 1) for j in (-1, 1)]
     for y, z, r in [*holes, (0, BAY.cock_z, 7.5), (BAY.primer_y, BAY.primer_z, 4)]:
         s -= rod((x0 - 5, y, z), (x1 + 5, y, z), r)
+    p = BILGE["pipe"]                                     # pipe of the bilge pump with its two screws (bilge.py)
+    for dy, r in ((0, p.radius - p.wall), (-33, 4.2), (33, 4.2)):
+        s -= rod((x0 - 5, p.hole_y + dy, p.hole_z), (x1 + 5, p.hole_y + dy, p.hole_z), r)
     return solid(s - _wall_fittings(1) - _wall_fittings(-1))
 
 
@@ -563,7 +567,11 @@ def floor_rear(where: str):
     y = {"L": (470, ST.floor_half_width), "R": (-ST.floor_half_width, -470), "C": (-460, 460)}[where]
     if where == "C":
         x = (x[0], turret_axis_x() - 500)
-    return _floor_panel(x, y)
+    s = _floor_panel(x, y)
+    if where == "R":                                      # notch for the pipe of the bilge pump
+        p = BILGE["pipe"]
+        s -= block((x[0] - 1, p.riser_x + p.radius + 8), (p.riser_y - p.radius - 8, p.riser_y + p.radius + 8), (ST.floor_top_z - 60, ST.floor_top_z + 5))
+    return solid(s)
 
 
 # ---- engine compartment ---------------------------------------------------

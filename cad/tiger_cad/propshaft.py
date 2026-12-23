@@ -12,7 +12,9 @@ with the axis along local Z; RATE holds their turn about it per turn of the cran
 Path to the turret: input shaft of the gearbox > pair of gears in its rear cover
 (olvar.yaml, turret_output) > cardan shaft > cone clutch > bevel gears > three spur gears
 > claw coupling > bevel gears of the hydraulic unit on the turret floor (turret.py).
-The cone clutch is drawn closed.
+The bilge pump on the rear end of the clutch shaft and the lever that selects between
+turret and pump are in bilge.py; build_parts() and assembly() take them in. At rest the
+lever stands on "turret": the cone clutch is closed.
 """
 from __future__ import annotations
 
@@ -34,6 +36,7 @@ from .params import load
 from .shapes import size
 
 P = load("propshaft")
+BI = load("bilge")
 MS, HO, AS, CO = (P[k] for k in ("main_shaft", "housing", "aux_shaft", "coupling"))
 X, Y, Z = np.eye(3)
 VERT = Z
@@ -215,17 +218,33 @@ PITCH = HO.spur_teeth * HO.spur_module                   # distance of the spur 
 assert abs(2 * PITCH + HO.aux_y) < 1e-9
 
 
+HUB = 137.0, 139.3, 147.7                                # collar and groove for the fork on the hub of the cone
+PUMP_U = BI["drive"].apex_x - HO.drive_x                  # bevel gears of the bilge pump
+B02 = size(BI["drive"].bearing)
+PUMP_BEAR = PUMP_U - 68.0                                 # front face of the bearing at the rear end
+RAIL_Y = -BI["selector"].rail_offset                      # shift rail beside the shaft
+
+
 def aux_shaft():
-    """Bevel shaft with the inner cone of the clutch."""
+    """Bevel shaft with the splines of the cone in front; the rear end drives the bilge pump."""
     r = B07[0] / 2
     s = tooth(BV, X, Z, False, M_AUX) + rz(BACK - 0.2, AUX_BEAR[0], 22) + rz(BACK, CLUTCH + HO.cone_width, r)
     s += rz(AUX_BEAR[0] + B07[2], AUX_BEAR[1], r + 4)
     for z in AUX_BEAR:
         s += bearing_inner(z, *B07)
+    q = BI["drive"].shaft_radius
+    s += rz(PUMP_U - 38.5, BACK + 1, q) + splined(PUMP_BEAR + 2, PUMP_U - 38, q, 8) + rz(PUMP_BEAR - B02[2] - 2, PUMP_BEAR + 3, B02[0] / 2)
+    s += rz(PUMP_U - 13.4, PUMP_U - 12.2, q + 2) + Pos(0, 0, PUMP_BEAR - B02[2]) * bearing_inner(0, *B02)
+    return solid(s)
+
+
+def clutch_cone():
+    """Inner cone, slides on the shaft; its hub has a groove for the fork."""
     a, w, ro = CLUTCH, HO.cone_width, HO.cone_radius
     ring = [(ro - 9 - w * SLOPE, a), (ro - w * SLOPE, a), (ro, a + w), (ro - 9, a + w)]
-    s += revolve(Plane.XZ * Polygon(*ring, align=None), Axis.Z) + rz(a + w / 2 - 5, a + w / 2 + 5, ro - 6) + rz(a - 4, a + w, 30)
-    s = s.cut(*[Pos(56 * cos(q), 56 * sin(q), 0) * rz(a, a + w, 11) for q in (2 * pi * k / 6 for k in range(6))])
+    s = revolve(Plane.XZ * Polygon(*ring, align=None), Axis.Z) + rz(a + w / 2 - 5, a + w / 2 + 5, ro - 6) + rz(HUB[0], a + w, 30)
+    s += rz(HUB[0], HUB[1], 36) + rz(HUB[2], a + 2, 36)
+    s = s.cut(rz(a - 20, a + w + 1, B07[0] / 2 + 0.05), *[Pos(56 * cos(q), 56 * sin(q), 0) * rz(a + 3, a + w, 11) for q in (2 * pi * k / 6 for k in range(6))])
     return solid(s)
 
 
@@ -325,6 +344,11 @@ def upper_driver():
 LID = HO.spur_z + HO.spur_width + 3                       # underside of the lid
 
 
+LEVER_Y = RAIL_Y - 14.5 - BI["selector"].short_arm         # pivots of the levers, from the shaft
+LEVER_U = 115.0, 62.0                                      # lever of the cone, of the claws
+SHELF = -20.0                                              # top of their shelf, from the shaft
+
+
 def housing():
     """Case with the bearing tube of the main shaft, the bevel drive and the clutch cup."""
     x0, zm, w = HO.drive_x, float(MID[2]), HO.case_wall
@@ -344,12 +368,14 @@ def housing():
     out.append(rod((x0, ya, za), (x0, ya, HO.spur_z - 5), ro7 + w))
     out.append(rod(A(0), A(CLUTCH - 4), ro7 + w))
     out.append(block((x0 - 52, x0 + 48), (ya - 48, ya + 48), (za - 48, za + 48)))
-    c0, c1 = CLUTCH - 8, CAP_BEAR - 6
+    c0, c1 = CLUTCH - 20, CAP_BEAR - 6
     out.append(rod(A(c0), A(c1), 94 + 0.7 * w))
     # ribs and feet on the angle bars
     top, t = angle_top(), 10.0
     yr, yl = HO.angle_right_y, HO.angle_left_y
     out += [block((x0 - 5, x0 + 5), (yr + 8, ya - 30), (top, HO.spur_z - 8)), block((x0 - 62, x0 + 62), (yr + 8, yr + 44), (top, top + t))]
+    # shelf for the two levers of the fork rail
+    out.append(block((x0 + 46, x0 + CLUTCH - 18), (ya + LEVER_Y - 12, ya - 40), (za + SHELF - 8, za + SHELF)))
     for xm in RIBS:
         out += [block((xm - 4, xm + 4), (10, yl - 8), (top, zm)), block((xm - 32, xm + 32), (yl - 44, yl - 8), (top, top + t))]
     s = fuse(*out)
@@ -368,6 +394,9 @@ def housing():
     inn += [rod(A(z), A(z + B07[2]), ro7) for z in AUX_BEAR] + [rod(A(0), A(CLUTCH), 26), rod(A(0), A(AUX_BEAR[0] + B07[2]), ro7),
                                                                 rod(A(AUX_BEAR[1]), A(CLUTCH), ro7)]
     inn.append(rod(A(c0 + 5), A(c1 + 1), 94))
+    rail = lambda a, b, r: rod((x0 + a, ya + RAIL_Y, za), (x0 + b, ya + RAIL_Y, za), r)  # noqa: E731
+    inn += [rod(A(-60), A(0), BI["drive"].shaft_radius + 3), rail(-20, 20, 6.1), rail(c0 - 5, c0 + 10, 10.1)]
+    inn += [rod((x0 + u, ya + LEVER_Y, za + SHELF - 9), (x0 + u, ya + LEVER_Y, za + SHELF + 1), 5.1) for u in LEVER_U]
     s = s.cut(*inn)
     s = s.cut(*[rod((x, y, top - 1), (x, y, top + t + 1), 5.5) for x, y in feet()])
     return solid(s)
@@ -448,7 +477,7 @@ PARTS = {
     "aux_tube": (lambda: shaft_tube(AS, AUX.length), "steel", "steel"), "aux_slider": (lambda: shaft_slider(AS, AUX.length), "steel", "steel"),
     "aux_bolts": (lambda: bolts(AS, False), "steel", "gear"),
     "mid_shaft": (mid_shaft, "steel", "gear"), "mid_flange": (mid_flange, "steel", "steel"), "mid_cover": (mid_cover, "steel", "cover"),
-    "bevel_shaft": (aux_shaft, "steel", "gear"), "clutch_bell": (clutch_bell, "steel", "steel"), "upright_shaft": (up_shaft, "steel", "gear"),
+    "bevel_shaft": (aux_shaft, "steel", "gear"), "clutch_cone": (clutch_cone, "steel", "steel"), "clutch_bell": (clutch_bell, "steel", "steel"), "upright_shaft": (up_shaft, "steel", "gear"),
     "idler_gear": (idler_gear, "steel", "gear"), "idler_axle": (idler_axle, "steel", "steel"), "centre_gear": (centre_gear, "steel", "gear"),
     "coupling_disc": (coupling_disc, "bronze", "bronze"), "claw_shaft": (claw_shaft, "steel", "steel"), "upper_driver": (upper_driver, "steel", "steel"),
     "housing": (housing, "alu", "housing"), "clutch_cap": (clutch_cap, "alu", "cover"), "housing_lid": (lid, "alu", "cover"),
@@ -460,7 +489,8 @@ PARTS = {
 
 
 def build_parts() -> dict[str, tuple]:
-    return PARTS
+    from . import bilge
+    return PARTS | bilge.PARTS
 
 
 def along(m: np.ndarray, z: float) -> np.ndarray:
@@ -469,10 +499,13 @@ def along(m: np.ndarray, z: float) -> np.ndarray:
     return out
 
 
-def assembly(crank: float = 0.0) -> list[tuple[str, str, np.ndarray, str | None]]:
+def assembly(crank: float = 0.0, selector: float = 0.0) -> list[tuple[str, str, np.ndarray, str | None]]:
     """(instance, part, matrix, body) with the crank turned by `crank` degrees. body: a key of
     RATE for parts that turn evenly about their own Z axis, "joint" for the parts of the cardan
-    shafts between the flange yokes, None for parts that stand still."""
+    shafts between the flange yokes, "pump" and "selector" for the parts of bilge.py that move by
+themselves, None for parts that stand still. selector: 0 turret, 1 off, 2 bilge pump; the shaft
+behind the clutch and the pump turn with the crank here in every position."""
+    from . import bilge
     out = []
     for c, kind in ((REAR, "main"), (FRONT, "main"), (AUX, "aux")):
         pose = c.pose(crank)
@@ -489,7 +522,8 @@ def assembly(crank: float = 0.0) -> list[tuple[str, str, np.ndarray, str | None]
     idler = spin(idler, pi / HO.spur_teeth)
     turning = [("mid_shaft", "mid_shaft", M_MAIN, "main"), ("mid_flange_front", "mid_flange", M_MAIN, "main"),
                ("mid_flange_rear", "mid_flange", frame(MID, -X, VERT), "-main"),
-               ("bevel_shaft", "bevel_shaft", M_AUX, "aux"), ("clutch_bell", "clutch_bell", M_AUX, "aux"),
+               ("bevel_shaft", "bevel_shaft", M_AUX, "aux"), ("clutch_cone", "clutch_cone", along(M_AUX, bilge.cone_open(selector) * BI["drive"].cone_travel), "aux"),
+               ("clutch_bell", "clutch_bell", M_AUX, "aux"),
                ("upright_shaft", "upright_shaft", M_UP, "up"), ("idler_gear", "idler_gear", idler, "idler"),
                ("centre_gear", "centre_gear", centre, "centre")]
     low = along(centre, LOW - HO.spur_z)
@@ -507,4 +541,4 @@ def assembly(crank: float = 0.0) -> list[tuple[str, str, np.ndarray, str | None]
     b += [("bearing_6007", along(M_AUX, z)) for z in AUX_BEAR] + [("bearing_6007", along(M_UP, z)) for z in UP_BEAR]
     b += [("bearing_6007", along(centre, z)) for z in (-5 - B07[2], HO.spur_width + 3)] + [("bearing_6008", along(M_AUX, CAP_BEAR))]
     out += [(f"bearing_{k + 1}", p, m, None) for k, (p, m) in enumerate(b)]
-    return out
+    return out + bilge.assembly(crank, selector)
