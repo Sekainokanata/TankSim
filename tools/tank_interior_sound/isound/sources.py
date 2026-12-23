@@ -119,12 +119,52 @@ def drivetrain(script, pre, lead=1.0):
     for name in ("final_drive_L", "final_drive_R", "hull_front"):
         out.append(Src(name, "ext_ac", p[name], tuple(DR.POS[name]), group="drivetrain"))
     # structure-borne: the same mount force (already through the drivetrain's
-    # mount_transfer) into the front plate and the floor at 4 points
-    mf = rec["mount"][k:]
+    # mount_transfer) into the front plate and the floor at 4 points.
+    # 2026-12-23 (本拠: the shift sound was the floor's 25 / 40 Hz): the force is the sum of the
+    # forces inside the cases (meshes, dogs, clutch), so it is not passed on below the cases' first
+    # wall mode, where the case moves as one rigid body and those forces cancel inside it
+    # (paths.gearbox_mount_hp_hz); above it the 4 mounts get unrelated phases (each its own
+    # all-pass chain, mount_decorrelators) with the power of the total shared out (gain 0.5 each)
+    mf = mount_force_paths(rec["mount"][k:])
     for i, pt in enumerate(P("paths", "gearbox_mount_points")):
         panel = "front" if pt[0] > 0.6 else "floor"
-        out.append(Src(f"gearbox_mount{i}", "force", 0.25 * mf, tuple(pt), panel, group="drivetrain"))
+        out.append(Src(f"gearbox_mount{i}", "force", mf[i], tuple(pt), panel, group="drivetrain"))
     return tr, out, ev
+
+
+def allpass_chain(seed, n_sec, f_lo, f_hi):
+    """Second-order all-pass sections (sos rows) at log-random centre frequencies f_lo..f_hi,
+    1/3-octave wide: H = (r^2 - 2 r cos(t) z^-1 + z^-2) / (1 - 2 r cos(t) z^-1 + r^2 z^-2).
+    Gain 1 at every frequency; two chains with other seeds have unrelated phase above f_lo."""
+    rng = np.random.default_rng(seed)
+    f0 = np.exp(rng.uniform(math.log(f_lo), math.log(f_hi), n_sec))
+    rows = []
+    for f in np.sort(f0):
+        r = math.exp(-math.pi * 0.23 * f / FS)
+        a1, a2 = -2 * r * math.cos(2 * math.pi * f / FS), r * r
+        rows.append([a2, a1, 1.0, 1.0, a1, a2])
+    return np.array(rows)
+
+
+def mount_filters():
+    """-> (high-pass sos, [all-pass sos per mount], gain per mount) of the gearbox mounts
+    (sources.drivetrain and the C++ vehicle mix, tools/bake_vehicle_mix.py)."""
+    hp = butter(2, P("paths", "gearbox_mount_hp_hz") / (FS / 2), "high", output="sos")
+    npts = len(P("paths", "gearbox_mount_points"))
+    dec = P("paths", "gearbox_mount_decorrelation")
+    if dec:
+        aps = [allpass_chain(int(dec["seed"]) + i, int(dec["sections"]), *dec["band_hz"]) for i in range(npts)]
+        g = 1.0 / math.sqrt(npts)
+    else:
+        aps = [None] * npts
+        g = 1.0 / npts
+    return hp, aps, g
+
+
+def mount_force_paths(mf):
+    hp, aps, g = mount_filters()
+    x = sosfilt(hp, np.asarray(mf, float))
+    return [g * (sosfilt(a, x) if a is not None else x) for a in aps]
 
 
 # ------------------------------------------------------------------ engine
@@ -271,13 +311,65 @@ def engine(tr, seed=3):
     target = 2e-5 * 10 ** (L / 20)
     rms = float(np.sqrt(np.mean(d[FS // 2:] ** 2)) + 1e-12)
     eb = _vframe().value("interior", "engine_block")       # 2026-12-18 v4: was (-3.70, YC, 1.0), same value
-    out.append(Src("engine_block", "bay_ac", d * target / rms, (float(eb[0]), YC + float(eb[1]), float(eb[2])), group="engine",
+    blk = d * target / rms
+    out.append(Src("engine_block", "bay_ac", blk, (float(eb[0]), YC + float(eb[1]), float(eb[2])), group="engine",
                    meta={"level_db_1m": round(L, 1), "rpm_mean": round(rpm_m), "throttle_mean": round(thr, 2),
                          "level_from": "v1 load" if load_v1 is not None else "stand-in throttle"}))
+    # 4. 2026-12-23 (本拠: the engine at the driver about 75 dB, too quiet): the vibration of the
+    # engine body through its supports. The front support is a ring on the firewall's recess plate
+    # (cad/params/hull.yaml firewall: the plate's hole r 215 mm with 12 bolts carries the flywheel
+    # end; docs/engine_aux_cad_2026-12-22.md), so it pushes on a wall of the crew compartment
+    # directly. The rear end sits on two posts in the engine bay; their forces reach the crew
+    # compartment's floor over the belly plate (engine_junction, like the roll forces above).
+    out += engine_support_forces(blk, n)
     info = {**ex_info, "engine_rpm_mean": round(rpm_m), "engine_rpm_chain_mean": round(float(rpm.mean())),
             "standin_rpm_mean": round(float(np.mean(res["rpm"]))), "standin_added_load_Nm": round(load_used),
             "engine_load_Nm": round(load), "engine_throttle_mean": round(thr, 3), "block_level_db_1m": round(L, 1)}
     return out, info
+
+
+def support_filters():
+    """-> (gain of the front ring, one-pole low-pass coefficient a, [all-pass sos of the rear posts],
+    gain of a rear post) for engine_support_forces and the C++ vehicle mix."""
+    es = P("paths", "engine_support")
+    kv = math.sqrt(4 * math.pi / ((RHOC_SRC) ** 2 * float(es["block_surface_m2"]) * float(es["radiation_efficiency"])))
+    wc = 2 * math.pi * float(es["displacement_lp_hz"])
+    a = math.exp(-wc / FS)
+    g_front = float(es["front_stiffness_n_per_m"]) * kv / wc
+    dec = es["rear_decorrelation"]
+    aps = [allpass_chain(int(dec["seed"]) + i, int(dec["sections"]), *dec["band_hz"]) for i in range(2)]
+    g_rear = float(es["rear_stiffness_n_per_m"]) * kv / wc * P("paths", "engine_junction")
+    return g_front, a, aps, g_rear
+
+
+RHOC_SRC = 1.204 * 343.0
+
+
+def body_highpass():
+    """Below the engine body's first own vibration it moves as one piece on its supports (that motion is
+    the roll path, engine() 1.): 2nd-order high-pass at engine_support.body_hp_hz."""
+    return butter(2, float(P("paths", "engine_support")["body_hp_hz"]) / (FS / 2), "high", output="sos")
+
+
+def engine_support_forces(block, n):
+    """Forces of the engine body's vibration through its supports (2026-12-23).
+
+    The block's surface velocity comes from its radiated sound (the bay source, Pa*m at 1 m in free
+    field): W = 4 pi p^2 / (rho c) = rho c S sigma <v^2>, so v = p sqrt(4 pi / ((rho c)^2 S sigma)).
+    A rubber support passes F = K x = K v / (j omega) (above its own resonance, where the engine
+    hangs nearly still and the support is a spring): the integral, as a one-pole low-pass at
+    displacement_lp_hz times K / omega_c (1 / (j omega) above it; the block source is high-passed at
+    150 Hz). Front ring: normal to the recess plate. Rear posts: each its own phase (all-pass chain),
+    times engine_junction on the way from the engine bay's floor to the crew compartment's floor."""
+    from scipy.signal import lfilter
+    g_f, a, aps, g_r = support_filters()
+    x = lfilter([1 - a], [1, -a], sosfilt(body_highpass(), np.asarray(block, float)))
+    es = P("paths", "engine_support")
+    out = [Src("engine_support_ring", "force", g_f * x, tuple(float(v) for v in es["ring_point"]), "firewall_recess",
+               group="engine")]
+    for i, pt in enumerate(P("paths", "mount_points_floor")):
+        out.append(Src(f"engine_support_post{i}", "force", g_r * sosfilt(aps[i], x), tuple(pt), "floor", group="engine"))
+    return out
 
 
 # ------------------------------------------------------------------ track

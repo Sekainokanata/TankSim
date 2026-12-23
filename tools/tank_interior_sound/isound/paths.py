@@ -108,6 +108,157 @@ class Panel:
 AX = {"x": 0, "y": 1, "z": 2}
 
 
+class GridPanel(Panel):
+    """A plate with welded stiffeners, solved on a grid (2026-12-23, 本拠: the floor's 25 / 40 Hz).
+
+    The floor of the crew compartment is the 25 mm belly plate with 4 transverse struts
+    (135 x 10 mm, pitch 515 mm) and 2 longitudinal struts (190 x 8 mm at y +-465 mm) welded on it
+    (cad/params/hull.yaml structure, B:Struts-5 / B:Floor-struts), not one plain 3.5 x 1.8 m plate.
+    Kirchhoff plate on a grid of nodes (finite-difference energy method): the strain energy
+    1/2 D (w_xx^2 + w_yy^2 + 2 nu w_xx w_yy + 2 (1 - nu) w_xy^2) at every node, plus
+    1/2 EI w_ss^2 of a strut along its line (EI about the strut's own centroid plus its offset
+    from the plate's mid-plane, the plate counted in D), lumped masses. Edges: clamped (w = 0,
+    no slope: ghost node = mirror) or simply supported (ghost = - mirror). The modes are mass
+    normalised, so the modal mass is 1 and psi() is the mode shape (bilinear between nodes)."""
+
+    def build(self, d):
+        g = d.get("grid_h", 0.04)
+        E, rho, nu = steel()
+        nx = max(int(round(self.a / g)), 4)
+        ny = max(int(round(self.b / g)), 4)
+        hx, hy = self.a / nx, self.b / ny
+        xs = self.u0 + hx * np.arange(nx + 1)
+        ys = self.v0 + hy * np.arange(ny + 1)
+        ed = d.get("edges", {})
+        bc = [ed.get("u0", "ss"), ed.get("u1", "ss"), ed.get("v0", "ss"), ed.get("v1", "ss")]
+        # unknowns: interior nodes 1..nx-1 x 1..ny-1
+        ni, nj = nx - 1, ny - 1
+        N = ni * nj
+
+        def col(i, j):
+            """-> list of (unknown index, weight) for w at node (i, j), ghost nodes via the edges."""
+            s = 1.0
+            if i < 0:
+                i, s = -i, s * (1.0 if bc[0] == "clamped" else -1.0)
+            if i > nx:
+                i, s = 2 * nx - i, s * (1.0 if bc[1] == "clamped" else -1.0)
+            if j < 0:
+                j, s = -j, s * (1.0 if bc[2] == "clamped" else -1.0)
+            if j > ny:
+                j, s = 2 * ny - j, s * (1.0 if bc[3] == "clamped" else -1.0)
+            if i in (0, nx) or j in (0, ny):
+                return []
+            return [((i - 1) * nj + (j - 1), s)]
+
+        from scipy import sparse
+        rows, cols_, vals = {k: [] for k in "xyz"}, {k: [] for k in "xyz"}, {k: [] for k in "xyz"}
+        wnode = np.zeros((nx + 1, ny + 1))
+        for i in range(nx + 1):
+            for j in range(ny + 1):
+                wnode[i, j] = hx * hy * (0.5 if i in (0, nx) else 1.0) * (0.5 if j in (0, ny) else 1.0)
+        r = 0
+        idx = np.arange((nx + 1) * (ny + 1)).reshape(nx + 1, ny + 1)
+        for i in range(nx + 1):
+            for j in range(ny + 1):
+                r = idx[i, j]
+                for (di, dj, c, key) in ((1, 0, 1 / hx ** 2, "x"), (0, 0, -2 / hx ** 2, "x"), (-1, 0, 1 / hx ** 2, "x"),
+                                          (0, 1, 1 / hy ** 2, "y"), (0, 0, -2 / hy ** 2, "y"), (0, -1, 1 / hy ** 2, "y"),
+                                          (1, 1, 0.25 / (hx * hy), "z"), (1, -1, -0.25 / (hx * hy), "z"),
+                                          (-1, 1, -0.25 / (hx * hy), "z"), (-1, -1, 0.25 / (hx * hy), "z")):
+                    for q, s in col(i + di, j + dj):
+                        rows[key].append(r); cols_[key].append(q); vals[key].append(c * s)
+        nn = (nx + 1) * (ny + 1)
+        Bx = sparse.csr_matrix((vals["x"], (rows["x"], cols_["x"])), shape=(nn, N))
+        By = sparse.csr_matrix((vals["y"], (rows["y"], cols_["y"])), shape=(nn, N))
+        Bz = sparse.csr_matrix((vals["z"], (rows["z"], cols_["z"])), shape=(nn, N))
+        Dp = plate_D(self.h)
+        Wd = sparse.diags(wnode.ravel() * Dp)
+        K = Bx.T @ Wd @ Bx + By.T @ Wd @ By + nu * (Bx.T @ Wd @ By + By.T @ Wd @ Bx) + 2 * (1 - nu) * (Bz.T @ Wd @ Bz)
+        m_node = wnode.ravel() * rho * self.h
+        # struts: EI and mass on their lines (nearest grid line)
+        self.struts = []
+        st = d.get("stiffeners", {})
+        for kind, lines, along in (("cross", st.get("cross", {}), "y"), ("long", st.get("long", {}), "x")):
+            if not lines:
+                continue
+            for pos in lines.get("at", []):
+                hs, ts = float(lines["h"]), float(lines["t"])
+                if along == "y":                      # a line x = pos, bending along y
+                    i = int(round((pos - self.u0) / hx))
+                    if not 0 < i < nx:
+                        continue
+                    nodes = [(i, j) for j in range(ny + 1)]
+                    B, w_len = By, hy
+                    coord = ys
+                else:
+                    j = int(round((pos - self.v0) / hy))
+                    if not 0 < j < ny:
+                        continue
+                    nodes = [(i, j) for i in range(nx + 1)]
+                    B, w_len = Bx, hx
+                    coord = xs
+                ei, ms = np.zeros(nn), np.zeros(nn)
+                for k, (i_, j_) in enumerate(nodes):
+                    hh = hs
+                    nt = lines.get("notch")
+                    if nt and abs(coord[k]) < float(nt["half_width"]) and abs(pos - float(nt.get("at", pos))) < 1e-6:
+                        hh = hs - float(nt["depth"])
+                    e_ = self.h / 2 + hh / 2          # strut centroid above the plate's mid-plane
+                    As, Ap = ts * hh, float(lines["flange"]) * self.h
+                    # extra I of plate + strut about their common neutral axis (the plate's own
+                    # b t^3 / 12 is in D): I_s + A_s e^2 A_p / (A_p + A_s)
+                    I = ts * hh ** 3 / 12 + As * e_ ** 2 * Ap / (Ap + As)
+                    ln = w_len * (0.5 if k in (0, len(nodes) - 1) else 1.0)
+                    ei[idx[i_, j_]] = E * I * ln
+                    ms[idx[i_, j_]] = rho * ts * hh * ln
+                K = K + B.T @ sparse.diags(ei) @ B
+                m_node = m_node + ms
+                self.struts.append((kind, pos, hs, ts))
+        # interior unknowns' mass
+        inner = np.array([idx[i, j] for i in range(1, nx) for j in range(1, ny)])
+        Mv = m_node[inner]
+        from scipy.linalg import eigh
+        Ks = K.toarray()
+        Ms = 1.0 / np.sqrt(Mv)
+        A = Ks * Ms[:, None] * Ms[None, :]
+        fmax = P("modes", "f_max_panel")
+        wmax = 2 * np.pi * fmax
+        lam, vec = eigh(A, subset_by_value=(0.0, wmax ** 2))
+        lam = np.maximum(lam, 0.0)
+        phi = vec * Ms[:, None]                         # mass normalised: phi^T M phi = 1
+        full = np.zeros(((nx + 1) * (ny + 1), len(lam)))
+        full[inner] = phi
+        self.f = np.sqrt(lam) / (2 * np.pi)
+        self.shapes = full.reshape(nx + 1, ny + 1, -1)     # (nx+1, ny+1, nm)
+        self.gx, self.gy = xs, ys
+        self.mn = np.zeros((len(self.f), 2), int)
+        self.M = 1.0
+        self.mass = float(m_node.sum())
+
+    def psi(self, pts):
+        p = np.asarray(pts, float)
+        u = np.clip((p[..., self.u_ax] - self.u0) / (self.gx[1] - self.gx[0]), 0, len(self.gx) - 1 - 1e-9)
+        v = np.clip((p[..., self.v_ax] - self.v0) / (self.gy[1] - self.gy[0]), 0, len(self.gy) - 1 - 1e-9)
+        i0, j0 = np.floor(u).astype(int), np.floor(v).astype(int)
+        fu, fv = u - i0, v - j0
+        S = self.shapes
+        out = (S[i0, j0] * ((1 - fu) * (1 - fv))[..., None] + S[i0 + 1, j0] * (fu * (1 - fv))[..., None]
+               + S[i0, j0 + 1] * ((1 - fu) * fv)[..., None] + S[i0 + 1, j0 + 1] * (fu * fv)[..., None])
+        return np.moveaxis(out, -1, 0)                  # (nm, npts)
+
+
+def panel_eta(pn, f):
+    """Loss factor of a panel at f (Hz): params modes.panel_eta, plus for a panel with
+    eta_coupling_100hz the energy that leaves it into the plates it joins (2026-12-23):
+    eta_c = c_g L tau / (pi omega A) ~ f^-1/2 (Cremer / Heckl / Petersson, SEA coupling loss
+    factor of a plate edge), given at 100 Hz."""
+    e = P("modes", "panel_eta")
+    c = getattr(pn, "eta_c100", 0.0)
+    if c:
+        e = e + c * np.sqrt(100.0 / np.maximum(np.asarray(f, float), 1.0))
+    return e
+
+
 def _panels(md):
     g = md["grid"]
     cells, fpos, nrm = GE.boundary_faces(g)
@@ -119,13 +270,19 @@ def _panels(md):
             continue
         ax = AX[d["plane"][0]]
         sign = 1.0 if d["normal"][0] == "+" else -1.0
-        pn = Panel(name, ax, float(d["plane"][1]), AX[d["u"][0]], d["u"][1], d["u"][2],
-                   AX[d["v"][0]], d["v"][1], d["v"][2], float(d["h"]), sign)
+        cls = GridPanel if d.get("model") == "grid" else Panel
+        pn = cls(name, ax, float(d["plane"][1]), AX[d["u"][0]], d["u"][1], d["u"][2],
+                 AX[d["v"][0]], d["v"][1], d["v"][2], float(d["h"]), sign)
+        pn.eta_c100 = float(d.get("eta_coupling_100hz", 0.0))
         tol = float(d.get("tol", 0.6 * g.h + 0.03))
         sel = (nrm[:, ax] == sign) & (np.abs(fpos[:, ax] - pn.plane) < tol)
         for a_, lo, hi in ((pn.u_ax, pn.u0, pn.u1), (pn.v_ax, pn.v0, pn.v1)):
             sel &= (fpos[:, a_] > lo - 1e-6) & (fpos[:, a_] < hi + 1e-6)
         pn.faces, pn.fpos = flat[sel], fpos[sel]
+        if isinstance(pn, GridPanel):
+            pn.build(d)
+            out[name] = pn
+            continue
         c = math.sqrt(plate_D(pn.h) / pn.m2)
         mm = []
         for m in range(1, 80):
@@ -280,8 +437,8 @@ class Interior:
             self._tails[key] = C
         C = self._tails[key]
         w = W[self.kl]
-        eta = P("modes", "panel_eta")
         wm = 2 * np.pi * pn.f
+        eta = np.broadcast_to(panel_eta(pn, pn.f), pn.f.shape)[:, None]        # per mode (2026-12-23)
         psiF = pn.psi(np.asarray(pos, float)[None])[:, 0]
         Ym = 1j * w[None] * psiF[:, None] / (pn.M * (wm[:, None] ** 2 * (1 + 1j * eta) - w[None] ** 2))
         return C @ Ym
@@ -331,7 +488,7 @@ class Interior:
         D = plate_D(h)
         Y = 1 / (8 * math.sqrt(D * pn.m2))
         fc = f_coinc(h)
-        eta = P("modes", "panel_eta")
+        eta = panel_eta(pn, F)
         sig = _sigma(pn, fc)
         p2 = 4 * RHOC ** 2 * sig * Y / (np.maximum(W, 1) * eta * pn.m2 * self.R)
         # the shortest path from the force point to the ear (no direct sound: the

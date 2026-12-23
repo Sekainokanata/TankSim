@@ -8,7 +8,8 @@ tank_track_sound/track_sound/params/track_sound.yaml, and the engine v1 cycle
 (tank_engine_v1/sound/engine_sound.py). What is baked:
 
   engine_mounts    T_eng -> forces on the firewall and floor (isound.sources.engine, 1)
-  gearbox_mounts   share of the mount force per point (isound.sources.drivetrain)
+  gearbox_mounts   high-pass and all-pass per point of the mount force (isound.sources.mount_filters)
+  engine_support   the engine body's vibration through its supports (isound.sources.engine_support_forces)
   track_structure  station / sprocket forces -> side plates and front plate (isound.sources.track)
   engine_block     dp/dt of the 12 cylinder pressures: one cylinder's dp/dphi over the 720 deg
                    cycle (engine v1's closed cycle), and the rms of the 12-cylinder sum after the
@@ -182,6 +183,29 @@ def emitters(F, prop):
     return out
 
 
+def _sources():
+    from isound import sources as S
+    return S
+
+
+def gearbox_mounts():
+    """isound.sources.mount_filters (2026-12-23): high-pass at the cases' first wall mode, then an
+    all-pass chain and the gain per mount."""
+    hp, aps, g = _sources().mount_filters()
+    return {"hp_sos": hp.tolist(),
+            "points": [{"name": f"gearbox_mount{i}", "gain": g, "allpass_sos": [] if a is None else a.tolist()}
+                       for i, a in enumerate(aps)]}
+
+
+def engine_support():
+    """isound.sources.engine_support_forces (2026-12-23): the block signal -> high pass, one-pole low pass
+    (hp_sos, lp_a) -> x gain: the ring on the firewall, and each rear post through its all-pass chain."""
+    S = _sources()
+    g_f, a, aps, g_r = S.support_filters()
+    return {"hp_sos": S.body_highpass().tolist(), "lp_a": a, "ring": {"name": "engine_support_ring", "gain": g_f},
+            "posts": [{"name": f"engine_support_post{i}", "gain": g_r, "allpass_sos": ap.tolist()} for i, ap in enumerate(aps)]}
+
+
 def interior_map():
     m = [{"part": "engine", "source": n, "rep": n, "group": "engine"} for n in ("exhaust_L", "exhaust_R", "intake", "engine_block")]
     m += [{"part": "drivetrain", "source": n, "rep": n, "group": "drivetrain"}
@@ -220,7 +244,8 @@ def main():
                           "spacing_m": P("paths", "engine_mount_spacing"), "junction": P("paths", "engine_junction"),
                           "points": [["engine_mount_fw0", 0.5], ["engine_mount_fw1", -0.5],
                                      ["engine_mount_floor0", 0.5], ["engine_mount_floor1", -0.5]]},
-        "gearbox_mounts": [[f"gearbox_mount{i}", 0.25] for i in range(4)],
+        "gearbox_mounts": gearbox_mounts(),
+        "engine_support": engine_support(),
         "track_structure": {"stations": [i for i, x in enumerate(axles) if x_lo < x < x_hi],
                             "transmissibility": ts["hull_side_plate"]["transmissibility"]["value"]
                             * 10 ** (P("paths", "hull_path_trim_db") / 20),
