@@ -11,10 +11,10 @@ Writes into output_dir/hull:
   report.md                  masses, dimension checks, interference and the
                              provenance of every parameter
 
-The fit check also takes in the running gear, drivetrain, turret, engine and
-engine auxiliaries when build.py, build_drivetrain.py, build_turret.py,
-build_engine_body.py and build_engine_aux.py have already written into the same
-output_dir. The turret is tried at several angles.
+The fit check also takes in the running gear, drivetrain, turret, engine, engine
+auxiliaries and the fan drives and fuel pipes when build.py, build_drivetrain.py,
+build_turret.py, build_engine_body.py, build_engine_aux.py and build_engine_bay.py
+have already written into the same output_dir. The turret is tried at several angles.
 """
 from __future__ import annotations
 
@@ -41,7 +41,8 @@ COLORS = {"armour": (0.66, 0.60, 0.42), "fitting": (0.56, 0.50, 0.34), "deck": (
           "inner": (0.72, 0.62, 0.52), "floor": (0.50, 0.52, 0.52), "cooling": (0.45, 0.58, 0.66),
           "fuel": (0.62, 0.36, 0.28), "exhaust": (0.40, 0.36, 0.34), "fender": (0.52, 0.52, 0.38),
           "running": (0.40, 0.40, 0.40), "drivetrain": (0.50, 0.56, 0.62), "turret": (0.70, 0.64, 0.46),
-          "engine": (0.36, 0.48, 0.42), "auxiliaries": (0.62, 0.50, 0.30)}
+          "engine": (0.36, 0.48, 0.42), "auxiliaries": (0.62, 0.50, 0.30),
+          "engine bay": (0.70, 0.40, 0.25)}
 HULL_SIDE = ("hull_seat", "toothed_ring", "hull_bolt")      # turret parts that stay with the hull
 
 _SHAPES: dict = {}
@@ -54,7 +55,7 @@ def placements() -> dict[str, np.ndarray]:
     engine = np.diag([-1.0, -1.0, 1.0, 1.0])               # its X runs to the rear
     engine[:3, 3] = (P["engine_bay"].engine_x, 0, P["engine_bay"].crank_z)
     return {"running": shift, "drivetrain": shift, "turret": np.eye(4), "engine": engine,
-            "auxiliaries": engine}
+            "auxiliaries": engine, "engine bay": np.eye(4)}
 
 
 def turret_turn(deg: float) -> np.ndarray:
@@ -71,7 +72,8 @@ def others(out_dir: Path):
     files = {"running": ["assembly_left.json", "assembly_right.json"],
              "drivetrain": ["drivetrain/assembly_drivetrain.json"], "turret": ["turret/assembly_turret.json"],
              "engine": ["engine_body/assembly_engine_body.json"],
-             "auxiliaries": ["engine_aux/assembly_engine_aux.json"]}
+             "auxiliaries": ["engine_aux/assembly_engine_aux.json"],
+             "engine bay": ["engine_bay/assembly_engine_bay.json"]}
     inst, paths, missing = [], {}, []
     where = placements()
     for group, names in files.items():
@@ -225,7 +227,7 @@ def write_report(path, masses, inst, groups, counts, hits, missing):
     lines += ["", "## Masses by group (modelled parts only, fuel tanks counted full)", "", "| group | kg |", "|---|---|"]
     lines += [f"| {k} | {v:.0f} |" for k, v in totals.items()] + [f"| total | {sum(totals.values()):.0f} |"]
     lines += ["", "Not modelled: plate interlocks and welds, idler arms, stowage and ammunition racks, crew seats, "
-              "batteries, tools and tow ropes, Feifel air filters, fan drives, electrics.", "", "## Interference", ""]
+              "batteries, tools and tow ropes, Feifel air filters, electrics.", "", "## Interference", ""]
     if counts:
         lines += [f"- {k}: {v} neighbouring pairs tested" for k, v in counts.items()]
         if missing:

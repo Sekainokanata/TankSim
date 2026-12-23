@@ -45,6 +45,7 @@ import yaml
 from tiger_cad import drivetrain as dt
 from tiger_cad import engine as en
 from tiger_cad import engine_aux as ea
+from tiger_cad import engine_bay as bay
 from tiger_cad import engine_body as eb
 from tiger_cad import layout as lo
 from tiger_cad import olvar as ol
@@ -423,6 +424,45 @@ def engine(rig: Rig, where: np.ndarray) -> None:
             rig.move(n, rig.joint("rotate", {"fan": -FAN_OVER_SHAFT}, f[:3, 3], f[:3, 2]))
 
 
+# --------------------------------------------------------------- fan drives --
+
+def flange_turn() -> float:
+    """Turn of the engine flanges about their outward axes per degree of the fan channel."""
+    return float(np.degrees(ea.shaft_angles(1.0)["side"] - ea.shaft_angles(0.0)["side"]))
+
+
+def bay_pose(fan: float) -> dict[str, np.ndarray]:
+    return {f"bay_{n}": m for n, _, m, _ in bay.drive_assembly(fan * flange_turn())}
+
+
+def fan_drives(rig: Rig) -> None:
+    """Gearboxes on the walls, cardan shafts and the shafts in the ducts."""
+    s = flange_turn()
+    assert abs(s * bay.FAN_RATIO + FAN_OVER_SHAFT) < 1e-9
+    ratio = {"cardan": 1.0, "cardan_box": -1.0, "main": bay.MAIN_RATIO, "wall_shaft": bay.SHAFT_RATIO, "fan": bay.FAN_RATIO}
+    series = [bay_pose(t) for t in range(361)]
+    rest = series[0]
+
+    def even(m, k):
+        return rig.joint("rotate", {"fan": s * k}, m[:3, 3], m[:3, 2])
+
+    for n, _, m, body in bay.drive_assembly(0.0):
+        if body is None:
+            continue
+        name = f"bay_{n}"
+        if body in ratio:
+            rig.move(name, even(m, ratio[body]))
+            continue
+        # joint crosses rock in the yoke that carries them; the tube runs a little unevenly
+        side = n[-1]
+        carrier = {"cross_1": ("cardan_flange_engine_", 1.0), "cross_2": ("cardan_flange_box_", -1.0)}.get(body)
+        first = even(rest[f"bay_{carrier[0]}{side}"], carrier[1]) if carrier else even(m, 1.0)
+        d = np.array([inv(rig.matrix([first], {"fan": t})[0]) @ series[t][name] @ inv(rest[name]) for t in range(361)])
+        kind, o, axis, q = one_dof(d)
+        assert kind == "rotate" and abs(q[-1]) < 1e-6, name
+        rig.move(name, first, rig.joint("rotate", {"fan": 1.0}, o, axis, rig.table(name, 0.0, 1.0, q[:-1], 360.0)))
+
+
 # -------------------------------------------------------------------- turret --
 
 def turret_pose(q: dict) -> dict[str, np.ndarray]:
@@ -540,6 +580,8 @@ def check(rig: Rig, where: np.ndarray, cases: list[dict]) -> dict:
         got, want = rig.pose({"crank": t, "fan": t}), engine_pose(where, t)
         for n, m in want.items():
             note("engine", difference(got[n], m, n), (n, round(t, 1)))
+        for n, m in bay_pose(t).items():
+            note("fan drives", difference(got[n], m, n), (n, round(t, 1)))
         q = {"oil": float(rng.uniform(-300, 300)), "hand": float(rng.uniform(-3, 3)),
              "elevation": float(rng.uniform(tu.EL.min, tu.EL.max)), "recoil": float(rng.uniform(0, tu.GU.recoil_max))}
         got, want = rig.pose(q), turret_pose(q)
@@ -637,13 +679,14 @@ def main(out: Path) -> None:
     where = np.array(vehicle["nodes"]["Engine"]["matrix"])
     rig = Rig(vehicle)
     engine(rig, where)
+    fan_drives(rig)
     cases = drivetrain(rig, vehicle)
     running_gear(rig)
     turret(rig, vehicle)
     worst = check(rig, where, cases)
     for k, v in worst.items():
         print(f"  largest difference, {k}: {v[0]} mm at {v[1]}")
-    assert worst["rest"][0] < 0.02 and max(worst[k][0] for k in ("engine", "turret")) < 0.05, worst
+    assert worst["rest"][0] < 0.02 and max(worst[k][0] for k in ("engine", "fan drives", "turret")) < 0.05, worst
 
     ch, bodies = rig.channels, list(cases[0]["motion"])
     data = {

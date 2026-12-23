@@ -299,8 +299,15 @@ def case():
         return Pos(axis[1], axis[0], 0) * rod(r, a, b)
 
     c0, c1 = s_cl - 88, s_cl + 86
-    s = block(0, s0, s1) + bore(LOWER, C.clutch_radius, c0, c1)
-    s -= block(-t, s0 + 14, s1 - 12) + bore(LOWER, C.clutch_radius - t, c0 + t, c1 - t)
+    # the bulge round the clutch slopes into the case at both ends; the same wall inside
+    c = C.clutch_slope
+
+    def bulge(r, a, b, c):
+        return Pos(LOWER[1], LOWER[0], 0) * rev(
+            (0, a), (r - c, a), (r, a + c), (r, b - c), (r - c, b), (0, b))
+
+    s = block(0, s0, s1) + bulge(C.clutch_radius, c0, c1, c)
+    s -= block(-t, s0 + 14, s1 - 12) + bulge(C.clutch_radius - t, c0 + t, c1 - t, c - t * (2 - 2 ** 0.5))
     s += block(14, s0, s0 + 13)                                   # mounting flange
     r8, r7, r10 = (size(getattr(B, k))[1] / 2 for k in ("rad8", "rad7", "reverse"))
     webs = [(s78 - 58, 13, [(UPPER, r8), (LOWER, r7), (REVERSE, r10)]),

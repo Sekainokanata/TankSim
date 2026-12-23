@@ -23,8 +23,9 @@ python build.py out
 ## HL 230 エンジン
 - `python build_engine.py out` クランク機構(クランク軸、連桿、ピストン)。寸法は `params/engine.yaml`。
 - `python build_engine_body.py out` エンジン本体(クランクケース・シリンダー、ライナー、主軸受、ヘッド、カム軸、弁とロッカー、歯車列、はずみ車、ダンパー、吸排気マニホールド)。寸法は `params/engine_body.yaml`。圧縮比と 720° ぶんの部品の重なりも検査し、`out/engine_body/report.md` に書く。
-- `python build_engine_aux.py out` エンジンの補機(ファン駆動、磁石発電機、水・油・燃料ポンプ、オイルクーラー、オイルタンク、発電機、始動機、エアフィルター、排気管の覆い)。先に `build_engine_body.py` を同じ出力先へ実行する。寸法は `params/engine_aux.yaml`、軸の位置と回転比は `tiger_cad/aux_layout.py`。まとめは `docs/engine_aux_cad_2026-12-22.md`。
-- どちらも同じ座標系で、`assembly_*.json` の行列をそのまま重ねられる。弁の開きとロッカーの角度は `valve_train.csv`。
+- `python build_engine_aux.py out` エンジンの補機(ファン駆動、磁石発電機、水・油・燃料ポンプ、オイルクーラー、オイルタンク、発電機、始動機、エアフィルター、排気管の覆い、点火線)。先に `build_engine_body.py` を同じ出力先へ実行する。寸法は `params/engine_aux.yaml`、軸の位置と回転比は `tiger_cad/aux_layout.py`。まとめは `docs/engine_aux_cad_2026-12-22.md`。
+- `python build_engine_bay.py out` 機関室の壁に付く物(ファンの歯車箱と自在軸、ファンの箱の中の軸、燃料の管)。車両座標。先に上の3つを同じ出力先へ実行する。検査は車体・エンジンのほか、出力先にある走行装置・駆動系・砲塔とも行う。寸法は `params/engine_bay.yaml`。まとめは `docs/engine_bay_cad_2026-12-23.md`。
+- エンジンの3つは同じ座標系で、`assembly_*.json` の行列をそのまま重ねられる。弁の開きとロッカーの角度は `valve_train.csv`。
 
 ## 砲塔
 砲塔(Tiger 131 = 初期型): `python build_turret.py out`(出力 `out/turret/`、約3分。`--no-check` で干渉チェック、`--no-render` で画像を省く)。
@@ -36,12 +37,12 @@ python build.py out
 ## 車体
 車体(Tiger 131): `python build_hull.py out`(出力 `out/hull/`。検査に約8分、画像に約2分。`--no-check`、`--no-render` で省ける)。
 - 部品 85 種: 装甲板、隔壁とくぼみ、底の補強材、乗員の床、天板とハッチ、機関室とラジエーター室(格子、導風板、ラジエーター、ファン)、燃料タンク、マフラー、泥よけ。寸法は `params/hull.yaml`。
-- 先に `build.py`、`build_drivetrain.py`、`build_turret.py`、`build_engine_body.py`、`build_engine_aux.py` を同じ出力先へ実行しておくと、それらとの当たりも調べる。砲塔は 45° おきに回す。
+- 先に `build.py`、`build_drivetrain.py`、`build_turret.py`、`build_engine_body.py`、`build_engine_aux.py`、`build_engine_bay.py` を同じ出力先へ実行しておくと、それらとの当たりも調べる。砲塔は 45° おきに回す。
 - `assembly_hull.json` に全部品の位置(車両座標)、開口の位置と大きさ、ほかの組立を車両座標へ置く行列がある。
 - 分かったことと残る不確かさは `docs/hull_cad_2026-12-22.md`。
 
 ## 1両の組み立て(Blender → UE)
-上の7つ(`build.py`、`build_engine.py`、`build_drivetrain.py`、`build_engine_body.py`、`build_engine_aux.py`、`build_turret.py`、`build_hull.py`)を同じ `out` へ実行したあとで、
+上の8つ(`build.py`、`build_engine.py`、`build_drivetrain.py`、`build_engine_body.py`、`build_engine_aux.py`、`build_turret.py`、`build_engine_bay.py`、`build_hull.py`)を同じ `out` へ実行したあとで、
 1. `cad/` で `python build_vehicle.py out` … 全部の組立を車両座標の1つの表 `out/vehicle/assembly_vehicle.json` にまとめる(部品、材質、回る物の軸)。
 2. Blender で `blender/assemble_tiger131.py` … `blender/tiger131.blend` と `blender/export/tiger131.glb` を作る(glb は git に入れない)。
 3. UE エディタの Python で `cad/ue/ue_tiger131.py` … `build()` でレベル `/Game/TankSim/Maps/Tiger131` に取り込み、`check()` と `check_pose()` で全部品の位置を CAD と比べる。
