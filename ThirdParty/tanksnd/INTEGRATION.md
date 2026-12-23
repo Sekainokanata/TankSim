@@ -337,7 +337,7 @@ tank_weapon_sound の blast.py・shock.py・dsp.bl_event・gunmech.recoil_sim �
 - 設定は `data/vehicle_mix.json`(`tools/bake_vehicle_mix.py`)。車内の yaml・座標・伝搬の設定・気筒の間隔などを変えたら焼き直す。
 - Python と違うところ: 車外の「機関室からの漏れ」に、代用の動弁の音の代わりにエンジン本体の音を入れた。砲手のペダルは 0.05 s でならす
   (Python の車内の場面は階段状なので、旋回の始めと終わりの砲塔の殻の音は Python のほうが 1.6〜4.4 dB 大きい)。
-- まだ入っていないもの: 始動、同軸機銃、路面の段差、他の戦車、砲塔を回したときの車内の音源の位置。
+- まだ入っていないもの: 慣性始動機、同軸機銃、路面の段差、他の戦車、砲塔を回したときの車内の音源の位置。
 
 確認(`sound/vehicle_check/`): `make_reference.py` で Python の基準を作り、`compare.py` で比べる。
 UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` で同じ場面を鳴らし、`Saved/VehicleSound/` に Pa の WAV を書く。
@@ -374,3 +374,9 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   同時に鳴るのは 2 発まで。`TANKSND_GROUP_GUN` で切れる(`TANKSND_GROUP_ALL` は 31 になった)。
   データは `data/weapons.json` と `data/gun_shot.json`・`gun_shot.i16`(LFS。`tools/bake_gun_shot.py`)。なければ `-1` を返して鳴らない。`data/interior` は焼き直さなくてよい。
   外の音圧は 15 m で約 4 kPa なので、ホスト側で再生の大きさに直す(UE は `VehicleSound/Playback.h`)。
+- 2026-12-23(API 9): エンジンの停止と始動。追従(`tanksnd_vehicle_follow`)のときだけ、ブロックの間で `tanksnd_vehicle_engine(v, TANKSND_ENGINE_STOP / START)`。
+  クランクの回転はホストのもの(`motion.drive.crank`)で、始動中の値は `tanksnd_start_trace data <EngineStart.h>` が書く。音の側も同じ計算(`src/start_run.hpp`、乱数の種も同じ)を回し、
+  始動機の音をエンジン本体と同じ道(機関室)から鳴らす。約 1.3 秒で始動機が離れ、その 1.5 秒後に自分で RUN に戻る。
+  どの気筒が燃えるかは `tanksnd_vehicle_ignition` でホストの排気の計算へ渡す(`HL230ExhaustModel` の `Burns`)。燃えない気筒は空気を出し入れするだけになる。
+  始動中と停止中は、絞りがアイドルの位置で止まっているとして、回転が落ちるほど吸気管の圧力が上がる(`bIdleStop`)。
+  追従のとき、クラッチの後ろの軸に軸受と遊び歯車の引きずり 12 N·m(推定)を足した。油の抵抗だけだと、エンジンを止めた後も 30 秒ほど回って鳴り続けた。

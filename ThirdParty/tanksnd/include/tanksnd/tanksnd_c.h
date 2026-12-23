@@ -26,7 +26,8 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 8   /* 8 (2026-12-23): the main gun fired from the vehicle (tanksnd_vehicle_fire), tanksnd_prop_set_position;
+#define TANKSND_API_VERSION 9   /* 9 (2026-12-23): engine off and started by the electric starter (tanksnd_vehicle_engine);
+                                 * 8 (2026-12-23): the main gun fired from the vehicle (tanksnd_vehicle_fire), tanksnd_prop_set_position;
                                  * 7 (2026-12-23): follows a vehicle the host moves (tanksnd_vehicle_follow), reverse gears -2..-4;
                                  * 6 (2026-12-22): structure-borne forces for the interior (track stations,
                                  * sprocket, gearbox mounts) and the engine torque; 5 (2026-12-18): cooling fan stage while running; 4: aux smoke fan, interior crews / thread */
@@ -433,6 +434,16 @@ typedef struct tanksnd_vehicle_shot {
     double delay_s;
 } tanksnd_vehicle_shot;
 int tanksnd_vehicle_fire(tanksnd_vehicle* v, const tanksnd_vehicle_shot* s);
+/* API 9: the engine, between the blocks. STOP: the ignition is off. START: the electric starter turns the
+ * engine from standstill until it runs, then it is RUN (the state after create). Only for a vehicle that
+ * follows a host: the crank speed stays the host's (motion.drive.crank, fuel 0 while the ignition is off or
+ * the starter turns); a start takes about 4 s, its crank speed is in the output of apps/start_trace.cpp.
+ * The starter sounds from the engine bay, as the engine block. */
+enum { TANKSND_ENGINE_STOP = 0, TANKSND_ENGINE_RUN = 1, TANKSND_ENGINE_START = 2 };
+void tanksnd_vehicle_engine(tanksnd_vehicle* v, int what);
+/* After begin: which of the coming cylinders burn, for the host's exhaust. Returns how many were decided in
+ * this block, in their order (fired[i] = 1 burns, 0 only pumps); -1 = all of them burn, -2 = none. */
+int tanksnd_vehicle_ignition(const tanksnd_vehicle* v, int frame, const int** fired);
 void tanksnd_vehicle_begin(tanksnd_vehicle* v, int frame, const tanksnd_vehicle_input* in);
 const double* tanksnd_vehicle_engine_omega(const tanksnd_vehicle* v, int frame);
 const double* tanksnd_vehicle_v1_load(const tanksnd_vehicle* v, int frame);

@@ -48,6 +48,7 @@ namespace DriveSound
 		Out.Input.driver.brake_l = Out.Input.driver.brake_r = Drive.Braking;
 		Out.Input.driver.steer = SteerOf(In.Steer);
 		Out.FanStage = In.FanStage;
+		Out.Engine = !In.bIgnition ? TANKSND_ENGINE_STOP : In.StartTime >= 0 ? TANKSND_ENGINE_START : TANKSND_ENGINE_RUN;
 	}
 
 	void FTimeline::Add(const FMoment& Moment)

@@ -7,7 +7,8 @@
 // ground: flat | course (the lane ahead of cad/build_course.py) | slope:<deg> (from X = 10 m)
 // options (before the events): fps=<mean> (55)  jitter=<0..1> (0.4)  view=chase|side|driver (chase)
 //         groups=<mask>  azimuth=<deg> elevation=<deg> (turret and gun when it fires, 0)
-// events: t=<s> with any of throttle= brake= gear= steer= hold= auto= home=1 fire=1 end=1, as sim/drive_check
+// events: t=<s> with any of throttle= brake= gear= steer= hold= auto= home=1 fire=1 engine=0|1 (off, starter) end=1, as
+// sim/drive_check
 //
 // Checked by check.py.
 
@@ -141,6 +142,7 @@ int main(int Argc, char** Argv)
 	FInput Input;
 	double Shift = 0, Since = 0, End = 1e9, Game = 0, Heard = 0;
 	bool bAuto = false, bJump = true, bOpen = true, bFires = false;
+	int Engine = TANKSND_ENGINE_RUN;
 	while (bOpen && Heard < End)
 	{
 		// one frame of the game
@@ -160,6 +162,7 @@ int main(int Argc, char** Argv)
 			else if (Key == "hold") { Input.bHold = X != 0; }
 			else if (Key == "auto") { bAuto = X != 0; }
 			else if (Key == "home") { Drive->Place(0, 0, 0, Ground); bJump = true; }
+			else if (Key == "engine") { Input.bIgnition = X != 0; Input.StartTime = X != 0 ? 0 : -1; Input.Gear = 0; }
 			else if (Key == "fire") { bFires = X != 0; }
 			else if (Key == "end") { bOpen = false; }
 			else { std::fprintf(stderr, "bad event %s\n", E); return 2; }
@@ -173,6 +176,7 @@ int main(int Argc, char** Argv)
 		Input.bShifting = Shift > 0;
 		Shift -= Dt;
 		Drive->Step(Dt, Input, Ground);
+		if (Input.StartTime >= 0 && (Input.StartTime += Dt) >= StartSeconds()) { Input.StartTime = -1; }
 		Game += Dt;
 
 		DriveSound::FMoment M;
@@ -201,6 +205,7 @@ int main(int Argc, char** Argv)
 			float L[N], R[N];
 			tanksnd_vehicle_follow(Sound->Get(), &Now.Motion);
 			const auto T0 = std::chrono::steady_clock::now();
+			if (Engine != Now.Engine) { Sound->SetEngine(Now.Engine); Engine = Now.Engine; }
 			if (Now.bFires && !Sound->Fire(Now.Shot)) { std::fprintf(stderr, "no data of the gun\n"); return 1; }
 			Sound->ProcessBlock(Now.Input, Now.Listener, L, R);
 			const double Ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - T0).count();

@@ -24,6 +24,8 @@ set_target_properties(tanksnd PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # Offline renderer (WAV files from the same scenarios as the Python version)
 add_executable(tanksnd_render apps/render_offline.cpp)
 target_link_libraries(tanksnd_render tanksnd)
+add_executable(tanksnd_start_trace apps/start_trace.cpp)
+target_link_libraries(tanksnd_start_trace tanksnd)
 
 enable_testing()
 file(GLOB TEST_SRC ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_*.cpp)

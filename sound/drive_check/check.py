@@ -3,7 +3,7 @@
     python sound/drive_check/check.py <drive_sound_check program> <drive.txt> [out folder]
 
 Runs four scenes side by side and compares what the sound's drivetrain did with what the driving model gave;
-a fifth fires the main gun, twice while driving.
+a fifth fires the main gun, twice while driving, and a sixth stops the engine, starts it and drives off.
 """
 import os
 import subprocess
@@ -17,7 +17,9 @@ HERE = Path(__file__).resolve().parent
 DATA = HERE.parents[1] / "ThirdParty" / "tanksnd" / "data"
 START = "gear=1 auto=1 hold=1 t=1 throttle=1 "
 SHOTS = (6.0, 12.0)
+STOP, START_AT = 2.0, 7.0
 SCENES = {
+    "start": ("flat", f"gear=0 hold=1 t={STOP} engine=0 t={START_AT} engine=1 t=12 gear=1 auto=1 throttle=1 t=16 end=1"),
     "gun": ("flat", "azimuth=20 elevation=3 " + START + "".join(f"t={t} fire=1 " for t in SHOTS) + "t=17 end=1"),
     "course": ("course", START + "t=26 end=1"),
     "brake": ("flat", START + "t=9 throttle=0 t=9.5 brake=1 t=12 brake=0 throttle=1 t=16 home=1 t=18 end=1"),
@@ -61,6 +63,13 @@ def main() -> int:
                 check(db(0, 0.05) > db(-1, -0.1) + 10 and db(0.05, 0.1) > db(-1, -0.1) + 5,
                       f"gun: played at {db(0, 0.05):.0f} dBFS (50 ms), then {db(0.05, 0.1):.0f}; the engine before it {db(-1, -0.1):.0f}")
             check(np.abs(played).max() < 1, f"gun: played without clipping ({np.abs(played).max():.2f} of full scale)")
+        elif name == "start":
+            def level(a: float, b: float) -> float:
+                return 10 * np.log10((raw[int(a * 48000):int(b * 48000)] ** 2).mean() / 4e-10 + 1e-9)
+            idle, silent, turning, running = level(1, 2), level(5, 6.5), level(7.5, 7.9), level(8.2, 8.8)
+            check(silent < 20 and silent < turning < idle < running,
+                  f"start: idling {idle:.0f} dB, off {silent:.0f}, the starter turns {turning:.0f}, the engine catches {running:.0f}, idling again {level(10.5, 11.5):.0f}")
+            check(abs(level(10.5, 11.5) - idle) < 3, "start: idles as before")
         else:
             check(bool(np.isfinite(raw).all()) and 1 < np.abs(raw).max() < 100, f"{name}: highest pressure {np.abs(raw).max():.1f} Pa")
             check(np.abs(played[96:] - raw[:-96] / 50).max() < 1e-4 or np.abs(raw).max() > 40, f"{name}: played as it is")
@@ -79,7 +88,7 @@ def main() -> int:
         jumps = t[np.flatnonzero(np.abs(np.diff(d["x"])) > 1)]
         quiet = np.array([np.sqrt((raw[i:i + 480] ** 2).mean()) for i in range(48000 // 4, len(raw) - 480, 480)
                           if not any(-0.02 < i / 48000 - j < 0.1 for j in jumps)])
-        check(quiet.min() > 1e-3, f"{name}: no hole (quietest 10 ms: {20 * np.log10(quiet.min() / 2e-5):.0f} dB)")
+        check(name == "start" or quiet.min() > 1e-3, f"{name}: no hole (quietest 10 ms: {20 * np.log10(quiet.min() / 2e-5):.0f} dB)")
         # while the clutch closes the engine pushes the vehicle, not the other way round (50 ms means: the
         # backlash lets the shaft swing back for some milliseconds)
         closing = (d["clutch"] > 0.2) & (d["clutch"] < 0.9) & (d["fuel"] > 0.95) & (d["gear"] == d["game_gear"]) & (d["gear"] > 0)

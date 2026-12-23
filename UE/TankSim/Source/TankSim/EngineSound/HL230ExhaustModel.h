@@ -186,6 +186,12 @@ namespace HL230Sound
 		/** Optional callback on every firing (sample index, cylinder 1..12), for checks. */
 		void (*OnFired)(void* Context, int64_t Sample, int Cylinder) = nullptr;
 		void* OnFiredContext = nullptr;
+		/** Optional: whether the next cylinder burns. Without it every one does; one that does not only pumps air. */
+		bool (*Burns)(void* Context) = nullptr;
+		void* BurnsContext = nullptr;
+		/** The throttle stands at its idling stop, the engine is starting or running out: the same air per second at
+		 *  any speed, so that the intake pipe fills up below the idling speed. */
+		bool bIdleStop = false;
 
 		const FCycle& Cycle() const { return Cyc; }
 		double IntakePressure() const;

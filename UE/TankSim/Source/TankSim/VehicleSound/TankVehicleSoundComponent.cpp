@@ -362,6 +362,11 @@ public:
 				{
 					Sound->Fire(Moment.Shot);
 				}
+				if (Applied.Engine != Moment.Engine)
+				{
+					Sound->SetEngine(Moment.Engine);
+					Applied.Engine = Moment.Engine;
+				}
 				Input = Moment.Input;
 				Listener = Moment.Listener;
 			}
@@ -408,7 +413,7 @@ private:
 
 	struct FApplied
 	{
-		int32 Gear = MIN_int32, FanStage = 0, Ground = -1, Hatches = -1, Headset = -1, Hold = -1;
+		int32 Gear = MIN_int32, FanStage = 0, Ground = -1, Hatches = -1, Headset = -1, Hold = -1, Engine = TANKSND_ENGINE_RUN;
 	};
 
 	static void RunThree(void*, TankVehicleSound::FTankVehicleSound::FJob Job, void* Context)

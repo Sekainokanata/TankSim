@@ -1,5 +1,7 @@
 #include "TigerDrive.h"
 
+#include "EngineStart.h"
+
 #include <cmath>
 #include <cstring>
 
@@ -321,9 +323,11 @@ namespace TigerDrive
 		}
 		const int N = static_cast<int>(std::ceil(Clamp(Seconds, 0.0, 0.25) / 0.0005 - 1e-9));
 		const double Dt = Clamp(Seconds, 0.0, 0.25) / N;
+		FInput Now = In;
 		for (int K = 0; K < N; ++K)
 		{
-			SubStep(Dt, In, Ground);
+			SubStep(Dt, Now, Ground);
+			Now.StartTime += Now.StartTime < 0 ? 0 : Dt;
 		}
 	}
 
@@ -510,6 +514,18 @@ namespace TigerDrive
 		return P.CurveNm[N - 1];
 	}
 
+	double StartSeconds()
+	{
+		return (EngineStart::Count - 1) * EngineStart::Step;
+	}
+
+	static double StartRpm(double Time)
+	{
+		const double At = Clamp(Time / EngineStart::Step, 0, EngineStart::Count - 1);
+		const int K = At < EngineStart::Count - 2 ? static_cast<int>(At) : EngineStart::Count - 2;
+		return EngineStart::Rpm[K] + (EngineStart::Rpm[K + 1] - EngineStart::Rpm[K]) * (At - K);
+	}
+
 	double FDrive::FuelToTurn(double Rpm, int FanStage) const
 	{
 		const double Loss = P.EngineFriction + P.EngineFrictionPerRpm * Rpm, Turns = Rpm / P.FanRefRpm;
@@ -528,7 +544,7 @@ namespace TigerDrive
 
 		// the driver's foot on the clutch
 		double Want = 0;
-		if (Gear != 0 && !In.bShifting)
+		if (Gear != 0 && !In.bShifting && In.bIgnition && In.StartTime < 0)
 		{
 			const double Bite = Clamp((Rpm - P.BiteRpm) / (P.FullRpm - P.BiteRpm), 0, 1);
 			Want = In.Throttle > 0.02 ? Bite * Bite : 0;
@@ -553,7 +569,21 @@ namespace TigerDrive
 		const double Idle = Clamp(Hold + (P.IdleRpm - Rpm) / 150, 0, 1);
 		Throttle = Throttle > Idle ? Throttle : Idle;
 		Throttle *= Clamp((P.GovernorRpm + 100 - Rpm) / 100, 0, 1);
-		EngineTorque = Throttle * (Full + Loss) - Loss - Aux;
+		if (!In.bIgnition)
+		{
+			Throttle = 0;
+		}
+		if (In.StartTime >= 0)
+		{
+			// the crank follows the calculated start; what the starter does not turn, the fuel does
+			const double Then = StartRpm(In.StartTime + Dt) / ToRpm;
+			Throttle = In.StartTime < EngineStart::Release ? 0 : Clamp((P.EngineInertia * (Then - Crank) / Dt + Loss + Aux) / (Full + Loss), 0, 1);
+			EngineTorque = P.EngineInertia * (Then - Crank) / Dt;
+		}
+		else
+		{
+			EngineTorque = Throttle * (Full + Loss) - Loss - Aux;
+		}
 		Fuel = Throttle;
 
 		// steering clutches: the old pair opens at once, the new one fills
