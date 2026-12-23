@@ -730,7 +730,7 @@ def covers(rig: Rig) -> dict:
         return n not in rig.movers and n not in linked
     fixed = [n for n in rig.inst if still(n)]
     shell = [n for n in fixed if n.startswith(tuple(f"hull_{s}" for s in skin)) or
-             rig.inst[n]["node"] in ("Turret", "Drivetrain_cases")]
+             rig.inst[n]["node"] in ("Turret", "Turret_carried", "Hull_carried", "Drivetrain_cases")]
     return {"shell": shell, "fixed": fixed}
 
 
