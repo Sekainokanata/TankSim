@@ -1,6 +1,7 @@
 #include "TankVehicleSoundComponent.h"
 
 #include "DriveSound.h"
+#include "Playback.h"
 #include "TankVehicleSound.h"
 #include "VehicleScene.h"
 
@@ -215,8 +216,9 @@ public:
 				const float P = Ring[At + C];
 				Sum += static_cast<double>(P) * P;
 				Highest = FMath::Max(Highest, FMath::Abs(P * Gain));
-				Out[2 * I + C] = Limit(P * Gain);
+				Out[2 * I + C] = P * Gain;
 			}
+			Playback.Process(Out[2 * I], Out[2 * I + 1]);
 		}
 		Peak = Highest;
 		for (int32 I = Num * 2; I < NumFrames * 2; ++I)
@@ -356,6 +358,10 @@ public:
 				Now.FanStage = Moment.FanStage;
 				Apply(*Sound, Now);
 				tanksnd_vehicle_follow(Sound->Get(), &Moment.Motion);
+				if (Moment.bFires)
+				{
+					Sound->Fire(Moment.Shot);
+				}
 				Input = Moment.Input;
 				Listener = Moment.Listener;
 			}
@@ -408,13 +414,6 @@ private:
 	static void RunThree(void*, TankVehicleSound::FTankVehicleSound::FJob Job, void* Context)
 	{
 		ParallelFor(TEXT("TankVehicleSound"), 3, 1, [Job, Context](int32 Index) { Job(Context, Index); }, EParallelForFlags::Unbalanced);
-	}
-
-	/** Straight up to 0.8 of full scale, rounded above. */
-	static float Limit(float X)
-	{
-		const float A = FMath::Abs(X);
-		return A <= 0.8f ? X : FMath::Sign(X) * (0.8f + 0.2f * FMath::Tanh((A - 0.8f) / 0.2f));
 	}
 
 	static const char* HatchName(int32 Index)
@@ -571,6 +570,7 @@ private:
 	std::atomic<uint64> WritePos{0}, ReadPos{0};
 	std::atomic<bool> bPlaying{false};
 	float Gain = 0.f;
+	TankVehicleSound::FPlayback Playback;          // audio thread
 
 	FCriticalSection CaptureLock;
 	FCapture Capture;

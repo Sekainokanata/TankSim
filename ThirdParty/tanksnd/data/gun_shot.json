@@ -1,0 +1,155 @@
+{
+ "about": "tank_weapon_sound, one shot, baked by tools/bake_gun_shot.py; signals in gun_shot.i16 (int16 little endian x scale)",
+ "ammo": "Pzgr39",
+ "fs": 48000,
+ "leaves_s": 0.009,
+ "samples": 2167805,
+ "turret_axis": [
+  -1.928,
+  0.0
+ ],
+ "trunnion": [
+  -0.748,
+  0.0,
+  2.195
+ ],
+ "muzzle": [
+  3.146,
+  0.0,
+  2.195
+ ],
+ "events_s": {
+  "shot": 0.0,
+  "battery": 1.3118,
+  "breech_open": 0.9794,
+  "eject": 0.9914,
+  "deflector": 1.1289,
+  "floor": 1.5067,
+  "rack": 2.2,
+  "push": 4.0,
+  "rim_seat": 4.3,
+  "breech_close": 4.325,
+  "safety_switch": 4.775
+ },
+ "signals": [
+  {
+   "name": "gun_breech",
+   "start": 96,
+   "at": 0,
+   "count": 238331,
+   "scale": 0.00035329188252124726
+  },
+  {
+   "name": "gun_cradle",
+   "start": 96,
+   "at": 238331,
+   "count": 287904,
+   "scale": 0.0012882282455454529
+  },
+  {
+   "name": "gun_barrel",
+   "start": 432,
+   "at": 526235,
+   "count": 287568,
+   "scale": 0.0010143126566053138
+  },
+  {
+   "name": "gun_floor",
+   "start": 72319,
+   "at": 813803,
+   "count": 215681,
+   "scale": 0.0021605324193228878
+  },
+  {
+   "name": "gun_deflector",
+   "start": 54186,
+   "at": 1029484,
+   "count": 233814,
+   "scale": 0.0007211937430033414
+  },
+  {
+   "name": "gun_case",
+   "start": 47586,
+   "at": 1263298,
+   "count": 240393,
+   "scale": 0.0021933781753301
+  },
+  {
+   "name": "gun_rack",
+   "start": 105600,
+   "at": 1503691,
+   "count": 21143,
+   "scale": 7.850088957928642e-05
+  },
+  {
+   "name": "gun_switch",
+   "start": 229200,
+   "at": 1524834,
+   "count": 1942,
+   "scale": 2.293672302230501e-05
+  },
+  {
+   "name": "gun_breech_gas",
+   "start": 47587,
+   "at": 1526776,
+   "count": 18011,
+   "scale": 5.531510143398924e-05
+  },
+  {
+   "name": "armor_mantlet",
+   "start": 0,
+   "at": 1544787,
+   "count": 81254,
+   "scale": 0.00020730422345298255
+  },
+  {
+   "name": "armor_front",
+   "start": 0,
+   "at": 1626041,
+   "count": 89223,
+   "scale": 0.0002812711423719607
+  },
+  {
+   "name": "armor_side_L",
+   "start": 880,
+   "at": 1715264,
+   "count": 66401,
+   "scale": 3.305216911960686e-05
+  },
+  {
+   "name": "armor_side_R",
+   "start": 880,
+   "at": 1781665,
+   "count": 59807,
+   "scale": 2.3613950903781615e-05
+  },
+  {
+   "name": "armor_rear",
+   "start": 1090,
+   "at": 1841472,
+   "count": 33063,
+   "scale": 1.4212782740283914e-05
+  },
+  {
+   "name": "armor_roof",
+   "start": 868,
+   "at": 1874535,
+   "count": 287132,
+   "scale": 0.0004634091241604392
+  },
+  {
+   "name": "loader_hatch_aperture",
+   "start": 951,
+   "at": 2161667,
+   "count": 2080,
+   "scale": 0.44455019163781734
+  },
+  {
+   "name": "jet",
+   "start": 432,
+   "at": 2163747,
+   "count": 4058,
+   "scale": 0.4933617776312737
+  }
+ ]
+}

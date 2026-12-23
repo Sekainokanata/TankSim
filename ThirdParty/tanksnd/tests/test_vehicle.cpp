@@ -1,5 +1,5 @@
 // The whole vehicle (tanksnd_vehicle_*): sounds outside and inside, the fan stage goes to both parts,
-// three frames give the same samples as one, no allocation while running.
+// three frames give the same samples as one, the main gun, no allocation while running.
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -158,6 +158,71 @@ int main() {
         CHECK(at[0] == m.pose[0], "following: pose");
         REPORT("following a host: engine within %.1f rpm", worstRpm);
         tanksnd_vehicle_destroy(F);
+    }
+
+    // the main gun: on time and as loud as weapons.cpp says for the place of the listener; more shots than
+    // voices; nothing is allocated; three frames give the same as one; silent when its group is off
+    {
+        tanksnd_weapons* G = tanksnd_weapons_load((root + "/data/weapons.json").c_str(), err, sizeof err);
+        const int lag = tanksnd_prop_latency() + 16;                // the outdoor path and the head
+        auto shoot = [&](double x, double y, double az, int frames, int groups, std::vector<float>& l, std::vector<float>& r) {
+            tanksnd_vehicle* F = tanksnd_vehicle_create(D, 0, 800, 7, err, sizeof err);
+            tanksnd_vehicle_set_groups(F, groups);
+            tanksnd_vehicle_set_outdoor(F, 0, 0);
+            tanksnd_vehicle_hold_pose(F, 1);
+            tanksnd_vehicle_listener L{};
+            L.pos[0] = x; L.pos[1] = y; L.pos[2] = 2.195; L.left[2] = 1;       // both ears hear the same
+            const int nb = int(l.size()) / N;
+            const long f0 = g_allocs.load();
+            for (int b = 0; b < nb + frames - 1; ++b) {
+                if (b == 4 || b == 60 || b == 90) {
+                    tanksnd_vehicle_shot s{};
+                    s.turret_azimuth = az; s.delay_s = 0.002;
+                    CHECK(tanksnd_vehicle_fire(F, &s) == 0, "fire");
+                }
+                if (b < nb) tanksnd_vehicle_begin(F, b % frames, &in);
+                const int q = b - frames + 1;
+                if (q >= 0) tanksnd_vehicle_render(F, q % frames, nullptr, nullptr, nullptr, &L, &l[size_t(q * N)], &r[size_t(q * N)]);
+            }
+            CHECK(g_allocs.load() == f0, "no allocation while firing");
+            tanksnd_vehicle_shot bad{"Pzgr99", 0, 0, 0};
+            CHECK(tanksnd_vehicle_fire(F, &bad) == -1 && tanksnd_vehicle_fire(F, nullptr) == -1, "unknown ammo");
+            tanksnd_vehicle_destroy(F);
+        };
+        std::vector<float> l(size_t(150 * N)), r(l.size()), l3(l.size()), r3(l.size());
+        const double bore[3] = {1, 0, 0}, left[3] = {0, 1, 0};
+        for (int k = 0; k < 4; ++k) {
+            const double X[4] = {-15, 3.146, 60, -1.928}, Y[4] = {0, 11, 25, 100};
+            const double az = k == 3 ? 1.5707963267948966 : 0;       // the last one: the turret to the left, the listener ahead of the gun
+            shoot(X[k], Y[k], az, 1, TANKSND_GROUP_GUN, l, r);
+            const double m[3] = {k == 3 ? -1.928 : 3.146, k == 3 ? 3.146 + 1.928 : 0, 2.195}, at[3] = {X[k], Y[k], 2.195};
+            tanksnd_shot_info info{};
+            tanksnd_weapons_shot(G, tanksnd_weapons_ammo_index(G, "Pzgr39"), m, k == 3 ? left : bore, at, 0, &info);
+            int kind; double t0 = 0, len = 0, ref = 0;
+            tanksnd_weapons_event(G, 0, &kind, &t0, &len);
+            std::vector<float> dry(size_t(24000), 0.f);
+            tanksnd_weapons_render(G, 0, dry.data(), 24000, t0 - 0.01, 1.f);
+            double e0 = 0, e1 = 0;
+            for (float v : dry) { ref = std::max(ref, double(std::fabs(v))); }
+            // the shot's place in the output: block 4, 2 ms, 9 ms of barrel, the way
+            const int from = 4 * N + int((0.002 + 0.009 + t0) * 48000) + lag, to = std::min(60 * N + lag, from + 4800);
+            int on = -1; double peak = 0;
+            for (int i = std::max(0, from - 200); i < to; ++i) if (std::fabs(l[size_t(i)]) > 0.3 * ref && on < 0) on = i;
+            for (int i = std::max(0, from - 200); i < to; ++i) peak = std::max(peak, double(std::fabs(l[size_t(i)])));
+            for (int i = std::max(0, from - 200); i < to; ++i) e1 += double(l[size_t(i)]) * l[size_t(i)];
+            for (float v : dry) e0 += double(v) * v;
+            REPORT("shot heard at %.0f, %.0f m: %.0f Pa (weapons.cpp %.0f), %+.2f ms, energy %+.1f dB", X[k], Y[k], peak, ref,
+                   (on - from) / 48.0, 10 * std::log10(e1 / e0));
+            CHECK(peak > 0.4 * ref && peak < 2.0 * ref, "level");
+            CHECK(on >= from - 48 && on < from + 48 * 12, "arrival");
+            CHECK(k > 1 || l == r, "both ears");
+        }
+        shoot(-15, 0, 0, 1, TANKSND_GROUP_GUN, l, r);
+        shoot(-15, 0, 0, 3, TANKSND_GROUP_GUN, l3, r3);
+        CHECK(l == l3, "firing with three frames gives the same samples");
+        shoot(-15, 0, 0, 1, 0, l, r);
+        CHECK(rms(l, 0) == 0, "group off");
+        tanksnd_weapons_free(G);
     }
 
     // inside without a bank stays outside; the forces are there for the interior's points

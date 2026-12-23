@@ -1,19 +1,22 @@
 // Drives TigerDrive over a ground and plays its sound as UTankVehicleSoundComponent does, offline.
 //
 //   drive_sound_check <drive.txt> <tanksnd data> <interior or -> <out> <ground> [options] [events...]
-//     -> <out>.wav (Pa, 32-bit float, stereo) and <out>.csv (one line per block)
+//     -> <out>.wav (Pa, 32-bit float, stereo), <out>_played.wav (what the headphones get, -1..1) and
+//        <out>.csv (one line per block)
 //
 // ground: flat | course (the lane ahead of cad/build_course.py) | slope:<deg> (from X = 10 m)
 // options (before the events): fps=<mean> (55)  jitter=<0..1> (0.4)  view=chase|side|driver (chase)
-//         groups=<mask>
-// events: t=<s> with any of throttle= brake= gear= steer= hold= auto= home=1 end=1, as sim/drive_check
+//         groups=<mask>  azimuth=<deg> elevation=<deg> (turret and gun when it fires, 0)
+// events: t=<s> with any of throttle= brake= gear= steer= hold= auto= home=1 fire=1 end=1, as sim/drive_check
 //
 // Checked by check.py.
 
 #include "DriveSound.h"
+#include "Playback.h"
 #include "TankVehicleSound.h"
 #include "TigerDrive.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -100,6 +103,7 @@ int main(int Argc, char** Argv)
 	double Fps = 55, Jitter = 0.4;
 	std::string View = "chase";
 	int Groups = TANKSND_GROUP_ALL, Event = 6;
+	tanksnd_vehicle_shot Shot = {};
 	for (; Event < Argc; ++Event)
 	{
 		const std::string E = Argv[Event];
@@ -107,6 +111,8 @@ int main(int Argc, char** Argv)
 		else if (E.rfind("jitter=", 0) == 0) { Jitter = std::atof(E.c_str() + 7); }
 		else if (E.rfind("view=", 0) == 0) { View = E.substr(5); }
 		else if (E.rfind("groups=", 0) == 0) { Groups = std::atoi(E.c_str() + 7); }
+		else if (E.rfind("azimuth=", 0) == 0) { Shot.turret_azimuth = std::atof(E.c_str() + 8) * Pi / 180; }
+		else if (E.rfind("elevation=", 0) == 0) { Shot.elevation = std::atof(E.c_str() + 10) * Pi / 180; }
 		else { break; }
 	}
 
@@ -121,7 +127,7 @@ int main(int Argc, char** Argv)
 
 	std::FILE* Csv = std::fopen((std::string(Argv[4]) + ".csv").c_str(), "w");
 	if (!Csv) { return 1; }
-	std::fprintf(Csv, "t,x,game_t,game_rpm,rpm,game_gear,gear,game_speed,speed,game_torque,torque,fuel,load,clutch,prop_torque,brake,yaw_rate,rise_l1,rate_l1,load_l1,stop_l1,peak\n");
+	std::fprintf(Csv, "t,x,game_t,game_rpm,rpm,game_gear,gear,game_speed,speed,game_torque,torque,fuel,load,clutch,prop_torque,brake,yaw_rate,rise_l1,rate_l1,load_l1,stop_l1,peak,ms\n");
 
 	constexpr int N = TANKSND_BLOCK;
 	const double Block = static_cast<double>(N) / TANKSND_SAMPLE_RATE;
@@ -129,10 +135,12 @@ int main(int Argc, char** Argv)
 	DriveSound::FMoment Now;
 	std::mt19937 Random(1);
 	std::uniform_real_distribution<double> Uniform(-1, 1);
-	std::vector<float> Wav;
+	std::vector<float> Wav, Played;
+	TankVehicleSound::FPlayback Playback;
+	const float FullScale = View == "driver" && Sound->HasInterior() ? 200.f : 50.f;      // of the level Tiger131
 	FInput Input;
 	double Shift = 0, Since = 0, End = 1e9, Game = 0, Heard = 0;
-	bool bAuto = false, bJump = true, bOpen = true;
+	bool bAuto = false, bJump = true, bOpen = true, bFires = false;
 	while (bOpen && Heard < End)
 	{
 		// one frame of the game
@@ -152,6 +160,7 @@ int main(int Argc, char** Argv)
 			else if (Key == "hold") { Input.bHold = X != 0; }
 			else if (Key == "auto") { bAuto = X != 0; }
 			else if (Key == "home") { Drive->Place(0, 0, 0, Ground); bJump = true; }
+			else if (Key == "fire") { bFires = X != 0; }
 			else if (Key == "end") { bOpen = false; }
 			else { std::fprintf(stderr, "bad event %s\n", E); return 2; }
 		}
@@ -171,6 +180,10 @@ int main(int Argc, char** Argv)
 		DriveSound::Read(*Drive, Input, M);
 		M.Motion.drive.jump = bJump ? 1 : 0;
 		bJump = false;
+		M.bFires = bFires;
+		M.Shot = Shot;
+		bFires = false;
+		M.Input.turret_azimuth = Shot.turret_azimuth;
 		const double Yaw = M.Motion.pose[2], Look = View == "side" ? -Pi / 2 : Yaw - 30 * Pi / 180, Down = 14 * Pi / 180;
 		const double Mid[2] = {M.Motion.pose[0] - 1.6 * std::cos(Yaw), M.Motion.pose[1] - 1.6 * std::sin(Yaw)};
 		M.Listener.pos[0] = View == "side" ? 30 : Mid[0] - 11 * std::cos(Down) * std::cos(Look);
@@ -187,25 +200,32 @@ int main(int Argc, char** Argv)
 		{
 			float L[N], R[N];
 			tanksnd_vehicle_follow(Sound->Get(), &Now.Motion);
+			const auto T0 = std::chrono::steady_clock::now();
+			if (Now.bFires && !Sound->Fire(Now.Shot)) { std::fprintf(stderr, "no data of the gun\n"); return 1; }
 			Sound->ProcessBlock(Now.Input, Now.Listener, L, R);
+			const double Ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - T0).count();
 			Heard += Block;
 			double Peak = 0;
 			for (int K = 0; K < N; ++K)
 			{
 				Wav.push_back(L[K]);
 				Wav.push_back(R[K]);
+				float Pl = L[K] / FullScale, Pr = R[K] / FullScale;
+				Playback.Process(Pl, Pr);
+				Played.push_back(Pl);
+				Played.push_back(Pr);
 				Peak = std::fmax(Peak, std::fmax(std::fabs(L[K]), std::fabs(R[K])));
 			}
 			auto Mean = [](const double* X) { double Sum = 0; for (int K = 0; K < TANKSND_BLOCK; ++K) { Sum += X[K]; } return Sum / TANKSND_BLOCK; };
 			const tanksnd_vehicle_motion& W = Now.Motion;
-			std::fprintf(Csv, "%.5f,%.4f,%.5f,%.2f,%.2f,%d,%d,%.4f,%.4f,%.1f,%.1f,%.4f,%.4f,%.3f,%.1f,%.3f,%.4f,%.5f,%.4f,%.3f,%.0f,%.4f\n", Heard, W.pose[0], Now.Time,
+			std::fprintf(Csv, "%.5f,%.4f,%.5f,%.2f,%.2f,%d,%d,%.4f,%.4f,%.1f,%.1f,%.4f,%.4f,%.3f,%.1f,%.3f,%.4f,%.5f,%.4f,%.3f,%.0f,%.4f,%.3f\n", Heard, W.pose[0], Now.Time,
 				W.drive.crank * 30 / Pi, tanksnd_drivetrain_engine_omega(Chain)[N - 1] * 30 / Pi, W.drive.gear, tanksnd_drivetrain_gear(Chain),
 				(W.drive.sprocket[0] + W.drive.sprocket[1]) / 2 * P.Pitch * P.SprocketTeeth / (2 * Pi), tanksnd_drivetrain_vehicle_speed(Chain)[N - 1],
 				Drive->EngineTorque, Mean(tanksnd_drivetrain_engine_torque(Chain)), Now.Input.driver.throttle, tanksnd_drivetrain_v1_load(Chain)[N - 1],
 				1 - Now.Input.driver.clutch_pedal, Mean(tanksnd_drivetrain_propshaft_torque(Chain)), Now.Input.driver.brake_l,
-				tanksnd_drivetrain_yaw_rate(Chain)[N - 1], W.wheel_rise[0][0], W.wheel_rate[0][0], W.wheel_load[0][0], W.stop_force[0][0], Peak);
+				tanksnd_drivetrain_yaw_rate(Chain)[N - 1], W.wheel_rise[0][0], W.wheel_rate[0][0], W.wheel_load[0][0], W.stop_force[0][0], Peak, Ms);
 		}
 	}
 	std::fclose(Csv);
-	return WriteWav(std::string(Argv[4]) + ".wav", Wav) ? 0 : 1;
+	return WriteWav(std::string(Argv[4]) + ".wav", Wav) && WriteWav(std::string(Argv[4]) + "_played.wav", Played) ? 0 : 1;
 }

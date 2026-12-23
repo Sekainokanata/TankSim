@@ -17,7 +17,7 @@
 // Console (also usable without a possessed tank):
 //   TankSim.VehicleSound.Throttle <0..1>, .Clutch <0..1>, .Gear <-1..8>, .FanStage <1|2>,
 //   .Inside <0|1>, .Traverse <-1..1>            override the properties (-100 = use the property)
-//   TankSim.VehicleSound.Capture <s>            next <s> seconds as played, Pa, 32-bit float WAV:
+//   TankSim.VehicleSound.Capture <s>            next <s> seconds in Pa (before Playback.h), 32-bit float WAV:
 //                                               Saved/VehicleSound/capture.wav
 //   TankSim.VehicleSound.Scene <file.txt>       plays a scene file (VehicleScene.h) from a fresh start and
 //                                               writes the clip to Saved/VehicleSound/<file>.wav; the same
@@ -108,7 +108,7 @@ public:
 	bool bHeadset = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tank Sound|Listening")
 	ETankSoundGround Ground = ETankSoundGround::Grass;
-	/** Pressure at digital full scale outside and inside (Pa). */
+	/** Pressure at digital full scale outside and inside (Pa). Louder sounds, such as a shot, are turned down (Playback.h). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tank Sound|Listening", meta = (ClampMin = "0.1"))
 	float OutsideFullScalePa = 20.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tank Sound|Listening", meta = (ClampMin = "0.1"))

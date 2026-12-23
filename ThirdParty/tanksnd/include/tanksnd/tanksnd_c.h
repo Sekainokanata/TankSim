@@ -26,7 +26,8 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 7   /* 7 (2026-12-23): follows a vehicle the host moves (tanksnd_vehicle_follow), reverse gears -2..-4;
+#define TANKSND_API_VERSION 8   /* 8 (2026-12-23): the main gun fired from the vehicle (tanksnd_vehicle_fire), tanksnd_prop_set_position;
+                                 * 7 (2026-12-23): follows a vehicle the host moves (tanksnd_vehicle_follow), reverse gears -2..-4;
                                  * 6 (2026-12-22): structure-borne forces for the interior (track stations,
                                  * sprocket, gearbox mounts) and the engine torque; 5 (2026-12-18): cooling fan stage while running; 4: aux smoke fan, interior crews / thread */
 
@@ -243,6 +244,8 @@ int tanksnd_prop_latency(void);
 /* Not on the audio thread while process runs on another one; takes effect from the next frame. */
 void tanksnd_prop_set_env(tanksnd_prop* p, const tanksnd_prop_env* e);
 /* Starts the stream. pose: x, y, yaw of the vehicle; listener: x, y, z (world). */
+/* API 8: moves the source to another place of the vehicle; call tanksnd_prop_reset after it. No allocation. */
+void tanksnd_prop_set_position(tanksnd_prop* p, const double pos_vehicle[3]);
 void tanksnd_prop_reset(tanksnd_prop* p, const double pose[3], const double listener[3]);
 /* dry: n samples (Pa*m at 1 m) of the emitter; pose and listener at the END of
  * this block. out: n samples of pressure at the listener's head centre (Pa).
@@ -382,7 +385,7 @@ typedef struct tanksnd_vehicle_listener {
     double left[3];              /* unit vector out of the left ear */
 } tanksnd_vehicle_listener;
 enum { TANKSND_GROUP_ENGINE = 1, TANKSND_GROUP_TRACK = 2, TANKSND_GROUP_DRIVETRAIN = 4, TANKSND_GROUP_AUX = 8,
-       TANKSND_GROUP_ALL = 15 };
+       TANKSND_GROUP_GUN = 16, TANKSND_GROUP_ALL = 31 };
 /* d must stay alive while the vehicle is used. Needs propagation.json and vehicle_mix.json. */
 tanksnd_vehicle* tanksnd_vehicle_create(const tanksnd_data* d, int gear0, double rpm0, uint64_t seed, char* err, int err_len);
 void tanksnd_vehicle_destroy(tanksnd_vehicle* v);
@@ -415,6 +418,21 @@ typedef struct tanksnd_vehicle_motion {
     double wheel_rise[2][8], wheel_rate[2][8], wheel_load[2][8], stop_force[2][8];   /* [left, right], see tanksnd_track_process_follow */
 } tanksnd_vehicle_motion;
 void tanksnd_vehicle_follow(tanksnd_vehicle* v, const tanksnd_vehicle_motion* m);
+/* API 8: the main gun. Between the blocks: the primer fires delay_s after the start of the next block
+ * (0 .. one block); the projectile leaves 9 ms later. Turret and gun as they stand then. Outside: blast
+ * and precursor as they are at the listener's place (nonlinear near the muzzle), shock wave of the
+ * projectile (in front of the vehicle), gas jet; each through its own outdoor path. Inside: plates, the
+ * gun's mechanism, the case, loading and closing of the next round, 6 s of Pzgr. 39 (data/gun_shot.*),
+ * from the places of a turret looking forward. Two shots may sound at a time; a third one takes the
+ * place of the older. Costs about 1 ms once (the trajectory). 0 = ok, -1 = no data/weapons.json or
+ * gun_shot.*, or unknown ammo. */
+typedef struct tanksnd_vehicle_shot {
+    const char* ammo;            /* Pzgr39, Pzgr40, Sprgr, Gr39HL; NULL = Pzgr39 */
+    double turret_azimuth;       /* rad, + = left */
+    double elevation;            /* rad, + = up */
+    double delay_s;
+} tanksnd_vehicle_shot;
+int tanksnd_vehicle_fire(tanksnd_vehicle* v, const tanksnd_vehicle_shot* s);
 void tanksnd_vehicle_begin(tanksnd_vehicle* v, int frame, const tanksnd_vehicle_input* in);
 const double* tanksnd_vehicle_engine_omega(const tanksnd_vehicle* v, int frame);
 const double* tanksnd_vehicle_v1_load(const tanksnd_vehicle* v, int frame);
