@@ -7,3 +7,5 @@
 *.png filter=lfs diff=lfs merge=lfs -text
 # tanksnd test reference data (Python reference signals, impulse responses)
 ThirdParty/tanksnd/tests/ref/** filter=lfs diff=lfs merge=lfs -text
+# tanksnd baked signals (16 bit samples)
+ThirdParty/tanksnd/data/*.i16 filter=lfs diff=lfs merge=lfs -text

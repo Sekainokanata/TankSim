@@ -65,6 +65,7 @@ namespace TankVehicleSound
 		static constexpr int ParallelLatencyBlocks = 2;
 
 		/** Between blocks, on the thread that calls ProcessBlock. */
+		bool Fire(const tanksnd_vehicle_shot& Shot) { return tanksnd_vehicle_fire(Vehicle, &Shot) == 0; }
 		void SetFanStage(int Stage) { tanksnd_vehicle_set_fan_stage(Vehicle, Stage); }
 		bool SetHatches(const char* State, double FadeSeconds = 0.3);
 		void SetHeadset(bool bOn);

@@ -27,6 +27,8 @@ namespace DriveSound
 		tanksnd_vehicle_listener Listener = {};   // height over the ground at the vehicle
 		bool bListenerFollows = false;            // the listener is a camera tied to the vehicle
 		int FanStage = 1;
+		bool bFires = false;                      // the main gun is fired in this frame; from Next: now
+		tanksnd_vehicle_shot Shot = {};
 	};
 
 	/** What the vehicle and the driver do now; the turret and the listener stay with the caller. */
@@ -66,6 +68,8 @@ namespace DriveSound
 		int ListenerLag = 0;
 		tanksnd_vehicle_listener Late[MaxLag + 1] = {};
 		int LateNum = 0;
+		bool bShot = false;
+		tanksnd_vehicle_shot Shot = {};
 		double Distance = -1;
 	};
 }

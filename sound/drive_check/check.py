@@ -2,7 +2,8 @@
 
     python sound/drive_check/check.py <drive_sound_check program> <drive.txt> [out folder]
 
-Runs four scenes side by side and compares what the sound's drivetrain did with what the driving model gave.
+Runs four scenes side by side and compares what the sound's drivetrain did with what the driving model gave;
+a fifth fires the main gun, twice while driving.
 """
 import os
 import subprocess
@@ -15,7 +16,9 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 DATA = HERE.parents[1] / "ThirdParty" / "tanksnd" / "data"
 START = "gear=1 auto=1 hold=1 t=1 throttle=1 "
+SHOTS = (6.0, 12.0)
 SCENES = {
+    "gun": ("flat", "azimuth=20 elevation=3 " + START + "".join(f"t={t} fire=1 " for t in SHOTS) + "t=17 end=1"),
     "course": ("course", START + "t=26 end=1"),
     "brake": ("flat", START + "t=9 throttle=0 t=9.5 brake=1 t=12 brake=0 throttle=1 t=16 home=1 t=18 end=1"),
     "turn": ("flat", "gear=1 hold=1 t=1 throttle=1 t=4 steer=1 t=6 steer=4 t=8 steer=0 throttle=0 brake=1 t=10 gear=-1 brake=0 throttle=1 "
@@ -43,7 +46,24 @@ def main() -> int:
         d = np.genfromtxt(out / f"{name}.csv", delimiter=",", names=True)
         raw = np.fromfile(out / f"{name}.wav", "<f4", offset=44).reshape(-1, 2)
         t, off = d["t"], d["rpm"] - d["game_rpm"]
-        check(bool(np.isfinite(raw).all()) and 1 < np.abs(raw).max() < 100, f"{name}: highest pressure {np.abs(raw).max():.1f} Pa")
+        played = np.fromfile(out / f"{name}_played.wav", "<f4", offset=44).reshape(-1, 2)
+        if name == "gun":
+            loud = np.abs(raw).max(1)
+            for shot in SHOTS:
+                i = int(shot * 48000)
+                on = i + int(np.argmax(loud[i:i + 24000] > 300))
+                peak = loud[i:i + 24000].max()
+                check(2000 < peak < 8000 and 0.05 < on / 48000 - shot < 0.12,
+                      f"gun: {peak:.0f} Pa at the camera, {1000 * (on / 48000 - shot):.0f} ms after the key (15 m of air: 44)")
+
+                def db(a: float, b: float) -> float:
+                    return 10 * np.log10((played[on + int(a * 48000):on + int(b * 48000)] ** 2).mean())
+                check(db(0, 0.05) > db(-1, -0.1) + 10 and db(0.05, 0.1) > db(-1, -0.1) + 5,
+                      f"gun: played at {db(0, 0.05):.0f} dBFS (50 ms), then {db(0.05, 0.1):.0f}; the engine before it {db(-1, -0.1):.0f}")
+            check(np.abs(played).max() < 1, f"gun: played without clipping ({np.abs(played).max():.2f} of full scale)")
+        else:
+            check(bool(np.isfinite(raw).all()) and 1 < np.abs(raw).max() < 100, f"{name}: highest pressure {np.abs(raw).max():.1f} Pa")
+            check(np.abs(played[96:] - raw[:-96] / 50).max() < 1e-4 or np.abs(raw).max() > 40, f"{name}: played as it is")
         check(np.sqrt((off**2).mean()) < 40 and np.abs(off).max() < 200,
               f"{name}: engine speed off by {np.sqrt((off**2).mean()):.0f} rpm rms, {np.abs(off).max():.0f} at most")
         check(np.abs(d["speed"] - d["game_speed"]).max() < 0.01, f"{name}: track speed off by {np.abs(d['speed'] - d['game_speed']).max():.4f} m/s at most")

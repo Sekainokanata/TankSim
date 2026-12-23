@@ -508,6 +508,11 @@ void PropagationPath::init(const PropagationParams& P, const std::array<double, 
     reset(VehiclePose{}, {0, 0, 1.6});
 }
 
+void PropagationPath::setPosition(const std::array<double, 3>& posVehicle) {
+    pos_ = posVehicle;
+    posScreen_ = prop::pushOut(pos_, P_->boxes);
+}
+
 void PropagationPath::setHull(const HullDirectivity* H, int source, double lo, double hi) {
     hull_ = (H && source >= 0 && source < H->sourceCount()) ? H : nullptr;
     hullSrc_ = hull_ ? source : -1;
