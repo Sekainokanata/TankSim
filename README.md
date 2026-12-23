@@ -42,8 +42,12 @@ python build.py out
 - `assembly_hull.json` に全部品の位置(車両座標)、開口の位置と大きさ、ほかの組立を車両座標へ置く行列がある。
 - 分かったことと残る不確かさは `docs/hull_cad_2026-12-22.md`。
 
+## 外装品
+外装品(1943年4月の Tiger 131): `python build_fittings.py out`(出力 `out/fittings/`、検査と画像こみで約2分。`--no-check`、`--no-render` で省ける)。
+- 収納箱、ファイフェルのエアフィルターと管、発煙筒、牽引ロープ、予備履板、工具箱、ジャッキ、アンテナなど 51 種。車両座標。先に `build.py` と `build_hull.py` を同じ出力先へ実行する。寸法と出典は `params/fittings.yaml`、まとめは `docs/fittings_2026-12-23.md`。
+
 ## 1両の組み立て(Blender → UE)
-上の9つ(`build.py`、`build_engine.py`、`build_drivetrain.py`、`build_engine_body.py`、`build_engine_aux.py`、`build_turret.py`、`build_engine_bay.py`、`build_propshaft.py`、`build_hull.py`)を同じ `out` へ実行したあとで、
+上の10個(`build.py`、`build_engine.py`、`build_drivetrain.py`、`build_engine_body.py`、`build_engine_aux.py`、`build_turret.py`、`build_engine_bay.py`、`build_propshaft.py`、`build_hull.py`、`build_fittings.py`)を同じ `out` へ実行したあとで、
 1. `cad/` で `python build_vehicle.py out` … 全部の組立を車両座標の1つの表 `out/vehicle/assembly_vehicle.json` にまとめる(部品、材質、回る物の軸)。
 2. Blender で `blender/assemble_tiger131.py` … `blender/tiger131.blend` と `blender/export/tiger131.glb` を作る(glb は git に入れない)。
 3. UE エディタの Python で `cad/ue/ue_tiger131.py` … `build()` でレベル `/Game/TankSim/Maps/Tiger131` に取り込み、`check()` と `check_pose()` で全部品の位置を CAD と比べる。

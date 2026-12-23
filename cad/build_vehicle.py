@@ -3,7 +3,7 @@
 usage: python build_vehicle.py [output_dir]
 
 Run build.py, build_engine.py, build_drivetrain.py, build_engine_body.py,
-build_engine_aux.py, build_turret.py, build_engine_bay.py, build_propshaft.py and build_hull.py into the same output_dir first. Needs numpy and pyyaml only.
+build_engine_aux.py, build_turret.py, build_engine_bay.py, build_propshaft.py, build_hull.py and build_fittings.py into the same output_dir first. Needs numpy and pyyaml only.
 
 Writes output_dir/vehicle/looks.json (paint and materials as numbers, from params/looks.yaml) and
 output_dir/vehicle/assembly_vehicle.json:
@@ -27,6 +27,7 @@ from pathlib import Path
 import numpy as np
 
 from tiger_cad import looks
+from tiger_cad.params import load as params
 
 
 def mat4(m) -> np.ndarray:
@@ -109,9 +110,13 @@ def hull(v: Vehicle, data: dict) -> None:
 def running_gear(v: Vehicle, where: np.ndarray) -> None:
     kinds = {"link_": "Track", "wheel_": "RoadWheels", "tyre_": "RoadWheels", "arm_": "Suspension",
              "torsion_bar_": "Suspension", "sprocket": "Drive", "idler": "Drive"}
+    # Tiger 131 had lost the outermost wheels of the first axle
+    off = () if params("fittings")["running"].front_outer_wheels else {f"{k}_{s}1_outer_far" for k in ("wheel", "tyre") for s in "LR"}
     for side, name in (("L", "assembly_left.json"), ("R", "assembly_right.json")):
         top = v.node(f"RunningGear_{side}", "Tiger131")
         for i in load(v.out / name)["instances"]:
+            if i["name"] in off:
+                continue
             kind = next(k for p, k in kinds.items() if i["name"].startswith(p))
             mesh, look = i["part"], looks.gear_look(i["part"])
             if mesh == "road_wheel" and i["name"].endswith("_inner"):
@@ -189,6 +194,18 @@ def turret(v: Vehicle, where: np.ndarray) -> None:
               node[i["group"]], where @ mat4(i["matrix"]))
 
 
+def carried(v: Vehicle) -> None:
+    """Bin, air cleaners, cables, tools and the like; already in the vehicle frame."""
+    v.node("Hull_carried", "Hull")
+    v.node("Turret_carried", "Turret")
+    for i in load(v.out / "fittings" / "assembly_fittings.json")["instances"]:
+        shared = i["part"] == "track_link"                 # spare links are those of the running gear
+        glb = (v.out if shared else v.out / "fittings") / "parts" / f"{i['part']}.glb"
+        v.add(f"fit_{i['name']}", f"gear_{i['part']}" if shared else f"fit_{i['part']}", glb,
+              looks.gear_look(i["part"]) if shared else looks.fitting_look(i["part"], i["material"]),
+              "Turret_carried" if i["turret"] else "Hull_carried", mat4(i["matrix"]))
+
+
 def main(out: Path) -> None:
     v = Vehicle(out)
     data = load(out / "hull" / "assembly_hull.json")
@@ -200,6 +217,7 @@ def main(out: Path) -> None:
     engine_bay(v)
     propshaft(v)
     turret(v, where["turret"])
+    carried(v)
     path = v.write()
     print(f"{path}: {len(v.instances)} instances, {len(v.meshes)} meshes, {len(v.nodes)} nodes")
     for k, n in Counter(m["material"] for m in v.meshes.values()).items():

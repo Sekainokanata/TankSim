@@ -227,7 +227,14 @@ def _raw_wall():
     shell = (_prism(SH.wall_outer_radius) - _prism(SH.wall_inner_radius)) & _profile_prism()
     under = spin([(1000, -1), (SH.undercut_low_radius, -1), (SH.undercut_top_radius,
                   SH.undercut_top_w), (1000, SH.undercut_top_w)])
-    return shell - under
+    return shell - under - _low_front()
+
+
+def _low_front():
+    """What is cut away below the front: the lower edge steps up outside a circle round the turret axis,
+    so that the turret passes over the rods and cables on the hull roof."""
+    r = SH.front_step_u
+    return spin([(r, -1), (3000, -1), (3000, SH.front_lower_w), (r, SH.front_lower_w)])
 
 
 def turret_wall():
@@ -252,16 +259,17 @@ def front_plate():
 
 
 def crossbeam():
-    """Beam under the front plate that closes the turret in front of the ring."""
+    """Beam round the ring that closes the turret below, with the floor in front of it up to the walls and
+    the front plate. On the centre line it is the beam of D 656/22 Bild 6."""
     t = tan(radians(SH.front_plate_tilt))
     rear = TR.u + SH.front_plate_face - (SH.front_lower_w - TR.w) * t \
         - SH.front_plate_thickness / cos(radians(SH.front_plate_tilt)) - 3
-    pts = [(SH.beam_u0, 0), (SH.front_step_u, 0), (SH.front_step_u, SH.front_lower_w),
-           (rear, SH.front_lower_w), (rear, SH.beam_top_w), (SH.beam_u0, SH.beam_top_w)]
-    s = side(pts, -1200, 1200) & _prism(SH.wall_inner_radius)
+    inside = spin([(0, -1), (SH.beam_u0, -1), (SH.beam_u0, SH.beam_top_w + 1), (0, SH.beam_top_w + 1)])
+    s = side([(0, 0), (SH.front_step_u, 0), (SH.front_step_u, SH.front_lower_w), (rear, SH.front_lower_w),
+              (rear, SH.beam_top_w), (0, SH.beam_top_w)], -1200, 1200) & _prism(SH.wall_inner_radius)
     under = spin([(1000, -1), (SH.undercut_low_radius, -1),
                   (SH.undercut_top_radius, SH.undercut_top_w), (1000, SH.undercut_top_w)])
-    return solid(s - under)
+    return solid(s - inside - under - _low_front() - support_ring())
 
 
 def roof():

@@ -245,7 +245,7 @@ def outside(c: Chart, raw: dict, shift: float, n1: Solid, n2: Solid) -> list[np.
     """Masks of hull and turret."""
     w = {k: v["value"] for k, v in raw["weather"].items()}
     cam = {k: v["value"] for k, v in raw["camouflage"].items()}
-    f, p, n = c.family, c.p, c.n
+    f, p, n = "hull" if c.family == "hull" else "turret", c.p, c.n
     depth = patches(p, cam[f"{f}_patches"], cam["warp"], n1) + shift
     camo = ramp(depth, -cam["fade"] / 2, cam["fade"] / 2)
     x, y, z = p.T
@@ -414,6 +414,7 @@ def markings(charts: dict, raw: dict) -> np.ndarray:
     company("hull_rear", -m["rhomb_rear_y"], m["rhomb_rear_z"])
     number("turret_left", -m["digit_left_x"], m["digit_z"])
     number("turret_right", m["digit_right_x"], m["digit_z"])
+    number("bin_rear", 0.0, m["digit_bin_z"])
     return out
 
 
@@ -430,7 +431,7 @@ def main(out: Path) -> None:
         f = looks.family(i["mesh"])
         if f is None:
             continue
-        own = f not in ("hull", "turret")
+        own = f not in looks.IN_PLACE
         if own and i["mesh"] in soup.get(f + "/done", []):
             continue
         t = read_glb(out / data["meshes"][i["mesh"]]["glb"])
@@ -441,7 +442,7 @@ def main(out: Path) -> None:
             t = t @ m[:3, :3].T + m[:3, 3]
         soup.setdefault(f, []).append(t)
     soup = {k: np.concatenate(v) for k, v in soup.items() if not k.endswith("/done")}
-    vehicle = np.concatenate([soup["hull"], soup["turret"]])
+    vehicle = np.concatenate([soup[f] for f in looks.IN_PLACE])
     charts, scenes = {n: Chart(n) for n in looks.CHARTS}, {}
     for f, t in soup.items():
         n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
@@ -450,7 +451,7 @@ def main(out: Path) -> None:
     around = scene(vehicle)
     for c in charts.values():
         c.look(*scenes[c.family])
-        c.occlusion(around if c.family in ("hull", "turret") else scenes[c.family][0])
+        c.occlusion(around if c.family in looks.IN_PLACE else scenes[c.family][0])
     print(f"geometry {time.time() - start:.0f} s")
 
     # move the edge of the patches until they cover the ordered share of what one sees
@@ -464,9 +465,10 @@ def main(out: Path) -> None:
         shift[f] = -float(np.quantile(depth, 1 - cam["second_share"]))
         report["camouflage"][f] = {"patches_grown_by_mm": round(shift[f], 1),
                                    "share_as_drawn": round(float((depth > 0).mean()), 3), "share": cam["second_share"]}
+    shift["bin"] = shift["turret"]
     masks = np.zeros((PX, PX, 4), np.float32)
     for c in charts.values():
-        ch = outside(c, raw, shift[c.family], n1, n2) if c.family in shift else running(c, raw, n2)
+        ch = outside(c, raw, shift[c.family], n1, n2) if c.family in looks.IN_PLACE else running(c, raw, n2)
         img = np.stack([np.clip(a, 0, 1) for a in ch], -1).reshape(*c.shape, 4).astype(np.float32)
         hit = c.hit.reshape(c.shape)
         report.setdefault("mean", {})[c.name] = dict(zip(("camo", "dust", "wear", "grime"), img[hit].mean(0).round(3).tolist()))
