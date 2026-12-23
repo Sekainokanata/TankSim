@@ -18,7 +18,10 @@
 //              become tight because wheels hang down holds them back
 //   drive      engine with its torque curve, main clutch, gear, the steering unit and brakes as clutches
 //              between three speeds: crankshaft, left and right sprocket. The ratios are those of the CAD
-// Not modelled: soil deformation, tension of the driven track on wheels and arms, turret weight shift.
+//   turret     the oil gear: a pump with adjustable stroke that the engine turns, an oil motor, leakage and
+//              safety valves, the worm with its friction, the turret on its bearing. Its centre of gravity
+//              is off the axis, so it weighs on the drive on slopes and shifts the weight of the vehicle
+// Not modelled: soil deformation, tension of the driven track on wheels and arms.
 
 #pragma once
 
@@ -78,6 +81,16 @@ namespace TigerDrive
 		double EngineInertia = 0, InputInertia = 0, SideInertia = 0, MainInertia = 0, DeltaInertia = 0;
 		double ClutchCapacity = 0, BiteRpm = 0, FullRpm = 0, SteerCapacity = 0, SteerTime = 0, BrakeCapacity = 0;
 		double GunImpulse = 0;
+		// turret; angles + = left. The oil gear is one speed from the motor to the turret
+		double TurretMass = 0, TurretInertia = 0;                      // inertia about the axis of the turret
+		double TurretAxisX = 0, TurretOffset[2] = {};                  // centre of gravity from the axis, forward and left, at 0 deg
+		double TurretFriction = 0;           // N m, bearing and seals
+		double PumpRatio = 0, PumpVolume = 0, MotorVolume = 0;         // pump over crank; m3 per turn at full stroke
+		double OilLeak = 0, ReliefPressure = 0, ReliefGain = 0, OilEfficiency = 0;
+		double PedalTime = 0, StrokeRate = 0;                          // s; full strokes per second
+		double TraverseRatio = 0;            // oil motor over turret
+		double WormTan = 0, WormMu[3] = {}, WormRadius = 0, WormInertia = 0, WormFriction = 0, WormViscous = 0;
+		double TurretClutchTime = 0, TurretRunDown = 0;                // s
 		// ratios per engine or per sprocket, all angles about axes that make forward positive
 		double MainPerSide[2] = {};          // gearbox output over the left and the right sprocket
 		double OutPerSprocket = 0;           // steering output over sprocket
@@ -102,6 +115,9 @@ namespace TigerDrive
 		int FanStage = 1;
 		FVec GunForce;                       // on the trunnions, vehicle frame
 		FVec GunPoint;
+		double Traverse = 0;                 // gunner's foot plate, -1..1, + = left
+		double HandAngle = 0;                // of the turret by the hand wheels, rad, + = left
+		bool bTurretDrive = true;            // cone clutch between gearbox and turret is in
 	};
 
 	struct FWheel
@@ -119,6 +135,19 @@ namespace TigerDrive
 		static constexpr int Count = 72;
 		double X[Count] = {}, Z[Count] = {};
 		double Read(double AtX) const;
+	};
+
+	/** The turret on its oil gear. Steps shorter than a few milliseconds. */
+	struct FTurret
+	{
+		double Shaft = 0, ShaftAngle = 0;    // behind the cone clutch, as crank speed and angle: rad/s, rad
+		double Stroke = 0;                   // of the pump, -1..1
+		double Pressure = 0;                 // Pa, + drives to the left
+		double Relief = 0;                   // m3/s through the safety valve
+		double Rate = 0, Angle = 0;          // by the oil motor, against the hull: rad/s, rad
+
+		/** Load: moment on the turret about its axis (N m). Returns the torque it takes from the crankshaft. */
+		double Step(const FParams& P, double Dt, double Crank, const FInput& In, double Load);
 	};
 
 	class FDrive
@@ -158,6 +187,7 @@ namespace TigerDrive
 		double Braking = 0;                  // 0..1, both brakes, with what the driver does by himself
 		double Traction[2] = {};             // forward force of the ground on each track (N)
 		FWheel Wheels[2][Stations];
+		FTurret Turret;
 		const FParams& Params() const { return P; }
 
 	private:
@@ -182,6 +212,7 @@ namespace TigerDrive
 		double Slope = 0;                    // sine, + = uphill, smoothed
 		double SteerGrip = 1;
 		int SteerNow = 0;
+		double TurretTorque = 0;             // of the last step, on the crankshaft (N m)
 		double SlowBrake = 0;                // 0..1, the brake against an engine that would turn too fast
 		double Lambda[4] = {};
 	};

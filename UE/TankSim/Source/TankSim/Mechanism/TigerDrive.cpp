@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <initializer_list>
 
 namespace TigerDrive
 {
@@ -67,6 +68,15 @@ namespace TigerDrive
 			One("clutch_capacity", P.ClutchCapacity); One("bite_rpm", P.BiteRpm); One("full_rpm", P.FullRpm);
 			One("steer_capacity", P.SteerCapacity); One("steer_time", P.SteerTime); One("brake_capacity", P.BrakeCapacity);
 			One("gun_impulse", P.GunImpulse);
+			One("turret_mass", P.TurretMass); One("turret_inertia", P.TurretInertia); One("turret_axis_x", P.TurretAxisX);
+			Many("turret_offset", P.TurretOffset, 2); One("turret_friction", P.TurretFriction);
+			One("pump_ratio", P.PumpRatio); One("pump_volume", P.PumpVolume); One("motor_volume", P.MotorVolume);
+			One("oil_leak", P.OilLeak); One("relief_pressure", P.ReliefPressure); One("relief_gain", P.ReliefGain);
+			One("oil_efficiency", P.OilEfficiency); One("pedal_time", P.PedalTime); One("stroke_rate", P.StrokeRate);
+			One("traverse_ratio", P.TraverseRatio); One("worm_tan", P.WormTan); Many("worm_mu", P.WormMu, 3);
+			One("worm_radius", P.WormRadius); One("worm_inertia", P.WormInertia);
+			One("worm_friction", P.WormFriction); One("worm_viscous", P.WormViscous);
+			One("turret_clutch_time", P.TurretClutchTime); One("turret_run_down", P.TurretRunDown);
 			Many("main_per_side", P.MainPerSide, 2); One("out_per_sprocket", P.OutPerSprocket); Many("support_per_side", P.SupportPerSide, 2);
 			Many("gear_ratio", P.GearRatio, 13); Many("steer_ratio", P.SteerRatio, 5);
 			return N;
@@ -75,7 +85,7 @@ namespace TigerDrive
 
 	bool FParams::Set(const char* Name, const double* Values, int Count)
 	{
-		FField F[80];
+		FField F[128];
 		const int N = Fields(*this, F);
 		for (int K = 0; K < N; ++K)
 		{
@@ -103,7 +113,7 @@ namespace TigerDrive
 	const char* FParams::Missing() const
 	{
 		FParams Copy = *this;
-		FField F[80];
+		FField F[128];
 		const int N = Fields(Copy, F);
 		for (int K = 0; K < N; ++K)
 		{
@@ -163,6 +173,9 @@ namespace TigerDrive
 		Velocity = Spin = Acceleration = SpinRate = FVec();
 		Crank = P.IdleRpm / ToRpm;
 		Side[0] = Side[1] = Clutch = EngineTorque = 0;
+		Turret = FTurret();
+		Turret.Shaft = Crank;
+		TurretTorque = 0;
 		CrankAngle = SideAngle[0] = SideAngle[1] = 0;
 		SteerNow = 0;
 		SteerGrip = 1;
@@ -467,6 +480,19 @@ namespace TigerDrive
 			Push(In.GunForce, In.GunPoint);
 		}
 
+		// The turret: what gravity and the motion of the hull do to a centre of gravity beside the axis. The
+		// mass is part of the vehicle at 0 deg, so the hull feels only the shift from there.
+		{
+			const double Az = Turret.Angle + In.HandAngle, C = std::cos(Az), S = std::sin(Az);
+			const FVec Now(C * P.TurretOffset[0] - S * P.TurretOffset[1], S * P.TurretOffset[0] + C * P.TurretOffset[1], 0);
+			const FVec Pull = (Down - Acceleration) * P.TurretMass;
+			const double Load = Now.X * Pull.Y - Now.Y * Pull.X - P.TurretInertia * SpinRate.Z;
+			const double Was = Turret.Rate;
+			TurretTorque = Turret.Step(P, Dt, Crank, In, Load);
+			Moment = Moment + Cross(Now - FVec(P.TurretOffset[0], P.TurretOffset[1], 0), Pull);
+			Moment.Z -= P.TurretInertia * (Turret.Rate - Was) / Dt;
+		}
+
 		Drivetrain(Dt, In, Carried);
 
 		// the wheels hang on the hull sideways and lengthwise but not vertically
@@ -574,7 +600,7 @@ namespace TigerDrive
 		const double Det = J(0, 0) * J(1, 1) - J(0, 1) * J(0, 1);
 		const double Ie = 1 / P.EngineInertia, Il = J(1, 1) / Det, Ir = J(0, 0) / Det, Ib = -J(0, 1) / Det;
 		const double BeltRadius = P.Pitch * P.SprocketTeeth / (2 * Pi);
-		const double T[3] = {EngineTorque * Dt, -Traction[0] * BeltRadius * Dt, -Traction[1] * BeltRadius * Dt};
+		const double T[3] = {(EngineTorque - TurretTorque) * Dt, -Traction[0] * BeltRadius * Dt, -Traction[1] * BeltRadius * Dt};
 		double W[3] = {Crank + Ie * T[0], Side[0] + Il * T[1] + Ib * T[2], Side[1] + Ib * T[1] + Ir * T[2]};
 
 		// clutches and brakes as limited constraints between the three speeds
@@ -665,6 +691,90 @@ namespace TigerDrive
 			return Best;
 		}
 		return Gear;
+	}
+
+	// ------------------------------------------------------------- turret ----
+
+	double FTurret::Step(const FParams& P, double Dt, double Crank, const FInput& In, double Load)
+	{
+		// the cone clutch takes the shafts along, or they run down
+		if (In.bTurretDrive)
+		{
+			const double Most = P.IdleRpm / ToRpm / P.TurretClutchTime * Dt;
+			Shaft += Clamp(Crank - Shaft, -Most, Most);
+		}
+		else
+		{
+			Shaft -= Shaft * Dt / P.TurretRunDown;
+		}
+		ShaftAngle += Shaft * Dt;
+
+		// the foot plate moves the ring of the pump
+		Stroke += Clamp((Clamp(In.Traverse, -1, 1) - Stroke) / P.PedalTime, -P.StrokeRate, P.StrokeRate) * Dt;
+
+		// Seen from the oil motor: its flow and that of the leakage and the safety valve are what the pump gives.
+		const double N = P.TraverseRatio, Vm = P.MotorVolume / (2 * Pi), Vp = P.PumpVolume / (2 * Pi) * Stroke;
+		const double Flow = Vp * Shaft * P.PumpRatio, W0 = Rate * N;
+		const double Rub = std::fabs(W0) * P.WormRadius * std::sqrt(1 + P.WormTan * P.WormTan);
+		const double Mu = P.WormMu[0] + (P.WormMu[1] - P.WormMu[0]) * std::exp(-Rub / P.WormMu[2]);
+		// worm driving the wheel, and driven by it: motor torque over that without friction
+		const double Drives = (1 + Mu / P.WormTan) / (1 - Mu * P.WormTan), Driven = (1 - Mu / P.WormTan) / (1 + Mu * P.WormTan);
+
+		// speed after this step if it turns towards S, with the pressure of that speed
+		auto Turning = [&](double S, double& OutPressure, double& OutRelief)
+		{
+			double W = W0;
+			for (const double Factor : {Drives, Driven})
+			{
+				const double J = P.WormInertia + Factor * P.TurretInertia / (N * N);
+				const double Drag = S * P.WormFriction + Factor * (S * P.TurretFriction - Load) / N;
+				for (const double Set : {0.0, 1.0, -1.0})            // valves shut, open to one side, to the other
+				{
+					const double Leak = P.OilLeak + (Set != 0 ? P.ReliefGain : 0), Q = Flow + Set * P.ReliefGain * P.ReliefPressure;
+					// the motor loses torque when it drives; as a pump it holds back more than the pressure alone
+					const double Eta = (Flow - Vm * W0) * S >= 0 ? P.OilEfficiency : 1 / P.OilEfficiency;
+					W = (J * W0 + Dt * (Eta * Vm * Q / Leak - Drag)) / (J + Dt * (Eta * Vm * Vm / Leak + P.WormViscous));
+					OutPressure = (Q - Vm * W) / Leak;
+					OutRelief = Set != 0 ? P.ReliefGain * (OutPressure - Set * P.ReliefPressure) : 0;
+					if (Set == 0 ? std::fabs(OutPressure) <= P.ReliefPressure : OutPressure * Set > P.ReliefPressure) { break; }
+				}
+				const double OnPinion = P.TurretInertia * (W - W0) / (N * Dt) + S * P.TurretFriction - Load;
+				if (Factor == Drives && OnPinion * S >= 0) { break; }
+			}
+			return W;
+		};
+
+		double W = 0;
+		if (W0 != 0)
+		{
+			W = Turning(W0 > 0 ? 1 : -1, Pressure, Relief);
+		}
+		else
+		{
+			for (const double S : {1.0, -1.0})
+			{
+				W = Turning(S, Pressure, Relief);
+				if (W * S > 0) { break; }
+				W = 0;
+			}
+		}
+		if (W * W0 < 0 || W == 0)                      // it comes to rest; the friction holds it or not in the next step
+		{
+			W = 0;
+			Relief = 0;
+			Pressure = Flow / P.OilLeak;
+			if (std::fabs(Pressure) > P.ReliefPressure)
+			{
+				const double S = Pressure > 0 ? 1 : -1;
+				Pressure = (Flow + S * P.ReliefGain * P.ReliefPressure) / (P.OilLeak + P.ReliefGain);
+				Relief = P.ReliefGain * (Pressure - S * P.ReliefPressure);
+			}
+		}
+		Rate = W / N;
+		Angle += Rate * Dt;
+		// the turret can also drive the pump, but that hardly turns the engine
+		const double Torque = Pressure * Vp * P.PumpRatio;
+		return In.bTurretDrive ? (Torque > 0 ? Torque / P.OilEfficiency : Torque * P.OilEfficiency) : 0;
 	}
 
 	// -------------------------------------------------------- track shape ----

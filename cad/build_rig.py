@@ -322,12 +322,34 @@ def drive_values(cases: list[dict]) -> dict:
         "brake_capacity": b["mu_kinetic"] * b["normal_force_max"] * b["mean_radius"] * b["faces"] *
         b["self_energizing"] * abs(neutral["st_out_L"][1]),
         "gun_impulse": P["gun"].impulse,
+        **turret_values(P["turret"]),
         "main_per_side": neutral["ol_OUT"][1:].tolist(), "out_per_sprocket": float(neutral["st_out_L"][1]),
         "support_per_side": neutral["st_support"][1:].tolist(),
         "gear_ratio": [0.0 if g == 0 else float(m["ol_L1"][1] / m["ol_OUT"][1]) for g, m in zip(GEARS, ratio)],
         "steer_ratio": [next(c for c in cases if c["gear"] == 1 and c["steer"] == s)["speeds"]["st_support"] for s in STEERS],
     }
     return {a: [float(x) for x in np.atleast_1d(v)] for a, v in out.items()}
+
+
+def turret_values(T) -> dict:
+    """The oil gear of the turret: the numbers of the traverse sound, tooth counts and sizes of the CAD."""
+    A = {k: v["value"] for k, v in yaml.safe_load(AUX.read_text(encoding="utf-8"))["turret"].items() if isinstance(v, dict)}
+    TV, HY = tu.TV, tu.HY
+    axis = tu.PL.axis_x
+    # both worms work on one differential, so each turns the pinion shaft half as fast as its wheel
+    ratio = 2 * TV.wheel_teeth / TV.worm_starts * tu.RI.teeth / TV.pinion_teeth
+    assert abs(ratio / (A["differential"] * A["wheel_teeth"] / A["worm_starts"] * A["ring_teeth"] / A["pinion_teeth"]) - 1) < 1e-9
+    return {
+        "turret_mass": T.mass, "turret_inertia": T.inertia, "turret_axis_x": axis / 1000,
+        "turret_offset": [T.centre_u / 1000, T.centre_v / 1000],
+        "turret_friction": A["bearing_mu"] * T.mass * 9.81 * A["race_radius"] + A["extra_friction"],
+        "pump_ratio": ps.RATE["centre"] * HY.input_small_teeth / HY.input_large_teeth, "pump_volume": A["pump_vmax"], "motor_volume": A["motor_v"],
+        "oil_leak": A["leak"], "relief_pressure": A["relief_pressure"], "relief_gain": A["relief_gain"],
+        "oil_efficiency": A["motor_eff"], "pedal_time": A["pedal_tau"], "stroke_rate": A["stroke_rate"] / A["max_eccentricity"],
+        "traverse_ratio": ratio, "worm_tan": A["worm_lead_tan"], "worm_mu": A["worm_mu"], "worm_radius": A["worm_radius"],
+        "worm_inertia": A["worm_inertia"], "worm_friction": T.worm_friction, "worm_viscous": T.worm_viscous,
+        "turret_clutch_time": T.clutch_time, "turret_run_down": T.run_down,
+    }
 
 
 # -------------------------------------------------------------------- engine --

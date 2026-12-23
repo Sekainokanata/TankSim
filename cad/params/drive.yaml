@@ -39,3 +39,15 @@ driver:
 
 gun:
   impulse:          {value: 8000, unit: N s, status: estimated, source: "弾 10.2 kg × 773 m/s + 装薬 2.5 kg のガス 約 3,100 = 約 11,000 から、砲口制退器の分 約 27 % を引いた値"}
+
+# 砲塔の油圧旋回。油圧の値(容積、漏れ、安全弁など)は tools/tank_aux_sound/params/auxiliary.yaml の turret、歯数は CAD。
+# エンジンの回転と旋回の速さの関係(2,000 rpm で毎秒 6°)は資料になく、同じ auxiliary.yaml の推定
+turret:
+  mass:             {value: 11000, unit: kg, status: estimated, source: "砲塔 約 11 t(砲を含む)。CAD の部品は 8,772 kg"}
+  centre_u:         {value: 390, unit: mm, status: estimated, source: "旋回軸から重心まで、前へ。CAD の部品(8,772 kg)は 562。残り 2.2 t(乗員、座席、後ろの物入れ、弾の一部など)は軸の 300 後ろにあると仮定"}
+  centre_v:         {value: 35, unit: mm, status: estimated, source: "同、左へ。CAD の部品は 44"}
+  inertia:          {value: 18600, unit: kg m2, status: estimated, source: "旋回軸まわり。CAD の部品 17,200 + 残り 2.2 t × 0.8 m の 2 乗。旋回の音の値 13,000 は箱としての概算"}
+  worm_friction:    {value: 0.15, unit: N m, status: estimated, source: "ウォーム軸の軸受とシールの摩擦。旋回の音(auxsound/turret.py)と同じ"}
+  worm_viscous:     {value: 0.002, unit: N m s, status: estimated, source: "同、速さに比例する分"}
+  clutch_time:      {value: 0.4, unit: s, status: estimated, source: "円すいクラッチを入れて、止まっていた軸がアイドルの回転に追いつく時間"}
+  run_down:         {value: 1.0, unit: s, status: estimated, source: "クラッチを切った後、軸とポンプの回転が落ちていく時定数"}

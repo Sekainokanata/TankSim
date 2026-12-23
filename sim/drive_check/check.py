@@ -135,8 +135,46 @@ def downhill():
     return "20 deg down with full throttle", r["rpm"].max() < 3000, f"engine at most {r['rpm'].max():.0f} rpm, {r['speed'].max() * 3.6:.1f} km/h"
 
 
+def at(r, name, t):
+    return r[name][np.searchsorted(r["t"], t - 1e-6)]
+
+
+def traverse():
+    out = []
+    for throttle in (0, 1):
+        r = run("flat", f"t=0 gear=0 throttle={throttle} t=4 traverse=1 t=12 traverse=0 t=14 end=1")
+        out.append((at(r, "rpm", 11), np.degrees(at(r, "turret_rate", 11)), np.degrees(at(r, "turret_rate", 13.9))))
+    # 6 deg/s, the 60 s per turn of D 656/22, at the 2000 rpm of the traverse sound
+    ratio = [rate / rpm * 2000 for rpm, rate, _ in out]
+    ok = all(5.7 < x < 6.5 for x in ratio) and all(rest == 0 for *_, rest in out)
+    return "turret with the engine", ok, ", ".join(f"{b:.1f} deg/s at {a:.0f} rpm" for a, b, _ in out)
+
+
+def traverse_clutch():
+    r = run("flat", "t=0 throttle=1 t=3 traverse=1 t=6 turret=0 t=14 turret=1 t=18 end=1")
+    v = [np.degrees(at(r, "turret_rate", t)) for t in (5.9, 13.9, 17.9)]
+    return "turret without its drive", v[1] < 0.02 * v[0] and abs(v[2] / v[0] - 1) < 0.02, \
+        f"{v[0]:.1f} deg/s, clutch out {v[1]:.2f}, in again {v[2]:.1f}"
+
+
+def traverse_slope():
+    # the gun is the heavy end: from straight ahead it goes downhill easily, and not uphill where the valves open
+    down, up = [run("side:15", f"t=0 throttle=1 brake=1 t=4 traverse={s} t=10 end=1") for s in (-1, 1)]
+    a, b, oil = [np.degrees(r["turret"][-1]) for r in (down, up)] + [up["oil"][-1]]
+    return "turret on a 15 deg side slope", a < -40 and abs(b) < 5 and oil > P["relief_pressure"][0], \
+        f"{a:.0f} deg downhill in 6 s, uphill {b:.1f} deg with {oil / 1e5:.1f} bar at the safety valve"
+
+
+def turret_weight():
+    r = run("flat", "t=0 throttle=1 t=3 traverse=1 t=26 end=1")
+    k = np.searchsorted(r["turret"], np.pi)
+    front = [r["load_l1"][i] + r["load_r1"][i] for i in (100, k)]
+    lean = np.degrees(r["pitch"][k])
+    return "gun to the rear", front[1] < 0.8 * front[0] and lean < -0.3, f"first wheels {front[0] / 1000:.0f} to {front[1] / 1000:.0f} kN, nose up {-lean:.2f} deg"
+
+
 if __name__ == "__main__":
-    jobs = [belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, downhill, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
+    jobs = [belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, downhill, traverse, traverse_clutch, traverse_slope, turret_weight, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
     turns = [(g, s) for g in range(1, 9) for s in (1, 2)]
     with ThreadPoolExecutor(3) as pool:
         for r in pool.map(lambda f: f(), jobs):
