@@ -174,6 +174,7 @@ struct Frame {
     std::vector<float*> drv, aux, trk[2];   // the parts' output arrays, into sig
     std::array<double, BLOCK> omega{}, load{};
     double pose[3] = {0, 0, 0}, turretDeg = 0;
+    double accel[3] = {0, 0, 0};            // of the hull at the end of the block
     bool jump = false;
     int decided = -1;                       // tanksnd_vehicle_ignition
     std::array<int, 64> fired{};
@@ -326,6 +327,7 @@ struct tanksnd_vehicle {
     double supG[3] = {}, supA = 0, supX = 0;
     std::vector<int> stations;
     OnePoleLP stLp[2][8], spLp[2];
+    Sos stopHp[2][8], noseHp[2];
     // state
     double pose[3] = {0, 0, 0}, trackY = 1.411, pedal = 0;
     std::array<double, BLOCK> pedalBuf{}, smokeBuf{}, v[2]{};
@@ -333,6 +335,10 @@ struct tanksnd_vehicle {
     const tanksnd_data* data = nullptr;
     tanksnd_interior* interior = nullptr;
     double inside = 0;                      // 0 outside .. 1 inside
+    struct Shake { Biquad f; double lever[3] = {}; };
+    std::vector<Shake> shake;               // modes of the room driven by the hull's acceleration
+    double shakeRho = 0, accel[3] = {};
+    Sos shakeHp;
     bool started = false, restart = true, jump = true, hold = false;
     bool follow = false;                    // motion comes from the host (API 7)
     tanksnd_vehicle_motion motion{};
@@ -576,9 +582,24 @@ struct tanksnd_vehicle {
                 armF[s][i] = force("arm" + std::to_string(i + 1) + sd, TANKSND_GROUP_TRACK);
                 barF[s][i] = force("tbar" + std::to_string(i + 1) + sd, TANKSND_GROUP_TRACK);
                 stLp[s][i].set(T["station_lowpass_hz"].num());
+                stopHp[s][i] = butterHigh(2, 20);          // the weight itself makes no sound
             }
             sprF[s] = force("sprocket_mount" + sd, TANKSND_GROUP_TRACK);
             spLp[s].set(T["sprocket_lowpass_hz"].num());
+            noseHp[s] = butterHigh(2, 20);
+        }
+        const Json& H = J["hull_shake"];
+        shakeRho = H["rho"].num();
+        shakeHp = butterHigh(1, 8);
+        for (size_t i = 0; i < H["modes"].size(); ++i) {
+            const Json& m = H["modes"][i];
+            Shake s;
+            // w^2 / (s^2 + 2 z w s + w^2), bilinear
+            const double w = 2 * PI * m["f"].num(), z = m["zeta"].num(), K = 2 * FS, a0 = K * K + 2 * z * w * K + w * w;
+            s.f.b0 = s.f.b2 = w * w / a0; s.f.b1 = 2 * w * w / a0;
+            s.f.a1 = 2 * (w * w - K * K) / a0; s.f.a2 = (K * K - 2 * z * w * K + w * w) / a0;
+            for (size_t k = 0; k < 3; ++k) s.lever[k] = m["lever_m"][k].num();
+            shake.push_back(s);
         }
         for (Frame& f : frames) {
             f.sig.assign(size_t(nSig), Buf{});
@@ -627,6 +648,7 @@ struct tanksnd_vehicle {
         }
         if (follow) std::copy_n(motion.pose, 3, pose);
         for (int s = 0; s < 2; ++s) {
+            if (follow) tanksnd_track_on_ground(track[s].get(), motion.slide[s], motion.end_force[s], motion.hit[s]);
             if (follow) tanksnd_track_process_follow(track[s].get(), v[s].data(), motion.wheel_rise[s], motion.wheel_rate[s],
                                                      motion.wheel_load[s], motion.stop_force[s], motion.drive.jump, N, f.trk[s].data());
             else tanksnd_track_process(track[s].get(), v[s].data(), nullptr, N, f.trk[s].data());
@@ -644,6 +666,7 @@ struct tanksnd_vehicle {
         ignition(f);
         std::copy(pose, pose + 3, f.pose);
         f.turretDeg = in.turret_azimuth * 180 / PI;
+        for (int q = 0; q < 3; ++q) f.accel[q] = follow ? motion.accel[q] : 0;
         f.jump = jump;
         jump = false;
         f.shot = pending;
@@ -685,14 +708,16 @@ struct tanksnd_vehicle {
         for (int s = 0; s < 2; ++s) {
             for (int i : stations) {
                 const double* f = tanksnd_track_station_force(track[s].get(), i);
+                const double* stop = tanksnd_track_hull_force(track[s].get(), i);      // on the hull itself
                 for (int k = 0; k < N; ++k) {
-                    const double h = stLp[s][i].tick(f[k]) * trans;
+                    const double h = stLp[s][i].tick(f[k]) * trans + stopHp[s][i].tick(stop[k]);
                     at(armF[s][i])[k] = float(armShare * h);
                     at(barF[s][i])[k] = float(barShare * h);
                 }
             }
             const double* f = tanksnd_track_sprocket_force(track[s].get());
-            for (int k = 0; k < N; ++k) at(sprF[s])[k] = float(sprShare * trans * spLp[s].tick(f[k]));
+            const double* nose = tanksnd_track_hull_force(track[s].get(), 8);
+            for (int k = 0; k < N; ++k) at(sprF[s])[k] = float(sprShare * (trans * spLp[s].tick(f[k]) + noseHp[s].tick(nose[k])));
         }
     }
 
@@ -911,6 +936,7 @@ struct tanksnd_vehicle {
         restart = false;
     }
     void renderInside(const Frame& f) {
+        tanksnd_interior_set_turret(interior, f.turretDeg * PI / 180);
         for (auto& p : points) {
             if (p.index < 0) continue;
             if (sum(f, p.taps, p.dry)) tanksnd_interior_add_input(interior, p.index, p.dry.data(), 1.f);
@@ -918,6 +944,18 @@ struct tanksnd_vehicle {
         if (gun && (mask & TANKSND_GROUP_GUN)) gunInside();
         if (coax.data && (mask & TANKSND_GROUP_GUN)) coaxInside();
         tanksnd_interior_render(interior, inE[0].data(), inE[1].data());
+        if (mask & TANKSND_GROUP_TRACK) shaken(f);
+    }
+    void shaken(const Frame& f) {
+        double from[3], to[3];
+        for (int q = 0; q < 3; ++q) { from[q] = f.jump ? f.accel[q] : accel[q]; to[q] = accel[q] = f.accel[q]; }
+        for (int k = 0; k < N; ++k) {
+            double p = 0, a[3];
+            for (int q = 0; q < 3; ++q) a[q] = from[q] + (to[q] - from[q]) * (k + 1) / N;
+            for (Shake& s : shake) p -= s.f.tick(shakeRho * (s.lever[0] * a[0] + s.lever[1] * a[1] + s.lever[2] * a[2]));
+            p = shakeHp.tick(p);
+            inE[0][size_t(k)] += float(p); inE[1][size_t(k)] += float(p);
+        }
     }
 
     void render(Frame& f, const float* exL, const float* exR, const float* in, const tanksnd_vehicle_listener& L, float* left,
@@ -980,6 +1018,7 @@ int tanksnd_vehicle_set_interior(tanksnd_vehicle* v, tanksnd_interior* L, const 
     for (size_t i = 0; i < v->coax.index.size(); ++i)
         v->coax.index[i] = b ? tanksnd_interior_rep_for_source(b, v->coax.data->names[i].c_str()) : -1;
     v->interior = L;
+    if (L) tanksnd_interior_set_turning(L, v->data);
     if (!L) v->inside = 0;
     return n;
 }

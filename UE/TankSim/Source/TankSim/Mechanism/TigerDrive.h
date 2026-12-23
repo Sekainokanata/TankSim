@@ -187,6 +187,7 @@ namespace TigerDrive
 		double Arm = 0;                      // turn of the arm about +Y from the CAD position (rad)
 		double Load = 0;                     // from the ground (N)
 		double Slip[2] = {};                 // how far the track has been sheared against the ground, along and across (m)
+		double Slide = 0;                    // speed at which it slides over the ground, for the sound (m/s, over 20 ms)
 		double Grip = 0;                     // force of the ground along the track (N)
 		double Pull = 0;                     // the same in the stretching track, a little later
 		double Sink = 0;                     // depth of the pressed ground under the wheel (m)
@@ -242,6 +243,18 @@ namespace TigerDrive
 		FQuatD Rotation() const { return Turn; }
 		double ForwardSpeed() const;         // m/s
 		double RestLoadOf(int Station) const { return RestLoad[Station]; }   // N
+
+		/** The track meets the ground: under wheel 0 to 7, in front of the first (8) or behind the last one (9). */
+		struct FHit
+		{
+			double Speed = 0;                // towards the ground (m/s), the hardest one of the last Step; 0: none
+			double Age = 0;                  // s before the end of the Step
+		};
+		const FHit& Hit(int Sd, int Place) const { return Hits[Sd][Place]; }
+		/** Force of the ground on the track in front of the first (true) or behind the last wheel (N). */
+		double EndLoad(int Sd, bool bFront) const;
+		/** Acceleration of the hull, vehicle frame (m/s2, over 3 ms; 0 when it stands), for the sound. */
+		const FVec& Shaken() const { return Shake; }
 		/** The part of the full torque curve that keeps the engine at this speed without load. */
 		double FuelToTurn(double Rpm, int FanStage) const;
 		double YawRate() const { return Spin.Z; }
@@ -279,6 +292,10 @@ namespace TigerDrive
 		double Preload[Stations] = {}, RestLoad[Stations] = {}, RestSag[Stations] = {};
 		double TrackLength = 0;
 		double NoseSink[2][6] = {}, NoseLoad[2][6] = {};
+		FHit Hits[2][Stations + 2];
+		bool bMeets[2][Stations + 6] = {};   // the track moves into the ground there
+		void Meet(int Sd, int Place, int Spot, double Speed);
+		FVec Shake;
 		FVec Force, Moment;                  // of the step, world and vehicle frame
 		FVec Acceleration, SpinRate;         // of the last step, vehicle frame (without gravity)
 		double Slope = 0;                    // sine, + = uphill, smoothed

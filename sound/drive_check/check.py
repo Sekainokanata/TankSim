@@ -101,6 +101,17 @@ def main() -> int:
         check(np.sqrt((off**2).mean()) < 40 and np.abs(off).max() < 200,
               f"{name}: engine speed off by {np.sqrt((off**2).mean()):.0f} rpm rms, {np.abs(off).max():.0f} at most")
         check(np.abs(d["speed"] - d["game_speed"]).max() < 0.01, f"{name}: track speed off by {np.abs(d['speed'] - d['game_speed']).max():.4f} m/s at most")
+        if name in ("course", "uneven", "turn"):
+            met = d["hits"][-1]
+            check(met <= d["game_hits"][-1] <= met + 3, f"{name}: the track met the ground {d['game_hits'][-1]:.0f} times, heard {met:.0f} times")
+        if name == "course":
+            i = int(np.argmin(d["accel_x"]))
+            step = 48000 * t[i] + np.arange(-2400, 9600)
+            low = np.convolve(raw[step.astype(int)].mean(1), np.ones(240) / 240, "same")       # below 100 Hz
+            check(d["accel_x"][i] < -8 and 55 < d["x"][i] < 57.5, f"course: runs into the step at {d['x'][i]:.1f} m with {-d['accel_x'][i]:.0f} m/s2 ({np.abs(low).max():.1f} Pa of thump)")
+        if name == "turn":
+            curve, straight = (d["slide"][(t > a) & (t < b)].mean() for a, b in ((4.8, 5.9), (2.5, 3.9)))
+            check(curve > 0.03 > 0.005 > straight, f"turn: the tracks slide over the ground at {curve:.3f} m/s in the curve, {straight:.3f} straight on")
         late = t - d["game_t"]
         check(late[200:].max() < 0.08, f"{name}: the sound is {1000 * late[200:].mean():.0f} ms behind the game, {1000 * late[200:].max():.0f} at most (without the blocks ahead)")
         waits = []

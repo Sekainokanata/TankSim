@@ -26,7 +26,10 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 11  /* 11 (2026-12-24): the coaxial machine gun (tanksnd_vehicle_coax);
+#define TANKSND_API_VERSION 12  /* 12 (2026-12-24): the track on the ground (tanksnd_track_on_ground, three more
+                                      values in tanksnd_vehicle_motion) and the turned turret inside
+                                      (tanksnd_interior_set_turret);
+                                   11 (2026-12-24): the coaxial machine gun (tanksnd_vehicle_coax);
                                  * 10 (2026-12-24): echoes of the shot from data/surroundings.json, tanksnd_prop_set_minimum_phase;
                                  * 9 (2026-12-23): engine off and started by the electric starter (tanksnd_vehicle_engine);
                                  * 8 (2026-12-23): the main gun fired from the vehicle (tanksnd_vehicle_fire), tanksnd_prop_set_position;
@@ -71,11 +74,19 @@ void tanksnd_track_process(tanksnd_track* t, const double* speed, const double* 
  * that at rest (0 = in the air) and the force on the bump stop [N]. jump: no way from the last values. */
 void tanksnd_track_process_follow(tanksnd_track* t, const double* speed, const double* rise, const double* rate, const double* load,
                                   const double* stop_force, int jump, int n, float* const* out);
+/* API 12: before process_follow, for its next block (zero again after it): what the track does on the ground.
+ * slide[8]: speed over the ground under wheel 1..8 [m/s], spinning, turning or with locked brakes.
+ * end_force[2]: of the ground on the track in front of the first / behind the last wheel [N], a step or a slope.
+ * hit[10]: the track meets the ground within these samples, speed towards it [m/s], under wheel 1..8, in front,
+ * behind; 0 = no. NULL: nothing. */
+void tanksnd_track_on_ground(tanksnd_track* t, const double* slide, const double* end_force, const double* hit);
 /* API 6: contact forces of the last block [N], n doubles, valid until the next process: station
  * 0..7 = road wheel plus the top run on it, and the sprocket. The hull path is not in them: the
  * interior low-passes them and applies its shares (tank_interior_sound sources.track). */
 const double* tanksnd_track_station_force(const tanksnd_track* t, int station);   /* NULL if out of range */
 const double* tanksnd_track_sprocket_force(const tanksnd_track* t);
+/* API 12: what presses on the hull directly: 0..7 the stops of the arms, 8 / 9 the track in front / behind */
+const double* tanksnd_track_hull_force(const tanksnd_track* t, int place);        /* NULL if out of range */
 
 /* ---- engine values for the intake / starter sound ------------------------ */
 /* One block of engine values. Fill it from the host's engine model, or let
@@ -318,6 +329,11 @@ void tanksnd_interior_set_state(tanksnd_interior* L, int state, double fade_s);
 int tanksnd_interior_fading(const tanksnd_interior* L);
 /* headset: isound.render.headset filter and, with hiss, the intercom noise */
 void tanksnd_interior_set_headset(tanksnd_interior* L, int on, uint64_t seed, int hiss);
+/* API 12: the points on the turret turn with it, for the driver (data/turned_turret.*). d stays alive while L is
+ * used; before the first render. 1 = yes, 0 = no such data, or the driver is not among the crew of L (tanksnd_vehicle_
+ * set_interior does this, and gives the angle of every block). azimuth: rad, + = left, for the blocks from now on. */
+int tanksnd_interior_set_turning(tanksnd_interior* L, const tanksnd_data* d);
+void tanksnd_interior_set_turret(tanksnd_interior* L, double azimuth);
 /* per block: add every source (a point may get several, gain multiplies), then render */
 void tanksnd_interior_add_input(tanksnd_interior* L, int rep, const float* x, float gain);
 void tanksnd_interior_render(tanksnd_interior* L, float* left, float* right);
@@ -422,14 +438,15 @@ typedef struct tanksnd_vehicle_motion {
     tanksnd_drivetrain_motion drive;
     double pose[3];              /* vehicle origin x, y [m] and yaw [rad, + = left] */
     double wheel_rise[2][8], wheel_rate[2][8], wheel_load[2][8], stop_force[2][8];   /* [left, right], see tanksnd_track_process_follow */
+    double slide[2][8], end_force[2][2], hit[2][10];     /* API 12, see tanksnd_track_on_ground; 0 = nothing */
+    double accel[3];             /* API 12: of the hull, forward, left, up [m/s2], 0 when it stands: the thump inside */
 } tanksnd_vehicle_motion;
 void tanksnd_vehicle_follow(tanksnd_vehicle* v, const tanksnd_vehicle_motion* m);
 /* API 8: the main gun. Between the blocks: the primer fires delay_s after the start of the next block
  * (0 .. one block); the projectile leaves 9 ms later. Turret and gun as they stand then. Outside: blast
  * and precursor as they are at the listener's place (nonlinear near the muzzle), shock wave of the
  * projectile (in front of the vehicle), gas jet; each through its own outdoor path. Inside: plates, the
- * gun's mechanism, the case, loading and closing of the next round, 6 s of Pzgr. 39 (data/gun_shot.*),
- * from the places of a turret looking forward. Two shots may sound at a time; a third one takes the
+ * gun's mechanism, the case, loading and closing of the next round, 6 s of Pzgr. 39 (data/gun_shot.*). Two shots may sound at a time; a third one takes the
  * place of the older. Costs about 1 ms once (the trajectory). 0 = ok, -1 = no data/weapons.json or
  * gun_shot.*, or unknown ammo. */
 typedef struct tanksnd_vehicle_shot {

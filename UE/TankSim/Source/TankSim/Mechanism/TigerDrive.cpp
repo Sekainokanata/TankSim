@@ -293,7 +293,7 @@ namespace TigerDrive
 		Turn = {Cy * Cp * Cr + Sy * Sp * Sr, Cy * Cp * Sr - Sy * Sp * Cr, Cy * Sp * Cr + Sy * Cp * Sr, Sy * Cp * Cr - Cy * Sp * Sr};
 		const double Level = (FL + FR) / 2 - SlopeX * Front;
 		Position = FVec(X, Y, Level) + Turn.Rotate(Centre);
-		Velocity = Spin = Acceleration = SpinRate = FVec();
+		Velocity = Spin = Acceleration = SpinRate = Shake = FVec();
 		Crank = P.IdleRpm / ToRpm;
 		Side[0] = Side[1] = Clutch = EngineTorque = 0;
 		Turret = FTurret();
@@ -317,6 +317,8 @@ namespace TigerDrive
 				W.AxleZ = P.WheelZ;
 			}
 			for (int K = 0; K < 6; ++K) { NoseSink[Sd][K] = NoseLoad[Sd][K] = 0; }
+			for (FHit& Blow : Hits[Sd]) { Blow = FHit(); }
+			for (bool& B : bMeets[Sd]) { B = true; }       // it stands there already
 		}
 		Ruts.Clear();
 		Compaction = SoilDrag = 0;
@@ -352,6 +354,31 @@ namespace TigerDrive
 	double FDrive::ForwardSpeed() const
 	{
 		return Turn.Unrotate(Velocity).X;
+	}
+
+	double FDrive::EndLoad(int Sd, bool bFront) const
+	{
+		const double* L = NoseLoad[Sd] + (bFront ? 0 : 3);
+		return L[0] + L[1] + L[2];
+	}
+
+	/**
+	 * Speed: of the track towards the ground at one spot. A blow is the moment at which it begins to move in;
+	 * it is over when it no longer does.
+	 */
+	void FDrive::Meet(int Sd, int Place, int Spot, double Speed)
+	{
+		constexpr double Least = 0.1;              // m/s, slower is only a change of the load
+		bool& bIn = bMeets[Sd][Spot];
+		if (bIn)
+		{
+			bIn = Speed > 0.3 * Least;
+		}
+		else if (Speed > Least)
+		{
+			bIn = true;
+			if (Speed > Hits[Sd][Place].Speed) { Hits[Sd][Place] = {Speed, 0}; }
+		}
 	}
 
 	/**
@@ -551,8 +578,10 @@ namespace TigerDrive
 		const int N = static_cast<int>(std::ceil(Clamp(Seconds, 0.0, 0.25) / 0.0005 - 1e-9));
 		const double Dt = Clamp(Seconds, 0.0, 0.25) / N;
 		FInput Now = In;
+		for (auto& Row : Hits) { for (FHit& H : Row) { H = FHit(); } }
 		for (int K = 0; K < N; ++K)
 		{
+			for (auto& Row : Hits) { for (FHit& H : Row) { H.Age += Dt; } }
 			SubStep(Dt, Now, Ground);
 			Now.StartTime += Now.StartTime < 0 ? 0 : Dt;
 		}
@@ -601,8 +630,9 @@ namespace TigerDrive
 				FVec V = At(Foot);
 				V.Z += W.Rate;
 
-				double Load = 0;
+				double Load = 0, Loosely = 0;
 				FVec Grip;
+				Meet(Sd, I, I, Deep > 0 ? -Dot(V, N) : 0);
 				if (Deep > 0)
 				{
 					Load = P.WheelStiffness * Deep - P.WheelDamping * Dot(V, N);
@@ -645,6 +675,7 @@ namespace TigerDrive
 						F[0] /= std::sqrt(Over);
 						F[1] /= std::sqrt(Over);
 					}
+					Loosely = std::sqrt(Slide[0] * Slide[0] + Slide[1] * Slide[1]) * (1 - Loose);
 					Traction[Sd] += F[0];
 					W.Grip = F[0];
 					Grip = Along * F[0] + Across * F[1];
@@ -655,6 +686,7 @@ namespace TigerDrive
 					if (Deep < -0.02) { W.Slip[0] = W.Slip[1] = 0; }       // not when it only bounces
 				}
 				W.Pull += (W.Grip - W.Pull) * Dt / (Dt + 0.03);
+				W.Slide += (Loosely - W.Slide) * Dt / (Dt + 0.02);
 				W.Load = Load;
 				Carried[Sd] += Load;
 				const FVec Total = N * Load + Grip;
@@ -708,17 +740,20 @@ namespace TigerDrive
 				{
 					NoseSink[Sd][K] = Ruts.Depth(Point.X, Point.Y);
 					NoseLoad[Sd][K] = 0;
+					Meet(Sd, 0, Stations + K, 0);
 					continue;
 				}
 				Deep -= Settle(Ground, Point, Heading, NoseLoad[Sd][K], Dt, NoseSink[Sd][K], Soil, Hold);
 				if (Deep <= 0)
 				{
 					NoseLoad[Sd][K] = 0;
+					Meet(Sd, 0, Stations + K, 0);
 					continue;
 				}
 				const FVec N = Turn.Unrotate(Normal);
 				const FVec Foot = Mid - N * Radius;
 				const FVec V = At(Foot);
+				Meet(Sd, bFront ? Stations : Stations + 1, Stations + K, -Dot(V, N));
 				double Load = P.BeltStiffness * Deep - P.BeltDamping * Dot(V, N);
 				Load = Load > 0 ? Load : 0;
 				NoseLoad[Sd][K] = Load;
@@ -768,6 +803,7 @@ namespace TigerDrive
 		const double L = std::sqrt(Turn.W * Turn.W + Turn.X * Turn.X + Turn.Y * Turn.Y + Turn.Z * Turn.Z);
 		Turn = {Turn.W / L, Turn.X / L, Turn.Y / L, Turn.Z / L};
 
+		Shake = Shake + (Acceleration - Shake) * (Dt / (Dt + 0.003));
 		Slope += (Turn.Rotate({1, 0, 0}).Z - Slope) * Dt / 0.4;
 		SoilDrag += (Compaction * std::fabs(std::tanh(ForwardSpeed() / 0.1)) - SoilDrag) * Dt / 0.8;
 		CrankAngle += Crank * Dt;

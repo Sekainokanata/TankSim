@@ -511,6 +511,118 @@
 "source": "ガイド歯と転輪の擦れ力の目安。全体より約 25 dB 小さいを目標に逆算(初版 40 N)"
 }
 },
+"ground_slide": {
+"rest_load_n": {
+"value": 34950,
+"unit": "N",
+"status": "derived",
+"source": "1輪の静荷重。57,000 kg × 9.81 / 16"
+},
+"friction": {
+"concrete": {
+"value": 0.75,
+"unit": "",
+"status": "estimated",
+"source": "drive.yaml の硬い路面"
+},
+"gravel": {
+"value": 0.6,
+"unit": "",
+"status": "estimated",
+"source": "砂利どうしの内部摩擦角 約 31°"
+},
+"soil": {
+"value": 0.57,
+"unit": "",
+"status": "estimated",
+"source": "drive.yaml の土"
+},
+"mud": {
+"value": 0.3,
+"unit": "",
+"status": "estimated",
+"source": "推定"
+}
+},
+"efficiency": {
+"concrete": {
+"value": 3e-06,
+"unit": "",
+"status": "provisional",
+"source": "機械騒音の音響効率の一般的な範囲 1e-7〜1e-5 の中ほど。鋼とコンクリートの乾いた擦れ、きしみ(純音)は含まない"
+},
+"gravel": {
+"value": 2e-06,
+"unit": "",
+"status": "provisional",
+"source": "石がはじけ、割れる。コンクリートより少し小さいとした"
+},
+"soil": {
+"value": 6e-07,
+"unit": "",
+"status": "provisional",
+"source": "土は塑性変形で仕事の大半を熱にする。小石と草の根が鳴る分だけ"
+},
+"mud": {
+"value": 5e-08,
+"unit": "",
+"status": "provisional",
+"source": "ほとんど鳴らない"
+}
+},
+"band_low": {
+"concrete": {
+"value": 500,
+"unit": "Hz",
+"status": "estimated",
+"source": "scrape と同じ程度"
+},
+"gravel": {
+"value": 400,
+"unit": "Hz",
+"status": "estimated",
+"source": "石の大きさ 1〜5 cm の当たり"
+},
+"soil": {
+"value": 150,
+"unit": "Hz",
+"status": "estimated",
+"source": "グローサーが土をかき崩す低い音が主"
+},
+"mud": {
+"value": 100,
+"unit": "Hz",
+"status": "estimated",
+"source": "推定"
+}
+},
+"band_high": {
+"concrete": {
+"value": 5000,
+"unit": "Hz",
+"status": "estimated",
+"source": "scrape と同じ"
+},
+"gravel": {
+"value": 6000,
+"unit": "Hz",
+"status": "estimated",
+"source": "推定"
+},
+"soil": {
+"value": 2500,
+"unit": "Hz",
+"status": "estimated",
+"source": "推定"
+},
+"mud": {
+"value": 1000,
+"unit": "Hz",
+"status": "estimated",
+"source": "推定"
+}
+}
+},
 "positions": {
 "touchdown_dx": {
 "value": 0.25,

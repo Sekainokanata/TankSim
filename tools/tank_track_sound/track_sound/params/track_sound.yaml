@@ -113,6 +113,29 @@ ground_noise:   # 地面の雑音の大きさ。初版は桁を誤って 40〜80
   suction_pa:         {value: 600.0, unit: "Pa(振幅係数)", status: provisional, source: "泥からリンクがはがれる音(1 m)。15 km/h で起動輪より約 15 dB 小さいを目標に逆算"}
   rub_force_n:        {value: 1000.0, unit: N, status: provisional, source: "ガイド歯と転輪の擦れ力の目安。全体より約 25 dB 小さいを目標に逆算(初版 40 N)"}
 
+ground_slide:   # 2026-12-24 追加。履帯が地面に対して滑るときの音(空転、信地旋回、ロックした制動)。摩擦の仕事率 F·v のうち音になる割合から音圧を出す
+  rest_load_n:        {value: 34950, unit: N, status: derived, source: "1輪の静荷重。57,000 kg × 9.81 / 16"}
+  friction:           # 滑っているときの摩擦係数。走行の計算(cad/params/drive.yaml friction_long)と同じ程度
+    concrete:         {value: 0.75, unit: "", status: estimated, source: "drive.yaml の硬い路面"}
+    gravel:           {value: 0.60, unit: "", status: estimated, source: "砂利どうしの内部摩擦角 約 31°"}
+    soil:             {value: 0.57, unit: "", status: estimated, source: "drive.yaml の土"}
+    mud:              {value: 0.30, unit: "", status: estimated, source: "推定"}
+  efficiency:         # 音響パワー / 摩擦の仕事率
+    concrete:         {value: 3.0e-6, unit: "", status: provisional, source: "機械騒音の音響効率の一般的な範囲 1e-7〜1e-5 の中ほど。鋼とコンクリートの乾いた擦れ、きしみ(純音)は含まない"}
+    gravel:           {value: 2.0e-6, unit: "", status: provisional, source: "石がはじけ、割れる。コンクリートより少し小さいとした"}
+    soil:             {value: 6.0e-7, unit: "", status: provisional, source: "土は塑性変形で仕事の大半を熱にする。小石と草の根が鳴る分だけ"}
+    mud:              {value: 5.0e-8, unit: "", status: provisional, source: "ほとんど鳴らない"}
+  band_low:           # 音の帯域 [Hz]
+    concrete:         {value: 500, unit: Hz, status: estimated, source: "scrape と同じ程度"}
+    gravel:           {value: 400, unit: Hz, status: estimated, source: "石の大きさ 1〜5 cm の当たり"}
+    soil:             {value: 150, unit: Hz, status: estimated, source: "グローサーが土をかき崩す低い音が主"}
+    mud:              {value: 100, unit: Hz, status: estimated, source: "推定"}
+  band_high:
+    concrete:         {value: 5000, unit: Hz, status: estimated, source: "scrape と同じ"}
+    gravel:           {value: 6000, unit: Hz, status: estimated, source: "推定"}
+    soil:             {value: 2500, unit: Hz, status: estimated, source: "推定"}
+    mud:              {value: 1000, unit: Hz, status: estimated, source: "推定"}
+
 positions:   # 2026-12-17 追加。共通座標(tank_common/vehicle_frame.yaml: X 前・Y 左・Z 上、原点 第1転輪軸・車体中心線・地面)。
   # 起動輪・誘導輪・転輪の軸、履帯の中心 Y は vehicle_frame.yaml から読む。ここはそこに無い点だけ。
   touchdown_dx:       {value: 0.25, unit: m, status: estimated, source: "接地点 = 第1転輪軸の 0.25 m 前(履帯が地面に下りる所)"}

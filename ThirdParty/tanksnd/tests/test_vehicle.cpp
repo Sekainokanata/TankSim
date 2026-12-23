@@ -267,6 +267,81 @@ int main() {
         CHECK(l == l3, "the machine gun with three frames gives the same samples");
     }
 
+    // the track on the ground (API 12), standing: sliding, blows and what presses on the hull
+    {
+        tanksnd_track* T = tanksnd_track_create(D, 0, 3);
+        tanksnd_track_set_grouped(T, 1);
+        const size_t S = size_t(tanksnd_track_source_count());
+        std::vector<std::vector<float>> o(S, std::vector<float>(TANKSND_BLOCK));
+        std::vector<float*> p;
+        for (auto& x : o) p.push_back(x.data());
+        std::vector<double> still(TANKSND_BLOCK, 0.0);
+        double rise[8] = {}, rate[8] = {}, load[8], stop[8] = {}, slide[8], hit[10] = {}, end[2] = {};
+        auto level = [&](double slip, double carried, double blow, double nose, int blocks) {
+            double sum = 0;
+            for (int b = 0; b < blocks; ++b) {
+                std::fill(load, load + 8, carried); std::fill(slide, slide + 8, slip);
+                hit[2] = b == 0 ? blow : 0; end[0] = nose;
+                tanksnd_track_on_ground(T, slide, end, hit);
+                tanksnd_track_process_follow(T, still.data(), rise, rate, load, stop, 0, N, p.data());
+                for (auto& x : o) for (float v : x) sum += double(v) * v;
+            }
+            return std::sqrt(sum / (blocks * N));
+        };
+        for (int g : {TANKSND_PROP_GROUND_CONCRETE, TANKSND_PROP_GROUND_SOIL}) {
+            tanksnd_track_set_ground(T, g);
+            level(0, 1, 0, 0, 100);
+            CHECK(level(0, 1, 0, 0, 100) < 1e-6, "ground %d: silent when it stands", g);
+            const double a = level(0.5, 1, 0, 0, 200), b = level(2, 1, 0, 0, 200);
+            CHECK(b / a > 1.7 && b / a < 2.4, "ground %d: the power of the sound goes with the one of the friction (%.2f)", g, b / a);
+            // concrete at 1 m/s: 0.75 x 35 kN x 8 wheels x 3e-6 = 0.63 W, 6.4 Pa at 1 m over the half space
+            if (g == TANKSND_PROP_GROUND_CONCRETE) CHECK(a > 4.5 * 0.75 && a < 4.5 * 1.35, "level of the sliding track %.2f Pa", a);
+            level(0, 1, 0, 0, 100);
+            CHECK(level(2, 0, 0, 0, 100) < 0.05 * a, "ground %d: a wheel in the air does not grind", g);
+            level(0, 1, 0, 0, 200);
+            const double blow = level(0, 1, 1.0, 0, 20);
+            CHECK(blow > 1e-3 && level(0, 1, 0, 0, 200) < blow, "ground %d: a blow sounds once (%.3g)", g, blow);
+        }
+        level(0, 1, 0, 5e5, 1);
+        level(0, 1, 0, 5e5, 1);
+        CHECK(tanksnd_track_hull_force(T, 8)[N - 1] == 5e5 && tanksnd_track_hull_force(T, 9)[N - 1] == 0 && !tanksnd_track_hull_force(T, 10), "force on the hull");
+        tanksnd_track_process_follow(T, still.data(), rise, rate, load, stop, 0, N, p.data());
+        CHECK(tanksnd_track_hull_force(T, 8)[N - 1] == 0, "what is not given again is over");
+        tanksnd_track_destroy(T);
+    }
+
+    // a hull that shakes, inside: the air stays behind. 10 Hz, far below the room's first mode at 46 Hz
+    {
+        tanksnd_interior_bank* B = tanksnd_interior_bank_load(TANKSND_ROOT "/tests/ref/interior", "driver", nullptr, 0, err, sizeof err);
+        CHECK(B, "bank: %s", err);
+        tanksnd_interior* I = tanksnd_interior_create(B, 0);
+        tanksnd_vehicle* F = tanksnd_vehicle_create(D, 0, 800, 7, err, sizeof err);
+        tanksnd_vehicle_set_interior(F, I, B);
+        tanksnd_vehicle_set_groups(F, TANKSND_GROUP_TRACK);
+        CHECK(tanksnd_interior_set_turning(I, D) == 1, "the turret turns");
+        tanksnd_vehicle_motion m{};
+        m.drive.crank = 84;
+        for (int s = 0; s < 2; ++s) for (int i = 0; i < 8; ++i) m.wheel_load[s][i] = 1;
+        out.inside = 1;
+        double top = 0, sideways = 0;
+        std::vector<float> l(N), r(N);
+        for (int b = 0; b < 600; ++b) {
+            const double a = 5 * std::sin(2 * 3.14159265358979 * 10 * (b + 1) * N / 48000.0);
+            m.accel[0] = b < 300 ? a : 0; m.accel[2] = b < 300 ? 0 : a;
+            tanksnd_vehicle_follow(F, &m);
+            tanksnd_vehicle_begin(F, 0, &in);
+            tanksnd_vehicle_render(F, 0, nullptr, nullptr, nullptr, &out, l.data(), r.data());
+            for (float x : l) if (b % 300 > 100) (b < 300 ? top : sideways) = std::max(b < 300 ? top : sideways, double(std::fabs(x)));
+        }
+        // 1.204 kg/m3 x 5 m/s2 x 1.16 m to the middle of the room, less the high pass at 8 Hz
+        CHECK(top > 4.5 && top < 7, "the driver sits 1.16 m in front of the middle: %.2f Pa", top);
+        CHECK(sideways < 0.3 * top, "and little above it: %.2f Pa", sideways);
+        tanksnd_vehicle_destroy(F);
+        tanksnd_interior_destroy(I);
+        tanksnd_interior_bank_free(B);
+        out.inside = 0;
+    }
+
     // inside without a bank stays outside; the forces are there for the interior's points
     {
         out.inside = 1;

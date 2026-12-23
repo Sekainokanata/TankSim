@@ -188,6 +188,7 @@ void InteriorBank::load(const std::string& dir, const std::string& crew, const s
     bool found = false;
     for (size_t i = 0; i < idx["crew"].size(); ++i) found |= idx["crew"][i].str() == crew;
     if (!found) throw std::runtime_error("interior: crew not in index.json: " + crew);
+    crew_ = crew;
     for (auto& kv : idx["states"].items()) {
         if (!want.empty() && std::find(want.begin(), want.end(), kv.first) == want.end()) continue;
         if (!idx["files"].has(crew + "/" + kv.first)) continue;
@@ -272,7 +273,20 @@ void InteriorListener::init(const InteriorBank* const* banks, int nBanks, int cr
     cur_ = 0;
     slotState_[0] = slotState_[1] = std::max(0, std::min(initialState, b0.stateCount() - 1));
     slotCrew_[0] = slotCrew_[1] = std::max(0, std::min(crew, nBanks - 1));
+    turnCrew_ = -1;
     reset();
+}
+
+bool InteriorListener::setTurning(const TurnedTurretData& d) {
+    turnCrew_ = -1;
+    for (int c = 0; c < nCrew_; ++c) if (banks_[size_t(c)]->crew() == d.crew) turnCrew_ = c;
+    if (turnCrew_ < 0) return false;
+    std::vector<int> of(size_t(bank().repCount()), -1);
+    for (size_t t = 0; t < d.tracks.size(); ++t)
+        for (const std::string& s : d.tracks[t].sources) { const int r = bank().repForSource(s); if (r >= 0) of[size_t(r)] = int(t); }
+    turn_.init(d, std::move(of));
+    turnState_ = -1;
+    return true;
 }
 
 void InteriorListener::reset() {
@@ -283,6 +297,7 @@ void InteriorListener::reset() {
     pendingState_ = pendingCrew_ = -1; fadeStart_ = -1;
     for (auto& a : z_) a[0] = a[1] = 0;
     skipped_ = skippedRun_ = 0;
+    if (turnCrew_ >= 0) turn_.reset();
 }
 
 void InteriorListener::request(int c, int s, double fadeSeconds) {
@@ -320,6 +335,7 @@ void InteriorListener::addInput(int rep, const float* x, float gain) {
     for (int n = 0; n < pconv::B && !loud; ++n) loud = std::fabs(x[n]) > lim;
     if (!loud) { ++skippedRun_; return; }
     conv_.setInput(rep, x, gain);
+    if (turnCrew_ >= 0) turn_.add(rep, x, gain);
 }
 
 void InteriorListener::setHeadset(bool on, uint64_t seed, bool hiss) {
@@ -368,6 +384,10 @@ void InteriorListener::render(float* left, float* right) {
             pendingCrew_ = pendingState_ = -1;
             request(pc, ps, fadeReq_);
         }
+    }
+    if (turnCrew_ >= 0 && turnCrew_ == slotCrew_[cur_]) {
+        if (turnState_ != slotState_[cur_]) { turnState_ = slotState_[cur_]; turn_.setState(bank().stateName(turnState_)); }
+        turn_.render(left, right);
     }
     if (headset_) {
         hs_.setInput(0, left); hs_.setInput(1, right);
@@ -446,6 +466,7 @@ void InteriorAsync::run(Job& j) {
         else if (k.kind == 3) L_.setHeadset((k.i & 1) != 0, k.u, (k.i & 2) != 0);
     }
     j.nCmd = 0;
+    L_.setTurret(j.turret);
     for (int r = 0; r < nRep_; ++r)
         if (j.got[size_t(r)]) { L_.addInput(r, &j.x[size_t(r) * pconv::B]); j.got[size_t(r)] = 0; }
     L_.render(out_[0].data(), out_[1].data());
@@ -480,6 +501,7 @@ void InteriorAsync::render(float* left, float* right) {
     Job& next = jobs_[stage_];
     std::fill(next.got.begin(), next.got.end(), 0);
     next.nCmd = 0;
+    next.turret = jobs_[work_].turret;
     // try_lock: no lost wake-up when it succeeds; if it fails the worker holds the lock and
     // the 2 ms wait limit covers the rare race. The audio thread never waits.
     if (m_.try_lock()) { job_.store(1, std::memory_order_release); m_.unlock(); }

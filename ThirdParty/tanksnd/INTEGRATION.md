@@ -337,7 +337,7 @@ tank_weapon_sound の blast.py・shock.py・dsp.bl_event・gunmech.recoil_sim �
 - 設定は `data/vehicle_mix.json`(`tools/bake_vehicle_mix.py`)。車内の yaml・座標・伝搬の設定・気筒の間隔などを変えたら焼き直す。
 - Python と違うところ: 車外の「機関室からの漏れ」に、代用の動弁の音の代わりにエンジン本体の音を入れた。砲手のペダルは 0.05 s でならす
   (Python の車内の場面は階段状なので、旋回の始めと終わりの砲塔の殻の音は Python のほうが 1.6〜4.4 dB 大きい)。
-- まだ入っていないもの: 慣性始動機、路面の段差、他の戦車、砲塔を回したときの車内の音源の位置。
+- まだ入っていないもの: 慣性始動機、他の戦車。
 
 確認(`sound/vehicle_check/`): `make_reference.py` で Python の基準を作り、`compare.py` で比べる。
 UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` で同じ場面を鳴らし、`Saved/VehicleSound/` に Pa の WAV を書く。
@@ -387,3 +387,8 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
 - 2026-12-24(API 11): 同軸機銃(`tools/tank_weapon_sound/作業メモ_2026-12-24_同軸機銃.md`)。ブロックの間で `tanksnd_vehicle_coax(v, 引き金, 仰角)`。発射の周期は音の側が回す。
   砲塔の向きは `begin` の入力から取る。データは `data/coax.json`・`coax.i16`(LFS。`tools/bake_coax.py`)。なければ `-1`。`TANKSND_GROUP_GUN` で主砲と一緒に切れる。
   車内の伝達関数は、終わりの 0.2 秒(音が届く前の成分が回り込んだ所)を読み込みのときに切る。`data/interior` は焼き直さなくてよい。
+- 2026-12-24(API 12): 地面の上の履帯と、回した砲塔(`tools/tank_track_sound/作業メモ_2026-12-24_段差と空転.md`)。`tanksnd_vehicle_motion` の終わりに 4 つ増えた。
+  `slide`(転輪ごとの滑る速さ)、`end_force`(前後の端の履帯を地面が押す力)、`hit`(このブロックの間に地面へ当たった速さ。鳴らすブロックにだけ入れ、次は 0)、`accel`(車体の加速度、止まっていれば 0)。
+  0 のままなら、音は API 11 と同じ。履帯だけを使うときは `tanksnd_track_on_ground` を `process_follow` の前に呼ぶ。
+  操縦手の席では、砲塔に載っている音源が `begin` の `turret_azimuth` に合わせて動く。`tanksnd_vehicle_set_interior` が自動で用意する(車内だけを使うときは `tanksnd_interior_set_turning` と `tanksnd_interior_set_turret`)。
+  データは `data/turned_turret.json`・`turned_turret.i16`(LFS)。`data/track.json` と `data/vehicle_mix.json` も変わったので、ライブラリと data は同じコミットでそろえる。`data/interior` は焼き直さなくてよい。

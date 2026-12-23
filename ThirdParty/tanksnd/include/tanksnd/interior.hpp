@@ -41,6 +41,7 @@
 #include "tanksnd/fft.hpp"
 #include "tanksnd/json.hpp"
 #include "tanksnd/rng.hpp"
+#include "tanksnd/turned_turret.hpp"
 
 namespace tanksnd {
 
@@ -89,6 +90,7 @@ public:
     // states: names to load (empty = all in the files for that crew).
     // cutEnd: without the last 0.2 s of the responses, where their acausal part stands (interior.cpp).
     void load(const std::string& dir, const std::string& crew, const std::vector<std::string>& states = {}, bool cutEnd = true);
+    const std::string& crew() const { return crew_; }
     int repCount() const { return int(reps_.size()); }
     int repIndex(const std::string& id) const;            // -1 if unknown
     int repForSource(const std::string& source) const;    // -1 if unknown
@@ -103,6 +105,7 @@ public:
     const std::vector<double>& hissSos() const { return sos_; }     // n x 6 (b0 b1 b2 a0 a1 a2)
     double hissDb() const { return hissDb_; }
 private:
+    std::string crew_;
     std::vector<std::string> reps_, states_;
     std::vector<std::pair<std::string, int>> srcMap_;
     std::vector<PartIr> irs_;
@@ -130,6 +133,9 @@ public:
     // per block: addInput() for every source (any order, a rep may get several), then render()
     void addInput(int rep, const float* x, float gain = 1.f);
     void render(float* left, float* right);
+    // The turret turns (turned_turret.hpp). d stays the caller's; false if none of the crew is the one of d. Allocates.
+    bool setTurning(const TurnedTurretData& d);
+    void setTurret(double azimuth) { if (turnCrew_ >= 0) turn_.setAngle(azimuth); }
     bool fading() const { return fadeStart_ >= 0 || pendingState_ >= 0; }
     int skippedInputs() const { return skipped_; }     // silent blocks skipped in the last block
 private:
@@ -152,6 +158,8 @@ private:
     double hissGain_ = 0;
     double z_[8][2] = {};
     float silentPa_ = 1e-9f;
+    TurnedTurret turn_;
+    int turnCrew_ = -1, turnState_ = -1;
     int skipped_ = 0, skippedRun_ = 0;
 };
 
@@ -165,6 +173,8 @@ public:
     void setState(int state, double fadeSeconds = 0.3) { cmd({1, state, fadeSeconds, 0}); }
     void setCrew(int crew, double fadeSeconds = 0.3) { cmd({2, crew, fadeSeconds, 0}); }
     void setHeadset(bool on, uint64_t seed = 1, bool hiss = true) { cmd({3, (on ? 1 : 0) | (hiss ? 2 : 0), 0, seed}); }
+    bool setTurning(const TurnedTurretData& d) { return L_.setTurning(d); }     // before the first render
+    void setTurret(double azimuth) { jobs_[stage_].turret = azimuth; }
     void addInput(int rep, const float* x, float gain = 1.f);
     void render(float* left, float* right);
     int latencyBlocks() const { return threaded_ ? 1 : 0; }
@@ -183,6 +193,7 @@ private:
         std::vector<float> x;                      // nRep x 256
         std::vector<unsigned char> got;            // nRep
         std::array<Cmd, 32> cmds; int nCmd = 0;
+        double turret = 0;                         // azimuth
     };
     void cmd(const Cmd& c);
     void run(Job& j);                              // apply commands, feed inputs, render into out_

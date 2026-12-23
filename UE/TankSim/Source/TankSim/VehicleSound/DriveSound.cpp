@@ -3,6 +3,7 @@
 #include "../Mechanism/TigerDrive.h"
 
 #include <cmath>
+#include <cstring>
 
 namespace DriveSound
 {
@@ -28,6 +29,9 @@ namespace DriveSound
 		M.pose[0] = O.X;
 		M.pose[1] = O.Y;
 		M.pose[2] = std::atan2(X.Y, X.X);
+		M.accel[0] = Drive.Shaken().X;
+		M.accel[1] = Drive.Shaken().Y;
+		M.accel[2] = Drive.Shaken().Z;
 		M.drive.crank = Drive.Crank;
 		M.drive.gear = In.Gear;
 		for (int Side = 0; Side < 2; ++Side)
@@ -36,11 +40,21 @@ namespace DriveSound
 			for (int K = 0; K < TigerDrive::Stations; ++K)
 			{
 				const TigerDrive::FWheel& W = Drive.Wheels[Side][K];
-				const bool bStop = (K == 0 || K == TigerDrive::Stations - 1) && W.Rise > P.BumpTravel;
+				const bool bEnd = K == 0 || K == TigerDrive::Stations - 1;
+				const double Rubber = bEnd && W.Rise > P.BumpTravel ? P.BumpStiffness * (W.Rise - P.BumpTravel) : 0;
+				const double Hard = W.Rise > P.MaxTravel ? 3 * P.BumpStiffness * (W.Rise - P.MaxTravel) : 0;
 				M.wheel_rise[Side][K] = W.Rise;
 				M.wheel_rate[Side][K] = W.Rate;
 				M.wheel_load[Side][K] = W.Load / Drive.RestLoadOf(K);
-				M.stop_force[Side][K] = bStop ? P.BumpStiffness * (W.Rise - P.BumpTravel) : 0;
+				M.stop_force[Side][K] = Rubber + Hard;
+				M.slide[Side][K] = W.Slide;
+			}
+			M.end_force[Side][0] = Drive.EndLoad(Side, true);
+			M.end_force[Side][1] = Drive.EndLoad(Side, false);
+			for (int K = 0; K < 10; ++K)
+			{
+				M.hit[Side][K] = Drive.Hit(Side, K).Speed;
+				Out.HitAge[Side][K] = Drive.Hit(Side, K).Age;
 			}
 		}
 		Out.Input.driver.throttle = Drive.Fuel;
@@ -86,6 +100,12 @@ namespace DriveSound
 		M.pose[0] = Mix(Ma.pose[0], Mb.pose[0], U);
 		M.pose[1] = Mix(Ma.pose[1], Mb.pose[1], U);
 		M.pose[2] = Ma.pose[2] + U * std::remainder(Mb.pose[2] - Ma.pose[2], 2 * Pi);
+		double Blow = -1;                     // when the track ran into something on the way, 0 to 1
+		for (int K = 0; K < 4; ++K)
+		{
+			if (Mb.hit[K / 2][8 + K % 2] != 0) { Blow = 1 - B.HitAge[K / 2][8 + K % 2] / T; }
+		}
+		for (int K = 0; K < 3; ++K) { M.accel[K] = Blow < 0 ? Mix(Ma.accel[K], Mb.accel[K], U) : U < Blow ? Ma.accel[K] : Mb.accel[K]; }
 		for (int S = 0; S < 2; ++S)
 		{
 			M.drive.sprocket[S] = Mix(Ma.drive.sprocket[S], Mb.drive.sprocket[S], U);
@@ -98,6 +118,12 @@ namespace DriveSound
 				M.wheel_rate[S][K] = (R0 + U * (2 * C2 + 3 * U * C3)) / T;
 				M.wheel_load[S][K] = Mix(Ma.wheel_load[S][K], Mb.wheel_load[S][K], U);
 				M.stop_force[S][K] = Mix(Ma.stop_force[S][K], Mb.stop_force[S][K], U);
+				M.slide[S][K] = Mix(Ma.slide[S][K], Mb.slide[S][K], U);
+			}
+			for (int K = 0; K < 2; ++K)
+			{
+				// a blow does not wait for the next frame
+				M.end_force[S][K] = Mb.hit[S][8 + K] == 0 ? Mix(Ma.end_force[S][K], Mb.end_force[S][K], U) : U < Blow ? Ma.end_force[S][K] : Mb.end_force[S][K];
 			}
 		}
 		const tanksnd_vehicle_input &Ia = A.Input, &Ib = B.Input;
@@ -122,6 +148,7 @@ namespace DriveSound
 		}
 		SinceAdd += Block;
 		const double Last = At(Num - 1).Time;
+		const long long Was = Index;
 		bool bJump = false;
 		if (Index < 0)                        // start at the oldest moment that is not too old
 		{
@@ -157,6 +184,7 @@ namespace DriveSound
 			Out = A;
 		}
 		Out.Motion.drive.jump = bJump ? 1 : 0;
+		Hits(bJump ? Index : Was, Out);
 		Out.Time = Now;
 		Out.bFires = bShot;                   // at once, not Behind: nothing has to be read between two moments
 		Out.Shot = bShot ? Shot : At(Num - 1).Shot;
@@ -165,6 +193,28 @@ namespace DriveSound
 		bPulled = false;
 		PlaceListener(Out, bJump);
 		return true;
+	}
+
+	/** The blows whose time has come, each one once. */
+	void FTimeline::Hits(long long From, FMoment& Out)
+	{
+		std::memset(Out.Motion.hit, 0, sizeof(Out.Motion.hit));
+		for (long long I = From; I <= Index + 1 && I < Num; ++I)
+		{
+			FMoment& M = Moments[I % Size];
+			for (int S = 0; S < 2; ++S)
+			{
+				for (int K = 0; K < 10; ++K)
+				{
+					double& Hit = M.Motion.hit[S][K];
+					if (Hit > 0 && M.Time - M.HitAge[S][K] <= Now)
+					{
+						Out.Motion.hit[S][K] = Hit > Out.Motion.hit[S][K] ? Hit : Out.Motion.hit[S][K];
+						Hit = -Hit;          // heard
+					}
+				}
+			}
+		}
 	}
 
 	void FTimeline::PlaceListener(FMoment& M, bool bCut)
