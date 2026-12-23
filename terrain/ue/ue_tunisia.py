@@ -264,7 +264,7 @@ def _plant(name: str, kind: int, tex: dict, half: float, pressed, beyond: float 
     return g.done()
 
 
-def _stone(tex: dict):
+def _stone(tex: dict, half: float, pressed):
     """Limestone: the picture of the track, which is of the same rock, from three sides."""
     g = _Graph("M_Stone", used_with_instanced_static_meshes=True)
     e = g.custom("stone.hlsl", {"Pos": g.metres(), "Up": g.node(unreal.MaterialExpressionVertexNormalWS),
@@ -272,6 +272,10 @@ def _stone(tex: dict):
     g.out(e, _prop.MP_BASE_COLOR)
     g.out(g.number(0.9), _prop.MP_ROUGHNESS)
     g.out(g.number(0.25), _prop.MP_SPECULAR)
+    metres = g.node(unreal.MaterialExpressionMultiply, const_b=0.01)
+    g.join(g.node(unreal.MaterialExpressionLocalPosition), metres, "A")
+    press = g.custom("press.hlsl", {"Local": metres, "Pos": g.metres(False), "Half": g.number(half), "Pressed": g.picture(pressed, True)}, 3, {})
+    g.out(press, _prop.MP_WORLD_POSITION_OFFSET)
     return g.done()
 
 
@@ -286,11 +290,12 @@ def _outside(name: str, picture, tex: dict):
 
 
 # name: meshes, plants per 100 m2, seen until m, (smallest, largest), turned at random, on the slope, shadow
+# The stones are half a metre across at size 1. They have no collision, so none is larger than a track presses into the soil.
 GROW = {
     "Crop": [("crop_near", 2, 400, 45, (1.0, 1.0), False, False, True), ("crop_far", 2, 110, 260, (0.95, 1.05), True, False, False)],
     "Grass": [("grass_near", 2, 420, 40, (0.7, 1.15), True, True, True), ("grass_far", 2, 90, 170, (0.8, 1.2), True, True, False)],
     "Flowers": [("flowers", 2, 55, 60, (0.8, 1.2), True, True, True), ("bush", 2, 2.2, 260, (0.6, 1.5), True, False, True)],
-    "Stones": [("stone_small", 3, 60, 70, (0.12, 0.55), True, True, True), ("stone_large", 2, 1.6, 400, (0.9, 2.6), True, True, True)],
+    "Stones": [("stone_small", 3, 60, 70, (0.12, 0.55), True, True, True), ("stone_large", 2, 1.6, 400, (0.5, 1.1), True, True, True)],
 }
 
 
@@ -341,7 +346,7 @@ def assets() -> dict:
     plants = {n: _plant(f"M_{n.capitalize()}", k, tex, half, pressed) for k, n in enumerate(("crop", "grass", "flowers", "bush"))}
     ends = {family: far for rows in GROW.values() for family, _, _, far, *_ in rows}
     plants |= {f"{n}_far": _plant(f"M_{n.capitalize()}Far", k, tex, half, pressed, ends[f"{n}_near"]) for k, n in enumerate(("crop", "grass"))}
-    stone = _stone(tex)
+    stone = _stone(tex, half, pressed)
     meshes = {}
     for file in sorted((OUT / "plants").glob("*.glb")):
         family = file.stem.rsplit("_", 1)[0].removesuffix("_near")
