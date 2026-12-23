@@ -79,12 +79,15 @@ def _target(name: str, size: int, smooth: bool):
     path = f"{CONTENT}/{name}"
     rt = unreal.load_asset(path) if _assets.does_asset_exist(path) else _tool().create_asset(
         name, CONTENT, unreal.TextureRenderTarget2D, unreal.TextureRenderTargetFactoryNew())
-    for key, value in {"render_target_format": unreal.TextureRenderTargetFormat.RTF_R8, "size_x": size, "size_y": size,
-                       "clear_color": unreal.LinearColor(0, 0, 0, 0), "auto_generate_mips": False,
+    for key, value in {"render_target_format": unreal.TextureRenderTargetFormat.RTF_R8, "clear_color": unreal.LinearColor(0, 0, 0, 0), "auto_generate_mips": False,
                        "address_x": unreal.TextureAddress.TA_CLAMP, "address_y": unreal.TextureAddress.TA_CLAMP,
                        "filter": unreal.TextureFilter.TF_BILINEAR if smooth else unreal.TextureFilter.TF_NEAREST}.items():
         rt.set_editor_property(key, value)
-    _assets.save_asset(path)
+    # through the property a size above 2048 asks "are you sure?", and a script is answered with no
+    unreal.RenderingLibrary.resize_render_target2d(rt, size, size)
+    if rt.get_editor_property("size_x") != size or rt.get_editor_property("size_y") != size:
+        raise RuntimeError(f"{path} has not the size {size}")
+    _assets.save_asset(path, only_if_is_dirty=False)          # the new size alone does not mark it as changed
     return rt
 
 
@@ -236,7 +239,8 @@ def _ground(name: str, tex: dict, half: float, tile: bool, tiles=None, grass=Non
     return g.done()
 
 
-def _plant(name: str, kind: int, tex: dict, half: float, pressed):
+def _plant(name: str, kind: int, tex: dict, half: float, pressed, beyond: float = 0.0):
+    """beyond: m; the coarse plants for far away begin where the fine ones end."""
     g = _Graph(name, two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE, used_with_instanced_static_meshes=True)
     vertex = g.node(unreal.MaterialExpressionVertexColor)
     size, fields, what = g.number(half), g.picture(tex["fields"], True), g.number(kind)
@@ -250,7 +254,11 @@ def _plant(name: str, kind: int, tex: dict, half: float, pressed):
     metres = g.node(unreal.MaterialExpressionMultiply, const_b=0.01)
     g.join(local, metres, "A")
     wind = g.node(unreal.MaterialExpressionScalarParameter, parameter_name="Wind", default_value=3.0)
-    bend = g.custom("bend.hlsl", {"Local": metres, "Pos": g.metres(False), "Half": size, "Kind": what, "V": (vertex, ""), "Fields": fields,
+    eye = g.node(unreal.MaterialExpressionMultiply, const_b=0.01)
+    plain = g.node(unreal.MaterialExpressionTruncateLWC)
+    g.join(g.node(unreal.MaterialExpressionCameraPositionWS), plain)
+    g.join(plain, eye, "A")
+    bend = g.custom("bend.hlsl", {"Eye": eye, "Beyond": g.number(beyond), "Local": metres, "Pos": g.metres(False), "Half": size, "Kind": what, "V": (vertex, ""), "Fields": fields,
                                   "Pressed": g.picture(pressed, True), "Clock": g.node(unreal.MaterialExpressionTime), "Wind": wind}, 3, {})
     g.out(bend, _prop.MP_WORLD_POSITION_OFFSET)
     return g.done()
@@ -331,10 +339,12 @@ def assets() -> dict:
         tex[f"{kind}_shape"] = _texture(OUT / "ground" / f"{kind}_shape.png", f"T_{kind}_shape", False, False)
     tiles, pressed = _target("RT_Tiles", int(2 * half) // 4, False), _target("RT_Pressed", int(4 * half), True)
     plants = {n: _plant(f"M_{n.capitalize()}", k, tex, half, pressed) for k, n in enumerate(("crop", "grass", "flowers", "bush"))}
+    ends = {family: far for rows in GROW.values() for family, _, _, far, *_ in rows}
+    plants |= {f"{n}_far": _plant(f"M_{n.capitalize()}Far", k, tex, half, pressed, ends[f"{n}_near"]) for k, n in enumerate(("crop", "grass"))}
     stone = _stone(tex)
     meshes = {}
     for file in sorted((OUT / "plants").glob("*.glb")):
-        family = file.stem.split("_")[0]
+        family = file.stem.rsplit("_", 1)[0].removesuffix("_near")
         key = file.stem
         if family == "stone":
             k = int(file.stem.split("_")[1])
@@ -503,7 +513,7 @@ def check(points: int = 400) -> dict:
         between = max(between, abs(height - (z(c, r) + z(c + 1, r + 1)) / 2))
     edge = max(abs(_hit(world, half + d, y)[0] - _hit(world, half - d, y)[0]) for y in range(-1000, 1001, 100) for d in (0.05,))
     pixel = {}
-    for name in ("M_Land", "M_LandTile", "M_Crop", "M_Grass", "M_Flowers", "M_Bush", "M_Stone", "M_OutsideNear", "M_OutsideFar"):
+    for name in ("M_Land", "M_LandTile", "M_Crop", "M_CropFar", "M_Grass", "M_GrassFar", "M_Flowers", "M_Bush", "M_Stone", "M_OutsideNear", "M_OutsideFar"):
         pixel[name] = _lib.get_statistics(unreal.load_asset(f"{CONTENT}/{name}")).get_editor_property("num_pixel_shader_instructions")
     out = {"on_points_cm": round(100 * on, 2), "between_cm": round(100 * between, 2), "missed": missed, "step_at_the_border_cm": round(100 * edge, 1),
            "pixel_instructions": pixel}

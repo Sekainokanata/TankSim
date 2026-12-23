@@ -405,8 +405,8 @@ void FTigerSoil::DrawTileOnLand(const TigerDrive::FRuts& Ruts, int32 K)
 			{
 				for (int32 B = -Around; B <= Around; ++B)
 				{
-					const double Far = FMath::Sqrt(static_cast<double>(A * A + B * B));
-					Up = FMath::Max(Up, Depth[(I + Around + A) * Wide + J + Around + B] * (1.0 - Far / (Around + 0.5)));
+					const double Away = FMath::Sqrt(static_cast<double>(A * A + B * B));
+					Up = FMath::Max(Up, Depth[(I + Around + A) * Wide + J + Around + B] * (1.0 - Away / (Around + 0.5)));
 				}
 			}
 			Shape[I * (Row + 2) + J] = Here > 0.002 ? -Here : 0.22 * Up;
