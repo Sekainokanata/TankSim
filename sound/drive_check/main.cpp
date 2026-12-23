@@ -196,7 +196,7 @@ int main(int Argc, char** Argv)
 				Wav.push_back(R[K]);
 				Peak = std::fmax(Peak, std::fmax(std::fabs(L[K]), std::fabs(R[K])));
 			}
-			auto Mean = [](const double* X) { double Sum = 0; for (int K = 0; K < N; ++K) { Sum += X[K]; } return Sum / N; };
+			auto Mean = [](const double* X) { double Sum = 0; for (int K = 0; K < TANKSND_BLOCK; ++K) { Sum += X[K]; } return Sum / TANKSND_BLOCK; };
 			const tanksnd_vehicle_motion& W = Now.Motion;
 			std::fprintf(Csv, "%.5f,%.4f,%.5f,%.2f,%.2f,%d,%d,%.4f,%.4f,%.1f,%.1f,%.4f,%.4f,%.3f,%.1f,%.3f,%.4f,%.5f,%.4f,%.3f,%.0f,%.4f\n", Heard, W.pose[0], Now.Time,
 				W.drive.crank * 30 / Pi, tanksnd_drivetrain_engine_omega(Chain)[N - 1] * 30 / Pi, W.drive.gear, tanksnd_drivetrain_gear(Chain),
