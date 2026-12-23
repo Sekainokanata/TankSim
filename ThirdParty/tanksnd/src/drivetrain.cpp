@@ -217,6 +217,8 @@ void DrivetrainChain::mirror() {
     for (int z = S_ZST; z <= S_ZBR; ++z) st[z] = -st[z];
 }
 
+static const double WIND_TIME = 0.1;      // s, how fast the shafts take over the load from the pull on the crank (follow)
+
 void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord& rec) {
     const double dt = 1.0 / 48000.0;
     const double TWO_PI = 2 * PI;
@@ -269,7 +271,11 @@ void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord
         }
         T[0] += T_eng - T_aux;
         // ---- drawn to the host's crank speed (15 ms with the clutch open)
-        if (follow_) T[0] += J[0] / 0.015 * (fNow_[0] + (k + 1.0) / n * (fTo_[0] - fNow_[0]) - om[0]);
+        double ahead = 0.0;
+        if (follow_) {
+            ahead = om[0] - (fNow_[0] + (k + 1.0) / n * (fTo_[0] - fNow_[0]));
+            T[0] -= J[0] / 0.015 * ahead;
+        }
         // ---- propeller shaft (engine -> gearbox input, 2 universal joints, 2026-12-17)
         // residual 2nd-order Cardan error: the rear end lags by eps = A sin(2 th0)
         double eps = p[K_CARDAN] * std::sin(2.0 * th[0]);
@@ -381,6 +387,14 @@ void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord
             om[d] += dt * T[d] / J[d];
             if (follow_ && d >= 7) om[d] = fNow_[d - 6] + (k + 1.0) / n * (fTo_[d - 6] - fNow_[d - 6]);
             th[d] += dt * om[d];
+        }
+        // ---- the host's shafts are rigid and carry the load at once. Here it has to wind them up, and that pull on
+        // the crank would carry it meanwhile (over a second in the low gears): the track end gives way instead
+        if (follow_ && st[S_DOGON] > 0.5 && std::fabs(v) < 1.0) {
+            const double all = std::fabs(st[S_DOGRATIO]) * ibs * ifd;                  // engine over sprockets
+            const double soft = 1 / (p[K_KH] * ifd * ifd) + 1 / (p[K_KT] * rs * rs);   // one side, at the sprocket
+            const double wind = J[0] / 0.015 * ahead * all * soft / 2;                 // rad at the sprockets
+            th[7] -= dt / WIND_TIME * rs * wind * (st[S_DOGRATIO] > 0 ? 1 : -1);
         }
         // ---- record
         auto& R = rec.v;

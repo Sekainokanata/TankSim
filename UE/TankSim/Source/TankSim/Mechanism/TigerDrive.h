@@ -182,6 +182,7 @@ namespace TigerDrive
 		double Slope = 0;                    // sine, + = uphill, smoothed
 		double SteerGrip = 1;
 		int SteerNow = 0;
+		double SlowBrake = 0;                // 0..1, the brake against an engine that would turn too fast
 		double Lambda[4] = {};
 	};
 

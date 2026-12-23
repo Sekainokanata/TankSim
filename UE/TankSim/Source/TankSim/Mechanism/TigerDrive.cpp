@@ -166,6 +166,7 @@ namespace TigerDrive
 		CrankAngle = SideAngle[0] = SideAngle[1] = 0;
 		SteerNow = 0;
 		SteerGrip = 1;
+		SlowBrake = 0;
 		Slope = Turn.Rotate({1, 0, 0}).Z;
 		for (double& L : Lambda) { L = 0; }
 		for (int Sd = 0; Sd < 2; ++Sd)
@@ -580,6 +581,7 @@ namespace TigerDrive
 		const double* S = P.SupportPerSide;
 		const double Rows[4][3] = {{1, -Ratio[0], -Ratio[1]}, {-P.SteerRatio[Steer], S[0], S[1]}, {0, 1, 0}, {0, 0, 1}};
 		const double SteerMost = P.SteerCapacity * SteerGrip * std::fabs(P.OutPerSprocket / (S[0] - S[1]));
+		double Fast = 0;
 		Braking = Clamp(In.Brake, 0, 1);
 		if (In.bHold && Gear != 0)
 		{
@@ -587,11 +589,13 @@ namespace TigerDrive
 			const double Uphill = P.Mass * G * Slope * Way, Pull = P.ClutchCapacity * Clutch * std::fabs(Ratio[0] + Ratio[1]) / BeltRadius;
 			if (Uphill > 0.01 * P.Mass * G && Pull < Uphill && ForwardSpeed() * Way < 0.02)
 			{
-				Braking = 1;
+				Braking = 1;                       // the foot is ready before the vehicle stands
 			}
-			const double Fast = Clamp((std::fabs(InputRpm) - P.GovernorRpm - 80) / 250, 0, 1);
-			Braking = Braking > Fast ? Braking : Fast;
+			// too fast for the gear; during a shift the speed goes with the new gear, which is not in yet
+			Fast = In.bShifting ? 0 : Clamp((std::fabs(InputRpm) - P.GovernorRpm - 80) / 250, 0, 1);
 		}
+		SlowBrake += Clamp(Fast - SlowBrake, -Dt / 0.2, Dt / 0.4);       // a foot, as fast as the one of the brake key
+		Braking = Braking > SlowBrake ? Braking : SlowBrake;
 		const double Brake = P.BrakeCapacity * Braking;
 		const double Most[4] = {Gear != 0 && !In.bShifting ? P.ClutchCapacity * Clutch * Dt : 0, SteerMost * Dt,
 			(Brake + P.Rolling * Roll[0] * BeltRadius) * Dt, (Brake + P.Rolling * Roll[1] * BeltRadius) * Dt};
