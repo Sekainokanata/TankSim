@@ -66,6 +66,8 @@ namespace TankVehicleSound
 
 		/** Between blocks, on the thread that calls ProcessBlock. */
 		bool Fire(const tanksnd_vehicle_shot& Shot) { return tanksnd_vehicle_fire(Vehicle, &Shot) == 0; }
+		/** The trigger of the coaxial machine gun, elevation in rad. */
+		void SetCoax(bool bTrigger, double Elevation) { tanksnd_vehicle_coax(Vehicle, bTrigger ? 1 : 0, Elevation); }
 		void SetFanStage(int Stage) { tanksnd_vehicle_set_fan_stage(Vehicle, Stage); }
 		bool SetHatches(const char* State, double FadeSeconds = 0.3);
 		void SetHeadset(bool bOn);

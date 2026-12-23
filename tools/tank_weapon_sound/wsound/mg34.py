@@ -39,33 +39,46 @@ def shot_times(n_rounds, t0=0.0, seed=0):
     return t0 + np.concatenate([[0.0], np.cumsum(per[:-1])]), T
 
 
-def _banks(mount, seed):
+def banks(mount, seed=5):
     rng = np.random.default_rng(seed)
     R, h, L = _m("receiver_tube")
     f, M, r = modal.shell_modes(R, h, L, "steel", f_max=16000)
-    B = {"receiver": modal.Bank("mg_receiver", f, M, r, 0.003)}
+    # 2026-12-24, as gunmech._bodies: the shell also loses what it radiates, and what stands free in the turret
+    # radiates into 4 pi (the cabin model takes Pa*m of a free point source)
+    eta = 0.003 + modal.RHO_C * r ** 2 / (f * 2 * math.pi * R * L * h * modal.MAT["steel"][2])
+    B = {"receiver": modal.Bank("mg_receiver", f, M, r, eta)}
     if mount == "coax":
         B["mount"] = modal.Bank.box("mg_cradle", (0.6, 0.15, 0.15), 0.008, 0.006, seed=seed)
     else:
         f, M, r = modal.thick_plate_modes(1.8, 0.6, 0.10, f_max=8000, n_max=25)
         B["mount"] = modal.Bank("mg_hullplate", f * rng.uniform(0.97, 1.03, len(f)), M,
-                                r * math.sqrt(0.5), 0.004)
+                                r, 0.004)
     lf, lM, lr = modal.plate_modes(0.05, 0.02, 0.0008, 14000, 10, rng)
     B["link"] = modal.Bank("mg_link", lf, lM, lr, 0.02)
     cf, cM, cr = modal.plate_modes(0.30, 0.12, 0.0015, 12000, 25, rng)
     B["chute"] = modal.Bank("mg_chute", cf, cM, cr, 0.01)                # case chute / bag frame
+    for bank in B.values():
+        bank.rad = bank.rad / math.sqrt(2)
     return B
 
 
-def mechanics(mount, times, dur, seed=5):
+def belt_rattle(on, seed):
+    return svf_noise(on * 0.4, 3500.0, 0.7, seed)
+
+
+def mechanics(mount, times, dur, seed=5, lock=None):
+    """lock: None = everything; True = only the bolt running home (it belongs to the next round);
+    False = everything but that and the rattle of the belt."""
     n = int(dur * FS)
     rng = np.random.default_rng(seed)
-    B = _banks(mount, seed)
+    B = banks(mount)                                         # the same gun whatever the seed of the rounds
     F = {k: {} for k in B}
     cap = P("gun", "vib_energy_frac")
     T = 60.0 / _m("rate")
 
     def add(bank, point, t0, J, tc, ke):
+        if lock is not None and lock != (point == "lock"):
+            return
         bk = B[bank]
         g = bk.point(point)
         x = bk.f * tc
@@ -104,7 +117,7 @@ def mechanics(mount, times, dur, seed=5):
     # belt swing / rattle while firing
     tt = np.arange(n) / FS
     on = ((tt > times[0]) & (tt < times[-1] + T)).astype(float)
-    rattle = svf_noise(on * 0.4, 3500.0, 0.7, seed + 1)
-    F["link"]["rattle"] = rattle
+    if lock is None:
+        F["link"]["rattle"] = belt_rattle(on, seed + 1)
     src = {f"mg_{k}": B[k].respond(v, n) for k, v in F.items() if v}
     return src

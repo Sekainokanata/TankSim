@@ -924,6 +924,7 @@ void ATigerMechanism::ResetPose()
 	Shift = 1.0;
 	RecoilClock = -1.0;
 	bSoundFire = false;
+	bCoaxTrigger = false;
 	bIgnition = true;
 	StartClock = -1.0;
 	TurretLever = 0;
@@ -1099,6 +1100,7 @@ void ATigerMechanism::SendSound(float Seconds)
 	M.Input.traverse_pedal = TurretDriveIn() && (!bOnGround || (bIgnition && StartClock < 0.0)) ? TraverseRate / TraverseMax : 0.0;
 	M.Input.turret_azimuth = FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand]);
 	M.bFires = bFires;
+	M.bCoax = bCoaxTrigger;
 	M.Shot.turret_azimuth = M.Input.turret_azimuth;
 	M.Shot.elevation = FMath::DegreesToRadians(Channels[ChElevation]);
 
@@ -1295,6 +1297,8 @@ void ATigerMechanism::Bindings()
 	Hold(EKeys::I, ElevationRate, 2.f);
 	Hold(EKeys::K, ElevationRate, -2.f);
 	On(EKeys::F, IE_Pressed, [this] { Fire(); });
+	On(EKeys::SpaceBar, IE_Pressed, [this] { bCoaxTrigger = true; });
+	On(EKeys::SpaceBar, IE_Released, [this] { bCoaxTrigger = false; });
 	On(EKeys::X, IE_Pressed, [this] { SwitchEngine(); });
 	On(EKeys::P, IE_Pressed, [this] { TurretLever = (TurretLever + 1) % 3; });
 	On(EKeys::B, IE_Pressed, [this] { FanStage = FanStage == 1 ? 2 : 1; });

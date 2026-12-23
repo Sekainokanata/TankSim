@@ -643,6 +643,25 @@ double PropagationPath::dryAt(long long idx) const {
     return dry_[size_t(idx & dryMask_)];
 }
 
+void PropagationPath::setMinimumPhase(bool on) {
+    phase_.assign(on ? size_t(prop::NBIN) : 0, cplx(1));
+    cep_.assign(on ? size_t(prop::NFFT) : 0, 0.0);
+}
+
+// phase_ = exp(i arg) of the minimum-phase filter with the gains of the direct path (folded cepstrum)
+void PropagationPath::minimumPhase(const Frame& F, const std::array<double, prop::NFC>& gs) {
+    using namespace prop;
+    for (int b = 0; b < NBIN; ++b) {
+        const int i = binI_[b]; const double w = binW_[b];
+        phase_[b] = std::log(std::max(std::abs(F.hd[i] * (gs[i] * (1 - w)) + F.hd[i + 1] * (gs[i + 1] * w)), 1e-12));
+    }
+    fft_.inverse(phase_.data(), cep_.data());
+    for (int q = 1; q < NFFT / 2; ++q) cep_[q] *= 2;
+    std::fill(cep_.begin() + NFFT / 2 + 1, cep_.end(), 0.0);
+    fft_.forward(cep_.data(), phase_.data());
+    for (cplx& p : phase_) p = std::polar(1.0, p.imag());
+}
+
 void PropagationPath::runStftFrame(long long k) {
     using namespace prop;
     const Frame& F = frames_[size_t(k & 15)];
@@ -686,6 +705,7 @@ void PropagationPath::runStftFrame(long long k) {
     } else {
         gs.fill(1.0);
     }
+    if (!phase_.empty()) minimumPhase(F, gs);
     const cplx rot = std::polar(1.0, -2 * PI * (FS / NFFT) * F.dtau);
     cplx ph = 1.0;
     for (int b = 0; b < NBIN; ++b) {
@@ -698,7 +718,7 @@ void PropagationPath::runStftFrame(long long k) {
         }
         ph *= rot;
         if ((b & 63) == 63) ph = std::polar(1.0, -2 * PI * ((b + 1) * FS / NFFT) * F.dtau);   // keep the phase exact
-        spec_[b] *= H * lin_[b];
+        spec_[b] *= phase_.empty() ? H * lin_[b] : H * lin_[b] * phase_[b];
     }
     fft_.inverse(spec_.data(), frBuf_.data());
     for (int q = 0; q < NFFT; ++q) ola_[size_t((j0 + q) & olaMask_)] += frBuf_[q];

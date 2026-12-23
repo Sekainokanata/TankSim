@@ -125,19 +125,29 @@ namespace TigerDrive
 
 	double FParams::WayOut(double Traverse, double Elevation) const
 	{
-		if (Elevation >= FloorAt(Traverse)) { return 0; }
-		const double Step = 0.1 * Pi / 180;
-		for (int K = 1; K <= 1800; ++K)
+		const double Low = Elevation + 1e-6;     // a gun that lies on something is not in it
+		const double Here = FloorAt(Traverse);
+		if (Low >= Here) { return 0; }
+		// the floor is straight between the whole degrees: the first crossing on either side
+		const double Part = 2 * Pi / FloorPoints, At = Traverse / Part;
+		double Best = 0;
+		for (const double S : {1.0, -1.0})
 		{
-			for (const double S : {1.0, -1.0})
+			double From = At, High = Here;
+			for (int K = 0; K < FloorPoints; ++K)
 			{
-				if (Elevation < FloorAt(Traverse + S * K * Step)) { continue; }
-				// between the last place in the way and this one
-				const double In = FloorAt(Traverse + S * (K - 1) * Step) - Elevation, Out = Elevation - FloorAt(Traverse + S * K * Step);
-				return S * (K - 1 + In / (In + Out)) * Step;
+				const double To = S > 0 ? std::floor(At) + 1 + K : std::ceil(At) - 1 - K, Next = FloorAt((To + S * 1e-9) * Part);
+				if (Next <= Low)
+				{
+					const double Way = (From + (To - From) * (High - Low) / (High - Next) - At) * Part;
+					Best = Best == 0 || std::fabs(Way) < std::fabs(Best) ? Way : Best;
+					break;
+				}
+				From = To;
+				High = Next;
 			}
 		}
-		return 0;
+		return Best;
 	}
 
 	const char* FParams::Missing() const

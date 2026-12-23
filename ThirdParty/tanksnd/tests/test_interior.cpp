@@ -89,7 +89,7 @@ int main() {
     Json M = Json::load(dir + "/scenes.json");
     const size_t n = size_t(M["n"].num());
     InteriorBank bank;
-    bank.load(dir, "driver");
+    bank.load(dir, "driver", {}, false);
     CHECK(bank.repCount() == 5 && bank.stateCount() == 2, "bank: %d reps %d states", bank.repCount(), bank.stateCount());
     CHECK(bank.stage2Partitions() == 14, "14 stage-2 partitions");
     CHECK(bank.repForSource("engine_block") == 3, "source -> rep");
@@ -151,7 +151,7 @@ int main() {
     }
     // ---- crew positions (2026-12-18): driver -> commander fade, only the current crew computed
     InteriorBank cmd;
-    cmd.load(dir, "commander");
+    cmd.load(dir, "commander", {}, false);
     const InteriorBank* crews[2] = {&bank, &cmd};
     {
         InteriorListener L; L.init(crews, 2, 0, closed);

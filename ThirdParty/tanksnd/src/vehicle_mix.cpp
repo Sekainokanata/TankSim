@@ -1,7 +1,7 @@
 // The whole vehicle in one object (C API 6, tanksnd_vehicle_*): the parts of this library plus the
 // host's engine sound, put together as the Python scenes do it.
 //   outside  tank_propagation_sound tprop.sources / scripts/make_full_mix.py, ears of tprop.ear
-//   gun      weapons.cpp at the listener, data/gun_shot.* (API 8)
+//   guns     weapons.cpp at the listener, data/gun_shot.* (API 8), coax.* (API 11), echo.cpp
 //   inside   tank_interior_sound isound.sources (the structure-borne forces, the engine block and, since
 //            2026-12-23, the engine supports and the filtered gearbox mounts)
 // Settings: data/vehicle_mix.json (tools/bake_vehicle_mix.py).
@@ -19,6 +19,7 @@
 #include "tanksnd/dsp.hpp"
 #include "tanksnd/rng.hpp"
 #include "tanksnd/weapons.hpp"
+#include "echo.hpp"
 #include "start_run.hpp"
 #include "vehicle_mix.hpp"
 
@@ -177,6 +178,7 @@ struct Frame {
     int decided = -1;                       // tanksnd_vehicle_ignition
     std::array<int, 64> fired{};
     struct { bool on = false; int ammo = 0; double azimuth = 0, elevation = 0, delay = 0; } shot;
+    struct { bool trigger = false; double elevation = 0; } coax;
 };
 
 // One shot of the main gun while it sounds. The clock starts when the primer fires. Outside, the blast and
@@ -192,6 +194,7 @@ struct Shot {
     std::array<double, 3> muzzle{}, bore{};
     int late = 0;                           // samples added to everything outside, see prepare
     float jet = 0;                          // gain of the gas jet towards the listener
+    bool echoed = false;                    // the surroundings have got it
     struct Path {
         Handle<tanksnd_prop> prop;
         std::array<double, 3> pos{};
@@ -199,6 +202,79 @@ struct Shot {
         Head::State head;
         bool on = false, running = false;
     } path[2];                              // 0 muzzle, 1 shock wave
+};
+
+// The coaxial MG 34. It fires from the open bolt: the bolt waits at the rear, the trigger lets it run home, and
+// after every round it stays at the rear if the trigger was let go meanwhile.
+struct Coax {
+    const CoaxData* data = nullptr;
+    weap::Weapons weapons;                  // with its trajectory: from the origin along x
+    Rng rng;
+    bool cycling = false, again = false;    // again: the bolt runs home for the next round
+    double clock = 0, period = 1;           // samples since the last shot
+    struct Voice { int part = 0, variant = 0; long long t = 0; bool on = false; };
+    std::array<Voice, 32> voices;
+    size_t next = 0;
+    int last[2] = {0, 0};
+    std::vector<int> index;                 // of data->names in the interior bank
+    std::vector<Buf> dry;                   // of data->names
+
+    static constexpr int RING = 1 << 16, DRAWN = 1024, LATE = 240;          // LATE: the front of a blast is faster than sound
+    struct Path {
+        Handle<tanksnd_prop> prop;
+        std::vector<float> ring;            // what is to be sent, from the present block on
+        std::array<double, 3> pos{};
+        Head::State head;
+        int quiet = 1 << 20;                // blocks since the last round
+        bool running = false;
+    } path[2];                              // 0 muzzle, 1 shock wave
+    size_t at = 0;                          // the present block in the rings
+    std::array<float, DRAWN> drawn{};
+    Echo::Bands energy{};
+    Echo::Answer answer{};
+    int answered = 0;                       // rounds that may still use it
+
+    void speak(int part, long long t) {
+        int v = int(rng.uniform() * (data->variants - 1));                  // any but the last one
+        if (v >= last[part]) ++v;
+        last[part] = v = std::min(v, data->variants - 1);
+        voices[next] = {part, v, t, true};
+        next = (next + 1) % voices.size();
+    }
+    // one block of the mechanism; returns the sample of a shot in it, or -1
+    int cycle(bool trigger) {
+        const double T = data->period * FS;
+        if (!cycling) {
+            if (!trigger) return -1;
+            cycling = true; again = false; clock = data->sear * T; period = T;
+        }
+        if (!again && clock + N > 0.5 * T) {
+            if (!trigger) { cycling = false; return -1; }
+            again = true;
+            speak(CoaxData::LOCK, (long long)std::lround(clock));
+        }
+        int shot = -1;
+        if (again && clock + N > period) {
+            shot = std::clamp(int(std::ceil(period - clock)), 0, N - 1);
+            clock -= period;
+            period = T * std::max(0.5, 1 + data->jitter * rng.normal());
+            again = false;
+            speak(CoaxData::FIRE, -shot);
+        }
+        clock += N;
+        return shot;
+    }
+    void draw(weap::Event e, int which, int shot) {
+        e.tStart += shot / FS + LATE / FS - e.r / weapons.c();
+        const int from = std::max(int(std::floor((e.tStart - 0.0045) * FS)), 0);
+        if (from + DRAWN + N > RING) return;
+        e.tStart -= from / FS;
+        drawn.fill(0.f);
+        weapons.render(e, drawn.data(), DRAWN, e.r);
+        Path& p = path[which];
+        for (size_t k = 0; k < size_t(DRAWN); ++k) p.ring[(at + size_t(from) + k) & (RING - 1)] += drawn[k];
+        p.quiet = -(from + DRAWN) / N;
+    }
 };
 
 struct Emitter {
@@ -269,6 +345,14 @@ struct tanksnd_vehicle {
     std::vector<int> gunIndex;              // of GunData::inside in the interior bank
     int muzzleHull = -1;
     Buf gunDry{}, gunWet{};
+    Echo echo;
+    Echo::Answer answer{};
+    std::vector<Echo::Bands> shotEnergy;    // of each ammunition, blast and jet, mean over the directions
+    std::array<Buf, Echo::SECTORS> echoes{};
+    std::array<Head::State, Echo::SECTORS> echoHead;
+    Coax coax;                              // API 11
+    decltype(Frame::coax) coaxNow;
+    int coaxHull = -1;
     // the engine off and started (API 9)
     int engine = TANKSND_ENGINE_RUN;
     StartRun start;
@@ -398,7 +482,44 @@ struct tanksnd_vehicle {
             gunIndex.assign(gun->inside.size(), -1);
             for (Shot& s : shots) for (auto& p : s.path) {
                 p.prop.reset(tanksnd_prop_create(d, gun->muzzle.data(), TANKSND_PROP_OMNI, 3.0));
+                tanksnd_prop_set_minimum_phase(p.prop.get(), 1);
                 p.dry.assign(size_t(Shot::DRAWN), 0.f);
+            }
+        }
+        coax.data = gun ? dataCoax(d) : nullptr;
+        if (coax.data) {
+            coax.weapons.load(gun->weapons);
+            coax.weapons.useMg34();
+            coax.weapons.fly({0, 0, 0}, {1, 0, 0}, 0);
+            coax.rng.reseed(seed + 7);
+            coax.index.assign(coax.data->names.size(), -1);
+            coax.dry.assign(coax.data->names.size(), Buf{});
+            coaxHull = tanksnd_hull_source_index(d, "coax_mg");
+            for (auto& p : coax.path) {
+                p.prop.reset(tanksnd_prop_create(d, coax.data->muzzle.data(), TANKSND_PROP_OMNI, 3.0));
+                tanksnd_prop_set_minimum_phase(p.prop.get(), 1);
+                p.pos = coax.data->muzzle;
+                p.ring.assign(size_t(Coax::RING), 0.f);
+            }
+        }
+        if (gun && dataSurroundings(d)) {
+            echo.init(*dataSurroundings(d), seed + 6);
+            std::vector<float> wave(size_t(FS), 0.f);
+            for (int t = 0; t < int(FS); t += N) gun->add(gun->jet, t, 1.f, &wave[size_t(t)]);
+            const Echo::Bands jet = Echo::bandsOf(wave.data(), int(FS) / N * N);
+            auto blast = [&](double E, weap::Weapons::Table table) {
+                constexpr double far = 100;             // m, where the blast is sound
+                const weap::BlastInfo b = weapons.muzzleEvent(E, far, 0, 0, table);
+                weap::Event e;
+                e.a = b.peakPa; e.T = b.T; e.tau = b.rise; e.r = far; e.segDur = 8 * b.T + 0.04; e.tStart = 0.01;
+                std::fill(wave.begin(), wave.end(), 0.f);
+                weapons.render(e, wave.data(), int(FS), far * std::pow(10.0, -b.dirDb / 20));
+                return Echo::bandsOf(wave.data(), int(FS));
+            };
+            if (coax.data) coax.energy = blast(coax.weapons.mg34("blast_energy"), weap::Weapons::MG34);
+            for (int a = 0; a < weapons.ammoCount(); ++a) {
+                shotEnergy.push_back(blast(weapons.energyBudget(a).E_blast, weap::Weapons::BLAST));
+                for (size_t k = 0; k < jet.size(); ++k) shotEnergy.back()[k] += jet[k];
             }
         }
         outdoor();
@@ -481,6 +602,10 @@ struct tanksnd_vehicle {
             tanksnd_prop_set_env(p.prop.get(), &env);
             tanksnd_prop_set_hull(p.prop.get(), data, hullOn && &p == s.path ? muzzleHull : -1, 0, 0);
         }
+        if (coax.data) for (auto& p : coax.path) {
+            tanksnd_prop_set_env(p.prop.get(), &env);
+            tanksnd_prop_set_hull(p.prop.get(), data, hullOn && &p == coax.path ? coaxHull : -1, 0, 0);
+        }
     }
 
     void begin(Frame& f, const tanksnd_vehicle_input& in) {
@@ -523,6 +648,7 @@ struct tanksnd_vehicle {
         jump = false;
         f.shot = pending;
         pending.on = false;
+        f.coax = coaxNow;
     }
 
     void ignition(Frame& f) {
@@ -582,20 +708,24 @@ struct tanksnd_vehicle {
         return peak > 1e-9f;
     }
 
+    // where a point of the gun (turret forward, gun level) is, and the direction of the bore
+    void aim(const std::array<double, 3>& p, double azimuth, double elevation, std::array<double, 3>& at, std::array<double, 3>& bore) const {
+        const double ca = std::cos(azimuth), sa = std::sin(azimuth), ce = std::cos(elevation), se = std::sin(elevation);
+        const double lx = p[0] - gun->trunnion[0], lz = p[2] - gun->trunnion[2];
+        const double x = gun->trunnion[0] - gun->turret[0] + lx * ce - lz * se, y = p[1] - gun->turret[1];     // from the turret's axis
+        at = {gun->turret[0] + ca * x - sa * y, gun->turret[1] + sa * x + ca * y, gun->trunnion[2] + lx * se + lz * ce};
+        bore = {ce * ca, ce * sa, se};
+    }
+
     // ---- the main gun
     void startShot(const Frame& f) {
         Shot& s = shots[0].on && (!shots[1].on || shots[0].t < shots[1].t) ? shots[1] : shots[0];     // the free or the older one
-        s.on = true; s.ready = false;
+        s.on = true; s.ready = false; s.echoed = false;
         s.t = -(long long)std::lround(std::max(f.shot.delay, 0.0) * FS);
         s.ammo = f.shot.ammo;
         std::copy(f.pose, f.pose + 3, s.pose);
         s.turretDeg = f.shot.azimuth * 180 / PI;
-        const double ca = std::cos(f.shot.azimuth), sa = std::sin(f.shot.azimuth);
-        const double ce = std::cos(f.shot.elevation), se = std::sin(f.shot.elevation);
-        const double lx = gun->muzzle[0] - gun->trunnion[0], lz = gun->muzzle[2] - gun->trunnion[2];
-        const double x = gun->trunnion[0] - gun->turret[0] + lx * ce - lz * se;       // ahead of the turret's axis
-        s.muzzle = {gun->turret[0] + ca * x, gun->turret[1] + sa * x, gun->trunnion[2] + lx * se + lz * ce};
-        s.bore = {ce * ca, ce * sa, se};
+        aim(gun->muzzle, f.shot.azimuth, f.shot.elevation, s.muzzle, s.bore);
         for (auto& p : s.path) p.running = false;
     }
     void prepare(Shot& s, const tanksnd_vehicle_listener& L) {
@@ -622,10 +752,34 @@ struct tanksnd_vehicle {
         s.jet = float(std::pow(10.0, weapons.directivityDb(ct, el, weap::Weapons::BLAST) / 20));
         for (auto& p : s.path) { tanksnd_prop_set_position(p.prop.get(), p.pos.data()); p.running = false; }
     }
+    void lookAround(const double* pose3, const std::array<double, 3>& muzzle, const std::array<double, 3>& bore3, weap::Weapons::Table table,
+                    const tanksnd_vehicle_listener& L, Echo::Answer& a) const {
+        const double c = std::cos(pose3[2]), q = std::sin(pose3[2]);
+        const double from[3] = {pose3[0] + c * muzzle[0] - q * muzzle[1], pose3[1] + q * muzzle[0] + c * muzzle[1], muzzle[2]};
+        const double bore[3] = {c * bore3[0] - q * bore3[1], q * bore3[0] + c * bore3[1], bore3[2]};
+        echo.look(from, L.pos, [&](const double* d) {
+            const double ct = std::clamp(d[0] * bore[0] + d[1] * bore[1] + d[2] * bore[2], -1.0, 1.0);
+            return std::pow(10.0, weapons.directivityDb(ct, d[2], table) / 10);
+        }, a);
+    }
+    void sendBack(Shot& s, const tanksnd_vehicle_listener& L) {
+        s.echoed = true;
+        lookAround(s.pose, s.muzzle, s.bore, weap::Weapons::BLAST, L, answer);
+        echo.add(answer, shotEnergy[size_t(s.ammo)], gun->leaves * FS + s.late + tanksnd_prop_latency() - double(s.t));
+    }
+    void echoOutside(const tanksnd_vehicle_listener& L, float* const* ear) {
+        if (!echo.sounding()) return;
+        echo.process(echoes);
+        for (int s = 0; s < Echo::SECTORS; ++s) {
+            const auto d = Echo::direction(s);
+            head.add(echoHead[size_t(s)], echoes[size_t(s)].data(), d[0] * L.left[0] + d[1] * L.left[1], ear);
+        }
+    }
     void gunOutside(const tanksnd_vehicle_listener& L, float* const* ear) {
         for (Shot& s : shots) {
             if (!s.on) continue;
             if (!s.ready) prepare(s, L);
+            if (!s.echoed && echo.loaded()) sendBack(s, L);
             const double c = std::cos(s.pose[2]), q = std::sin(s.pose[2]);
             for (auto& p : s.path) {
                 if (!p.on) continue;
@@ -651,6 +805,71 @@ struct tanksnd_vehicle {
                 if (gun->add(gun->inside[i], s.t, 1.f, gunDry.data())) tanksnd_interior_add_input(interior, gunIndex[i], gunDry.data(), 1.f);
             }
         }
+    }
+
+    // ---- the coaxial machine gun
+    void coaxShot(const Frame& f, const tanksnd_vehicle_listener& L, int shot) {
+        const double c = std::cos(f.pose[2]), q = std::sin(f.pose[2]), dx = L.pos[0] - f.pose[0], dy = L.pos[1] - f.pose[1];
+        const weap::Vec3 at{c * dx + q * dy, -q * dx + c * dy, L.pos[2]};
+        std::array<double, 3> muzzle, bore;
+        aim(coax.data->muzzle, f.turretDeg * PI / 180, f.coax.elevation, muzzle, bore);
+        double ct, el, r;
+        weap::Weapons::directionTerms(muzzle, bore, at, ct, el, r);
+        const weap::BlastInfo b = coax.weapons.muzzleEvent(coax.weapons.mg34("blast_energy"), r, ct, el, weap::Weapons::MG34);
+        weap::Event e;
+        e.a = b.peakPa; e.T = b.T; e.tau = b.rise; e.r = r; e.segDur = 8 * b.T + 0.002; e.tStart = coax.weapons.arrivalTime(r, b.Edir);
+        coax.path[0].pos = muzzle;
+        coax.draw(e, 0, shot);
+        // the bullet flies along x in the frame of the gun; the drop on the way is the one of a level gun
+        const double h = std::hypot(bore[0], bore[1]), d[3] = {at[0] - muzzle[0], at[1] - muzzle[1], at[2] - muzzle[2]};
+        const double side[3] = {-bore[1] / h, bore[0] / h, 0}, up[3] = {-bore[2] * side[1], bore[2] * side[0], h};
+        const weap::ShockInfo w = coax.weapons.shockAt({d[0] * bore[0] + d[1] * bore[1] + d[2] * bore[2], d[0] * side[0] + d[1] * side[1],
+                                                        d[0] * up[0] + d[1] * up[1] + d[2] * up[2]});
+        if (w.valid) {
+            for (size_t k = 0; k < 3; ++k) coax.path[1].pos[k] = muzzle[k] + w.xEmit[0] * bore[k] + w.xEmit[1] * side[k] + w.xEmit[2] * up[k];
+            e.kind = 2; e.t0 = 3 * w.tau; e.tStart = w.tArr - e.t0; e.segDur = w.T + 6 * w.tau + 0.002;
+            e.a = w.dp; e.T = w.T; e.tau = w.tau; e.r = w.rRay;
+            coax.draw(e, 1, shot);
+        }
+        for (auto& p : coax.path) tanksnd_prop_set_position(p.prop.get(), p.pos.data());
+        if (!echo.loaded()) return;
+        if (coax.answered-- <= 0) {
+            lookAround(f.pose, muzzle, bore, weap::Weapons::MG34, L, coax.answer);
+            coax.answered = 8;
+        }
+        echo.add(coax.answer, coax.energy, shot + Coax::LATE + tanksnd_prop_latency());
+    }
+    void coaxOutside(const Frame& f, const tanksnd_vehicle_listener& L, float* const* ear) {
+        const double c = std::cos(f.pose[2]), q = std::sin(f.pose[2]);
+        for (auto& p : coax.path) {
+            float* dry = &p.ring[coax.at];
+            if (++p.quiet > int(3.2 * FS / N)) { p.running = false; p.quiet = std::min(p.quiet, 1 << 20); continue; }
+            if (!p.running || restart) { tanksnd_prop_reset(p.prop.get(), f.pose, L.pos); p.head = Head::State{}; p.running = true; }
+            tanksnd_prop_set_turret(p.prop.get(), f.turretDeg);
+            tanksnd_prop_process(p.prop.get(), dry, N, f.pose, L.pos, gunWet.data());
+            const double w[3] = {f.pose[0] + c * p.pos[0] - q * p.pos[1] - L.pos[0], f.pose[1] + q * p.pos[0] + c * p.pos[1] - L.pos[1],
+                                 p.pos[2] - L.pos[2]};
+            const double r = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
+            head.add(p.head, gunWet.data(), (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / std::max(r, 1e-3), ear);
+        }
+    }
+    void coaxInside() {
+        for (auto& b : coax.dry) b.fill(0.f);
+        for (const Coax::Voice& v : coax.voices) {
+            if (!v.on) continue;
+            const CoaxData& D = *coax.data;
+            for (int i = D.first[v.part][size_t(v.variant)]; i < D.first[v.part][size_t(v.variant) + 1]; ++i) {
+                const CoaxData::Part& p = D.parts[v.part][size_t(i)];
+                D.add(p.signal, v.t, 1.f, coax.dry[size_t(p.source)].data());
+            }
+        }
+        for (size_t i = 0; i < coax.index.size(); ++i)
+            if (coax.index[i] >= 0) tanksnd_interior_add_input(interior, coax.index[i], coax.dry[i].data(), 1.f);
+    }
+    void coaxAdvance() {
+        for (auto& p : coax.path) std::fill_n(&p.ring[coax.at], N, 0.f);
+        coax.at = (coax.at + N) & (Coax::RING - 1);
+        for (Coax::Voice& v : coax.voices) if (v.on && (v.t += N) > (long long)FS) v.on = false;
     }
 
     void renderOutside(const Frame& f, const tanksnd_vehicle_listener& L) {
@@ -679,7 +898,16 @@ struct tanksnd_vehicle {
             const double r = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
             head.add(m.head, m.wet.data(), (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / std::max(r, 1e-3), ear);
         }
-        if (gun && (mask & TANKSND_GROUP_GUN)) gunOutside(L, ear);
+        if (gun && (mask & TANKSND_GROUP_GUN)) {
+            if (restart) {                              // another place: what is on its way to the old one is lost, not the shots
+                echo.clear();
+                for (Shot& s : shots) s.echoed = false;
+                coax.answered = 0;
+            }
+            gunOutside(L, ear);
+            if (coax.data) coaxOutside(f, L, ear);
+            echoOutside(L, ear);
+        }
         restart = false;
     }
     void renderInside(const Frame& f) {
@@ -688,6 +916,7 @@ struct tanksnd_vehicle {
             if (sum(f, p.taps, p.dry)) tanksnd_interior_add_input(interior, p.index, p.dry.data(), 1.f);
         }
         if (gun && (mask & TANKSND_GROUP_GUN)) gunInside();
+        if (coax.data && (mask & TANKSND_GROUP_GUN)) coaxInside();
         tanksnd_interior_render(interior, inE[0].data(), inE[1].data());
     }
 
@@ -705,6 +934,8 @@ struct tanksnd_vehicle {
         const double from = inside, step = 1.0 / (0.3 * FS);
         const double to = from < target ? std::min(target, from + step * N) : std::max(target, from - step * N);
         const bool needOut = from < 1 || to < 1, needIn = interior && (from > 0 || to > 0);
+        const int round = coax.data ? coax.cycle(f.coax.trigger) : -1;
+        if (round >= 0 && needOut) coaxShot(f, L, round);
         if (needOut) renderOutside(f, L); else restart = true;             // the paths start again when it is heard next
         if (needIn) renderInside(f);
         for (int k = 0; k < N; ++k) {
@@ -714,6 +945,7 @@ struct tanksnd_vehicle {
             right[k] = float(go * (needOut ? outE[1][size_t(k)] : 0.f) + gi * (needIn ? inE[1][size_t(k)] : 0.f));
         }
         inside = to;
+        if (coax.data) coaxAdvance();
         for (Shot& s : shots) if (s.on && (s.t += N) > (long long)(7 * FS)) s.on = false;       // the last sound (6 s) and the way
     }
 };
@@ -745,6 +977,8 @@ int tanksnd_vehicle_set_interior(tanksnd_vehicle* v, tanksnd_interior* L, const 
     }
     for (size_t i = 0; i < v->gunIndex.size(); ++i)
         v->gunIndex[i] = b ? tanksnd_interior_rep_for_source(b, v->gun->inside[i].name.c_str()) : -1;
+    for (size_t i = 0; i < v->coax.index.size(); ++i)
+        v->coax.index[i] = b ? tanksnd_interior_rep_for_source(b, v->coax.data->names[i].c_str()) : -1;
     v->interior = L;
     if (!L) v->inside = 0;
     return n;
@@ -794,6 +1028,11 @@ int tanksnd_vehicle_fire(tanksnd_vehicle* v, const tanksnd_vehicle_shot* s) {
     if (ammo < 0) return -1;
     v->pending.on = true; v->pending.ammo = ammo;
     v->pending.azimuth = s->turret_azimuth; v->pending.elevation = s->elevation; v->pending.delay = s->delay_s;
+    return 0;
+}
+int tanksnd_vehicle_coax(tanksnd_vehicle* v, int trigger, double elevation) {
+    if (!v || !v->coax.data) return -1;
+    v->coaxNow.trigger = trigger != 0; v->coaxNow.elevation = elevation;
     return 0;
 }
 void tanksnd_vehicle_begin(tanksnd_vehicle* v, int frame, const tanksnd_vehicle_input* in) { v->begin(v->frames[frame], *in); }

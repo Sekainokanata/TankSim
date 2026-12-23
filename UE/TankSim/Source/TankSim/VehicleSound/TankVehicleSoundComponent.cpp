@@ -364,6 +364,7 @@ public:
 				{
 					Sound->Fire(Moment.Shot);
 				}
+				Sound->SetCoax(Moment.bCoax, Moment.Shot.elevation);
 				if (Applied.Engine != Moment.Engine)
 				{
 					Sound->SetEngine(Moment.Engine);
@@ -375,6 +376,7 @@ public:
 			else
 			{
 				Apply(*Sound, Now);
+				Sound->SetCoax(false, 0.0);
 				Input = Now.Input;
 				Smooth(Listener, Now.Listener);
 			}

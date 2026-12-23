@@ -2,7 +2,7 @@
 
 クラウドで作成(2026-12-16)。Python の試作(tank_track_sound、tank_drivetrain_sound、tank_aux_sound)を
 C++17 に移したもの。UE にも外部ライブラリにも依存しない。GitHub には push していない。
-2026-12-17(本拠のレビュー v2 の T6)で伝搬・車体の前計算・車内音・武装を足した。C の窓口の版は 6(`TANKSND_API_VERSION`、2026-12-22。車両 1 両をまとめて鳴らすなら §13 だけ読めばよい)。
+2026-12-17(本拠のレビュー v2 の T6)で伝搬・車体の前計算・車内音・武装を足した。C の窓口の版は 11(`TANKSND_API_VERSION`、2026-12-24。車両 1 両をまとめて鳴らすなら §13 だけ読めばよい)。
 
 ## 1. 中身
 
@@ -337,7 +337,7 @@ tank_weapon_sound の blast.py・shock.py・dsp.bl_event・gunmech.recoil_sim �
 - 設定は `data/vehicle_mix.json`(`tools/bake_vehicle_mix.py`)。車内の yaml・座標・伝搬の設定・気筒の間隔などを変えたら焼き直す。
 - Python と違うところ: 車外の「機関室からの漏れ」に、代用の動弁の音の代わりにエンジン本体の音を入れた。砲手のペダルは 0.05 s でならす
   (Python の車内の場面は階段状なので、旋回の始めと終わりの砲塔の殻の音は Python のほうが 1.6〜4.4 dB 大きい)。
-- まだ入っていないもの: 慣性始動機、同軸機銃、路面の段差、他の戦車、砲塔を回したときの車内の音源の位置。
+- まだ入っていないもの: 慣性始動機、路面の段差、他の戦車、砲塔を回したときの車内の音源の位置。
 
 確認(`sound/vehicle_check/`): `make_reference.py` で Python の基準を作り、`compare.py` で比べる。
 UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` で同じ場面を鳴らし、`Saved/VehicleSound/` に Pa の WAV を書く。
@@ -380,3 +380,10 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   どの気筒が燃えるかは `tanksnd_vehicle_ignition` でホストの排気の計算へ渡す(`HL230ExhaustModel` の `Burns`)。燃えない気筒は空気を出し入れするだけになる。
   始動中と停止中は、絞りがアイドルの位置で止まっているとして、回転が落ちるほど吸気管の圧力が上がる(`bIdleStop`)。
   追従のとき、クラッチの後ろの軸に軸受と遊び歯車の引きずり 12 N·m(推定)を足した。油の抵抗だけだと、エンジンを止めた後も 30 秒ほど回って鳴り続けた。
+- 2026-12-24(API 10): 主砲の反響(`tools/tank_weapon_sound/作業メモ_2026-12-24_反響と音量.md`)。`data/surroundings.json` の標高(Copernicus DEM、Point 174 の ±2.6 km、30 m 間隔。
+  世界の原点がその地点、x が東、y が北)から、`src/echo.cpp` が撃つたびに計算する。呼ぶ側で足すことはない。ファイルがなければ反響なしで鳴る。
+  別の場所や細かい標高は `tools/make_surroundings.py` で同じ形のファイルにする。聞き手と車両の `pos`・`pose` は世界座標で渡す(高さはその場の地面から)。
+  発砲の経路だけ、伝搬のフィルターを最小位相にした(`tanksnd_prop_set_minimum_phase`)。既定は前と同じ零位相。
+- 2026-12-24(API 11): 同軸機銃(`tools/tank_weapon_sound/作業メモ_2026-12-24_同軸機銃.md`)。ブロックの間で `tanksnd_vehicle_coax(v, 引き金, 仰角)`。発射の周期は音の側が回す。
+  砲塔の向きは `begin` の入力から取る。データは `data/coax.json`・`coax.i16`(LFS。`tools/bake_coax.py`)。なければ `-1`。`TANKSND_GROUP_GUN` で主砲と一緒に切れる。
+  車内の伝達関数は、終わりの 0.2 秒(音が届く前の成分が回り込んだ所)を読み込みのときに切る。`data/interior` は焼き直さなくてよい。
