@@ -190,6 +190,7 @@ public:
 		return true;
 	}
 	std::atomic<float> FullScalePa{20.f};
+	std::atomic<bool> bLiftQuiet{false};
 	std::atomic<int64> MissingFrames{0};
 	std::atomic<float> PlayedDb{0.f};
 	std::atomic<float> Peak{0.f};                // of the full scale, since it was last taken
@@ -205,6 +206,7 @@ public:
 		{
 			Gain = Target;
 		}
+		Playback.bLiftQuiet = bLiftQuiet.load();
 		double Sum = 0.0;
 		float Highest = Peak.load();
 		for (int32 I = 0; I < Num; ++I)
@@ -761,6 +763,7 @@ void UTankVehicleSoundComponent::TickComponent(float DeltaTime, ELevelTick TickT
 
 	const FVehicleSoundWorker::FStatus S = Worker->GetStatus();
 	Worker->FullScalePa = bInside && S.bInterior ? InsideFullScalePa : OutsideFullScalePa;
+	Worker->bLiftQuiet = bLiftQuiet;
 	EngineRpm = static_cast<float>(S.State.Rpm);
 	EngineLoad = static_cast<float>(S.State.Load);
 	SpeedKmh = static_cast<float>(S.State.Speed * 3.6);

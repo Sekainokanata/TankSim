@@ -6,7 +6,7 @@
 //
 // ground: flat | course (the lane ahead of cad/build_course.py) | slope:<deg> (from X = 10 m)
 // options (before the events): fps=<mean> (55)  jitter=<0..1> (0.4)  view=chase|side|driver (chase)
-//         groups=<mask>  azimuth=<deg> elevation=<deg> (turret and gun when it fires, 0)
+//         lift=1 (the played file with the quiet parts turned up)  groups=<mask>  azimuth=<deg> elevation=<deg> (turret and gun when it fires, 0)
 // events: t=<s> with any of throttle= brake= gear= steer= hold= auto= home=1 fire=1 engine=0|1 (off, starter) end=1, as
 // sim/drive_check
 //
@@ -104,6 +104,7 @@ int main(int Argc, char** Argv)
 	double Fps = 55, Jitter = 0.4;
 	std::string View = "chase";
 	int Groups = TANKSND_GROUP_ALL, Event = 6;
+	bool bLift = false;
 	tanksnd_vehicle_shot Shot = {};
 	for (; Event < Argc; ++Event)
 	{
@@ -112,6 +113,7 @@ int main(int Argc, char** Argv)
 		else if (E.rfind("jitter=", 0) == 0) { Jitter = std::atof(E.c_str() + 7); }
 		else if (E.rfind("view=", 0) == 0) { View = E.substr(5); }
 		else if (E.rfind("groups=", 0) == 0) { Groups = std::atoi(E.c_str() + 7); }
+		else if (E.rfind("lift=", 0) == 0) { bLift = std::atoi(E.c_str() + 5) != 0; }
 		else if (E.rfind("azimuth=", 0) == 0) { Shot.turret_azimuth = std::atof(E.c_str() + 8) * Pi / 180; }
 		else if (E.rfind("elevation=", 0) == 0) { Shot.elevation = std::atof(E.c_str() + 10) * Pi / 180; }
 		else { break; }
@@ -138,6 +140,7 @@ int main(int Argc, char** Argv)
 	std::uniform_real_distribution<double> Uniform(-1, 1);
 	std::vector<float> Wav, Played;
 	TankVehicleSound::FPlayback Playback;
+	Playback.bLiftQuiet = bLift;
 	const float FullScale = View == "driver" && Sound->HasInterior() ? 200.f : 50.f;      // of the level Tiger131
 	FInput Input;
 	double Shift = 0, Since = 0, End = 1e9, Game = 0, Heard = 0;
