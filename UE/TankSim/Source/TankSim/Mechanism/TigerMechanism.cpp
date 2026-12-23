@@ -1334,7 +1334,8 @@ void ATigerMechanism::ShowStatus() const
 		Below = FString::Printf(TEXT("   ground %s, tracks %.0f mm in it, ruts take %.1f kN"), Kind[FMath::Clamp(Middle.Soil, 0, TigerDrive::Soils - 1)],
 			1000.0 * DeepestWheel(Drive), Drive.Compaction / 1000.0);
 	}
-	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()) + (1ull << 40), 0.f, FColor::Yellow, FString::Printf(
+	// the engine keeps the messages by the low 32 bits of the key
+	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID() ^ 0x40000000u), 0.f, FColor::Yellow, FString::Printf(
 		TEXT("turret drive: %s   %.1f deg/s   oil %.0f bar%s%s"), *Coupled, FMath::RadiansToDegrees(T.Rate), FMath::Abs(T.Pressure) / 1e5,
 		T.Relief != 0.0 ? TEXT(" (safety valve open)") : TEXT(""), *Below));
 }
