@@ -42,7 +42,7 @@ namespace DriveSound
 				const TigerDrive::FWheel& W = Drive.Wheels[Side][K];
 				const bool bEnd = K == 0 || K == TigerDrive::Stations - 1;
 				const double Rubber = bEnd && W.Rise > P.BumpTravel ? P.BumpStiffness * (W.Rise - P.BumpTravel) : 0;
-				const double Hard = W.Rise > P.MaxTravel ? 3 * P.BumpStiffness * (W.Rise - P.MaxTravel) : 0;
+				const double Hard = W.Rise > P.MaxTravel[K] ? P.MaxStiffness * (W.Rise - P.MaxTravel[K]) : 0;
 				M.wheel_rise[Side][K] = W.Rise;
 				M.wheel_rate[Side][K] = W.Rate;
 				M.wheel_load[Side][K] = W.Load / Drive.RestLoadOf(K);
