@@ -5,3 +5,5 @@ matplotlib
 vtk            # previews of build_engine_body.py
 manifold3d     # overlap test of build_engine_body.py
 scipy          # track closing in layout.py
+pillow         # maps of build_looks.py
+embreex        # rays of build_looks.py
