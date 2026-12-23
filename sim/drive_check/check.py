@@ -172,6 +172,25 @@ def traverse_clutch():
         f"{v[0]:.1f} deg/s, clutch out {v[1]:.2f}, in again {v[2]:.1f}"
 
 
+def gun_stop():
+    """A lowered gun stops at the air cleaners behind, from both sides; a level one goes round."""
+    floor, e = np.degrees(P["gun_floor"]), -5.0
+    shut = np.flatnonzero(floor > e)
+    out = [np.degrees(run("flat", f"t=0 throttle=1 elevation={x} t=3 traverse={s} t=45 traverse=0 t=46 end=1")["turret"][-1])
+           for x, s in ((e, 1), (e, -1), (0, 1))]
+    want = (shut[0], shut[-1] - 360)
+    return "gun lowered to -5 deg", abs(out[0] - want[0]) < 1.2 and abs(out[1] - want[1]) < 1.2 and out[2] > 230, \
+        f"stops at {out[0]:.1f} and {out[1]:.1f} deg (CAD {want[0]} and {want[1]}), level it is at {out[2]:.0f} deg"
+
+
+def wheel_limit():
+    """The track over a lifted wheel must not go through the floor of the sponson."""
+    r = run("step:6:0.79", "t=0 gear=1 throttle=1 t=25 end=1")
+    past = {(s, i): 1000 * (r[f"rise_{s}{i + 1}"].max() - P["max_travel"][i]) for s in "lr" for i in range(8)}
+    (s, i), most = max(past.items(), key=lambda x: x[1])
+    return "road wheels at their upper limit", most < 25, f"at most {most:.0f} mm past it ({s}{i + 1}, step of 0.79 m)"
+
+
 def traverse_slope():
     # the gun is the heavy end: from straight ahead it goes downhill easily, and not uphill where the valves open
     down, up = [run("side:15", f"t=0 throttle=1 brake=1 t=4 traverse={s} t=10 end=1") for s in (-1, 1)]
@@ -221,7 +240,7 @@ def turret_weight():
 
 
 if __name__ == "__main__":
-    jobs = [belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, part_throttle, downhill, traverse, traverse_clutch, traverse_slope, turret_weight, lambda: soil(1), lambda: soil(2), second_pass, pull, deep_ruts, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
+    jobs = [belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, part_throttle, downhill, traverse, traverse_clutch, gun_stop, wheel_limit, traverse_slope, turret_weight, lambda: soil(1), lambda: soil(2), second_pass, pull, deep_ruts, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
     turns = [(g, s) for g in range(1, 9) for s in (1, 2)]
     with ThreadPoolExecutor(3) as pool:
         for r in pool.map(lambda f: f(), jobs):

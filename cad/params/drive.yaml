@@ -15,7 +15,8 @@ suspension:
   shear_modulus:    {value: 79300, unit: MPa, status: confirmed, source: "ばね鋼の一般的な値"}
   bump_travel:      {value: 160, unit: mm, status: estimated, source: "最前と最後のアームがゴムの止めに当たるまでの上がり。緩衝器の行程 160(Byrden)と同程度とした。止めが4か所(各側の最前と最後)にあることと材質は Byrden Bump stops で確認"}
   bump_stiffness:   {value: 3.0e6, unit: N/m, status: estimated, source: "ゴムの塊。ばね定数 2.5e5 の 12 倍"}
-  max_travel:       {value: 230, unit: mm, status: estimated, source: "止めのないアームの上がりの限度(転輪が上側の履帯に当たる前)"}
+  max_travel:       {value: [230, 230, 230, 230, 220, 203, 187, 170], unit: mm, status: derived, source: "第1〜第8転輪。転輪の上に載った履帯が、車体の張り出しの床(後ろほど低い)に当たる上がり 295(第3)、260、231、214、198、181 の約 10 手前。第1〜第4は前からの推定 230 のまま。check_clearance.py"}
+  max_stiffness:    {value: 6.0e7, unit: N/m, status: estimated, source: "鋼の履板が床の板を押すばね。1.5 m の落下でも床へ約 2 cm 以上入らない値(その分はタイヤのつぶれ)"}
   damper_rebound:   {value: 70000, unit: N s/m, status: estimated, source: "転輪の位置で。HT90 は下がるときだけ効く(Byrden Shock absorbers)。力の値は資料になく、縦揺れの減衰比が約 0.25 になる値"}
   arm_friction:     {value: 1000, unit: N, status: estimated, source: "アームの軸受の摩擦を転輪の位置の力で。静荷重の約 3 %"}
 
@@ -66,3 +67,4 @@ turret:
   worm_viscous:     {value: 0.002, unit: N m s, status: estimated, source: "同、速さに比例する分"}
   clutch_time:      {value: 0.4, unit: s, status: estimated, source: "円すいクラッチを入れて、止まっていた軸がアイドルの回転に追いつく時間"}
   run_down:         {value: 1.0, unit: s, status: estimated, source: "クラッチを切った後、軸とポンプの回転が落ちていく時定数"}
+  gun_stop:         {value: 5.0e7, unit: N m/rad, status: estimated, source: "下げた砲身が空気清浄機や排気管に当たったときのばね(砲塔の軸まわり)。動力旋回の最高速で当たって約 0.2° 以内で止まる値。止まる角度は gun_floor.json(CAD から)"}

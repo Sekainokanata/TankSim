@@ -263,6 +263,13 @@ def running_gear(rig: Rig) -> None:
         rig.tracks[f"track_{side}"] = {"links": links, "terms": {body: -sign / tooth}}
 
 
+def gun_floor() -> list[float]:
+    """Lowest elevation (rad) for every degree of traverse, as found by check_clearance.py."""
+    v = json.loads((Path(__file__).resolve().parent / "params/gun_floor.json").read_text(encoding="utf-8"))["elevation_deg"]
+    assert len(v) == 360 and min(v) >= tu.EL.min and max(v) < 0
+    return np.radians(v).tolist()
+
+
 def drive_values(cases: list[dict]) -> dict:
     """Numbers for TigerDrive.cpp (SI units, rad). Engine, clutches, brakes and inertias of the drive
     are the ones of the drivetrain sound."""
@@ -302,7 +309,7 @@ def drive_values(cases: list[dict]) -> dict:
         "idler_radius": (rg.P["idler"].diameter / 2 + lo.pin_line_offset()) / 1000,
         "grouser": (rg.link_height() - lo.pin_line_offset()) / 1000,
         "rest_pin": (pins[k0] / 1000).tolist(), "rest_pin_index": k0, "rest_sag": sag * 1000,
-        "bump_travel": S.bump_travel / 1000, "bump_stiffness": S.bump_stiffness, "max_travel": S.max_travel / 1000,
+        "bump_travel": S.bump_travel / 1000, "bump_stiffness": S.bump_stiffness, "max_travel": (np.array(S.max_travel) / 1000).tolist(), "max_stiffness": S.max_stiffness,
         "damper_rebound": S.damper_rebound, "arm_friction": S.arm_friction,
         **{a: getattr(C, a) for a in ("wheel_stiffness", "wheel_damping", "belt_stiffness", "belt_damping", "track_stiffness",
                                       "track_damping", "shear_damping")},
@@ -353,6 +360,7 @@ def turret_values(T) -> dict:
         "traverse_ratio": ratio, "worm_tan": A["worm_lead_tan"], "worm_mu": A["worm_mu"], "worm_radius": A["worm_radius"],
         "worm_inertia": A["worm_inertia"], "worm_friction": T.worm_friction, "worm_viscous": T.worm_viscous,
         "turret_clutch_time": T.clutch_time, "turret_run_down": T.run_down,
+        "gun_floor": gun_floor(), "gun_stop": T.gun_stop,
     }
 
 

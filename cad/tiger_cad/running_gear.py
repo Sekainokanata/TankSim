@@ -200,8 +200,8 @@ def road_wheel() -> tuple[Part, Part]:
     rim = _revolved([(r_rim - 14, -hw), (r_rim, -hw), (r_rim, hw), (r_rim - 14, hw)])
     disc = _revolved([(r_hub, dish), (r_rim - 13, 0), (r_rim - 13, th),
                       (r_hub, dish + th)])
-    hub = _revolved([(48, dish - 30), (r_hub, dish - 30), (r_hub, dish + th + 20),
-                     (48, dish + th + 20)])
+    hub = _revolved([(48, dish - 30), (r_hub, dish - 30), (r_hub, dish + th + RW.hub_proud),
+                     (48, dish + th + RW.hub_proud)])
     wheel = rim + disc + hub
     nb = int(RW.hub_bolts)
     for k in range(nb):

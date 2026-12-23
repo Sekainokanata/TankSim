@@ -689,6 +689,7 @@ TigerDrive::FInput ATigerMechanism::Pedals() const
 	In.StartTime = StartClock;
 	In.Traverse = TraverseRate / TraverseMax;
 	In.HandAngle = FMath::DegreesToRadians(Channels[ChHand]);
+	In.Elevation = FMath::DegreesToRadians(Channels[ChElevation]);
 	In.bTurretDrive = TurretDriveIn();
 	return In;
 }
@@ -831,8 +832,17 @@ void ATigerMechanism::Advance(float Seconds)
 	Channels[ChFan] += Crank * FanStages[FMath::Clamp(FanStage, 1, 2) - 1];
 
 	StepTurret(Dt, WasShaft);
-	Channels[ChHand] += HandTraverseRate * Dt;
-	Channels[ChElevation] = FMath::Clamp(Channels[ChElevation] + ElevationRate * Dt, ElevationMin, ElevationMax);
+	// the gun stops at what stands on the hull: a hand wheel does not move it further in (the oil motor: TigerDrive.cpp)
+	const double Low = FMath::DegreesToRadians(Channels[ChElevation]);
+	auto Blocked = [&](double Hand) { return FMath::Abs(Values.WayOut(FMath::DegreesToRadians(Channels[ChOil] + Hand), Low)); };
+	const double Hand = Channels[ChHand] + HandTraverseRate * Dt;
+	if (Blocked(Hand) <= Blocked(Channels[ChHand]))
+	{
+		Channels[ChHand] = Hand;
+	}
+	const double Floor = FMath::RadiansToDegrees(Values.FloorAt(FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand])));
+	const double Lowest = FMath::Max(ElevationMin, FMath::Min(Floor, Channels[ChElevation]));       // where it lies already, it stays
+	Channels[ChElevation] = FMath::Clamp(Channels[ChElevation] + ElevationRate * Dt, Lowest, ElevationMax);
 	if (RecoilClock >= 0.0)
 	{
 		RecoilClock += Dt;

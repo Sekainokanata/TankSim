@@ -54,7 +54,7 @@ namespace TigerDrive
 			One("sprocket_x", P.SprocketX); One("sprocket_z", P.SprocketZ); One("sprocket_radius", P.SprocketRadius); One("sprocket_teeth", P.SprocketTeeth);
 			One("idler_x", P.IdlerX); One("idler_z", P.IdlerZ); One("idler_radius", P.IdlerRadius); One("grouser", P.Grouser);
 			Many("rest_pin", P.RestPin, 2); One("rest_pin_index", P.RestPinIndex, true); One("rest_sag", P.RestSag);
-			One("bump_travel", P.BumpTravel); One("bump_stiffness", P.BumpStiffness); One("max_travel", P.MaxTravel);
+			One("bump_travel", P.BumpTravel); One("bump_stiffness", P.BumpStiffness); Many("max_travel", P.MaxTravel, Stations); One("max_stiffness", P.MaxStiffness);
 			One("damper_rebound", P.DamperRebound); One("arm_friction", P.ArmFriction);
 			One("wheel_stiffness", P.WheelStiffness); One("wheel_damping", P.WheelDamping);
 			One("belt_stiffness", P.BeltStiffness); One("belt_damping", P.BeltDamping);
@@ -82,6 +82,7 @@ namespace TigerDrive
 			One("worm_radius", P.WormRadius); One("worm_inertia", P.WormInertia);
 			One("worm_friction", P.WormFriction); One("worm_viscous", P.WormViscous);
 			One("turret_clutch_time", P.TurretClutchTime); One("turret_run_down", P.TurretRunDown);
+			Many("gun_floor", P.GunFloor, FloorPoints); One("gun_stop", P.GunStop);
 			Many("main_per_side", P.MainPerSide, 2); One("out_per_sprocket", P.OutPerSprocket); Many("support_per_side", P.SupportPerSide, 2);
 			Many("gear_ratio", P.GearRatio, 13); Many("steer_ratio", P.SteerRatio, 5);
 			return N;
@@ -113,6 +114,30 @@ namespace TigerDrive
 			}
 		}
 		return false;
+	}
+
+	double FParams::FloorAt(double Traverse) const
+	{
+		const double Turns = Traverse / (2 * Pi), At = (Turns - std::floor(Turns)) * FloorPoints;
+		const int I = static_cast<int>(At) % FloorPoints;
+		return GunFloor[I] + (GunFloor[(I + 1) % FloorPoints] - GunFloor[I]) * (At - std::floor(At));
+	}
+
+	double FParams::WayOut(double Traverse, double Elevation) const
+	{
+		if (Elevation >= FloorAt(Traverse)) { return 0; }
+		const double Step = 0.1 * Pi / 180;
+		for (int K = 1; K <= 1800; ++K)
+		{
+			for (const double S : {1.0, -1.0})
+			{
+				if (Elevation < FloorAt(Traverse + S * K * Step)) { continue; }
+				// between the last place in the way and this one
+				const double In = FloorAt(Traverse + S * (K - 1) * Step) - Elevation, Out = Elevation - FloorAt(Traverse + S * K * Step);
+				return S * (K - 1 + In / (In + Out)) * Step;
+			}
+		}
+		return 0;
 	}
 
 	const char* FParams::Missing() const
@@ -636,7 +661,7 @@ namespace TigerDrive
 					Spring += W.Rate < 0 ? P.DamperRebound * W.Rate : 0;
 					Spring += W.Rise > P.BumpTravel ? P.BumpStiffness * (W.Rise - P.BumpTravel) : 0;
 				}
-				Spring += W.Rise > P.MaxTravel ? 3 * P.BumpStiffness * (W.Rise - P.MaxTravel) : 0;
+				Spring += W.Rise > P.MaxTravel[I] ? P.MaxStiffness * (W.Rise - P.MaxTravel[I]) : 0;
 				Push({PullX[I + 1], 0, Spring - Lift[I]}, Axle);
 
 				const FVec R = Axle - Centre;
@@ -950,6 +975,9 @@ namespace TigerDrive
 
 	double FTurret::Step(const FParams& P, double Dt, double Crank, const FInput& In, double Load)
 	{
+		// the barrel against the air cleaners, the exhausts and so on when it is too low to pass over them
+		Load += P.GunStop * P.WayOut(Angle + In.HandAngle, In.Elevation);
+
 		// the cone clutch takes the shafts along, or they run down
 		if (In.bTurretDrive)
 		{

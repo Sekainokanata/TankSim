@@ -35,6 +35,7 @@ namespace TigerDrive
 	constexpr int Links = 96;
 	constexpr int MaxPoints = 3200;          // polygon of one track
 	constexpr int CurvePoints = 16;
+	constexpr int FloorPoints = 360;         // of the traverse, one per degree
 	constexpr int Soils = 3;                 // hard, firm field, soft
 
 	struct FVec
@@ -114,7 +115,8 @@ namespace TigerDrive
 		double RestPin[2] = {};              // a pin on the sprocket in the CAD position (x, z)
 		double RestPinIndex = 0;
 		double RestSag = 0;                  // curvature of the hanging upper run, 1/m
-		double BumpTravel = 0, BumpStiffness = 0, MaxTravel = 0, DamperRebound = 0, ArmFriction = 0;
+		double BumpTravel = 0, BumpStiffness = 0, DamperRebound = 0, ArmFriction = 0;
+		double MaxTravel[Stations] = {}, MaxStiffness = 0;      // the track on the wheel meets the floor of the sponson
 		double WheelStiffness = 0, WheelDamping = 0, BeltStiffness = 0, BeltDamping = 0;
 		double TrackStiffness = 0;           // N/m, whole round of one track once it is tight
 		double TrackDamping = 0;             // N s/m
@@ -140,6 +142,8 @@ namespace TigerDrive
 		double TraverseRatio = 0;            // oil motor over turret
 		double WormTan = 0, WormMu[3] = {}, WormRadius = 0, WormInertia = 0, WormFriction = 0, WormViscous = 0;
 		double TurretClutchTime = 0, TurretRunDown = 0;                // s
+		double GunFloor[FloorPoints] = {};   // rad: the gun can not go lower there, + = up; from 0 deg to the left
+		double GunStop = 0;                  // N m/rad, of the barrel against what is in its way
 		// ratios per engine or per sprocket, all angles about axes that make forward positive
 		double MainPerSide[2] = {};          // gearbox output over the left and the right sprocket
 		double OutPerSprocket = 0;           // steering output over sprocket
@@ -151,6 +155,11 @@ namespace TigerDrive
 		bool Set(const char* Name, const double* Values, int Count);
 		/** Name of a value that is still missing (0 where it must not be), or null. */
 		const char* Missing() const;
+
+		/** Lowest elevation (rad) at this traverse (rad, + = left) over what stands on the hull. */
+		double FloorAt(double Traverse) const;
+		/** How far the turret must turn (rad, + = left) until a gun at this elevation is free; 0 when it is. */
+		double WayOut(double Traverse, double Elevation) const;
 	};
 
 	struct FInput
@@ -168,6 +177,7 @@ namespace TigerDrive
 		FVec GunPoint;
 		double Traverse = 0;                 // gunner's foot plate, -1..1, + = left
 		double HandAngle = 0;                // of the turret by the hand wheels, rad, + = left
+		double Elevation = 0;                // of the gun, rad
 		bool bTurretDrive = true;            // cone clutch between gearbox and turret is in
 	};
 
