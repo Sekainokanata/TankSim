@@ -52,7 +52,7 @@ _SKIN = [f"hull_{n}" for n in ("roof", "engine_hatch", "rear_cover", "air_cap", 
                                "ventilator")] + \
     [f"hull_{n}_{s}" for s in "LR" for n in ("crew_hatch", "inlet_grille", "outlet_grille", "radiator_cover",
                                             "filler_cap")]
-_OPEN = [*_SKIN, "Turret"]
+_OPEN = [*_SKIN, "Hull_carried", "Turret"]
 # name: (camera, target) in m in the vehicle frame, field of view, hidden actors (with all below them)
 VIEWS = {
     "front": ((9.5, 8.0, 4.2), (-1.6, 0, 1.25), 48, []),

@@ -6,7 +6,7 @@ numbers for build_vehicle.py, which writes them to out/vehicle/looks.json; Blend
 and Unreal read only that file.
 
 The atlas holds flat pictures (charts) of the vehicle, taken along the axes:
-the hull and the turret with the gun from the left, right, top, front, rear (and
+the hull, the turret with the gun and its stowage bin from the left, right, top, front, rear (and
 the hull from below), and the parts of the running gear from their two sides.
 A face belongs to the chart that it faces most, so the texture coordinates follow
 from the position of the part alone and stay right when the CAD changes a little.
@@ -37,6 +37,10 @@ CHARTS = {
     "turret_rear":  ("turret", -_X, -_Y, _Z, (-1180, 1790), (2360, 1120), (8820, 5580), 1),
     "turret_left":  ("turret", _Y, -_X, _Z, (-3390, 1790), (6500, 1120), (0, 6960), 1),
     "turret_right": ("turret", -_Y, _X, _Z, (-3110, 1790), (6500, 1120), (6560, 6960), 1),
+    "bin_top":      ("bin", _Z, _X, _Y, (-3520, -770), (900, 1540), (8700, 9850), 1),
+    "bin_rear":     ("bin", -_X, -_Y, _Z, (-770, 1930), (1540, 760), (9640, 9850), 1),
+    "bin_left":     ("bin", _Y, -_X, _Z, (2860, 1930), (680, 760), (11220, 9850), 1),
+    "bin_right":    ("bin", -_Y, _X, _Z, (-3520, 1930), (680, 760), (11940, 9850), 1),
     "wheel_out":    ("wheel", _Z, _X, _Y, (-405, -405), (810, 810), (0, 8140), 2.6),
     "wheel_in":     ("wheel", -_Z, _X, -_Y, (-405, -405), (810, 810), (2160, 8140), 2.6),
     "sprocket_out": ("sprocket", _Z, _X, _Y, (-460, -460), (920, 920), (4320, 8140), 2.3),
@@ -52,6 +56,7 @@ CHARTS = {
     "arm_749_out":  ("arm_749", _Y, -_X, _Z, (-450, -70), (520, 140), (7300, 10320), 2.3),
     "arm_749_side": ("arm_749", _Z, _X, _Y, (-70, -10), (520, 850), (6600, 10700), 1),
 }
+IN_PLACE = ("hull", "turret", "bin")          # families whose charts lie in the vehicle, not in the part
 TURRET_FAMILY = {"turret_wall", "front_plate", "crossbeam", "roof", "cupola", "cupola_hatch", "loader_hatch",
                  "escape_hatch", "pistol_plug", "mantlet", "sleeve_tube", "cheek_left", "cheek_right",
                  "trunnion_left", "trunnion_right", "gun_tube", "gun_jacket", "muzzle_brake"}
@@ -78,6 +83,9 @@ ENGINE_MATERIAL = {"steel": "machined", "iron": "engine_black", "alu": "alloy", 
 ENGINE_PART = {"air_filter": "engine_black", "oil_tank": "primer", "oil_filler": "primer", "liner": "cast_iron",
                "guide_intake": "cast_iron", "guide_exhaust": "cast_iron"} | {
     f"exhaust_{k}_{s}": "exhaust" for k in ("shroud", "elbow", "link", "outlet", "closed") for s in "LR"}
+# The big stowage bin has its place in the camouflage, the small fittings have one colour.
+FITTING_PART = {"bin_body": "camo", "bin_lid_L": "camo", "bin_lid_R": "camo", "antenna": "enamel_black"}
+FITTING_MATERIAL = {"steel": "fitting", "wood": "wood", "rope": "rope", "tool": "tool_steel", "rubber": "rubber", "bare": "tool_steel"}
 # Inside colours of the hull (mm): ivory in front of the firewall and above the floor of the sponsons, primer
 # elsewhere (D. Byrden in params/looks.yaml). The turret is ivory.
 INSIDE = {"firewall_x": -2932.0, "ivory_above_z": 1100.0}
@@ -95,6 +103,10 @@ def engine_look(part: str, material: str) -> str:
     return ENGINE_PART.get(part) or ENGINE_MATERIAL[material]
 
 
+def fitting_look(part: str, material: str) -> str:
+    return FITTING_PART.get(part) or FITTING_MATERIAL[material]
+
+
 def family(mesh: str) -> str | None:
     """Charts of a mesh of assembly_vehicle.json."""
     group, part = mesh.split("_", 1)
@@ -102,6 +114,8 @@ def family(mesh: str) -> str | None:
         return "hull"
     if group == "turret":
         return "turret" if part in TURRET_FAMILY else None
+    if group == "fit":
+        return "bin" if FITTING_PART.get(part) == "camo" else None
     if group == "gear":
         for start, name in (("road_wheel", "wheel"), ("sprocket", "sprocket"), ("idler", "idler"), ("track_link", "link"),
                             ("swing_arm_632", "arm_632"), ("swing_arm_749", "arm_749")):
@@ -141,7 +155,7 @@ def resolved() -> dict:
     size = ATLAS_PX * MM_PER_PX
     charts = {n: {"family": f, "from": d.tolist(), "right": u.tolist(), "up": v.tolist(), "low": list(lo), "size": list(s),
                   "at": list(at), "scale": k} for n, (f, d, u, v, lo, s, at, k) in CHARTS.items()}
-    return {"looks": looks, "common": common, "atlas": {"size_mm": size, "px": ATLAS_PX, "charts": charts}, "inside": INSIDE}
+    return {"looks": looks, "common": common, "in_place": list(IN_PLACE), "atlas": {"size_mm": size, "px": ATLAS_PX, "charts": charts}, "inside": INSIDE}
 
 
 def check_charts() -> None:

@@ -97,6 +97,7 @@ markings:
   digit_stroke:    {value: 30, unit: mm, status: estimated, source: "同(高さの約 0.13)"}
   digit_left_x:    {value: -2420, unit: mm, status: estimated, source: "砲塔の左、ピストルポートの前(TM5 の後ろからの写真)"}
   digit_right_x:   {value: -1750, unit: mm, status: estimated, source: "砲塔の右、脱出ハッチの前。写真では見えない"}
+  digit_bin_z:     {value: 2235, unit: mm, status: estimated, source: "後ろの収納箱の後ろの面、中央。高さは左右の番号にそろえた"}
   digit_z:         {value: 2235, unit: mm, status: estimated, source: "壁の高さの中ほど"}
 
 # 汚れと傷。0〜1
@@ -131,3 +132,7 @@ looks:
   radiator:      {colour_a: engine_black, metal: 0, rough: 0.6, rough_var: 0.15, fine: 0.5, cast: 0, dust: 0.20, wear: 0.02, grime: 0.2, atlas: 0, status: estimated, source: "黒塗りの放熱器"}
   exhaust:       {colour_a: rust, colour_b: steel_dark, metal: 0.1, rough: 0.88, rough_var: 0.1, fine: 0.9, cast: 0.6, dust: 0.12, wear: 0, grime: 0.45, rust: 0.6, atlas: 0, status: estimated, source: "焼けてさびた排気管とマフラー"}
   track:         {colour_a: steel_dark, chip_a: steel, chip_b: steel, metal: 0.75, rough: 0.7, rough_var: 0.18, fine: 0.4, cast: 0.9, dust: 1, wear: 1, grime: 1, rust: 0.35, mud: 1, atlas: 1, status: derived, source: "鋳鋼の履板、塗装なし。P1: 溝に土、出っ張りは光る"}
+  fitting:       {colour_a: gelbbraun_8000, metal: 0, rough: 0.78, rough_var: 0.12, fine: 0.35, cast: 0.15, dust: 0.38, wear: 0.10, grime: 0.16, atlas: 0, status: derived, source: "外装品。小さい面は1色でよい(PW、1941-03-17)。P1 のエアフィルターも1色に見える"}
+  tool_steel:    {colour_a: steel_dark, metal: 0.75, rough: 0.58, rough_var: 0.2, fine: 0.4, cast: 0.3, dust: 0.25, wear: 0, grime: 0.30, rust: 0.25, atlas: 0, status: estimated, source: "シャベルの刃など、塗らない鋼の道具"}
+  rope:          {colour_a: steel_dark, metal: 0.6, rough: 0.72, rough_var: 0.15, fine: 0.9, cast: 0.6, dust: 0.30, wear: 0, grime: 0.55, rust: 0.40, atlas: 0, status: estimated, source: "油と土の付いた鋼のロープ"}
+  wood:          {colour_a: [134, 104, 70], colour_b: [112, 84, 56], metal: 0, rough: 0.8, rough_var: 0.12, fine: 0.6, cast: 0.1, dust: 0.28, wear: 0, grime: 0.28, atlas: 0, status: estimated, source: "掃除棒、シャベルの柄、ジャッキの台木"}

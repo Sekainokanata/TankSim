@@ -71,9 +71,9 @@ class Outside:
 def dress(mesh: bpy.types.Mesh, look: str, family: str | None, place: Matrix, looks: dict, outside: Outside) -> dict:
     """Material of every face and, for the parts of the atlas, the texture coordinates.
 
-    place: part -> vehicle, for the hull and the turret (each of their painted parts exists once)."""
+    place: part -> vehicle, for the hull, the turret and its bin (each of their painted parts exists once)."""
     inside = looks["inside"]
-    whole = family in ("hull", "turret")
+    whole = family in looks["in_place"]
     turn = place.to_3x3()
     slots, index, uv_needed = [], [], False
     for p in mesh.polygons:

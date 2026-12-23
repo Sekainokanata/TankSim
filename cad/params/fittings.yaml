@@ -1,0 +1,201 @@
+# Tiger 131 の外装品(1943年4月の捕獲のころ)の寸法と位置
+#
+# 座標系(単位 mm、車両座標): X = 前、Y = 左、Z = 上。原点 = 第1転輪軸・車体中心線・地面。砲塔の値だけは
+#   砲塔の座標 u(旋回軸から前)、v(左)、w(砲塔の底から上)
+# 値の形式と status は hull.yaml と同じ(confirmed / derived / conflict / estimated)
+# 主な出典:
+#   B:<名前> = David Byrden, tiger1.info の頁、寸法図、DXF(Tiger 250122 = Tiger 131 の実測)。図はリポジトリに入れない
+#   P1 = 戦車博物館の 1943 年の写真、後ろ右から(人が砲塔に乗る)、P2 = 同、前左から、P3 = 同、右から(Pak 40 の後ろ)
+#        https://tankmuseum.org/article/capture_of_tiger_131
+
+# 砲塔の後ろの収納箱
+bin:
+  outer_radius:     {value: 1560, unit: mm, status: confirmed, source: "後ろの面の半径。B:Standard-turret-bin(TurretBin1)"}
+  inner_half_width: {value: 582.5, unit: mm, status: confirmed, source: "砲塔の壁に接する所の幅 1165 の半分(同)"}
+  side_angle:       {value: 15, unit: deg, status: confirmed, source: "側面が前後の軸となす角(同)"}
+  bottom_w:         {value: 140, unit: mm, status: confirmed, source: "砲塔の底から箱の底まで(同 TurretBin2)"}
+  top_slope:        {value: 5, unit: deg, status: confirmed, source: "上の面の後ろ下がり(同)"}
+  top_w:            {value: 811, unit: mm, status: derived, source: "壁の所での上の面の高さ。同図の縮尺(2.72 mm/px)で砲塔の上面の 4 mm 下"}
+  notch_width:      {value: 250, unit: mm, status: confirmed, source: "後ろの吊り具のための切り欠き(同 TurretBin1)"}
+  notch_depth:      {value: 150, unit: mm, status: confirmed, source: "同"}
+  notch_drop:       {value: 234, unit: mm, status: confirmed, source: "砲塔の上面から切り欠きの底まで(同 TurretBin2)"}
+  wall_gap:         {value: 4, unit: mm, status: derived, source: "壁とのすきま。TurretBin1 の二重線"}
+  sheet:            {value: 2, unit: mm, status: estimated, source: "板厚。履帯の工具箱(約 2 mm)と同じとした"}
+  lid_width:        {value: 470, unit: mm, status: confirmed, source: "左右の蓋(同 TurretBin5)"}
+  lid_length:       {value: 270, unit: mm, status: confirmed, source: "同"}
+  lid_offset:       {value: 143, unit: mm, status: derived, source: "蓋の前の縁から箱の前の角まで(側面に沿って)。同図の縮尺(2.15 mm/px)。図の 90 は角度"}
+  lid_rim:          {value: 14, unit: mm, status: estimated, source: "蓋の縁の高さ"}
+  top_strap_angle:  {value: 17.3, unit: deg, status: confirmed, source: "上の帯の位置(同)"}
+  top_strap_length: {value: 120, unit: mm, status: confirmed, source: "同"}
+  low_strap_angle:  {value: 14.3, unit: deg, status: confirmed, source: "下の L 形の帯の位置(同)"}
+  low_strap_length: {value: 220, unit: mm, status: confirmed, source: "同"}
+  strap_width:      {value: 50, unit: mm, status: confirmed, source: "同"}
+  strap_plate:      {value: 6, unit: mm, status: derived, source: "TurretBin3 の縮尺"}
+  latch_width:      {value: 45, unit: mm, status: estimated, source: "後ろの面の掛け金。左右に1つずつ"}
+
+# 発煙筒(3連装)と砲塔の壁の台
+smoke:
+  bracket_u:        {value: 820, unit: mm, status: confirmed, source: "台の中心。旋回軸から後ろの縁まで 770、幅 100(B:Smoke-grenade-brackets、Smoke-launchers-5)"}
+  bracket_width:    {value: 100, unit: mm, status: confirmed, source: "Tiger 131 は 100、ほかの車両に 90(同)"}
+  bracket_plate:    {value: 15, unit: mm, status: confirmed, source: "同"}
+  face_angle:       {value: 25, unit: deg, status: confirmed, source: "面の傾き、下が外(同 Smoke-launchers-6)"}
+  face_length:      {value: 286, unit: mm, status: derived, source: "板の全長 578 の折り目の間。Smoke-launchers-3 の縮尺"}
+  roof_tab:         {value: 130, unit: mm, status: derived, source: "天板に載る部分。同"}
+  bolt_spacing:     {value: 150, unit: mm, status: confirmed, source: "大きいボルト2本の間隔(同)"}
+  tube_diameter:    {value: 98, unit: mm, status: derived, source: "口径 90 mm(NbK 39)と板厚から"}
+  tube_length:      {value: 165, unit: mm, status: estimated, source: "P2、P3 と Smoke-launchers-2 の比率"}
+  tube_pitch:       {value: 98, unit: mm, status: estimated, source: "同"}
+  tube_rise:        {value: 32, unit: deg, status: estimated, source: "面の中で前から上へ起こした角。P3 の見え方"}
+  fan_top:          {value: 15, unit: deg, status: confirmed, source: "筒が台となす角、上(B:AH-smoke-launchers)"}
+  fan_middle:       {value: 30, unit: deg, status: confirmed, source: "同、中"}
+  fan_bottom:       {value: 45, unit: deg, status: confirmed, source: "同、下"}
+
+# ファイフェルのエアフィルター(初めの型、上の筒が2つに分かれる)。後面板に沿う座標: s = 中心線へ向かう向き、
+# t = 板に沿って上(後面板の上の縁が 391)、d = 板の外の面から外へ。B:Feifel-air-precleaners の DXF「Feifel filters, first kind」
+feifel:
+  centre_y:         {value: 1270, unit: mm, status: confirmed, source: "2つの筒の中央(B:Feifel3、DXF「Feifel unit mounts」は 1269)"}
+  drum_spacing:     {value: 316, unit: mm, status: confirmed, source: "同(B:Feifel-2)"}
+  axis_d:           {value: 195.5, unit: mm, status: derived, source: "DXF の筒の軸"}
+  top_t:            {value: 391, unit: mm, status: derived, source: "DXF での後面板の上の縁"}
+  drum_radius:      {value: 140, unit: mm, status: confirmed, source: "直径 280(B:Feifel-2)"}
+  body_radius:      {value: 156, unit: mm, status: derived, source: "DXF"}
+  drum_t1:          {value: 580, unit: mm, status: derived, source: "同(全高 458)"}
+  body_t1:          {value: 447, unit: mm, status: derived, source: "同"}
+  body_t0:          {value: 274.5, unit: mm, status: derived, source: "同"}
+  cone_t1:          {value: 246, unit: mm, status: derived, source: "同"}
+  cone_t0:          {value: 145, unit: mm, status: derived, source: "同"}
+  neck_radius:      {value: 52, unit: mm, status: derived, source: "同"}
+  cap_t0:           {value: 123, unit: mm, status: derived, source: "同"}
+  cap_radius:       {value: 55, unit: mm, status: derived, source: "同"}
+  upper_pipe_t:     {value: 510.5, unit: mm, status: derived, source: "同(上下の口の間 155 は B:Feifel-2)"}
+  lower_pipe_t:     {value: 355.5, unit: mm, status: derived, source: "同"}
+  pipe_radius:      {value: 60, unit: mm, status: derived, source: "同"}
+  flange_s:         {value: 358, unit: mm, status: derived, source: "中央から口の外の面まで(同)"}
+  flange:           {value: 136, unit: mm, status: derived, source: "口の四角いつば(同)"}
+  hatch_t:          {value: 335, unit: mm, status: derived, source: "後ろの面の丸い蓋(同)"}
+  block_low_s:      {value: 250, unit: mm, status: confirmed, source: "下の取付座の間隔 500 の半分(B:Feifel3)"}
+  hose_radius:      {value: 62, unit: mm, status: derived, source: "口の直径 120 と薄板の螺旋管(B:BOV-feifel)"}
+  hose_up:          {value: [[-4835, 911, 1922], [-4835, 860, 1922], [-4820, 790, 1932], [-4700, 745, 1950], [-4300, 610, 1935], [-3990, 480, 1898], [-3860, 430, 1894]], unit: mm, status: estimated, source: "外側の管。上の口から V 形の管まで。P1(外側の管は箱のすぐ脇で前へ曲がる)と B:Feifel7 の平面図。長さ方向の形は推定"}
+  hose_low:         {value: [[-4811, 911, 1769], [-4811, 755, 1771], [-4800, 685, 1800], [-4735, 665, 1893], [-4590, 610, 1900], [-4320, 400, 1900], [-4080, 300, 1900]], unit: mm, status: estimated, source: "内側の管。下の口から後面板の縁を越えて、機関室の中ほどの上の、網の付いた端まで(吸い込み口)。P1 と B:Feifel-air-precleaners、BOV-feifel。先の位置は推定"}
+  vee_front_x:      {value: -3150, unit: mm, status: estimated, source: "V 形の管。点検蓋の前の細い口の上に付く(B:Feifel-air-precleaners)。形は P1 と B:Feifel7 の比率"}
+  vee_depth:        {value: 150, unit: mm, status: estimated, source: "同、前の箱の前後の長さ"}
+  vee_half_width:   {value: 330, unit: mm, status: estimated, source: "同、前の箱の半幅"}
+  vee_height:       {value: 88, unit: mm, status: estimated, source: "同、点検蓋の上の高さ。砲塔の収納箱の下を通る"}
+  vee_leg_width:    {value: 150, unit: mm, status: estimated, source: "同、脚の幅"}
+
+# 後面板に付く物
+rear:
+  toolbox_width:    {value: 440, unit: mm, status: confirmed, source: "履帯の工具箱(B:Track-toolbox-1)"}
+  toolbox_depth:    {value: 305, unit: mm, status: confirmed, source: "同"}
+  toolbox_height:   {value: 150, unit: mm, status: confirmed, source: "本体 120 + 蓋 30(同)"}
+  frame_width:      {value: 455, unit: mm, status: confirmed, source: "工具箱の枠。Tiger 131 に残る実物(B:Track-toolbox-2)"}
+  frame_depth:      {value: 320, unit: mm, status: confirmed, source: "同 Track-toolbox-3"}
+  frame_height:     {value: 160, unit: mm, status: confirmed, source: "同"}
+  frame_lip:        {value: 55, unit: mm, status: confirmed, source: "外の縁の高さ(同)"}
+  frame_angle:      {value: 40, unit: mm, status: confirmed, source: "山形材の幅(同)"}
+  frame_drop:       {value: 330, unit: mm, status: confirmed, source: "後面板の上の縁から枠の上まで、板に沿って(同)"}
+  frame_side:       {value: 70, unit: mm, status: confirmed, source: "車体の左の面から枠の外の縁まで(同 Track-toolbox-2)"}
+  jack_y0:          {value: -842, unit: mm, status: derived, source: "15 t ジャッキの受け(内)。P1、P3 に空の受けが写る。フィルターの位置に合わせた比率 ±30"}
+  jack_y1:          {value: -1522, unit: mm, status: derived, source: "同(外)"}
+  jack_drop:        {value: 352, unit: mm, status: derived, source: "後面板の上の縁からジャッキの軸まで、板に沿って。P1 の比率"}
+  jack_length:      {value: 760, unit: mm, status: estimated, source: "15 t ジャッキ。受けの間隔から"}
+  jack_radius:      {value: 62, unit: mm, status: estimated, source: "同"}
+  jack_out:         {value: 88, unit: mm, status: estimated, source: "板から軸まで"}
+  mudguard_frame_width:  {value: 590, unit: mm, status: confirmed, source: "後ろの泥よけの枠(B:MudguardFrames2)"}
+  mudguard_frame_height: {value: 205, unit: mm, status: confirmed, source: "同"}
+  mudguard_frame_plate:  {value: 20, unit: mm, status: confirmed, source: "同"}
+  mudguard_frame_inner:  {value: 960, unit: mm, status: derived, source: "内の縁。車体の外の面まで 610(同)"}
+  post_spacing:     {value: 180, unit: mm, status: confirmed, source: "始動用アダプターを掛ける管(B:Starter-adapter-posts)"}
+  post_angle:       {value: 60, unit: deg, status: confirmed, source: "1942 年 12 月からの向き(同)"}
+  post_length:      {value: 95, unit: mm, status: confirmed, source: "同"}
+  post_diameter:    {value: 50, unit: mm, status: confirmed, source: "同"}
+  adapter_drop:     {value: 220, unit: mm, status: derived, source: "後面板の上の縁からアダプターの中心まで。StarterPosts6 の縮尺(5.13 mm/px)"}
+  adapter_radius:   {value: 123, unit: mm, status: derived, source: "同"}
+  adapter_reach:    {value: 168, unit: mm, status: derived, source: "中心から上下の小さい丸まで(同)"}
+  adapter_end:      {value: 45, unit: mm, status: derived, source: "同"}
+  adapter_plate:    {value: 42, unit: mm, status: estimated, source: "厚さ。StarterPlate8 の比率"}
+
+# 車体の天板の上
+roof:
+  holder_x:         {value: -1290, unit: mm, status: derived, source: "前の受け。第3と第4転輪の軸の間(B:cable-direction)。±50"}
+  holder_pitch:     {value: 1030, unit: mm, status: confirmed, source: "前後の受けの間隔(B:Tamiya-cable-layout)"}
+  holder_y:         {value: 1397, unit: mm, status: derived, source: "受けの中心。ロープの端の位置(B:TAM32529-cable-ends-2)に合わせた"}
+  holder_long:      {value: 251, unit: mm, status: confirmed, source: "溝が5つの受け(B:Cleaning-rod-holders の DXF)"}
+  holder_short:     {value: 205, unit: mm, status: confirmed, source: "溝が4つの受け。最初の 100 両余りの左側(同)。131 号車の左側がどちらかは確かめていない"}
+  holder_width:     {value: 30, unit: mm, status: confirmed, source: "同"}
+  holder_height:    {value: 25, unit: mm, status: confirmed, source: "同"}
+  holder_clamp_z:   {value: 51, unit: mm, status: confirmed, source: "台の底から押さえの帯の下まで(同)"}
+  holder_stud:      {value: 93, unit: mm, status: confirmed, source: "台の底からねじの上まで(同)"}
+  rod_diameter:     {value: 40, unit: mm, status: derived, source: "主砲の掃除棒。溝の間隔 45 と深さから"}
+  rod_length:       {value: 1330, unit: mm, status: estimated, source: "1本の長さ。砲身と薬室の長さ約 5 m を5本で割り、つなぎ目を足した"}
+  cable_diameter:   {value: 32, unit: mm, status: confirmed, source: "18 両目からの太い牽引ロープ(B:RM5001-cable-size)"}
+  cable_eye_x0:     {value: -163, unit: mm, status: derived, source: "外側の端を留める所(B:TAM32529-cable-ends-2 の縮尺 3.4 mm/px)"}
+  cable_eye_y0:     {value: 1447, unit: mm, status: derived, source: "同"}
+  cable_eye_x1:     {value: -531, unit: mm, status: derived, source: "内側の端(同)"}
+  cable_eye_y1:     {value: 1301, unit: mm, status: derived, source: "同"}
+  cable_eye_length: {value: 210, unit: mm, status: estimated, source: "端の輪。写真(B:Sealing-plate-2)の比率"}
+  cable_eye_width:  {value: 118, unit: mm, status: estimated, source: "同"}
+  cable_loop:       {value: [[-2700, 1470, 1846], [-3050, 1462, 1846], [-3400, 1440, 1846], [-3700, 1405, 1846], [-3925, 1290, 1846], [-4015, 1070, 1846], [-3945, 850, 1846], [-3720, 745, 1846], [-3500, 850, 1846], [-3290, 1120, 1846], [-3060, 1235, 1846], [-2700, 1300, 1846]], unit: mm, status: derived, source: "機関室の上の輪。直径約 700、中心は左右 1050(B:TAM32529-cable-holders-2 の縮尺)。燃料の蓋をよける所は推定"}
+  headlight_x:      {value: 54, unit: mm, status: derived, source: "前照灯の取付板の中心(B:TAM32529-cable-ends-2)。灯火は捕獲の前に外されていた(B:AH-to-131、P2)"}
+  headlight_y:      {value: 1455, unit: mm, status: derived, source: "同(側面の内の縁から 80、幅 70。B:Headlights4)"}
+  headlight_length: {value: 200, unit: mm, status: confirmed, source: "同"}
+  headlight_width:  {value: 70, unit: mm, status: confirmed, source: "同"}
+  headlight_plate:  {value: 10, unit: mm, status: confirmed, source: "同"}
+  wire_cap_x:       {value: 157, unit: mm, status: confirmed, source: "前照灯の電線の出口の蓋。旋回軸の 2085 前(B:Headlights1)"}
+  wire_cap_y:       {value: 880, unit: mm, status: confirmed, source: "同"}
+  wire_cap_radius:  {value: 36, unit: mm, status: derived, source: "同図の縮尺"}
+  smine_length:     {value: 105, unit: mm, status: derived, source: "S マイン発射器の取付板。131 号車の写真(B:S-mine-bracket-1)の縮尺。発射器はなかった(B:S-mine-brackets)"}
+  smine_width:      {value: 28, unit: mm, status: derived, source: "同"}
+  smine_plate:      {value: 9.5, unit: mm, status: estimated, source: "同"}
+  smine_spacing:    {value: 80, unit: mm, status: derived, source: "2枚の間隔。同"}
+  smine_front:      {value: [-91, 1525], unit: mm, status: derived, source: "前の角の組の中心。向きは 45 度(同)"}
+  smine_side:       {value: [-1960, 1450], unit: mm, status: estimated, source: "左の中ほどの組(B:S-mine-bracket-4)。右はアンテナがあるのでない"}
+  smine_arm:        {value: 170, unit: mm, status: estimated, source: "後ろの角の腕の長さ。P1、P3 と B:S-mine-bracket-5 の比率"}
+  block_x:          {value: -10, unit: mm, status: derived, source: "ジャッキの台木の中心(B:WoodenBlock1 の縮尺 5.28 mm/px)"}
+  block_y:          {value: -416, unit: mm, status: derived, source: "同"}
+  block_size:       {value: 380, unit: mm, status: confirmed, source: "同"}
+  block_height:     {value: 90, unit: mm, status: estimated, source: "台木の厚さ"}
+  antenna_x:        {value: -2760, unit: mm, status: derived, source: "P3 を側面の上の縁に当てた計算で約 -3000、天板の後ろの縁より前。±150"}
+  antenna_y:        {value: -1395, unit: mm, status: estimated, source: "2本のロープの間。回る収納箱(半径 1560)の外"}
+  antenna_length:   {value: 2000, unit: mm, status: confirmed, source: "無線機 Fu 5 の 2 m の棒(B:AH-antenna-post)"}
+  tube_x0:          {value: -4470, unit: mm, status: derived, source: "予備アンテナの筒の後ろの端。P3 の計算 -4499"}
+  tube_x1:          {value: -2590, unit: mm, status: derived, source: "同、前の端 -2589"}
+  tube_radius:      {value: 25, unit: mm, status: derived, source: "B:Antenna-tube-2 の比率"}
+  tube_y:           {value: -1553, unit: mm, status: derived, source: "側面板の上で、外へ少しはみ出す(同)"}
+
+# 左の側面の履帯用ロープ。座標は (X, 側面からの出, Z)
+track_cable:
+  diameter:         {value: 14, unit: mm, status: estimated, source: "B:AH-side-cable の写真の比率"}
+  path:             {value: [[-4345, 14, 1764], [-4200, 14, 1757], [-3970, 14, 1743], [-3300, 14, 1722], [-2300, 14, 1702], [-1300, 14, 1697], [-389, 14, 1697], [-60, 14, 1700], [40, 14, 1662], [-60, 14, 1624], [-389, 14, 1630], [-1300, 14, 1640], [-2300, 14, 1654], [-3300, 14, 1684], [-3970, 14, 1722], [-4300, 16, 1712], [-4480, 24, 1650], [-4300, 30, 1588], [-3930, 32, 1598], [-3300, 32, 1622], [-2300, 32, 1640], [-1300, 32, 1628], [-389, 32, 1618], [-90, 32, 1622], [10, 32, 1660], [-90, 32, 1692], [-389, 32, 1684], [-1300, 32, 1668], [-2300, 32, 1628], [-3300, 32, 1604], [-3930, 22, 1572], [-4200, 14, 1498], [-4365, 14, 1450]], unit: mm, status: derived, source: "端と留め金は B:AH-side-cable(AH003-cable-1、131 号車)の縮尺 2.85 mm/px、前の輪は P2 の計算(X 約 50)。P2 ではほどけてたるんでいる。ここは留めた形"}
+  clips:            {value: [[-389, 1660, 52], [-1643, 1666, 52], [-2700, 1663, 56], [-3660, 1601, 34], [-3970, 1733, 30], [-3930, 1585, 32]], unit: mm, status: derived, source: "同(X、Z、高さの半分)。-2700 は推定"}
+  eye_length:       {value: 95, unit: mm, status: derived, source: "同"}
+
+# 機首と前部上面板
+nose:
+  links:            {value: 12, unit: "", status: confirmed, source: "予備履板。P2 で数えた"}
+  link_top:         {value: 14, unit: mm, status: derived, source: "機首板の上の角より上に出る量。P2 の比率"}
+  bar_s0:           {value: 468, unit: mm, status: derived, source: "予備履板を押さえる帯の上の縁。機首板の上の角から板に沿って。P2 の比率"}
+  bar_width:        {value: 88, unit: mm, status: derived, source: "同"}
+  bar_plate:        {value: 12, unit: mm, status: estimated, source: "同"}
+  step_y:           {value: 700, unit: mm, status: derived, source: "踏み段の中心(左)。P2 の比率"}
+  step_width:       {value: 230, unit: mm, status: derived, source: "同"}
+  step_drop:        {value: 300, unit: mm, status: derived, source: "帯から踏む板まで。溝形材で組み、上に平板(B:BOV-step)"}
+  step_channel:     {value: 40, unit: mm, status: estimated, source: "溝形材の幅"}
+  handle_x:         {value: 960, unit: mm, status: derived, source: "前部上面板の取っ手。今も実車に残る(B:BOV-step)。位置は P2 の比率"}
+  handle_y:         {value: 720, unit: mm, status: derived, source: "同"}
+  handle_width:     {value: 220, unit: mm, status: derived, source: "同"}
+  handle_height:    {value: 65, unit: mm, status: estimated, source: "同"}
+  shovel_x:         {value: 545, unit: mm, status: derived, source: "シャベルの留め金2つ。初期型の前部上面板にある(B:TAK2202-shovel)。P2 に空の留め金が写る"}
+  shovel_y0:        {value: -440, unit: mm, status: derived, source: "同(右)"}
+  shovel_y1:        {value: 115, unit: mm, status: derived, source: "同(左)"}
+  shovel_length:    {value: 1200, unit: mm, status: estimated, source: "大きいシャベル"}
+  shackle_rod:      {value: 32, unit: mm, status: estimated, source: "牽引用シャックル。P1、P2 と B:BOV-step-2 の比率"}
+  shackle_length:   {value: 190, unit: mm, status: estimated, source: "同"}
+
+# 走行装置
+running:
+  front_outer_wheels: {value: 0, unit: "", status: confirmed, source: "0 = 第1転輪のいちばん外の輪を付けない。捕獲のとき乗員が外していた(B:6820-museum-differences、P2、P3)。1 で付ける"}
+
+materials:
+  steel_density:    {value: 7850, unit: kg/m3, status: confirmed, source: "鋼の一般値"}
+  wood_density:     {value: 700, unit: kg/m3, status: estimated, source: "堅い木"}

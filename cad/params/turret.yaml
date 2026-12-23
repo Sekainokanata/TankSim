@@ -29,7 +29,7 @@ shell:
   roof_slope:      {value: 9.0, unit: deg, status: confirmed, source: "B:Turret-dims-2"}
   roof_thickness:  {value: 25, unit: mm, status: confirmed, source: "初期型の屋根板(B:Turret-roof)"}
   front_lower_w:   {value: 105, unit: mm, status: confirmed, source: "B:Turret-dims-3。前部下縁の高さ"}
-  front_step_u:    {value: 1190, unit: mm, status: estimated, source: "下縁が 105 上がる位置。D 656/22 Bild 6 の横梁の前面"}
+  front_step_u:    {value: 1190, unit: mm, status: derived, source: "下縁が 105 上がる位置で、砲塔の軸からの半径。中心線では D 656/22 Bild 6 の横梁の前面。側面では B:Turret-dims-3 の下縁が砲耳軸の 410 mm 以上後ろまで 105 上がっていて、円に沿うと見ると合う(直線の段だと、旋回のとき天板の牽引ロープと掃除棒に当たる)"}
   nose_radius:     {value: 155, unit: mm, status: confirmed, source: "B:Turret-dims-3。側壁前縁の円弧(中心 = 砲耳軸)"}
   nose_axis_tilt:  {value: 5.0, unit: deg, status: confirmed, source: "B:Turret-dims-3"}
   nose_line_angle: {value: 105.5, unit: deg, status: confirmed, source: "B:Turret-dims-3"}
