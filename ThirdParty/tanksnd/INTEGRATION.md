@@ -270,6 +270,8 @@ Python の試聴と同じ式で、差は 0.0004 dB 以内。
 
 ## 11. 武装(`tanksnd_weapons_*`)
 
+車両 1 両をまとめて鳴らすとき(§13)は、`tanksnd_vehicle_fire` がここの計算と砲の機構の音を一緒に鳴らすので、この節の手順は要らない。
+
 tank_weapon_sound の blast.py・shock.py・dsp.bl_event・gunmech.recoil_sim を移したもの(12 場面で Python と一致、差 0.0000 dB)。
 
 1. 起動時: `tanksnd_weapons_load("…/data/weapons.json", err, len)`。聞き手 1 人(普通はプレイヤー)に 1 つ。
@@ -335,7 +337,7 @@ tank_weapon_sound の blast.py・shock.py・dsp.bl_event・gunmech.recoil_sim �
 - 設定は `data/vehicle_mix.json`(`tools/bake_vehicle_mix.py`)。車内の yaml・座標・伝搬の設定・気筒の間隔などを変えたら焼き直す。
 - Python と違うところ: 車外の「機関室からの漏れ」に、代用の動弁の音の代わりにエンジン本体の音を入れた。砲手のペダルは 0.05 s でならす
   (Python の車内の場面は階段状なので、旋回の始めと終わりの砲塔の殻の音は Python のほうが 1.6〜4.4 dB 大きい)。
-- まだ入っていないもの: 始動、武装、路面の段差、他の戦車、砲塔を回したときの車内の音源の位置。
+- まだ入っていないもの: 慣性始動機、同軸機銃、路面の段差、他の戦車、砲塔を回したときの車内の音源の位置。
 
 確認(`sound/vehicle_check/`): `make_reference.py` で Python の基準を作り、`compare.py` で比べる。
 UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` で同じ場面を鳴らし、`Saved/VehicleSound/` に Pa の WAV を書く。
@@ -366,3 +368,15 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   エンジン本体の振動を、隔壁の輪(`engine_support_ring`)と後ろの柱(`engine_support_post0/1`)の力として足した。
   `data/vehicle_mix.json` の `gearbox_mounts` の形が変わり、`engine_support` が増えたので、ライブラリと data は同じコミットでそろえる。C の窓口は同じ。
   床の板の形と新しい力の点が変わったので、`data/interior` は各 PC で焼き直す(焼き直す前の伝達では新しい 3 点は鳴らず、変速機の取付けは旧の床のまま)。
+- 2026-12-23(API 8): 主砲(`tools/tank_weapon_sound/作業メモ_2026-12-23_走行中の発砲音.md`)。撃つときにブロックの間で `tanksnd_vehicle_fire(v, &shot)` を呼ぶ
+  (弾の名前、砲塔の角、仰角、次のブロックの頭からの遅れ)。車外と車内の両方が鳴る。§11 の計算(弾道と描画、1 回だけ約 3〜4 ms)は render の中で、
+  聞き手の位置が分かってから行う。遠くでは爆風が音速より先に着くので、伝搬の遅れに収めるために、車外の全部を数 ms 遅らせる(11 m で 0.8 ms、100 m で 3 ms)。
+  同時に鳴るのは 2 発まで。`TANKSND_GROUP_GUN` で切れる(`TANKSND_GROUP_ALL` は 31 になった)。
+  データは `data/weapons.json` と `data/gun_shot.json`・`gun_shot.i16`(LFS。`tools/bake_gun_shot.py`)。なければ `-1` を返して鳴らない。`data/interior` は焼き直さなくてよい。
+  外の音圧は 15 m で約 4 kPa なので、ホスト側で再生の大きさに直す(UE は `VehicleSound/Playback.h`)。
+- 2026-12-23(API 9): エンジンの停止と始動。追従(`tanksnd_vehicle_follow`)のときだけ、ブロックの間で `tanksnd_vehicle_engine(v, TANKSND_ENGINE_STOP / START)`。
+  クランクの回転はホストのもの(`motion.drive.crank`)で、始動中の値は `tanksnd_start_trace data <EngineStart.h>` が書く。音の側も同じ計算(`src/start_run.hpp`、乱数の種も同じ)を回し、
+  始動機の音をエンジン本体と同じ道(機関室)から鳴らす。約 1.3 秒で始動機が離れ、その 1.5 秒後に自分で RUN に戻る。
+  どの気筒が燃えるかは `tanksnd_vehicle_ignition` でホストの排気の計算へ渡す(`HL230ExhaustModel` の `Burns`)。燃えない気筒は空気を出し入れするだけになる。
+  始動中と停止中は、絞りがアイドルの位置で止まっているとして、回転が落ちるほど吸気管の圧力が上がる(`bIdleStop`)。
+  追従のとき、クラッチの後ろの軸に軸受と遊び歯車の引きずり 12 N·m(推定)を足した。油の抵抗だけだと、エンジンを止めた後も 30 秒ほど回って鳴り続けた。

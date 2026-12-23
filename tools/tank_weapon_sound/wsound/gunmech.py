@@ -123,11 +123,19 @@ def _bodies(seed=0):
     B["deflector"] = modal.Bank("deflector", df, dM, dr, 0.006)
     cf, cM, cr = modal.shell_modes(P("gun", "case_radius"), P("gun", "case_wall"), P("gun", "case_length"),
                                    "brass" if P("gun", "case_material") == "brass" else "steel")
-    B["case"] = modal.Bank("case", cf, cM, cr, 0.0012)
+    # 2026-12-23: the thin shell also loses what it radiates (rho c sigma S / (w m)); without that the
+    # ringing case gave off more energy than the impacts put in
+    shell = 2 * math.pi * P("gun", "case_radius") * P("gun", "case_length") * P("gun", "case_wall") * modal.MAT[
+        "brass" if P("gun", "case_material") == "brass" else "steel"][2]
+    B["case"] = modal.Bank("case", cf, cM, cr, 0.0012 + modal.RHO_C * 2 * math.pi * cr ** 2 / (2 * math.pi * cf * shell))
     rf, rM, rr = modal.plate_modes(0.22, 0.10, 0.002, 9000, 25, rng)
     B["rack"] = modal.Bank("rack", rf, rM, rr, 0.01)
     sf, sM, sr = modal.plate_modes(0.06, 0.04, 0.001, 12000, 12, rng)
     B["switch"] = modal.Bank("switch", sf, sM, sr, 0.02)
+    # 2026-12-23: these bodies stand free in the turret, and the cabin model takes Pa*m of a free point source:
+    # 4 pi instead of the 2 pi of modal.py (as tank_drivetrain_sound Bank.box space = 4)
+    for bank in B.values():
+        bank.rad = bank.rad / math.sqrt(2)
     return B
 
 

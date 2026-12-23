@@ -641,6 +641,8 @@ TigerDrive::FInput ATigerMechanism::Pedals() const
 	In.bShifting = bGearChange && Shift < 1.0;
 	In.bHold = bAutoShift;
 	In.FanStage = FanStage;
+	In.bIgnition = bIgnition;
+	In.StartTime = StartClock;
 	return In;
 }
 
@@ -693,6 +695,10 @@ void ATigerMechanism::Advance(float Seconds)
 	{
 		return;
 	}
+	if (!bIgnition || StartClock >= 0.0)
+	{
+		Gear = 0;
+	}
 	if (bOnGround)
 	{
 		SinceShift += Shift < 1.0 ? 0.0 : Dt;
@@ -726,6 +732,11 @@ void ATigerMechanism::Advance(float Seconds)
 	{
 		const double Was[3] = {Drive.CrankAngle, Drive.SideAngle[0], Drive.SideAngle[1]};
 		StepDrive(Dt);
+		if (StartClock >= 0.0 && (StartClock += Dt) >= TigerDrive::StartSeconds())
+		{
+			StartClock = -1.0;
+			Gear = bAutoShift ? 1 : 0;
+		}
 		Crank = FMath::RadiansToDegrees(Drive.CrankAngle - Was[0]);
 		Turned = FVector2D(FMath::RadiansToDegrees(Drive.SideAngle[0] - Was[1]), FMath::RadiansToDegrees(Drive.SideAngle[1] - Was[2]));
 	}
@@ -763,7 +774,10 @@ void ATigerMechanism::Advance(float Seconds)
 	Channels[ChCrank] += Crank;
 	Channels[ChFan] += Crank * FanStages[FMath::Clamp(FanStage, 1, 2) - 1];
 
-	Channels[ChOil] += FMath::Clamp<double>(TraverseRate, -TraverseMax, TraverseMax) * Dt;
+	if (EngineTurnsPump())
+	{
+		Channels[ChOil] += FMath::Clamp<double>(TraverseRate, -TraverseMax, TraverseMax) * Dt;
+	}
 	Channels[ChHand] += HandTraverseRate * Dt;
 	Channels[ChElevation] = FMath::Clamp(Channels[ChElevation] + ElevationRate * Dt, ElevationMin, ElevationMax);
 	if (RecoilClock >= 0.0)
@@ -772,7 +786,7 @@ void ATigerMechanism::Advance(float Seconds)
 		const double Back = (RecoilClock - RecoilSeconds) / RunOutSeconds;
 		Channels[ChRecoil] = Back <= 0.0 ? RecoilMax * FMath::Sin(UE_DOUBLE_HALF_PI * RecoilClock / RecoilSeconds)
 			: RecoilMax * (1.0 - Smooth(FMath::Min(Back, 1.0)));
-		RecoilClock = Back >= 1.0 ? -1.0 : RecoilClock;
+		RecoilClock = Back >= 1.0 && RecoilClock >= ReloadSeconds ? -1.0 : RecoilClock;
 	}
 	Pose(false);
 }
@@ -805,6 +819,9 @@ void ATigerMechanism::ResetPose()
 	RingsFrom = RingsTo;
 	Shift = 1.0;
 	RecoilClock = -1.0;
+	bSoundFire = false;
+	bIgnition = true;
+	StartClock = -1.0;
 	bSoundJump = true;
 	bGearChange = false;
 	if (bOnGround)
@@ -824,7 +841,33 @@ void ATigerMechanism::Fire()
 	if (RecoilClock < 0.0)
 	{
 		RecoilClock = 0.0;
+		bSoundFire = true;
 	}
+}
+
+void ATigerMechanism::SwitchEngine()
+{
+	if (!bOnGround || StartClock >= 0.0)
+	{
+		return;
+	}
+	if (bIgnition)
+	{
+		bIgnition = false;
+		Gear = 0;
+		HandThrottle = 0.f;                         // or it drives off by itself after the next start
+	}
+	else if (Drive.Crank < 1.0)                      // rad/s: the pinion goes in only at standstill
+	{
+		bIgnition = true;
+		StartClock = 0.0;
+	}
+}
+
+/** The oil pump of the turret hangs on the engine. */
+bool ATigerMechanism::EngineTurnsPump() const
+{
+	return !bOnGround || (bIgnition && StartClock < 0.0);
 }
 
 void ATigerMechanism::SetCover(ETigerCover Cover)
@@ -899,6 +942,8 @@ void ATigerMechanism::Tick(float DeltaSeconds)
 void ATigerMechanism::SendSound(float Seconds)
 {
 	SoundClock += Seconds;
+	const bool bFires = bSoundFire;
+	bSoundFire = false;
 	const APlayerController* Player = GetWorld()->IsGameWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	if (!Player || !bLoaded || Hearing == ETigerHearing::Off || TimeScale < 0.999f)
 	{
@@ -933,8 +978,11 @@ void ATigerMechanism::SendSound(float Seconds)
 	}
 	M.Motion.drive.jump = bSoundJump ? 1 : 0;
 	bSoundJump = false;
-	M.Input.traverse_pedal = TraverseRate / TraverseMax;
+	M.Input.traverse_pedal = EngineTurnsPump() ? TraverseRate / TraverseMax : 0.0;
 	M.Input.turret_azimuth = FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand]);
+	M.bFires = bFires;
+	M.Shot.turret_azimuth = M.Input.turret_azimuth;
+	M.Shot.elevation = FMath::DegreesToRadians(Channels[ChElevation]);
 
 	FVector Ear, Front, Right;
 	Player->GetAudioListenerPosition(Ear, Front, Right);
@@ -1129,6 +1177,7 @@ void ATigerMechanism::Bindings()
 	Hold(EKeys::I, ElevationRate, 2.f);
 	Hold(EKeys::K, ElevationRate, -2.f);
 	On(EKeys::F, IE_Pressed, [this] { Fire(); });
+	On(EKeys::X, IE_Pressed, [this] { SwitchEngine(); });
 	On(EKeys::B, IE_Pressed, [this] { FanStage = FanStage == 1 ? 2 : 1; });
 	On(EKeys::M, IE_Pressed, [this]
 	{
@@ -1159,7 +1208,7 @@ void ATigerMechanism::ShowStatus() const
 		: !Sound->bReady ? FString(TEXT("loading"))
 		: FString::Printf(TEXT("%s %.0f dB"), Hearing == ETigerHearing::Driver ? TEXT("driver's seat") : TEXT("outside"), Sound->LevelDb);
 	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 0.f, FColor::Yellow, FString::Printf(
-		TEXT("engine %.0f rpm   gear %s   %s   %.1f km/h   sprockets L %.1f  R %.1f rpm   %s   turret %.1f deg   gun %.1f deg   fan stage %d   time x%g   sound %s"),
-		Rpm, *GearText, SteerText[static_cast<int32>(ShownSteer)], GetSpeedKmh(), Left, Right, *Pedals,
-		Channels[ChOil] + Channels[ChHand], Channels[ChElevation], FMath::Clamp(FanStage, 1, 2), TimeScale, *Heard));
+		TEXT("engine %.0f rpm%s   gear %s   %s   %.1f km/h   sprockets L %.1f  R %.1f rpm   %s   turret %.1f deg   gun %.1f deg%s   fan stage %d   time x%g   sound %s"),
+		Rpm, !bIgnition ? TEXT(" (off)") : StartClock >= 0.0 ? TEXT(" (starting)") : TEXT(""), *GearText, SteerText[static_cast<int32>(ShownSteer)], GetSpeedKmh(), Left, Right, *Pedals,
+		Channels[ChOil] + Channels[ChHand], Channels[ChElevation], RecoilClock >= 0.0 ? TEXT(", loading") : TEXT(""), FMath::Clamp(FanStage, 1, 2), TimeScale, *Heard));
 }

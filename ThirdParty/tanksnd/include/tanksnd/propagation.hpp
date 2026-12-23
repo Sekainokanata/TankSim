@@ -99,6 +99,7 @@ public:
     void init(const PropagationParams& P, const std::array<double, 3>& posVehicle, const std::string& kind,
               double maxDelayS = 3.0);
     void setEnvironment(const PropagationEnv& env);   // between blocks; takes effect from the next frame
+    void setPosition(const std::array<double, 3>& posVehicle);   // then reset()
     // Starts the stream: pose and listener at stream time 0 (clears the history and the signal).
     void reset(const VehiclePose& pose, const std::array<double, 3>& listener);
     // dry: n samples of the source (Pa*m at 1 m); pose / listener at the end of this block.

@@ -100,6 +100,8 @@ namespace TigerDrive
 		bool bShifting = false;              // rings are out: no drive
 		bool bHold = false;                  // the driver brakes when the vehicle would roll back or the engine would turn too fast
 		int FanStage = 1;
+		bool bIgnition = true;               // off: the engine runs out and the driver opens the clutch
+		double StartTime = -1;               // s since the starter's button while the engine starts (EngineStart.h), else < 0
 		FVec GunForce;                       // on the trunnions, vehicle frame
 		FVec GunPoint;
 	};
@@ -120,6 +122,9 @@ namespace TigerDrive
 		double X[Count] = {}, Z[Count] = {};
 		double Read(double AtX) const;
 	};
+
+	/** How long a start takes (s); StartTime runs up to it. */
+	double StartSeconds();
 
 	class FDrive
 	{

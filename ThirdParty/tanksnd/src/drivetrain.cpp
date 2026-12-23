@@ -291,6 +291,9 @@ void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord
         T[1] -= T_mc;
         T[2] += T_mc;
         T[2] -= p[K_CHURN] * om[2] * std::sqrt(std::fabs(om[2]));
+        // bearings and loose gears hold the free shafts when the engine is off (API 9; 4 gears x loose_gear_drag);
+        // the oil alone would let them run on for half a minute
+        if (follow_) T[2] -= 12.0 * std::tanh(om[2]);
         // ---- central synchro
         double sync = c1[C_SYNC];
         double T_sync = 0.0;

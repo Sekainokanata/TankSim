@@ -35,7 +35,10 @@ struct tanksnd_data {
     HullDirectivity hull;
     bool hasMix = false;
     Json mix;                    // data/vehicle_mix.json (API 6, vehicle_mix.cpp)
+    GunData gun;                 // data/weapons.json, gun_shot.json, gun_shot.i16 (API 8)
 };
+const EngineStartParams* tanksnd::dataStart(const tanksnd_data* d) { return d ? &d->estart : nullptr; }
+const GunData* tanksnd::dataGun(const tanksnd_data* d) { return d && d->gun.loaded() ? &d->gun : nullptr; }
 const Json* tanksnd::dataVehicleMix(const tanksnd_data* d) { return d && d->hasMix ? &d->mix : nullptr; }
 struct tanksnd_track { TrackSide t; };
 struct tanksnd_engine_standin { EngineStandin e; EngineFrame f; };
@@ -109,6 +112,7 @@ tanksnd_data* tanksnd_data_load(const char* dir, char* err, int len) {
         if (fileExists(d + "/propagation.json")) { x.prop.load(Json::load(d + "/propagation.json")); x.hasProp = true; }
         if (fileExists(d + "/vehicle_mix.json")) { x.mix = Json::load(d + "/vehicle_mix.json"); x.hasMix = true; }
         if (fileExists(d + "/hull.json")) { x.hull.load(Json::load(d + "/hull.json")); x.hasHull = true; }
+        if (fileExists(d + "/weapons.json") && fileExists(d + "/gun_shot.json")) x.gun.load(d);
     });
 }
 void tanksnd_data_free(tanksnd_data* d) { delete d; }
@@ -298,6 +302,7 @@ void tanksnd_prop_set_env(tanksnd_prop* p, const tanksnd_prop_env* e) {
     for (int i = 0; i < nw; ++i) v.walls.push_back({e->walls[i][0], e->walls[i][1], e->walls[i][2], e->walls[i][3], e->walls[i][4]});
     p->p.setEnvironment(v);
 }
+void tanksnd_prop_set_position(tanksnd_prop* p, const double q[3]) { p->p.setPosition({q[0], q[1], q[2]}); }
 void tanksnd_prop_reset(tanksnd_prop* p, const double pose[3], const double lis[3]) {
     VehiclePose v; v.x = pose[0]; v.y = pose[1]; v.yaw = pose[2];
     p->p.reset(v, {lis[0], lis[1], lis[2]});

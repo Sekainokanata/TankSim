@@ -65,9 +65,12 @@ namespace TankVehicleSound
 		static constexpr int ParallelLatencyBlocks = 2;
 
 		/** Between blocks, on the thread that calls ProcessBlock. */
+		bool Fire(const tanksnd_vehicle_shot& Shot) { return tanksnd_vehicle_fire(Vehicle, &Shot) == 0; }
 		void SetFanStage(int Stage) { tanksnd_vehicle_set_fan_stage(Vehicle, Stage); }
 		bool SetHatches(const char* State, double FadeSeconds = 0.3);
 		void SetHeadset(bool bOn);
+		/** TANKSND_ENGINE_*: only while the host moves the vehicle (tanksnd_vehicle_follow). */
+		void SetEngine(int What) { tanksnd_vehicle_engine(Vehicle, What); }
 		tanksnd_vehicle* Get() const { return Vehicle; }
 
 		/** The state at the end of the block that was heard last. */
@@ -94,6 +97,7 @@ namespace TankVehicleSound
 		void Engine(int Frame);
 		void Hear(int Frame, const tanksnd_vehicle_listener& Listener, float* Left, float* Right);
 		static void RunStage(void* Context, int Index);
+		static bool Burns(void* Context);
 
 		tanksnd_data* Data = nullptr;
 		tanksnd_vehicle* Vehicle = nullptr;
@@ -104,6 +108,11 @@ namespace TankVehicleSound
 		int NumInteriorPoints = 0;
 		FFrame Frames[TANKSND_VEHICLE_FRAMES];
 		FState Heard;
+		// cylinders whose burning is decided while the engine starts; the engine stage only
+		static constexpr unsigned MaxCylinders = 256;
+		bool Cylinders[MaxCylinders] = {};
+		unsigned Decided = 0, Used = 0;
+		int Ignition = -1;
 		long long BlockIndex = 0;             // blocks begun by ProcessBlockParallel
 		char ErrorText[256] = {};
 	};

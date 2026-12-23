@@ -48,6 +48,7 @@ namespace DriveSound
 		Out.Input.driver.brake_l = Out.Input.driver.brake_r = Drive.Braking;
 		Out.Input.driver.steer = SteerOf(In.Steer);
 		Out.FanStage = In.FanStage;
+		Out.Engine = !In.bIgnition ? TANKSND_ENGINE_STOP : In.StartTime >= 0 ? TANKSND_ENGINE_START : TANKSND_ENGINE_RUN;
 	}
 
 	void FTimeline::Add(const FMoment& Moment)
@@ -62,6 +63,11 @@ namespace DriveSound
 		M.Motion.drive.jump = M.Motion.drive.jump || bNew ? 1 : 0;
 		++Num;
 		SinceAdd = 0;
+		if (Moment.bFires)
+		{
+			bShot = true;
+			Shot = Moment.Shot;
+		}
 		if (Index >= 0 && Num - Index >= Size)
 		{
 			Index = -1;                       // nobody has read for a long time
@@ -151,6 +157,9 @@ namespace DriveSound
 		}
 		Out.Motion.drive.jump = bJump ? 1 : 0;
 		Out.Time = Now;
+		Out.bFires = bShot;                   // at once, not Behind: nothing has to be read between two moments
+		Out.Shot = Shot;
+		bShot = false;
 		PlaceListener(Out, bJump);
 		return true;
 	}

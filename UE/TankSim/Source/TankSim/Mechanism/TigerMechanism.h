@@ -109,11 +109,16 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "0.01", ClampMax = "5"))
 	float ShiftSeconds = 0.8f;
 
-	/** Recoil and run-out of the gun (s). Estimated, no source: only the length of the recoil is documented. */
+	/** Recoil and run-out of the gun (s): the recoil calculation of the shot's sound (tank_weapon_sound gunmech.recoil_sim,
+	 *  stroke 0.20 s, in battery at 1.31 s), so that both agree. No source gives them, only the length of the recoil. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "0.02", ClampMax = "1"))
-	float RecoilSeconds = 0.1f;
+	float RecoilSeconds = 0.2f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "0.1", ClampMax = "5"))
-	float RunOutSeconds = 0.9f;
+	float RunOutSeconds = 1.11f;
+
+	/** From one shot to the next (s), estimated: a trained loader. The next round is heard going in after 4 s, the breech closes at 4.3 s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "1", ClampMax = "60"))
+	float ReloadSeconds = 5.f;
 
 	/** While playing, at normal speed: engine, drivetrain, tracks and auxiliaries follow the motion. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
@@ -173,6 +178,10 @@ public:
 
 	UFUNCTION(BlueprintCallable, CallInEditor, Category = "Tiger")
 	void Fire();
+
+	/** On the ground: stops the engine, or starts it with the electric starter (4 s, EngineStart.h). Neutral until it runs. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void SwitchEngine();
 
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetCover(ETigerCover Cover);
@@ -258,6 +267,7 @@ private:
 	void Bindings();
 	void ShowStatus() const;
 	void SendSound(float Seconds);
+	bool EngineTurnsPump() const;
 
 	void KeySteer(bool bLeft);
 
@@ -287,7 +297,10 @@ private:
 	double Shift = 1.0;                           // 0..1 through the change
 	int32 ShownGear = 0;
 	ETigerSteer ShownSteer = ETigerSteer::Straight;
-	double RecoilClock = -1.0;
+	double RecoilClock = -1.0;                        // since the shot, until the gun is loaded again
+	bool bIgnition = true;                            // on the ground
+	double StartClock = -1.0;                         // since the button of the starter, while the engine starts
+	bool bSoundFire = false;                          // a shot the sound does not know of yet
 	ETigerCover CoverNow = ETigerCover::All;
 	bool bGearChange = false;                     // the running change is one of the gear, not only of the steering
 
