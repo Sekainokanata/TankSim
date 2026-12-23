@@ -446,14 +446,20 @@ namespace HL230Sound
 		X = std::min(std::max(X, 0.0), NoloadN - 1.0);
 		const int I = std::min(static_cast<int>(X), NoloadN - 2);
 		const double F = X - I;
-		const double P0 = NoloadTab[I] * (1.0 - F) + NoloadTab[I + 1] * F;
+		double P0 = NoloadTab[I] * (1.0 - F) + NoloadTab[I + 1] * F;
+		if (bIdleStop)
+		{
+			constexpr double IdleRpm = 800.0;
+			const int K = static_cast<int>((IdleRpm - NoloadRpm0) / NoloadStep);
+			P0 = std::min(NoloadTab[K] * IdleRpm / std::max(Rpm, 1.0), Cyc.PFull);
+		}
 		return P0 + Load * (Cyc.PFull - P0);
 	}
 
 	void FExhaustModel::Fire(int Cyl)
 	{
 		const double Sig = P.HeatSigmaNoLoad + Load * (P.HeatSigmaFullLoad - P.HeatSigmaNoLoad);
-		const double Heat = 1.0 + Sig * Rng.Gauss();
+		const double Heat = !Burns || Burns(BurnsContext) ? 1.0 + Sig * Rng.Gauss() : 0.0;
 		const double Phase = P.PhaseSigma * Rng.Gauss();
 		double Pe, Te, Me, Imep;
 		Cyc.ClosedCycle(Rpm, IntakePressure(), Heat, Phase, Pe, Te, Me, Imep);

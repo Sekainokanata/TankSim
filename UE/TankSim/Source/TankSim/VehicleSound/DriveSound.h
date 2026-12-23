@@ -27,6 +27,7 @@ namespace DriveSound
 		tanksnd_vehicle_listener Listener = {};   // height over the ground at the vehicle
 		bool bListenerFollows = false;            // the listener is a camera tied to the vehicle
 		int FanStage = 1;
+		int Engine = TANKSND_ENGINE_RUN;          // TANKSND_ENGINE_*
 		bool bFires = false;                      // the main gun is fired in this frame; from Next: now
 		tanksnd_vehicle_shot Shot = {};
 	};

@@ -37,6 +37,7 @@ struct tanksnd_data {
     Json mix;                    // data/vehicle_mix.json (API 6, vehicle_mix.cpp)
     GunData gun;                 // data/weapons.json, gun_shot.json, gun_shot.i16 (API 8)
 };
+const EngineStartParams* tanksnd::dataStart(const tanksnd_data* d) { return d ? &d->estart : nullptr; }
 const GunData* tanksnd::dataGun(const tanksnd_data* d) { return d && d->gun.loaded() ? &d->gun : nullptr; }
 const Json* tanksnd::dataVehicleMix(const tanksnd_data* d) { return d && d->hasMix ? &d->mix : nullptr; }
 struct tanksnd_track { TrackSide t; };

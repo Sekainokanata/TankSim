@@ -23,6 +23,8 @@ struct GunData {
     // adds samples [t0, t0 + BLOCK) of the shot clock; false if there is nothing of this signal in it
     bool add(const Signal& s, long long t0, float gain, float* out) const;
 };
+struct EngineStartParams;
+const EngineStartParams* dataStart(const tanksnd_data* d);
 const GunData* dataGun(const tanksnd_data* d);           // NULL without the files
 const Json* dataVehicleMix(const tanksnd_data* d);   // NULL without data/vehicle_mix.json
 }

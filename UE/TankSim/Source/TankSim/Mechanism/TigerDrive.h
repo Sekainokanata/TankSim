@@ -162,6 +162,8 @@ namespace TigerDrive
 		bool bShifting = false;              // rings are out: no drive
 		bool bHold = false;                  // the driver brakes when the vehicle would roll back or the engine would turn too fast
 		int FanStage = 1;
+		bool bIgnition = true;               // off: the engine runs out and the driver opens the clutch
+		double StartTime = -1;               // s since the starter's button while the engine starts (EngineStart.h), else < 0
 		FVec GunForce;                       // on the trunnions, vehicle frame
 		FVec GunPoint;
 		double Traverse = 0;                 // gunner's foot plate, -1..1, + = left
@@ -202,6 +204,9 @@ namespace TigerDrive
 		/** Load: moment on the turret about its axis (N m). Returns the torque it takes from the crankshaft. */
 		double Step(const FParams& P, double Dt, double Crank, const FInput& In, double Load);
 	};
+
+	/** How long a start takes (s); StartTime runs up to it. */
+	double StartSeconds();
 
 	class FDrive
 	{

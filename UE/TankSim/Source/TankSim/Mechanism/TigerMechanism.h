@@ -179,6 +179,10 @@ public:
 	UFUNCTION(BlueprintCallable, CallInEditor, Category = "Tiger")
 	void Fire();
 
+	/** On the ground: stops the engine, or starts it with the electric starter (4 s, EngineStart.h). Neutral until it runs. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void SwitchEngine();
+
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetCover(ETigerCover Cover);
 
@@ -263,6 +267,7 @@ private:
 	void Bindings();
 	void ShowStatus() const;
 	void SendSound(float Seconds);
+	bool EngineTurnsPump() const;
 
 	void KeySteer(bool bLeft);
 
@@ -293,6 +298,8 @@ private:
 	int32 ShownGear = 0;
 	ETigerSteer ShownSteer = ETigerSteer::Straight;
 	double RecoilClock = -1.0;                        // since the shot, until the gun is loaded again
+	bool bIgnition = true;                            // on the ground
+	double StartClock = -1.0;                         // since the button of the starter, while the engine starts
 	bool bSoundFire = false;                          // a shot the sound does not know of yet
 	ETigerCover CoverNow = ETigerCover::All;
 	bool bGearChange = false;                     // the running change is one of the gear, not only of the steering

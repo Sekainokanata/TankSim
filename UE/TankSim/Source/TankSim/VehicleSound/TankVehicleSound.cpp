@@ -74,6 +74,8 @@ namespace TankVehicleSound
 		P.SampleRate = TANKSND_SAMPLE_RATE;
 		Exhaust = new HL230Sound::FExhaustModel(P);
 		Intake = new HL230Sound::FIntakeModel(P, HL230Sound::DefaultIntakeParams());
+		Exhaust->Burns = &FTankVehicleSound::Burns;
+		Exhaust->BurnsContext = this;
 		// fill the pipes at the starting speed (v1entry: 0.6 s)
 		Exhaust->Rpm = Intake->Rpm = S.StartRpm;
 		for (int I = 0; I < TANKSND_SAMPLE_RATE * 6 / 10; ++I)
@@ -95,9 +97,35 @@ namespace TankVehicleSound
 		tanksnd_vehicle_pose(Vehicle, S.Pose);
 	}
 
+	/** The next cylinder of the exhaust: in the order of the starting engine, which has as many of them per turn. */
+	bool FTankVehicleSound::Burns(void* Context)
+	{
+		FTankVehicleSound& S = *static_cast<FTankVehicleSound*>(Context);
+		if (S.Ignition < 0)
+		{
+			return S.Ignition == -1;
+		}
+		if (S.Used == S.Decided)
+		{
+			return S.Decided > 0 && S.Cylinders[(S.Decided - 1) % MaxCylinders];
+		}
+		return S.Cylinders[S.Used++ % MaxCylinders];
+	}
+
 	void FTankVehicleSound::Engine(int Frame)
 	{
 		FFrame& F = Frames[Frame];
+		const int* Fired = nullptr;
+		Ignition = tanksnd_vehicle_ignition(Vehicle, Frame, &Fired);
+		Exhaust->bIdleStop = Ignition != -1;
+		if (Ignition < 0)
+		{
+			Decided = Used = 0;
+		}
+		for (int I = 0; I < Ignition; ++I)
+		{
+			Cylinders[Decided++ % MaxCylinders] = Fired[I] != 0;
+		}
 		const double* Omega = tanksnd_vehicle_engine_omega(Vehicle, Frame);
 		const double* EngineLoad = tanksnd_vehicle_v1_load(Vehicle, Frame);
 		const double K = Exhaust->Rho0 / (4.0 * Pi);      // dU/dt of an outlet -> Pa*m at 1 m

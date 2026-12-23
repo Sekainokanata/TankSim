@@ -19,6 +19,7 @@
 #include "tanksnd/dsp.hpp"
 #include "tanksnd/rng.hpp"
 #include "tanksnd/weapons.hpp"
+#include "start_run.hpp"
 #include "vehicle_mix.hpp"
 
 namespace tanksnd {
@@ -173,6 +174,8 @@ struct Frame {
     std::array<double, BLOCK> omega{}, load{};
     double pose[3] = {0, 0, 0}, turretDeg = 0;
     bool jump = false;
+    int decided = -1;                       // tanksnd_vehicle_ignition
+    std::array<int, 64> fired{};
     struct { bool on = false; int ammo = 0; double azimuth = 0, elevation = 0, delay = 0; } shot;
 };
 
@@ -266,6 +269,12 @@ struct tanksnd_vehicle {
     std::vector<int> gunIndex;              // of GunData::inside in the interior bank
     int muzzleHull = -1;
     Buf gunDry{}, gunWet{};
+    // the engine off and started (API 9)
+    int engine = TANKSND_ENGINE_RUN;
+    StartRun start;
+    IntakeStartSound starterSound;
+    EngineFrame startFrame;
+    Buf starter{};
 
     int source(const std::string& part, const std::string& name) const {      // index into Frame::sig, -1 unknown
         auto find = [&](int count, const char* (*nm)(int), int at) {
@@ -380,6 +389,8 @@ struct tanksnd_vehicle {
             if (!m.prop) throw std::runtime_error("no propagation.json in the data folder");
             m.hullSource = e["hull"].str().empty() ? -1 : tanksnd_hull_source_index(d, e["hull"].str().c_str());
         }
+        starterSound.init(*dataStart(d), IntakeStartSound::Electric, seed + 5);
+        start.begin(*dataStart(d));             // allocates
         gun = dataGun(d);
         if (gun) {
             weapons.load(gun->weapons);
@@ -505,12 +516,27 @@ struct tanksnd_vehicle {
         tanksnd_aux_process(aux.get(), &ai, f.aux.data());
         block.process(f.omega.data(), f.load.data(), f.sig[size_t(atEng) + 3].data());
         forces(f);
+        ignition(f);
         std::copy(pose, pose + 3, f.pose);
         f.turretDeg = in.turret_azimuth * 180 / PI;
         f.jump = jump;
         jump = false;
         f.shot = pending;
         pending.on = false;
+    }
+
+    void ignition(Frame& f) {
+        f.decided = engine == TANKSND_ENGINE_STOP ? -2 : -1;
+        if (engine != TANKSND_ENGINE_START) return;
+        start.process(startFrame);
+        f.decided = std::min(startFrame.nEv, int(f.fired.size()));
+        std::copy_n(startFrame.evFired.begin(), f.decided, f.fired.begin());
+        float* out[IntakeStartSound::COUNT] = {};
+        out[IntakeStartSound::Starter] = starter.data();
+        starterSound.process(startFrame, out);
+        float* bay = f.sig[size_t(atEng) + 3].data();
+        for (int k = 0; k < N; ++k) bay[k] += starter[size_t(k)];
+        if (start.sinceRelease() > 1.5) engine = TANKSND_ENGINE_RUN;     // the pinion has run down, all cylinders burn
     }
 
     void forces(Frame& fr) {
@@ -751,6 +777,14 @@ void tanksnd_vehicle_pose(const tanksnd_vehicle* v, double pose[3]) { for (int i
 void tanksnd_vehicle_follow(tanksnd_vehicle* v, const tanksnd_vehicle_motion* m) {
     v->follow = m != nullptr;
     if (m) v->motion = *m;
+}
+void tanksnd_vehicle_engine(tanksnd_vehicle* v, int what) {
+    if (what == TANKSND_ENGINE_START && v->engine != TANKSND_ENGINE_START) v->start.begin(*dataStart(v->data));
+    v->engine = what;
+}
+int tanksnd_vehicle_ignition(const tanksnd_vehicle* v, int frame, const int** fired) {
+    if (fired) *fired = v->frames[frame].fired.data();
+    return v->frames[frame].decided;
 }
 int tanksnd_vehicle_fire(tanksnd_vehicle* v, const tanksnd_vehicle_shot* s) {
     if (!v || !s || !v->gun) return -1;
