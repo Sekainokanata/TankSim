@@ -905,17 +905,19 @@ namespace TigerDrive
 		const double Radius = P.Pitch * P.SprocketTeeth / (2 * Pi);
 		const double Resist = P.Mass * G * (Slope + P.Rolling) + SoilDrag, Speed = ForwardSpeed();
 		const double Later = Speed - Resist / P.Mass * 0.9;       // after a shift without drive; downhill it gets faster
+		const bool bPulling = In.Throttle > 0.3 && In.Brake < 0.05;
+		const double Foot = bPulling ? Clamp(In.Throttle, 0, 1) : 1;      // what the engine gives now, or could give when moving off
 		auto Ratio = [&](int K) { return P.GearRatio[K + 4] * (P.MainPerSide[0] + P.MainPerSide[1]); };
 		auto RpmAt = [&](int K, double V) { return V / Radius * Ratio(K) * ToRpm; };
 		auto Pull = [&](int K, double Rpm)
 		{
-			const double Turns = Rpm / P.FanRefRpm, W = Rpm / ToRpm;
-			return (Curve(Rpm) - P.FanPower[In.FanStage == 2 ? 1 : 0] * Turns * Turns * Turns / W) * Ratio(K) / Radius;
+			const double Turns = Rpm / P.FanRefRpm, W = Rpm / ToRpm, Loss = P.EngineFriction + P.EngineFrictionPerRpm * Rpm;
+			const double Torque = Foot * (Curve(Rpm) + Loss) - Loss - P.FanPower[In.FanStage == 2 ? 1 : 0] * Turns * Turns * Turns / W;
+			return Torque * Ratio(K) / Radius;
 		};
 		// can move off in this gear, the clutch slipping up to about 1300 rpm
 		auto Starts = [&](int K) { return K <= 3 && Pull(K, 1300) > 1.3 * Resist + 2.0 * P.Mass; };
 		const double Rpm = RpmAt(Gear, Speed);
-		const bool bPulling = In.Throttle > 0.3 && In.Brake < 0.05;
 		if (bPulling && Gear < 8 && Rpm > 2400 && Clutch > 0.9 && Slope > -0.12)       // steep down: keep the engine braking
 		{
 			const double Next = RpmAt(Gear + 1, Later);

@@ -130,6 +130,13 @@ def hill_start():
         f"at x = {x[0]:.1f} m rolls {1000 * (x[1] - x[0]):.0f} mm in 5 s, then {x[2] - x[1]:.1f} m in 8 s in gear {r['gear'][-1]:.0f}"
 
 
+def part_throttle():
+    """The driver shifts for the torque he asks for: no stall in a gear that only full throttle would hold."""
+    r = run("slope:20", "t=0 hold=1 auto=1 gear=1 throttle=0.6 t=40 end=1")
+    return "20 deg with 60 % throttle", r["x"][-1] > 25 and r["speed"][-1] > 0.5, \
+        f"at x = {r['x'][-1]:.1f} m after 40 s, {3.6 * r['speed'][-1]:.1f} km/h in gear {r['gear'][-1]:.0f}"
+
+
 def downhill():
     r = run("slope:-20", "t=0 hold=1 auto=1 gear=1 throttle=1 t=25 end=1")
     return "20 deg down with full throttle", r["rpm"].max() < 3000, f"engine at most {r['rpm'].max():.0f} rpm, {r['speed'].max() * 3.6:.1f} km/h"
@@ -206,7 +213,7 @@ def turret_weight():
 
 
 if __name__ == "__main__":
-    jobs = [belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, downhill, traverse, traverse_clutch, traverse_slope, turret_weight, lambda: soil(1), lambda: soil(2), second_pass, pull, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
+    jobs = [belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, part_throttle, downhill, traverse, traverse_clutch, traverse_slope, turret_weight, lambda: soil(1), lambda: soil(2), second_pass, pull, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
     turns = [(g, s) for g in range(1, 9) for s in (1, 2)]
     with ThreadPoolExecutor(3) as pool:
         for r in pool.map(lambda f: f(), jobs):
