@@ -80,6 +80,8 @@ head:
   plug_x:           {value: 30,   unit: mm, status: estimated, source: "点火プラグとその筒が吸気弁・排気弁・ばね受けをよける位置。資料に数値なし"}
   plug_t:           {value: 8,   unit: mm, status: estimated, source: "断面図: プラグの筒はほぼ鉛直にカバーの上まで抜ける。燃焼室側の出口は図の筒の延長(約 14)から、排気ロッカーのローラーが開いたときに当たらない位置へ 6 だけ寄せた"}
   plug_tube_od:     {value: 24,   unit: mm, status: estimated, source: "断面図の筒の幅 約 20〜25。プラグは M14(14-225 DIN 72502、確定)"}
+  lead_hole_x:      {value: 818,  unit: mm, status: estimated, source: "点火線の箱に線の束が入る孔。箱のダンパー側の端。写真に見えないので推定"}
+  lead_hole_radius: {value: 12.5, unit: mm, status: estimated, source: "点火線 6 本の束に合う大きさ"}
   cover_thickness:  {value: 4,    unit: mm, status: estimated, source: "推定"}
 
 valve:

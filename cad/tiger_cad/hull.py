@@ -31,6 +31,7 @@ from .params import load
 
 P = load("hull")
 TURRET = load("turret")["placement"]
+BAY = load("engine_bay")["fuel"]                    # holes for the fuel pipes
 O, PL, SP, RO, FF, FW, ST, EB, CO, FU, EX, FE = (P[k] for k in (
     "outline", "plates", "sponson", "roof", "front_fittings", "firewall", "structure",
     "engine_bay", "cooling", "fuel", "exhaust", "fenders"))
@@ -393,6 +394,10 @@ def firewall():
     s = cross(half + [(-y, w) for y, w in half[::-1]], x0, x1)
     hole = block((x0 - 5, x1 + 5), (FW.opening_right_y, FW.opening_left_y), (0, FW.opening_top_z))
     s -= fillet(hole.edges().filter_by(Axis.X), FW.opening_corner)
+    # spindles of the fuel valves, vent cock and starting pump (engine_bay.py)
+    holes = [(k * (BAY.valve_y + j * BAY.valve_pitch / 2), BAY.valve_z + BAY.spindle_dz, 6.5) for k in (-1, 1) for j in (-1, 1)]
+    for y, z, r in [*holes, (0, BAY.cock_z, 7.5), (BAY.primer_y, BAY.primer_z, 4)]:
+        s -= rod((x0 - 5, y, z), (x1 + 5, y, z), r)
     return solid(s - _wall_fittings(1) - _wall_fittings(-1))
 
 
@@ -587,15 +592,23 @@ def _radiator_base() -> float:
     return sponson_top(CO.radiator_x_front + 45)
 
 
-def engine_wall():
-    """Sheet wall between the engine and the left radiator compartment."""
+def engine_wall(which: str = "L"):
+    """Sheet wall between the engine and the radiator compartment; the right one
+    is mirrored afterwards."""
     x0, x1, xf = FW.x_front - FW.thickness, REAR_IN.x(SP.z_rear + 20), EB.frame_x_front
     t, z = EB.wall_thickness, ROOF_LOW - EB.frame_depth
     s = side([(x0, sponson_top(x0) - t), (x0, ROOF_LOW), (xf, ROOF_LOW), (xf, z), (REAR_IN.x(z), z),
               (x1, sponson_top(x1) - t)], EB.wall_y, WALL_OUT)
     s -= side([(REAR_IN.x(0), 0), (REAR_IN.x(3000), 3000), (-BIG, 3000), (-BIG, 0)], 0, BIG)
     x, z = fan_axis()
-    return solid(s - rod((x, 0, z), (x, BIG, z), CO.shaft_hole_radius))
+    s -= rod((x, 0, z), (x, BIG, z), CO.shaft_hole_radius)
+    # fuel pipe of the upper tank, vent pipe, end of the vent pipe on the right (engine_bay.py)
+    holes = [(BAY.wall_tank_x, BAY.wall_tank_z, 15.5), (BAY.wall_vent_x, BAY.wall_vent_z, 7)]
+    if which == "R":
+        holes.append((BAY.wall_out_x, BAY.wall_out_z, 7))
+    for x, z, r in holes:
+        s -= rod((x, 0, z), (x, BIG, z), r)
+    return solid(s)
 
 
 def cover_frame():
@@ -718,6 +731,7 @@ def fan_duct():
     face = Face(Wire.make_polygon([Vector(x, 0, z) for x, z in pts], close=True))
     inner = offset(face, -wall)
     s = side(pts, yc - w, yc + w)
+    room = side(pts, yc - w + 1, yc + w - 1)
     s -= Pos(0, yc + w - wall, 0) * extrude(inner, 2 * (w - wall), dir=(0, -1, 0))
     s -= block((x0 - wall - 2, x0 + 1), (yc - w + wall, yc + w - wall), (z0 + 37 + 2 * wall, z0 + 592 - 2 * wall))
     n = np.array([-sin(radians(CO.fan_tilt)), 0, cos(radians(CO.fan_tilt))])
@@ -725,8 +739,27 @@ def fan_duct():
         cx, cz = fan_plane_centre()
         c = np.array([cx, y, cz])
         s -= rod(c - 60 * n, c + 60 * n, CO.fan_diameter / 2)
+        s += put(_guide_vanes(), frame(c, n, (0, 1, 0))) & room
     x, z = fan_axis()
+    for k in (-1, 1):                                 # room for the clamping ring of the water seal
+        s -= rod((x, yc + k * (w - wall), z), (x, yc + k * (w - wall - 14), z), 100)
     return solid(s - rod((x, WALL_OUT, z), (x, yc - w + wall + 5, z), CO.shaft_hole_radius))
+
+
+def _guide_vanes():
+    """Collar below a fan with the fixed vanes and the ring that carries the bearings; frame of the fan."""
+    r, zt = CO.fan_diameter / 2, CO.vane_ring_z
+    zb = zt - CO.vane_height
+    s = rod((0, 0, zb), (0, 0, -3), r + CO.duct_wall) - rod((0, 0, zb - 1), (0, 0, 0), r)
+    r0, r1 = CO.vane_ring_inner, CO.vane_ring_radius
+    s += rod((0, 0, zt - 8), (0, 0, zt), r1) + (rod((0, 0, zb), (0, 0, zt), r1) - rod((0, 0, zb - 1), (0, 0, zt + 1), r1 - 5))
+    s -= rod((0, 0, zt - 20), (0, 0, zt + 1), r0)
+    n = int(CO.vane_count)
+    vane = Pos((r1 + r) / 2, 0, (zb + zt) / 2) * Rot(20, 0, 0) * Box(r - r1 + 5, 4, CO.vane_height + 8)
+    keep = rod((0, 0, zb), (0, 0, zt), r + 3)
+    for k in range(n):
+        s += (Rot(0, 0, 360 * (k + 0.5) / n) * vane) & keep
+    return s
 
 
 def fan_ys() -> tuple[float, float]:
@@ -736,7 +769,11 @@ def fan_ys() -> tuple[float, float]:
 def fan():
     """Fan in its own frame: Z = air flow, Z = 0 at the outlet plane."""
     r, h, d = CO.fan_diameter / 2 - CO.fan_gap, CO.fan_hub_radius, CO.fan_depth
-    s = rod((0, 0, -d), (0, 0, -4), h)
+    t = CO.fan_hub_rim                                # dish: rim and disc, open towards the drive
+    s = rod((0, 0, -d), (0, 0, -4), h) - rod((0, 0, -d - 1), (0, 0, -4 - t), h - t)
+    s -= rod((0, 0, -d), (0, 0, 0), CO.fan_bore)
+    for k in range(6):                                # bolts of the steel hub (engine_bay.fan_shaft)
+        s -= Rot(0, 0, 60 * k) * rod((32, 0, -d), (32, 0, 0), 3.3)
     n = int(CO.fan_blades)
     blade = Pos((h + r) / 2 - 6, 0, -d / 2) * Rot(35, 0, 0) * Box(r - h + 4, 78, 5)
     keep = rod((0, 0, -d - 10), (0, 0, -2), r)
@@ -895,6 +932,7 @@ def build_parts() -> dict[str, tuple]:
             ("front_mudguard", front_mudguard, "fender"), ("rear_mudguard", rear_mudguard, "fender")):
         parts[name + "_L"] = (make, group)
         parts[name + "_R"] = (lambda f=make: solid(mirrored(f())), group)
+    parts["engine_wall_R"] = (lambda: solid(mirrored(engine_wall("R"))), "inner")
     return parts
 
 

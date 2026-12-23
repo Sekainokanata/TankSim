@@ -1,0 +1,111 @@
+# 機関室の壁に付く物: 壁のファン用歯車箱と自在軸、ファンの箱の中の軸、燃料の管。
+# 点火線とエンジン側の燃料管は engine_aux.yaml。単位 mm、車両座標(X 前、Y 左、Z 上)。左側を書き、右は鏡像。
+#
+# 出典の略号
+#   D656/21 = D 656/21(Tiger E 取扱書)、H60 = Heft 60(Tiger E 部品表。頁は印刷の頁、Tafel は図版)
+#   T: = tiger1.info の頁。B: = 同じサイトの車体の頁
+# status: confirmed = 資料に数値あり、derived = 資料の数値から計算、estimated = 写真の比率か推定
+
+# 壁の歯車箱(Winkelgetriebe)。車体 250 251 号からの HL 230 用。Tiger 131 は後から HL 230 に替えた車両なので、この形を使う
+wall_gearbox:
+  ratio:             {value: 1.127273, unit: "", status: confirmed, source: "D656/21 S.45: 自在軸からファンの主軸へ 110:124"}
+  input_teeth:       {value: 20, unit: "", status: estimated, source: "20/22 x 31/25 = 124/110。歯数そのものは資料に無い"}
+  input_mate_teeth:  {value: 22, unit: "", status: estimated, source: "同"}
+  output_mate_teeth: {value: 31, unit: "", status: estimated, source: "同"}
+  output_teeth:      {value: 25, unit: "", status: estimated, source: "同"}
+  module:            {value: 3.0, unit: mm, status: estimated, source: "かさ歯車の組の質量 2.0 kg(軸とも)と 0.6 kg に合う大きさ(H60 S.114-119)"}
+  input_face:        {value: 14, unit: mm, status: estimated, source: "同"}
+  output_face:       {value: 17, unit: mm, status: estimated, source: "同"}
+  shaft_y:           {value: 486, unit: mm, status: derived, source: "中間の軸の Y。壁の輪とボルトの内側に箱の背面が来る位置"}
+  shaft_radius:      {value: 15, unit: mm, status: confirmed, source: "軸受 6206 の内径 30(H60 S.114-119)"}
+  wall:              {value: 8, unit: mm, status: estimated, source: "箱の質量 8.7 kg に合う肉厚(同)"}
+  back_y:            {value: 547, unit: mm, status: derived, source: "箱の背面。壁の輪のボルトの頭の手前"}
+  flange_y:          {value: 387, unit: mm, status: derived, source: "入力の継手の面。自在軸の長さと、軸受・油止めの並びから"}
+  seal_od:           {value: 60, unit: mm, status: confirmed, source: "油止め 42/60(H60 S.114-119)"}
+  seal_id:           {value: 42, unit: mm, status: confirmed, source: "同"}
+  pump_radius:       {value: 30, unit: mm, status: estimated, source: "油ポンプ 2.3 kg(同)に合う大きさ"}
+  pump_length:       {value: 62, unit: mm, status: estimated, source: "同"}
+  mass:              {value: 27, unit: kg, status: confirmed, source: "自在軸を除いた 1 台(同)"}
+  mount_bolts:       {value: 5, unit: "", status: confirmed, source: "2 台で M8 の合わせボルト 10 本(同)"}
+
+# 自在軸(Gelenkwelle)2 本
+cardan:
+  joint_gap:         {value: 35, unit: mm, status: estimated, source: "継手の面から十字の中心まで。フランジ付きの小型の自在継手の比率"}
+  tube_radius:       {value: 17, unit: mm, status: estimated, source: "1 本 2.0 kg(H60 S.114-119)に合う太さ"}
+  tube_wall:         {value: 2.5, unit: mm, status: estimated, source: "同"}
+  ear_radius:        {value: 13, unit: mm, status: estimated, source: "同"}
+  cross_radius:      {value: 6, unit: mm, status: estimated, source: "十字の腕の半径。同"}
+  cross_half:        {value: 26, unit: mm, status: estimated, source: "十字の腕の長さ。同"}
+  flange_radius:     {value: 38, unit: mm, status: estimated, source: "エンジン側の継手と同じ(engine_aux.yaml fan_drive)"}
+  flange_bolts:      {value: 6, unit: "", status: confirmed, source: "2 本で M6 が 24 本(同)"}
+  bolt_circle:       {value: 29, unit: mm, status: estimated, source: "エンジン側の継手と同じ"}
+  mass:              {value: 2.0, unit: kg, status: confirmed, source: "1 本(同)"}
+
+# 壁とファンの箱の間の水止め
+seal:
+  rubber:            {value: 8, unit: mm, status: confirmed, source: "ゴムの厚さ(T:Fan-ducts)"}
+  wall_ring_circle:  {value: 125, unit: mm, status: confirmed, source: "壁側の輪は 12 本のボルトが R125(同)"}
+  wall_ring_bolts:   {value: 12, unit: "", status: confirmed, source: "同"}
+  duct_ring_circle:  {value: 85, unit: mm, status: confirmed, source: "箱側の輪は 8 本のボルトが R85(同)"}
+  duct_ring_bolts:   {value: 8, unit: "", status: confirmed, source: "同"}
+  ring_width:        {value: 26, unit: mm, status: estimated, source: "推定"}
+  ring_plate:        {value: 4, unit: mm, status: estimated, source: "推定"}
+
+# ファンの箱の中。ファン 1 個に「Einsatz」1 組
+insert:
+  drive_teeth:       {value: 35, unit: "", status: derived, source: "D656/21 S.45: ファンの主軸からファンへ 70:66 = 35:33。写真で数えた歯数は約 26"}
+  fan_teeth:         {value: 33, unit: "", status: derived, source: "同"}
+  module:            {value: 2.2, unit: mm, status: derived, source: "かさ歯車の外径 約 75(H60 Tafel 47・48 の写真の比率)"}
+  face:              {value: 14, unit: mm, status: estimated, source: "同"}
+  bearing_od:        {value: 72, unit: mm, status: confirmed, source: "軸受 6207 = 35 x 72 x 17(H60 S.119-126)。1 本の軸に 2 個"}
+  bearing_id:        {value: 35, unit: mm, status: confirmed, source: "同"}
+  bearing_width:     {value: 17, unit: mm, status: confirmed, source: "同"}
+  hollow_length:     {value: 163, unit: mm, status: estimated, source: "中空のかさ歯車の軸の長さ。写真の比率(同 Tafel 48)"}
+  through_radius:    {value: 11, unit: mm, status: estimated, source: "2 本の中空の軸をつなぐ溝付きの軸。1.3 kg と写真の比率"}
+  through_length:    {value: 440, unit: mm, status: estimated, source: "同"}
+  body_radius:       {value: 49, unit: mm, status: estimated, source: "筒の外径 95〜100(同の写真)"}
+  body_half:         {value: 59, unit: mm, status: estimated, source: "筒の長さ 113〜120 の半分(同)"}
+  flange_radius:     {value: 122, unit: mm, status: estimated, source: "8 本の植込みボルトで案内羽根の輪に付く。写真の比率(同 Tafel 46・48)"}
+  flange_z:          {value: -58, unit: mm, status: estimated, source: "フランジの上の面。ファンの取付面から"}
+  flange_plate:      {value: 6, unit: mm, status: estimated, source: "推定"}
+  studs:             {value: 8, unit: "", status: confirmed, source: "Tafel 46 の写真"}
+  stud_circle:       {value: 113, unit: mm, status: estimated, source: "写真の比率"}
+  hub_radius:        {value: 40, unit: mm, status: estimated, source: "鋼の軸受け 1.0 kg、ボルト 6 本(H60 Tafel 48)"}
+
+# 燃料の管。NW は内径の呼び。通り道は engine_bay.py の点の列(エンジン・壁・タンクから離れる所を計算で選んだ。推定)
+fuel:
+  valve_width:       {value: 92, unit: mm, status: estimated, source: "弁箱(Ventilbatterie)左右 1 個ずつ、弁 I と II。0.6 kg と H60 Tafel 61-6 の写真の比率"}
+  valve_height:      {value: 58, unit: mm, status: estimated, source: "同"}
+  valve_depth:       {value: 38, unit: mm, status: estimated, source: "同"}
+  valve_y:           {value: 650, unit: mm, status: estimated, source: "隔壁のすぐ後ろの左右、戦闘室から回す(D656/21 PDF pp.75-77)。Y は推定"}
+  valve_z:           {value: 1060, unit: mm, status: derived, source: "左右を結ぶ管(H60 Tafel 61-5)の幅と高さの比 870:270 と、管が隔壁のくぼみの上を通ることから"}
+  valve_pitch:       {value: 46, unit: mm, status: estimated, source: "2 本の弁の間隔。写真の比率"}
+  main_id:           {value: 16, unit: mm, status: confirmed, source: "左右の弁箱を結ぶ管 NW 16(H60 S.175-181)"}
+  main_z:            {value: 1390, unit: mm, status: derived, source: "隔壁のくぼみの上面 1320 の上"}
+  tank_id:           {value: 20, unit: mm, status: confirmed, source: "タンクから弁箱への管 NW 20(同)"}
+  hose_id:           {value: 13, unit: mm, status: confirmed, source: "ろ過器とポンプの間のホース NW 13(同)"}
+  hose_wall:         {value: 3.5, unit: mm, status: estimated, source: "推定"}
+  vent_id:           {value: 10, unit: mm, status: confirmed, source: "空気抜きの管 NW 10(同)。三方コックを経て右のラジエーターの室へ(D656/21)"}
+  pressure_id:       {value: 8, unit: mm, status: estimated, source: "ポンプから気化器へ。NW 8 と推定"}
+  primer_id:         {value: 4, unit: mm, status: confirmed, source: "始動用の手押しポンプ(Sum-Anlaßpumpe AP 86)の管 NW 4(H60 同)。各気化器の下に噴口 1 つ、計 4 つ(D656/21)"}
+  wall:              {value: 1.0, unit: mm, status: estimated, source: "鋼管の肉厚。推定"}
+  nut_16:            {value: 32, unit: mm, status: estimated, source: "袋ナット M26 x 1.5(H60)の二面幅。規格品の値から推定"}
+  nut_20:            {value: 36, unit: mm, status: estimated, source: "M30 x 1.5。同"}
+  nut_13:            {value: 27, unit: mm, status: estimated, source: "M22 x 1.5。同"}
+  nut_10:            {value: 22, unit: mm, status: estimated, source: "M18 x 1.5。同"}
+  nut_8:             {value: 19, unit: mm, status: estimated, source: "M16 x 1.5。同"}
+  nut_4:             {value: 14, unit: mm, status: estimated, source: "M12 x 1.5。同"}
+  filter_y:          {value: 830, unit: mm, status: estimated, source: "左の下のタンクの脇、隔壁のすぐ後ろ(D656/21)。Y と Z は推定"}
+  filter_z:          {value: 860, unit: mm, status: estimated, source: "同。下端"}
+  filter_radius:     {value: 36, unit: mm, status: estimated, source: "電動の燃料ポンプとろ過器(Kraftstoff-Filter FA 20 BP 29)。H60 Tafel 61-2 の写真の比率"}
+  filter_height:     {value: 190, unit: mm, status: estimated, source: "同"}
+  cock_z:            {value: 1640, unit: mm, status: estimated, source: "三方コック(H60 Tafel 61-18)。隔壁の上の中央(D656/21)。Z は推定"}
+  primer_y:          {value: 330, unit: mm, status: estimated, source: "手押しポンプ。隔壁の乗員側(D656/21)。位置は推定"}
+  primer_z:          {value: 1450, unit: mm, status: estimated, source: "同"}
+  spindle_dz:        {value: 6, unit: mm, status: estimated, source: "弁の軸が隔壁を抜ける高さ(弁箱の中心から上)"}
+  wall_tank_x:       {value: -3712, unit: mm, status: estimated, source: "上のタンクの管が機関室の壁を抜ける所。タンクの後端のすぐ後ろ"}
+  wall_tank_z:       {value: 1190, unit: mm, status: estimated, source: "同。タンクの底の近く"}
+  wall_vent_x:       {value: -2990, unit: mm, status: estimated, source: "上のタンクの空気抜きの管が壁を抜ける所"}
+  wall_vent_z:       {value: 1690, unit: mm, status: estimated, source: "同。タンクの上面のすぐ上"}
+  wall_out_x:        {value: -3760, unit: mm, status: estimated, source: "空気抜きの管の出口。右のラジエーターの室の、タンクとラジエーターの間"}
+  wall_out_z:        {value: 1195, unit: mm, status: estimated, source: "同"}

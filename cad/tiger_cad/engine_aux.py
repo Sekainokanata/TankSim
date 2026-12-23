@@ -24,8 +24,8 @@ from . import engine_body as eb
 from .engine_body import GE, MIN, X_CASE, X_CRANK_GEAR, X_REAR, X_WALL, box, gear_blank, offset_poly, prism, rod, solid, xrod
 
 A = al.A
-FD, MG, WP, PI_, OP, OC, OF, OT = (A[k] for k in (
-    "fan_drive", "magneto", "water_pump", "water_pipes", "oil_pump", "oil_cooler", "oil_filter", "oil_tank"))
+FD, MG, IG, WP, PI_, OP, OC, OF, OT = (A[k] for k in (
+    "fan_drive", "magneto", "ignition", "water_pump", "water_pipes", "oil_pump", "oil_cooler", "oil_filter", "oil_tank"))
 FP, GN, ST, AF, EX, MT = (A[k] for k in ("fuel_pump", "generator", "starter", "air_filter", "exhaust_shroud", "mounts"))
 
 M = al.M
@@ -250,6 +250,13 @@ def clutch_lever() -> Part:
     return solid(p)
 
 
+def cap_towers(side: int = 1) -> list[tuple[float, float]]:
+    """(x, y) of the six lead sockets on the cap, from the damper end inwards;
+    two staggered rows, the first one towards the engine centre line."""
+    x0 = 24 + (MG.length - 68) / 2
+    return [(x0 + (2.5 - k) * IG.tower_pitch, side * (-1) ** (k + 1) * IG.tower_y) for k in range(6)]
+
+
 def magneto() -> Part:
     """Bosch JGN 6: axis = X, mounting face at x = 0, body at +x."""
     L, b, u, d = MG.length, MG.width / 2, MG.height_up, MG.height_down
@@ -257,11 +264,95 @@ def magneto() -> Part:
     p += round_box(24, L - 44, -b + 6, b - 6, 30, u, 22, keep=lambda c: c.Z > 50)       # distributor cap
     p += xrod(0, 12, 0, 0, 54) + xrod(-6, 1, 0, 0, MG.hole_radius - 0.3)
     p += xrod(L - 36, L - 8, 0, 6, 44) + xrod(L - 9, L, 0, 6, 36)                       # breaker housing
-    for k in (-1, 0, 1):
-        for x in (46, 78):
-            p += rod((x, k * 26, u - 4), (0, 0, 1), 7, 12)
+    for x, y in cap_towers():
+        p += rod((x, y, u - 4), (0, 0, 1), IG.tower_radius, 12)
     p -= xrod(-7, 12, 0, 0, 30)
     return solid(p)
+
+
+# ------------------------------------------------------ ignition leads ---
+# sockets from the damper end: the lead of the n-th spark of this magneto, and
+# the cylinder it goes to (D 655/31c p.13)
+SOCKETS = {"R": (5, 1, 3, 6, 2, 4), "L": (1, 5, 6, 3, 4, 2)}
+CYLINDER = {"R": {1: 1, 2: 5, 3: 3, 4: 6, 5: 2, 6: 4}, "L": {1: 12, 2: 8, 3: 10, 4: 7, 5: 11, 6: 9}}
+CAP_TOP = float(al.MAGNETOS[0][1]) + MG.height_up + 8
+
+
+def _bank(which: str) -> str:
+    return "left" if which == "R" else "right"
+
+
+def plug_place(cyl: int) -> np.ndarray:
+    """Point on the chamber roof from which the plug stands up along Z."""
+    side = "left" if cyl <= 6 else "right"
+    p, _ = eb.plug_axis()
+    x = eb.CYL_X[(cyl - 1) % 6] + (p[0] if side == "left" else -p[0])
+    return np.asarray(eb.vt.to_engine(side, x, (p[1], p[2])), float)
+
+
+def spark_plug() -> Part:
+    """M14 plug, z = 0 at the chamber roof."""
+    r, h = IG.plug_thread / 2 - 0.1, 14.1
+    c = lambda a, b, q: rod((0, 0, a), (0, 0, 1), q, b - a)  # noqa: E731
+    p = c(0.5, h + 0.5, r) - c(0, 9, r - 2.2)
+    p = p.fuse(c(-1, 10, 1.3), c(h, h + 3, 9.4), hexagon((0, 0, h + 3), (0, 0, 1), IG.plug_hex, 9), c(h + 11, h + 34, 5.6), c(h + 33, h + 42, 3))
+    p += box(r - 2, r, -1.4, 1.4, -3, 2) + box(-1.5, r, -1.4, 1.4, -3, -1.8)          # side electrode
+    return solid(p)
+
+
+def ignition_hose(which: str) -> Part:
+    """Shielding of one magneto: holder with six nipples beside the cap and the
+    braided hose with the six leads down to the box on the head cover (solid)."""
+    k = 1 if which == "R" else -1
+    y, z = IG.comb_y, IG.comb_z
+    xs = [FD.band_x1 + 0.2 + x for x, _ in cap_towers()]
+    x0, x1 = min(xs) - 10, max(xs) + 10
+    p = round_box(x0, x1, y - 9, y + 9, z - 9, z + 9, 5)
+    for x in xs:
+        p += rod((x, y, z + 8), (0, 0, 1), 5, 8)
+    p += box(x0 + 2, x1 - 2, y + 8, y + 10.5, z - 7, z + 7)                             # number plates
+    yb, zb = _lead_box()
+    xh = eb.HD.lead_hole_x
+    path = [(x0 + 1, y, z), (x0 - 16, y + 4, z), (x0 - 60, y + 30, z - 8), (850, 200, 740), (xh, yb, 690), (xh, yb, zb + 24.2)]
+    p += bar(path, IG.hose_radius, 24)
+    p += rod((xh, yb, zb + 24.2), (0, 0, 1), IG.hose_radius + 7, 4) + rod((xh, yb, zb + 28), (0, 0, 1), IG.hose_radius + 3, 14)
+    p += xrod(x0 - 12, x0 + 1, y + 2, z, IG.hose_radius + 2)
+    p = solid(p)
+    return p if k == 1 else p.mirror(Plane.XZ)
+
+
+def _lead_box() -> tuple[float, float]:
+    """(y, z) of the middle of the floor of the lead box, right side of the vehicle."""
+    q = np.asarray(eb.vt.to_engine("left", 0.0, (-86.0, 192.0)), float)
+    return float(q[1]), float(q[2])
+
+
+def ignition_lead(cyl: int) -> Part:
+    """Lead of one cylinder where it can be seen: from the cap to the holder, and
+    inside the box from the hose to the plug connector."""
+    which, k = ("R", 1) if cyl <= 6 else ("L", -1)
+    spark = next(n for n, c in CYLINDER[which].items() if c == cyl)
+    x, dy = cap_towers()[SOCKETS[which].index(spark)]
+    x += FD.band_x1 + 0.2
+    y, r = float(al.MAGNETOS[0][0]) + dy, IG.lead_radius
+    top = CAP_TOP + 8                                       # below the frame of the engine hatch
+    cap = bar([(x, y, CAP_TOP + 0.2), (x, y, top), (x, IG.comb_y, top), (x, IG.comb_y, IG.comb_z + 16.2)], r, 6.5)
+    cap += rod((x, y, CAP_TOP + 0.2), (0, 0, 1), IG.tower_radius - 0.6, 8)
+    # inside the box: three columns in two layers, the nearest plug takes the middle one
+    yb, zb = _lead_box()
+    q = plug_place(cyl)
+    qy = abs(q[1])
+    n = 5 - (cyl - 1) % 6                                   # 0 = nearest to the hole
+    col, high = (0, 7, -7)[n // 2], n % 2 == 1
+    xh, z = eb.HD.lead_hole_x + (-3.6 if high else 3.6), zb + (15.5 if high else 7.0)
+    zc = q[2] + 14.1 + 62
+    points = [(xh, yb + col, zb + 23.8), (xh, yb + col, z), (q[0] + 26, yb + col, z), (q[0], qy, z), (q[0], qy, zc)]
+    if n < 1:
+        points = [points[0], points[1], (q[0], qy, z), points[-1]]
+    box_ = bar(points, r, 5.5 if n else 4)
+    box_ += rod((q[0], qy, zc - 34), (0, 0, 1), 8.6, 36) - rod((q[0], qy, zc - 35), (0, 0, 1), 6, 29)
+    p = Part(solid(cap).solids() + solid(box_).solids())
+    return p if k == 1 else p.mirror(Plane.XZ)
 
 
 def magneto_gear() -> Part:
@@ -1113,7 +1204,7 @@ def assembly(theta: float = 0.0) -> list[tuple[str, str, np.ndarray]]:
             ("water_pump_gear", "water_pump_gear", at(FD.pump_gear_x, al.PUMP, ang["water_pump"]))]
     for n, p, k in zip("RL", al.MAGNETOS, (1, -1)):
         out += [(f"magneto_{n}", "magneto", at(FD.band_x1 + 0.2, p)), (f"magneto_gear_{n}", "magneto_gear", at(MAG_X, p, ang[f"magneto_{n}"])),
-                (f"side_bevel_{n}", "side_bevel", along((BEVEL_X, 0, FAN_Z), side_direction(k), k * ang["side"]))]
+                (f"side_bevel_{n}", "side_bevel", along((BEVEL_X, 0, FAN_Z), side_direction(k), ang["side"]))]
     out += [("oil_pump_shaft", "oil_pump_shaft", at(0, al.OIL, ang["oil_pump"])),
             ("oil_pump_drive_gear", "oil_pump_drive_gear", at(X_CRANK_GEAR, al.OIL, ang["oil_pump"])),
             ("oil_pump_idler", "oil_pump_idler", at(X_CRANK_GEAR, al.OIL_IDLER, ang["oil_idler"])),
@@ -1134,6 +1225,10 @@ def assembly(theta: float = 0.0) -> list[tuple[str, str, np.ndarray]]:
     for k, x in enumerate((FP.x1, FP.x2)):
         out += [(f"fuel_pump_{k + 1}", "fuel_pump", along((x, al.FUEL_FLANGE_Y - 0.1, OZ), (0, -1, 0))),
                 (f"fuel_tappet_{k + 1}", "fuel_tappet", along((x, al.FUEL_FLANGE_Y - lift[k], OZ), (0, -1, 0)))]
+    for c in range(1, 13):
+        m = I.copy()
+        m[:3, 3] = plug_place(c)
+        out.append((f"spark_plug_{c}", "spark_plug", m))
     out += [("ring_gear", "ring_gear", at(0, a=ang["crank"]))]
     for n, q in al.PINION.items():
         a = _mate((0, 0), ST.ring_teeth, 0.0, q, ST.pinion_teeth)
@@ -1168,6 +1263,10 @@ PARTS = {
     "magneto_idler_axle": (lambda: small_axle(-9, 16), "steel", "steel", False),
     "magneto_gear": (magneto_gear, "steel", "gear", False),
     "magneto": (magneto, "alu", "electric", False),
+    "spark_plug": (spark_plug, "steel", "electric", False),
+    "ignition_hose_R": (lambda: ignition_hose("R"), "steel", "steel", True),
+    "ignition_hose_L": (lambda: ignition_hose("L"), "steel", "steel", True),
+    **{f"ignition_lead_{c}": (lambda c=c: ignition_lead(c), "rubber", "lead", True) for c in range(1, 13)},
     "centre_bevel": (centre_bevel, "steel", "gear", False),
     "side_bevel": (side_bevel, "steel", "gear", False),
     "clutch_lever": (clutch_lever, "steel", "steel", True),

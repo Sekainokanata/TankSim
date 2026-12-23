@@ -77,6 +77,7 @@ case:
   left:             {value: 155,  unit: mm, status: estimated, source: "同上"}
   right:            {value: 281,  unit: mm, status: estimated, source: "同上。後進軸は右側"}
   clutch_radius:    {value: 193,  unit: mm, status: estimated, source: "同上。下軸からの膨らみ"}
+  clutch_slope:     {value: 30,   unit: mm, status: estimated, source: "膨らみの前後の縁を 45° で落とす幅。D21 p.64 の側面図で、膨らみの後ろの縁は斜めに箱へつながる(前の縁はレバーに隠れて見えない)。角のままだと左の第1トーションバーに 4 mm かかる"}
   wall:             {value: 8,    unit: mm, status: estimated, source: "Gehäuse 200 kg(H60 p.73)に近くなる厚さ"}
 
 bearings:

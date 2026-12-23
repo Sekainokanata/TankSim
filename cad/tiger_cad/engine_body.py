@@ -855,6 +855,10 @@ def head_cover(side: str = "left") -> Part:
     body = body.fuse(lead, *tubes)
     # the tubes only stand inside the cover
     body = body.cut(lead_room, *bores)
+    x0, x1 = CYL_X[0] - 45, CYL_X[-1] + 60
+    body = body.cut(pl * box(x0, x1, -30, 30, 24, 60)).fuse(pl * box(x0, x1, -30, 30, 21, 24))     # closed lid
+    # lid of the lead box: hole for the shielding hose of the six plug leads
+    body = body.cut(pl * Pos(HD.lead_hole_x, 0, 15) * Cylinder(HD.lead_hole_radius, 20, align=MIN))
     return variant(solid(body), side)
 
 

@@ -56,6 +56,18 @@ magneto:
   height_up:        {value: 78,   unit: mm, status: estimated, source: "同。軸から分配器のふたの上まで"}
   height_down:      {value: 52,   unit: mm, status: estimated, source: "同"}
 
+# 点火線 12 本と点火プラグ。つなぎ方は D 655/31c p.13「Zündleitungsanschlüsse und Zündfolge」
+ignition:
+  lead_radius:      {value: 3.0,  unit: mm, status: estimated, source: "高圧線。外径 6〜7 mm と推定"}
+  tower_radius:     {value: 6.5,  unit: mm, status: estimated, source: "分配器のふたの差し込み口"}
+  tower_pitch:      {value: 12.8, unit: mm, status: estimated, source: "ふたの 6 個の口は 2 列に互い違い(D 655/31c p.13 の図)。間隔はふたの長さから"}
+  tower_y:          {value: 15,   unit: mm, status: estimated, source: "同。2 列の間隔の半分"}
+  comb_y:           {value: 128,  unit: mm, status: estimated, source: "番号札の付く線の受け(同じ図の「Leitungsnummernschilder」)。磁石発電機の外側。位置は推定"}
+  comb_z:           {value: 807,  unit: mm, status: estimated, source: "同"}
+  hose_radius:      {value: 12,   unit: mm, status: estimated, source: "線を束ねる遮へいの管(Abschirmhülle、同 p.148)。太さは線 6 本から"}
+  plug_thread:      {value: 14,   unit: mm, status: confirmed, source: "プラグ 14-225 DIN 72502(同 p.146)"}
+  plug_hex:         {value: 17,   unit: mm, status: estimated, source: "プラグの筒(内径 20)を通る大きさ"}
+
 water_pump:
   x_front:          {value: -86,  unit: mm, status: estimated, source: "T:HL230-filter-2 の平面図でポンプの前面。縦断面図では -49"}
   x_back:           {value: -5,   unit: mm, status: estimated, source: "T:WaterPump3: 厚さ 約 93"}

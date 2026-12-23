@@ -3,7 +3,7 @@
 usage: python build_vehicle.py [output_dir]
 
 Run build.py, build_engine.py, build_drivetrain.py, build_engine_body.py,
-build_engine_aux.py, build_turret.py and build_hull.py into the same output_dir first. Needs numpy only.
+build_engine_aux.py, build_turret.py, build_engine_bay.py and build_hull.py into the same output_dir first. Needs numpy only.
 
 Writes output_dir/vehicle/assembly_vehicle.json:
   nodes      the tree of the vehicle: groups, and the pivots of everything that
@@ -32,7 +32,7 @@ ARMOUR = {"turret_wall", "front_plate", "crossbeam", "roof", "cupola", "cupola_h
 HULL_PAINT = {"armour": "paint", "fitting": "paint", "deck": "paint", "fender": "paint", "inner": "primer",
               "floor": "bare_steel", "cooling": "bare_steel", "fuel": "primer", "exhaust": "exhaust"}
 HULL_MATERIAL = {"radiator": "radiator", "alloy": "alloy"}
-ENGINE_MATERIAL = {"steel": "bare_steel", "iron": "cast_iron", "alu": "alloy", "copper": "bronze", "rubber": "rubber",
+ENGINE_MATERIAL = {"steel": "bare_steel", "iron": "cast_iron", "alu": "alloy", "copper": "bronze", "bronze": "bronze", "rubber": "rubber",
                    "mesh": "bare_steel"}
 # painted sheet metal and hot parts of the auxiliaries
 ENGINE_PAINT = {"air_filter": "primer", "oil_tank": "primer", "oil_filler": "primer"} | {
@@ -160,6 +160,16 @@ def engine(v: Vehicle, where: np.ndarray) -> None:
                   ENGINE_PAINT.get(i["part"]) or ENGINE_MATERIAL[i["material"]], node, where @ mat4(i["matrix"]))
 
 
+def engine_bay(v: Vehicle) -> None:
+    """Fan gearboxes, cardan shafts and fuel pipes; already in the vehicle frame."""
+    top = v.node("Engine_bay", "Tiger131")
+    v.node("Fan_drives", top)
+    v.node("Fuel_pipes", top)
+    for i in load(v.out / "engine_bay" / "assembly_engine_bay.json")["instances"]:
+        v.add(f"bay_{i['name']}", f"bay_{i['part']}", v.out / "engine_bay" / "parts" / f"{i['part']}.glb",
+              ENGINE_MATERIAL[i["material"]], "Fan_drives" if i["group"] == "fan drive" else "Fuel_pipes", mat4(i["matrix"]))
+
+
 def turret(v: Vehicle, where: np.ndarray) -> None:
     data = load(v.out / "turret" / "assembly_turret.json")
     j = data["joints"]
@@ -183,6 +193,7 @@ def main(out: Path) -> None:
     running_gear(v, where["running"])
     drivetrain(v, where["drivetrain"])
     engine(v, where["engine"])
+    engine_bay(v)
     turret(v, where["turret"])
     path = v.write()
     print(f"{path}: {len(v.instances)} instances, {len(v.meshes)} meshes, {len(v.nodes)} nodes")

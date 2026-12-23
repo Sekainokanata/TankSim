@@ -37,7 +37,7 @@ RHO = be.RHO | {"copper": 8900.0, "rubber": 1200.0, "mesh": 900.0}
 RGB = {"housing": (0.52, 0.57, 0.60), "cover": (0.70, 0.72, 0.74), "steel": (0.60, 0.60, 0.62), "gear": (0.74, 0.62, 0.32),
        "electric": (0.26, 0.28, 0.31), "water": (0.25, 0.45, 0.70), "rubber": (0.14, 0.14, 0.14), "oil": (0.64, 0.52, 0.22),
        "copper": (0.75, 0.45, 0.25), "tank": (0.52, 0.50, 0.32), "fuel": (0.70, 0.30, 0.22), "filter": (0.42, 0.47, 0.36),
-       "shroud": (0.62, 0.57, 0.50), "exhaust": (0.45, 0.30, 0.24)}
+       "shroud": (0.62, 0.57, 0.50), "exhaust": (0.45, 0.30, 0.24), "lead": (0.10, 0.10, 0.12)}
 
 # parts that turn with the engine; the others are tested at one crank angle only
 TURNING = ("fan_shaft", "fan_input_gear", "water_pump_drive_gear", "magneto_drive_gear", "magneto_idler", "magneto_gear",

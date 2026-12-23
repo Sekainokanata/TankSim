@@ -259,7 +259,14 @@ cooling:
   fan_diameter:             {value: 445, unit: mm, status: confirmed, source: "D 656/21、TTT34(17.5 in)"}
   fan_spacing:              {value: 456, unit: mm, status: derived, source: "左右のファンの間隔。Heft 60 Tafel 46・49"}
   fan_blades:               {value: 8, unit: "", status: confirmed, source: "D 656/21、TTT34"}
-  fan_hub_radius:           {value: 85, unit: mm, status: estimated, source: "Heft 60 Tafel 49 の比率"}
+  fan_hub_radius:           {value: 125, unit: mm, status: estimated, source: "皿形のハブの外の輪。Heft 60 Tafel 48・49 の写真でファンの外径の約 0.57"}
+  fan_hub_rim:              {value: 8, unit: mm, status: estimated, source: "輪と皿の肉厚。同"}
+  fan_bore:                 {value: 24.5, unit: mm, status: estimated, source: "鋼の軸の座(engine_bay.py の fan_shaft)が入る孔"}
+  vane_ring_radius:         {value: 125, unit: mm, status: estimated, source: "案内羽根の内側の輪。軸受箱を植込みボルト 8 本で付ける。Heft 60 Tafel 46 の写真の比率"}
+  vane_ring_inner:          {value: 104, unit: mm, status: estimated, source: "同"}
+  vane_ring_z:              {value: -64, unit: mm, status: estimated, source: "輪の上の面。ファンの取付面から"}
+  vane_count:               {value: 8, unit: "", status: estimated, source: "同じ写真で約 8 枚"}
+  vane_height:              {value: 48, unit: mm, status: estimated, source: "同"}
   fan_depth:                {value: 50, unit: mm, status: estimated, source: "推定"}
   fan_gap:                  {value: 4, unit: mm, status: estimated, source: "推定"}
   duct_wall:                {value: 6, unit: mm, status: estimated, source: "ファンの箱の肉厚。軽合金の鋳物(B:Fan-ducts)"}
