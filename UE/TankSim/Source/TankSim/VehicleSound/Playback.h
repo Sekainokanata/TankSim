@@ -1,13 +1,12 @@
 // From the pressure at the ears to samples of -1..1 (engine independent C++).
 //
-// Up to 0.8 of the full scale the output is the pressure over the full scale, nothing else: driving, the
-// sound inside. A shot is 40 dB louder outside than anything else and no headphones play that next to an
-// audible engine. Above 0.8 the gain goes down, two milliseconds ahead of the peak, so that its waveform
-// stays whole; 0.8 to 0.98 is what is left for 0 to 40 dB. Behind the peak the gain comes back fast
-// (Release): the gas flowing out of the muzzle is 20 to 40 dB below the peak and would be lost with a slow
-// one, which leaves a click of the shot (sound/drive_check, view=chase: played 7, 14, 18 dB below full
-// scale in the first 25, the next 25 and the next 50 ms; with 50 ms it was 7, 24, 40). Both ears get the
-// same gain, so the direction stays.
+// The output is the pressure over the full scale, nothing else: driving, the sound inside. A shot is 40 dB
+// louder outside than anything else and no headphones play that next to an audible engine. So something above
+// the full scale (level of the last milliseconds) makes the ears dull, as real ones: from then on every
+// 3 dB above Dull (the level of full speed) are played as 1 dB, and it wears off by 10 dB a second. The
+// shot stays a blow that dies away: blast, gas out of the muzzle, echoes, each quieter than the one before
+// (sound/drive_check). A limiter with 2 ms of look-ahead keeps what is left of the peak below Top, which
+// leaves 1.6 dB for a mixer behind the game. Both ears get the same gain, so the direction stays.
 //
 // bLiftQuiet (off): an idling engine is 30 dB and its starter 50 dB below driving, too little for headphones
 // in a room. Like an ear that gets used to a quiet place, the gain then goes up slowly, by half of what the
@@ -25,8 +24,10 @@ namespace TankVehicleSound
 	{
 	public:
 		static constexpr int Rate = 48000, Ahead = 96;      // samples of delay
-		static constexpr float Knee = 0.8f, Top = 0.98f;
-		static constexpr double Release = 0.008;            // s, time constant of the envelope
+		static constexpr float Knee = 0.75f, Top = 0.83f;
+		static constexpr double Release = 0.005;             // s, time constant of the peak envelope
+		static constexpr double Rise = 0.001, Fall = 0.003; // s, of the level
+		static constexpr double Dull = -19.0, Awake = -6.0; // dB of the full scale: where the 3 to 1 begins after a shot, and before
 
 		bool bLiftQuiet = false;
 
@@ -49,7 +50,7 @@ namespace TankVehicleSound
 			const float High = Peaks[First].Level;
 			Envelope = High > Envelope ? High : Envelope + (High - Envelope) * Back;
 			// the mean over the time ahead makes the way down smooth and still arrives in time
-			const float G = GainOf(Envelope);
+			const float G = std::fmin(GainOf(Envelope), Dulled(0.5 * (static_cast<double>(Left) * Left + static_cast<double>(Right) * Right)));
 			Sum += static_cast<double>(G) - Gains[At];
 			Gains[At] = G;
 			const float Now = static_cast<float>(Sum / Ahead);
@@ -80,6 +81,17 @@ namespace TankVehicleSound
 		}
 
 	private:
+		float Dulled(double Square)
+		{
+			Level += (Square - Level) / ((Square > Level ? Rise : Fall) * Rate);
+			if (Time % 12 == 0)                              // every quarter of a millisecond
+			{
+				const double Db = 10.0 * std::log10(Level + 1e-12);
+				From = Db > 0.0 ? Dull : std::fmin(From + 10.0 * 12 / Rate, Awake);
+				DullTo = Db > From ? static_cast<float>(std::pow(10.0, (From - Db) / 30.0)) : 1.f;
+			}
+			return DullTo;
+		}
 		void Adapt(float& Left, float& Right)
 		{
 			Power += (0.5 * (static_cast<double>(Left) * Left + static_cast<double>(Right) * Right) - Power) / (0.3 * Rate);
@@ -95,6 +107,8 @@ namespace TankVehicleSound
 			Right *= Lift;
 		}
 
+		double Level = 0.0, From = Awake;
+		float DullTo = 1.f;
 		double Power = 0.0, LiftDb = 0.0;
 		float Lift = 1.f, LiftTo = 1.f;
 		static constexpr int Size = Ahead + 2;

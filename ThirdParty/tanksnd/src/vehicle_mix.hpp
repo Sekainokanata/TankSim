@@ -26,5 +26,6 @@ struct GunData {
 struct EngineStartParams;
 const EngineStartParams* dataStart(const tanksnd_data* d);
 const GunData* dataGun(const tanksnd_data* d);           // NULL without the files
+const Json* dataSurroundings(const tanksnd_data* d);     // NULL without data/surroundings.json
 const Json* dataVehicleMix(const tanksnd_data* d);   // NULL without data/vehicle_mix.json
 }

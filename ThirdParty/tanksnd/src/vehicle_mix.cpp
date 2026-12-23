@@ -1,7 +1,7 @@
 // The whole vehicle in one object (C API 6, tanksnd_vehicle_*): the parts of this library plus the
 // host's engine sound, put together as the Python scenes do it.
 //   outside  tank_propagation_sound tprop.sources / scripts/make_full_mix.py, ears of tprop.ear
-//   gun      weapons.cpp at the listener, data/gun_shot.* (API 8)
+//   gun      weapons.cpp at the listener, data/gun_shot.* (API 8), echo.cpp
 //   inside   tank_interior_sound isound.sources (the structure-borne forces, the engine block and, since
 //            2026-12-23, the engine supports and the filtered gearbox mounts)
 // Settings: data/vehicle_mix.json (tools/bake_vehicle_mix.py).
@@ -19,6 +19,7 @@
 #include "tanksnd/dsp.hpp"
 #include "tanksnd/rng.hpp"
 #include "tanksnd/weapons.hpp"
+#include "echo.hpp"
 #include "start_run.hpp"
 #include "vehicle_mix.hpp"
 
@@ -192,6 +193,7 @@ struct Shot {
     std::array<double, 3> muzzle{}, bore{};
     int late = 0;                           // samples added to everything outside, see prepare
     float jet = 0;                          // gain of the gas jet towards the listener
+    bool echoed = false;                    // the surroundings have got it
     struct Path {
         Handle<tanksnd_prop> prop;
         std::array<double, 3> pos{};
@@ -269,6 +271,11 @@ struct tanksnd_vehicle {
     std::vector<int> gunIndex;              // of GunData::inside in the interior bank
     int muzzleHull = -1;
     Buf gunDry{}, gunWet{};
+    Echo echo;
+    Echo::Answer answer{};
+    std::vector<Echo::Bands> shotEnergy;    // of each ammunition, blast and jet, mean over the directions
+    std::array<Buf, Echo::SECTORS> echoes{};
+    std::array<Head::State, Echo::SECTORS> echoHead;
     // the engine off and started (API 9)
     int engine = TANKSND_ENGINE_RUN;
     StartRun start;
@@ -398,7 +405,24 @@ struct tanksnd_vehicle {
             gunIndex.assign(gun->inside.size(), -1);
             for (Shot& s : shots) for (auto& p : s.path) {
                 p.prop.reset(tanksnd_prop_create(d, gun->muzzle.data(), TANKSND_PROP_OMNI, 3.0));
+                tanksnd_prop_set_minimum_phase(p.prop.get(), 1);
                 p.dry.assign(size_t(Shot::DRAWN), 0.f);
+            }
+        }
+        if (gun && dataSurroundings(d)) {
+            echo.init(*dataSurroundings(d), seed + 6);
+            std::vector<float> wave(size_t(FS), 0.f);
+            for (int t = 0; t < int(FS); t += N) gun->add(gun->jet, t, 1.f, &wave[size_t(t)]);
+            const Echo::Bands jet = Echo::bandsOf(wave.data(), int(FS) / N * N);
+            for (int a = 0; a < weapons.ammoCount(); ++a) {
+                constexpr double far = 100;             // m, where the blast is sound
+                const weap::BlastInfo b = weapons.muzzleEvent(weapons.energyBudget(a).E_blast, far, 0, 0, weap::Weapons::BLAST);
+                weap::Event e;
+                e.a = b.peakPa; e.T = b.T; e.tau = b.rise; e.r = far; e.segDur = 8 * b.T + 0.04; e.tStart = 0.01;
+                std::fill(wave.begin(), wave.end(), 0.f);
+                weapons.render(e, wave.data(), int(FS), far * std::pow(10.0, -b.dirDb / 20));
+                shotEnergy.push_back(Echo::bandsOf(wave.data(), int(FS)));
+                for (size_t k = 0; k < jet.size(); ++k) shotEnergy.back()[k] += jet[k];
             }
         }
         outdoor();
@@ -585,7 +609,7 @@ struct tanksnd_vehicle {
     // ---- the main gun
     void startShot(const Frame& f) {
         Shot& s = shots[0].on && (!shots[1].on || shots[0].t < shots[1].t) ? shots[1] : shots[0];     // the free or the older one
-        s.on = true; s.ready = false;
+        s.on = true; s.ready = false; s.echoed = false;
         s.t = -(long long)std::lround(std::max(f.shot.delay, 0.0) * FS);
         s.ammo = f.shot.ammo;
         std::copy(f.pose, f.pose + 3, s.pose);
@@ -622,10 +646,30 @@ struct tanksnd_vehicle {
         s.jet = float(std::pow(10.0, weapons.directivityDb(ct, el, weap::Weapons::BLAST) / 20));
         for (auto& p : s.path) { tanksnd_prop_set_position(p.prop.get(), p.pos.data()); p.running = false; }
     }
+    void sendBack(Shot& s, const tanksnd_vehicle_listener& L) {
+        s.echoed = true;
+        const double c = std::cos(s.pose[2]), q = std::sin(s.pose[2]);
+        const double from[3] = {s.pose[0] + c * s.muzzle[0] - q * s.muzzle[1], s.pose[1] + q * s.muzzle[0] + c * s.muzzle[1], s.muzzle[2]};
+        const double bore[3] = {c * s.bore[0] - q * s.bore[1], q * s.bore[0] + c * s.bore[1], s.bore[2]};
+        echo.look(from, L.pos, [&](const double* d) {
+            const double ct = std::clamp(d[0] * bore[0] + d[1] * bore[1] + d[2] * bore[2], -1.0, 1.0);
+            return std::pow(10.0, weapons.directivityDb(ct, d[2], weap::Weapons::BLAST) / 10);
+        }, answer);
+        echo.add(answer, shotEnergy[size_t(s.ammo)], gun->leaves * FS + s.late + tanksnd_prop_latency() - double(s.t));
+    }
+    void echoOutside(const tanksnd_vehicle_listener& L, float* const* ear) {
+        if (!echo.sounding()) return;
+        echo.process(echoes);
+        for (int s = 0; s < Echo::SECTORS; ++s) {
+            const auto d = Echo::direction(s);
+            head.add(echoHead[size_t(s)], echoes[size_t(s)].data(), d[0] * L.left[0] + d[1] * L.left[1], ear);
+        }
+    }
     void gunOutside(const tanksnd_vehicle_listener& L, float* const* ear) {
         for (Shot& s : shots) {
             if (!s.on) continue;
             if (!s.ready) prepare(s, L);
+            if (!s.echoed && echo.loaded()) sendBack(s, L);
             const double c = std::cos(s.pose[2]), q = std::sin(s.pose[2]);
             for (auto& p : s.path) {
                 if (!p.on) continue;
@@ -679,7 +723,14 @@ struct tanksnd_vehicle {
             const double r = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
             head.add(m.head, m.wet.data(), (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / std::max(r, 1e-3), ear);
         }
-        if (gun && (mask & TANKSND_GROUP_GUN)) gunOutside(L, ear);
+        if (gun && (mask & TANKSND_GROUP_GUN)) {
+            if (restart) {                              // another place: what is on its way to the old one is lost, not the shots
+                echo.clear();
+                for (Shot& s : shots) s.echoed = false;
+            }
+            gunOutside(L, ear);
+            echoOutside(L, ear);
+        }
         restart = false;
     }
     void renderInside(const Frame& f) {

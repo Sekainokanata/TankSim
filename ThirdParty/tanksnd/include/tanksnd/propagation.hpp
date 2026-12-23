@@ -113,6 +113,9 @@ public:
     // between (ESTIMATE of the hand-over, 作業メモ_2026-12-17_cpp.md 13). nullptr switches it off.
     void setHull(const HullDirectivity* H, int source, double crossLoHz = 250.0, double crossHiHz = 500.0);
     void setTurretDeg(double deg) { turret_ = deg; }   // turret angle relative to the hull, 90 = left
+    // The gains of the direct path as a minimum-phase filter instead of a zero-phase one (as tprop has it):
+    // nothing is heard before the front of a bang. Costs two more transforms per frame. Allocates.
+    void setMinimumPhase(bool on);
     static int latency() { return prop::LATENCY; }
     // last frame's values (for meters / debugging)
     double lastDistance() const { return lastR1_; }
@@ -160,6 +163,9 @@ private:
     RealFft fft_;                                 // 2048 points (tables built in init)
     std::vector<double> frBuf_;
     std::vector<cplx> spec_;
+    std::vector<cplx> phase_;                     // empty: zero phase
+    std::vector<double> cep_;
+    void minimumPhase(const Frame& F, const std::array<double, prop::NFC>& gs);
     double lastR1_ = 0, lastDelay_ = 0;
     const HullDirectivity* hull_ = nullptr;
     int hullSrc_ = -1;

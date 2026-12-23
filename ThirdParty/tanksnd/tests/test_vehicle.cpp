@@ -220,6 +220,8 @@ int main() {
         shoot(-15, 0, 0, 1, TANKSND_GROUP_GUN, l, r);
         shoot(-15, 0, 0, 3, TANKSND_GROUP_GUN, l3, r3);
         CHECK(l == l3, "firing with three frames gives the same samples");
+        REPORT("0.2 to 0.3 s after the third shot the hills send back %.1f Pa", rms(l, size_t(130 * N)));
+        CHECK(rms(l, size_t(130 * N)) > 1 && rms(l, size_t(130 * N)) < 15, "echoes");
         shoot(-15, 0, 0, 1, 0, l, r);
         CHECK(rms(l, 0) == 0, "group off");
         tanksnd_weapons_free(G);

@@ -26,7 +26,8 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 9   /* 9 (2026-12-23): engine off and started by the electric starter (tanksnd_vehicle_engine);
+#define TANKSND_API_VERSION 10  /* 10 (2026-12-24): echoes of the shot from data/surroundings.json, tanksnd_prop_set_minimum_phase;
+                                 * 9 (2026-12-23): engine off and started by the electric starter (tanksnd_vehicle_engine);
                                  * 8 (2026-12-23): the main gun fired from the vehicle (tanksnd_vehicle_fire), tanksnd_prop_set_position;
                                  * 7 (2026-12-23): follows a vehicle the host moves (tanksnd_vehicle_follow), reverse gears -2..-4;
                                  * 6 (2026-12-22): structure-borne forces for the interior (track stations,
@@ -247,6 +248,9 @@ void tanksnd_prop_set_env(tanksnd_prop* p, const tanksnd_prop_env* e);
 /* Starts the stream. pose: x, y, yaw of the vehicle; listener: x, y, z (world). */
 /* API 8: moves the source to another place of the vehicle; call tanksnd_prop_reset after it. No allocation. */
 void tanksnd_prop_set_position(tanksnd_prop* p, const double pos_vehicle[3]);
+/* API 10: for bangs. The gains of the path as a minimum-phase filter: nothing is heard before the front.
+ * Default 0 (zero phase). Allocates. */
+void tanksnd_prop_set_minimum_phase(tanksnd_prop* p, int on);
 void tanksnd_prop_reset(tanksnd_prop* p, const double pose[3], const double listener[3]);
 /* dry: n samples (Pa*m at 1 m) of the emitter; pose and listener at the END of
  * this block. out: n samples of pressure at the listener's head centre (Pa).
