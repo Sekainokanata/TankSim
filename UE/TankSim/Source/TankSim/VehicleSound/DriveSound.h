@@ -24,6 +24,7 @@ namespace DriveSound
 		double Time = 0;                          // s, running on with the game's frames
 		tanksnd_vehicle_input Input = {};
 		tanksnd_vehicle_motion Motion = {};
+		double HitAge[2][10] = {};                // s before Time, of Motion.hit
 		tanksnd_vehicle_listener Listener = {};   // height over the ground at the vehicle
 		bool bListenerFollows = false;            // the listener is a camera tied to the vehicle
 		int FanStage = 1;
@@ -63,6 +64,7 @@ namespace DriveSound
 		const FMoment& At(long long I) const { return Moments[I % Size]; }
 		void Between(const FMoment& A, const FMoment& B, double U, FMoment& Out) const;
 		void PlaceListener(FMoment& M, bool bCut);
+		void Hits(long long From, FMoment& Out);
 
 		FMoment Moments[Size];
 		long long Num = 0, Index = -1;            // added; the one that was passed last
