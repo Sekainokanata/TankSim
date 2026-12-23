@@ -1,0 +1,87 @@
+# エンジンと変速機の間の推進軸(Gelenkwelle 2 本)、砲塔の下の歯車箱(Turmantrieb)、
+# 変速機から歯車箱へ戻る補助の自在軸、旋回床の中央の継手。単位 mm、車両座標(X 前、Y 左、Z 上)。
+# 変速機の側の出口(歯車と軸)は olvar.yaml の turret_output。
+#
+# 出典の略号
+#   D656/21 = D 656/21(Tiger E 取扱書)、D656/22 = D 656/22(砲塔)、H60 = Heft 60(Tiger E 部品表。頁は印刷の頁、Tafel は図版)
+# status: confirmed = 資料に数値あり、derived = 資料の数値から計算、estimated = 写真の比率か推定
+# 写真の比率は、同じ図版の軸受(6014 = 70x110x20、6007 = 35x62x14)の大きさを物差しにした
+
+# 主推進軸。同じ物が 2 本: エンジン - 歯車箱、歯車箱 - 変速機
+main_shaft:
+  count:             {value: 2, unit: "", status: confirmed, source: "H60 S.105: 021 C 2721-1 が 1 両に 2 本。D656/21 S.42 の説明とも合う"}
+  mass:              {value: 35, unit: kg, status: confirmed, source: "1 本(H60 S.105)"}
+  flange_radius:     {value: 92.5, unit: mm, status: estimated, source: "Tafel 29 と 65 の比率。径 185"}
+  flange_thickness:  {value: 12, unit: mm, status: derived, source: "M12x40 のボルト(H60 S.105)が 2 枚とナットを通る厚さ"}
+  bolt_circle:       {value: 80, unit: mm, status: estimated, source: "Tafel 65 の比率。径 160"}
+  bolts:             {value: 8, unit: "", status: confirmed, source: "M12x40 が 24 本と植込みボルト M12 が 8 本 = 継手 4 か所 x 8(H60 S.105-106)"}
+  bolt_diameter:     {value: 12, unit: mm, status: confirmed, source: "同"}
+  joint_gap:         {value: 75, unit: mm, status: estimated, source: "継手の面から十字の中心まで。Tafel 29 の比率"}
+  ear_radius:        {value: 32, unit: mm, status: estimated, source: "同"}
+  ear_inner:         {value: 42, unit: mm, status: estimated, source: "同"}
+  ear_outer:         {value: 62, unit: mm, status: estimated, source: "同"}
+  cross_radius:      {value: 14, unit: mm, status: estimated, source: "十字の腕の半径。同"}
+  cross_hub:         {value: 25, unit: mm, status: estimated, source: "十字の胴の半径。推定"}
+  neck:              {value: 39, unit: mm, status: derived, source: "十字の中心から管の根元まで。継手が曲がっても当たらない長さ"}
+  tube_radius:       {value: 40, unit: mm, status: estimated, source: "Tafel 29 の比率(径 76〜80)"}
+  tube_wall:         {value: 9, unit: mm, status: estimated, source: "1 本 35 kg に近づく肉厚"}
+  spline_radius:     {value: 30, unit: mm, status: estimated, source: "伸び縮みするスプライン(H60 S.105 の Keilwelle と Keilnabe)。太さは推定"}
+  sleeve_wall:       {value: 11, unit: mm, status: estimated, source: "袖の肉厚。推定"}
+  sleeve_length:     {value: 150, unit: mm, status: estimated, source: "同。長さは推定"}
+
+# 砲塔の下の歯車箱。主推進軸の中間の軸受も兼ねる
+housing:
+  mass:              {value: 72, unit: kg, status: confirmed, source: "Turmantrieb 一式(H60 S.207)"}
+  case_mass:         {value: 18, unit: kg, status: confirmed, source: "箱だけ(同)"}
+  case_wall:         {value: 11, unit: mm, status: estimated, source: "箱 18 kg に近づく肉厚。軽合金とした"}
+  mid_length:        {value: 440, unit: mm, status: estimated, source: "中間の軸の、継手の面から面まで。Tafel 65 の比率"}
+  mid_shaft_length:  {value: 500, unit: mm, status: estimated, source: "中間の軸(021 D 2742-50)の全長。同"}
+  mid_bearing:       {value: "70x110x20", unit: mm, status: confirmed, source: "6014 が 2 個(H60 S.207-212)"}
+  bearing_span:      {value: 280, unit: mm, status: estimated, source: "2 個の軸受の間。Tafel 65 の比率"}
+  small_bearing:     {value: "35x62x14", unit: mm, status: confirmed, source: "6007(H60 S.207-212)"}
+  clutch_bearing:    {value: "40x68x15", unit: mm, status: confirmed, source: "6008(同)"}
+  drive_x:           {value: -1928, unit: mm, status: confirmed, source: "縦軸の X = 砲塔の旋回中心(hull.yaml)。出口は旋回床の中央(D656/21 S.42)"}
+  aux_y:             {value: -204, unit: mm, status: derived, source: "平歯車 3 枚が一列(D656/22 Bild 36、Tafel 66)。2 x 102"}
+  aux_z:             {value: 785, unit: mm, status: estimated, source: "横の軸の高さ。Bild 36 で主推進軸より低い。支えの山形鋼と横の補強材の上に収まる高さ"}
+  spur_teeth:        {value: 34, unit: "", status: estimated, source: "Tafel 66 の写真で数えた(3 枚とも同じ大きさ)"}
+  spur_module:       {value: 3, unit: mm, status: estimated, source: "同。外径 108"}
+  spur_width:        {value: 18, unit: mm, status: estimated, source: "1 枚 0.4〜0.5 kg(H60 S.207-212)と写真"}
+  spur_z:            {value: 912, unit: mm, status: estimated, source: "平歯車の下面。主軸の管の上に並ぶ高さ"}
+  bevel_teeth:       {value: 24, unit: "", status: estimated, source: "かさ歯車 2 枚は同じ品番 K 604 674(1:1)。歯数は Tafel 66 の比率"}
+  bevel_module:      {value: 3, unit: mm, status: estimated, source: "1 枚 0.45 kg(同)に合う大きさ"}
+  bevel_face:        {value: 15, unit: mm, status: estimated, source: "同"}
+  cone_radius:       {value: 85, unit: mm, status: estimated, source: "円すいクラッチ。Tafel 66 の比率(径 170)"}
+  cone_width:        {value: 30, unit: mm, status: estimated, source: "同"}
+  clutch_flange_x:   {value: -1643, unit: mm, status: derived, source: "補助の自在軸の後ろの継手の面。自在軸の長さ(写真で 756〜820)から"}
+  collar_radius:     {value: 127, unit: mm, status: estimated, source: "ふたの上の輪。Tafel 65 の比率(径 255、耳 3 個)"}
+  angle_size:        {value: 45, unit: mm, status: confirmed, source: "支え: 山形鋼 45x45x7 が 2 本(H60 S.207)"}
+  angle_thickness:   {value: 7, unit: mm, status: confirmed, source: "同"}
+  angle_right_y:     {value: -300, unit: mm, status: estimated, source: "右の山形鋼の外側。箱の足の下。車体の横の補強材 2 本に渡す"}
+  angle_left_y:      {value: 95, unit: mm, status: estimated, source: "左の山形鋼の外側。同"}
+
+# 変速機から歯車箱への補助の自在軸
+aux_shaft:
+  mass:              {value: 5, unit: kg, status: confirmed, source: "021-2742-112(H60 S.207-212)"}
+  flange_radius:     {value: 47, unit: mm, status: estimated, source: "Tafel 67 の比率(径 94)"}
+  flange_thickness:  {value: 8, unit: mm, status: derived, source: "M8x22 のボルトが 2 枚を通る厚さ"}
+  bolt_circle:       {value: 38, unit: mm, status: estimated, source: "Tafel 67 の比率"}
+  bolts:             {value: 4, unit: "", status: confirmed, source: "継手 1 か所に M8x22 が 4 本(H60 S.207-212)"}
+  bolt_diameter:     {value: 8, unit: mm, status: confirmed, source: "同"}
+  joint_gap:         {value: 45, unit: mm, status: estimated, source: "Tafel 67 の比率"}
+  ear_radius:        {value: 18, unit: mm, status: estimated, source: "同"}
+  ear_inner:         {value: 23, unit: mm, status: estimated, source: "同"}
+  ear_outer:         {value: 34, unit: mm, status: estimated, source: "同"}
+  cross_radius:      {value: 8, unit: mm, status: estimated, source: "推定"}
+  cross_hub:         {value: 14, unit: mm, status: estimated, source: "推定"}
+  neck:              {value: 26, unit: mm, status: derived, source: "継手が曲がっても当たらない長さ"}
+  tube_radius:       {value: 25, unit: mm, status: estimated, source: "Tafel 67 の比率(太い所の径 62 は袖の部分)"}
+  tube_wall:         {value: 2, unit: mm, status: estimated, source: "1 本 5 kg に合う肉厚"}
+  spline_radius:     {value: 17, unit: mm, status: estimated, source: "推定"}
+  sleeve_wall:       {value: 6, unit: mm, status: estimated, source: "推定"}
+  sleeve_length:     {value: 120, unit: mm, status: estimated, source: "推定"}
+
+# 旋回床の中央の継手。砲塔が回っても力を伝える(車体側から見て、砲塔の旋回とは無関係に回る)
+coupling:
+  radius:            {value: 42, unit: mm, status: estimated, source: "Tafel 66 の比率。Mitnehmer と円板"}
+  claw_width:        {value: 14, unit: mm, status: estimated, source: "円板の溝 4 本の幅。同"}
+  disc:              {value: 8, unit: mm, status: estimated, source: "円板の厚さ。同"}

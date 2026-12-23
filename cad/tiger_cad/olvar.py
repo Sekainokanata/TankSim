@@ -12,7 +12,7 @@ SHIFTS lists the travel that engages each of them.
 """
 from __future__ import annotations
 
-from math import acos, atan2, cos, degrees, pi, sin
+from math import acos, atan2, cos, degrees, pi, sin, sqrt
 
 from build123d import Pos, RectangleRounded, Rot, extrude
 
@@ -24,8 +24,8 @@ from .shapes import (Assembly, axis_x, bearing, bored_gear, claw_ring, holes, re
                      size, tube)
 
 P = load("olvar")
-T, G, S, D, MC, SY, C, B = (P[k] for k in (
-    "teeth", "gear_data", "stations", "dog_clutch", "main_clutch", "sync", "case", "bearings"))
+T, G, S, D, MC, SY, C, B, TO = (P[k] for k in (
+    "teeth", "gear_data", "stations", "dog_clutch", "main_clutch", "sync", "case", "bearings", "turret_output"))
 APEX = S.apex_forward
 
 CENTRES = (T.z7 + T.z8) * G.spur_module / 2          # upper to lower shaft
@@ -60,12 +60,20 @@ LOWER = (0.0, -CENTRES)
 REVERSE = third_axis(LOWER, UPPER, W[5].r + W[9].r, W[8].r + W[10].r, 1)
 IDLER = third_axis(LOWER, UPPER, BR_IN.r + BR_IDLER.r, BR_IDLER.r + BR_BELL.r, 1)
 
+# output for the turret drive, driven by the input shaft in the rear cover
+TO_IN, TO_OUT = (Gear(int(z), TO.module, TO.width) for z in (TO.drive_teeth, TO.driven_teeth))
+TURRET_OUT = (TO.y, LOWER[1] - sqrt((TO_IN.r + TO_OUT.r) ** 2 - TO.y ** 2))
+
 s78, s56, s34, s12 = (APEX + d for d in (S.d_78, S.d_56, S.d_34, S.d_12))
 s_cl = APEX + S.d_clutch
 s_b1 = APEX + S.d_brake1 + 32                        # gear plane of brake I
 s_ac = APEX + S.d_accelerator - 5                    # gear plane of the accelerator
 s_rear = APEX + S.d_rear_wall
 s_end = APEX + S.d_rear_end
+s_to, s_tf = APEX + TO.d_gear, APEX + TO.d_flange    # turret output: gears, flange face
+
+s_to_bearings = (s_to - 39, s_to + 43)               # their centres
+PF, AF = (load("propshaft")[k] for k in ("main_shaft", "aux_shaft"))     # flanges
 
 CLAW, RING = 9.0, 22.0                               # claw height, ring body width
 RO, RI = D.outer_diameter / 2, D.inner_diameter / 2
@@ -213,14 +221,33 @@ def clutch_drum():
 
 def input_shaft():
     s = stack(s_cl + 74, 30, s_b1 - 10, 32.5, s_ac + 12, AC_BELL.r - 18, s_ac + 14, AC_BELL.r - 18.5, s_ac + 26,
-              32.4, s_end - 8)
+              32.4, s_end - PF.flange_thickness)
     s += Pos(0, 0, s_b1) * toothed_disc(BR_IN)
     return s - rod(15, s_cl, s_end + 1)
 
 
 def input_flange():
-    s = tube(78, 13.5, s_end - 8, s_end) + tube(46, 32.5, s_end - 60, s_end - 7)
-    return s - holes(62, 8, 12, s_end - 10, s_end + 2)
+    """Takes the flange of the propeller shaft (params/propshaft.yaml)."""
+    s = tube(PF.flange_radius, 13.5, s_end - PF.flange_thickness, s_end) + tube(46, 32.5, s_end - 60, s_end - 7)
+    return s - holes(PF.bolt_circle, int(PF.bolts), PF.bolt_diameter + 1, s_end - 14, s_end + 2, 180 / PF.bolts)
+
+
+def turret_drive_gear():
+    return bored_gear(TO_IN, 32.45, 44, (-TO.width / 2 - 10, TO.width / 2 + 10))
+
+
+def turret_output_shaft():
+    """Shaft with its gear and the flange of the turret drive, drawn along s; gear plane at 0."""
+    r, f = size(TO.bearing)[0] / 2, s_tf - s_to
+    s = bored_gear(TO_OUT, r, 28, (-TO.width / 2 - 8, TO.width / 2 + 8), web=9, rim=6)
+    s += rod(r, s_to_bearings[0] - 10 - s_to, f - 4) + tube(28, 0, f - 24, f - 2)
+    s += tube(AF.flange_radius, 0, f - AF.flange_thickness, f)
+    return s - holes(AF.bolt_circle, int(AF.bolts), AF.bolt_diameter + 0.6, f - 10, f + 2, degrees(_turret_phase()) - 180 / AF.bolts)
+
+
+def _turret_phase() -> float:
+    """Angle at which the driven gear meshes; the holes of the flange stay at 45 deg to the vertical."""
+    return mesh_phase(atan2(TURRET_OUT[1] - LOWER[1], TURRET_OUT[0] - LOWER[0]), 0.0, TO_IN, TO_OUT)
 
 
 def pressure_plate():
@@ -327,7 +354,12 @@ def case():
     s -= bore(REVERSE, 62, s0 + 12, s0 + 20)
     # rear bearings, cover over the input shaft
     s += bore(LOWER, 118, s1 - 2, s_end - 66)
+    # turret output: two bearings with the gear between them
+    rt, rb, (b0, b1), w = TO_OUT.r_tip + 3, size(TO.bearing)[1] / 2, s_to_bearings, size(TO.bearing)[2] / 2
+    f0, f1 = s_to - TO.width / 2 - 14, s_to + TO.width / 2 + 14
+    s += bore(TURRET_OUT, rb + t, s1 - 2, f0 + 1) + bore(TURRET_OUT, rt + 7, f0 - 7, f1 + 7) + bore(TURRET_OUT, rb + t, f1, b1 + w + 8)
     s -= bore(LOWER, 106, s1 - 13, s_end - 78)
+    s -= bore(TURRET_OUT, rt, f0, f1) + bore(TURRET_OUT, rb, s1 + 1, b1 + w) + bore(TURRET_OUT, 30, f0, b1 + w + 9)
     s += bore(LOWER, 72, s1 + 4, s1 + 27) + (bore(LOWER, 110, s1 + 8, s1 + 18))
     s -= bore(LOWER, 60, s1 - 13, s1 + 28) + bore(LOWER, 48, s1, s_end)
     s += bore(UPPER, 62, s1 - 26, s1 - 5)
@@ -354,7 +386,7 @@ def assembly() -> Assembly:
 
     for b, ax in (("IN", LOWER), ("L1", LOWER), ("L3", LOWER), ("L5", LOWER), ("L7", LOWER), ("ACC", LOWER),
                   ("U2", UPPER), ("U4", UPPER), ("U6", UPPER), ("U8", UPPER), ("OUT", UPPER), ("BRK", UPPER),
-                  ("R9", REVERSE), ("R10", REVERSE), ("IDL", IDLER)):
+                  ("R9", REVERSE), ("R10", REVERSE), ("IDL", IDLER), ("TUR", TURRET_OUT)):
         a.axis(b, (0, ax[0], ax[1]), (1, 0, 0))
 
     ph = {i: 0.0 for i in (1, 3, 5, 7)}
@@ -423,12 +455,21 @@ def assembly() -> Assembly:
     a.put("accel_gear", "ol_accel_gear",
           along(UPPER, mesh_phase(up, pi, AC_BELL, AC_GEAR) + pi) @ _shift(s_ac), "U2")
 
+    # ---- output for the turret drive -------------------------------------
+    a.part("ol_turret_drive_gear", turret_drive_gear())
+    a.part("ol_turret_output_shaft", turret_output_shaft())
+    a.put("turret_drive_gear", "ol_turret_drive_gear", at(LOWER, s_to), "IN")
+    a.put("turret_output_shaft", "ol_turret_output_shaft", along(TURRET_OUT, _turret_phase() + pi) @ _shift(s_to), "TUR")
+
     # ---- bearings and case -----------------------------------------------
     seats = [("output", UPPER, APEX - 24), ("output", UPPER, APEX + 106),
              ("rad8", UPPER, s78 - 58), ("rad8", UPPER, s78 + 57), ("rad7", LOWER, s78 - 58),
              ("rad7", LOWER, s78 + 56), ("reverse", REVERSE, s78 - 58), ("reverse", REVERSE, s78 + 57),
              ("reverse", REVERSE, s56 + 48), ("rad1", LOWER, s12 + 43), ("rad2", UPPER, s12 + 43),
              ("brake1", UPPER, s_rear - 20), ("reverse", LOWER, s_rear + 15.5)]
+    a.part("bearing_" + TO.bearing, bearing(TO.bearing))
+    for k, x in enumerate(s_to_bearings):
+        a.put(f"bearing_turret_{k}", "bearing_" + TO.bearing, at(TURRET_OUT, x))
     for n, (key, ax, s) in enumerate(seats):
         text = getattr(B, key)
         if "bearing_" + text not in a.parts:

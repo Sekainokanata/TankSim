@@ -81,7 +81,7 @@ STEER = {   # engaged clutches of the L 600 C
 def equations(gear: int | None, steer: str, reverse: bool, engine: float):
     """Meshes, planetary sets and closed clutches as rows * speeds = rhs:
     (names, rows, rhs, True for the rows of clutches and brakes)."""
-    names = ["IN", "L1", "L3", "L5", "L7", "U2", "U4", "U6", "U8", "OUT", "R9", "R10", "ACC", "BRK", "IDL",
+    names = ["IN", "L1", "L3", "L5", "L7", "U2", "U4", "U6", "U8", "OUT", "R9", "R10", "ACC", "BRK", "IDL", "TUR",
              "main", "out_L", "out_R", "sun_L", "sun_R", "support", "counter", "clutch", "cl_61", "cl_51",
              "cl_65", "cl_100", "bevel", "idler_a", "idler_b",
              "pinion_L", "sunfd_L", "sprocket_L", "pinion_R", "sunfd_R", "sprocket_R"]
@@ -109,6 +109,7 @@ def equations(gear: int | None, steer: str, reverse: bool, engine: float):
         mesh(a, z[i], b, z[j])
     mesh("IN", ol.BR_IN.z, "IDL", ol.BR_IDLER.z)
     mesh("IDL", ol.BR_IDLER.z, "BRK", ol.BR_BELL.z)
+    mesh("IN", ol.TO_IN.z, "TUR", ol.TO_OUT.z)
     mesh("ACC", ol.AC_BELL.z, "U2", ol.AC_GEAR.z)
     if gear is None:
         eq([("OUT", 1.0)], closed=True)
@@ -244,7 +245,7 @@ def claw_corrections(gear: int, reverse: bool = False) -> list[tuple[str, str, d
 
 def _bodies(v: dict[str, float]) -> dict[str, float]:
     out = {f"ol_{n}": v[n] for n in ("IN", "L1", "L3", "L5", "L7", "U2", "U4", "U6", "U8", "OUT", "R9", "R10",
-                                     "ACC", "BRK", "IDL")}
+                                     "ACC", "BRK", "IDL", "TUR")}
     out |= {f"st_{n}": v[n] for n in ("main", "out_L", "out_R", "sun_L", "sun_R", "support", "counter", "clutch",
                                       "cl_61", "cl_51", "cl_65", "cl_100", "bevel", "idler_a", "idler_b")}
     out["st_steer_in"] = v["IN"]

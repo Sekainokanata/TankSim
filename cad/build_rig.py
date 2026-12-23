@@ -49,6 +49,7 @@ from tiger_cad import engine_bay as bay
 from tiger_cad import engine_body as eb
 from tiger_cad import layout as lo
 from tiger_cad import olvar as ol
+from tiger_cad import propshaft as ps
 from tiger_cad import running_gear as rg
 from tiger_cad import turret as tu
 from tiger_cad.params import load
@@ -56,7 +57,6 @@ from tiger_cad.params import load
 FAN_OVER_SHAFT = 124 / 110 * 70 / 66   # joint shaft > fan main shaft > fan, D 656/21 PDF p.82
 FAN_STAGES = (1.0, 1.5)           # engine > joint shaft, same place
 CLAW_PITCH = 360 / ol.D.claws
-PUMP_RATIO = 0.38                 # traverse pump over crank, estimated (tools/tank_aux_sound/params/auxiliary.yaml)
 SOUND = Path(__file__).resolve().parents[1] / "tools" / "tank_drivetrain_sound" / "params" / "drivetrain.yaml"
 AUX = Path(__file__).resolve().parents[1] / "tools" / "tank_aux_sound" / "params" / "auxiliary.yaml"
 STEERS = ["straight", "left_large", "left_small", "right_large", "right_small"]
@@ -463,6 +463,38 @@ def fan_drives(rig: Rig) -> None:
         rig.move(name, first, rig.joint("rotate", {"fan": 1.0}, o, axis, rig.table(name, 0.0, 1.0, q[:-1], 360.0)))
 
 
+# ---------------------------------------------------------- propeller shafts --
+
+def prop_pose(crank: float) -> dict[str, np.ndarray]:
+    return {f"prop_{n}": m for n, _, m, _ in ps.assembly(crank)}
+
+
+def propeller_shafts(rig: Rig) -> None:
+    """Both propeller shafts, the gearbox below the turret and the coupling up to the turret floor."""
+    rest = prop_pose(0.0)
+
+    def even(m, rate):
+        return rig.joint("rotate", {"crank": rate}, m[:3, 3], m[:3, 2])
+
+    first = {}
+    for n, _, m, body in ps.assembly(0.0):
+        if body and body != "joint":
+            first[n] = even(m, (-1 if body[0] == "-" else 1) * ps.RATE[body.lstrip("-")])
+            rig.move(f"prop_{n}", first[n])
+    for c in (ps.REAR, ps.FRONT, ps.AUX):
+        # one table over a turn of the flanges; they turn with c.rate per crank
+        t = np.arange(361.0)
+        series = [c.pose(v / c.rate) for v in t]
+        for k in ("cross_1", "cross_2", "tube", "slider"):
+            name = f"prop_{c.name}_{k}"
+            # joint crosses rock in the yoke that carries them; the tube runs a little unevenly
+            j = first[f"{c.name}_yoke_{k[-1]}"] if k.startswith("cross") else even(rest[name], c.rate)
+            d = np.array([inv(rig.matrix([j], {"crank": v / c.rate})[0]) @ s[k] @ inv(rest[name]) for v, s in zip(t, series)])
+            kind, o, axis, q = one_dof(d)
+            assert kind == "rotate" and abs(q[-1]) < 1e-6, name
+            rig.move(name, j, rig.joint("rotate", {"crank": c.rate}, o, axis, rig.table(name, 0.0, 1.0, q[:-1], 360.0)))
+
+
 # -------------------------------------------------------------------- turret --
 
 def turret_pose(q: dict) -> dict[str, np.ndarray]:
@@ -528,9 +560,15 @@ def turret(rig: Rig, vehicle: dict) -> None:
     # oil pump and motor: rotors, and vanes that follow the eccentric casing ring
     motor = rig.movers["turret_motor_rotor"][0]
     ax = np.array(rig.inst["turret_pump_rotor"]["matrix"])
-    pump = rig.joint("rotate", {"crank": PUMP_RATIO}, ax[:3, 3], ax[:3, 2])
-    rig.move("turret_pump_rotor", pump)
     HY = tu.HY
+    # the upright shaft hangs on the coupling in the middle of the floor: against the turret it turns
+    # by the coupling less the traverse
+    down, back = (np.array(rig.inst[f"turret_bevel_1{k}"]["matrix"])[:3, 2] for k in "ba")
+    upright = {"crank": down[2] * ps.RATE["centre"], "oil": -down[2], "hand": -down[2]}
+    # both axes point away from the common apex, so the two gears turn opposite ways about them
+    large = {c: -v * HY.input_small_teeth / HY.input_large_teeth for c, v in upright.items()}
+    pump = rig.joint("rotate", {c: v * np.sign(back @ ax[:3, 2]) for c, v in large.items()}, ax[:3, 3], ax[:3, 2])
+    rig.move("turret_pump_rotor", pump)
     for which, rotor in (("motor", motor), ("pump", pump)):
         casing = np.array(rig.inst[f"turret_{which}_casing"]["matrix"])[:3, 3]
         for i in range(HY.vanes):
@@ -543,11 +581,9 @@ def turret(rig: Rig, vehicle: dict) -> None:
                 u = rot(rotor["axis"], a) @ out
                 reach.append(off @ u + np.sqrt(HY.casing_ring_inner ** 2 - HY.eccentricity ** 2 + (off @ u) ** 2))
             rig.move(n, rotor, rig.joint("slide", rotor["terms"], axis=out, table=rig.table(n, 0.0, 1.0, reach, 360.0)))
-    for n, k in (("turret_bevel_1a", 1.0), ("turret_bevel_1b", -HY.input_large_teeth / HY.input_small_teeth)):
+    for n, k in (("turret_bevel_1a", large), ("turret_bevel_1b", upright)):
         m = np.array(rig.inst[n]["matrix"])
-        # both axes point away from the common apex, so the two gears turn opposite ways about them
-        sg = np.sign(np.array(rig.inst["turret_bevel_1a"]["matrix"])[:3, 2] @ ax[:3, 2])
-        rig.move(n, rig.joint("rotate", {"crank": PUMP_RATIO * k * sg}, m[:3, 3], m[:3, 2]))
+        rig.move(n, rig.joint("rotate", k, m[:3, 3], m[:3, 2]))
 
 
 # -------------------------------------------------------------------- check --
@@ -582,15 +618,22 @@ def check(rig: Rig, where: np.ndarray, cases: list[dict]) -> dict:
             note("engine", difference(got[n], m, n), (n, round(t, 1)))
         for n, m in bay_pose(t).items():
             note("fan drives", difference(got[n], m, n), (n, round(t, 1)))
+        for n, m in prop_pose(t).items():
+            note("propeller shafts", difference(got[n], m, n), (n, round(t, 1)))
         q = {"oil": float(rng.uniform(-300, 300)), "hand": float(rng.uniform(-3, 3)),
              "elevation": float(rng.uniform(tu.EL.min, tu.EL.max)), "recoil": float(rng.uniform(0, tu.GU.recoil_max))}
         got, want = rig.pose(q), turret_pose(q)
         for n, m in want.items():
             if not n.startswith(("turret_pump", "turret_bevel_1")):
                 note("turret", difference(got[n], m, n), (n, {k: round(v, 2) for k, v in q.items()}))
+        # the shaft of the bevel gears in the turret stays in the coupling while turret and engine turn
+        got = rig.pose(q | {"crank": t})
+        a, b = (got[n] @ inv(np.array(rig.inst[n]["matrix"])) for n in ("turret_bevel_1b", "prop_upper_driver"))
+        note("coupling", float(np.abs(a - b)[:3, :3].max()) * 100, (round(t, 1), round(q["oil"], 1)))
     # speeds of meshing gears against the tooth counts, in every gear: solved by drivetrain.speeds,
     # so only the ratio of sprocket to engine is looked at again here
     for c in cases:
+        note("gearbox to propeller shafts", 100 * max(abs(c["speeds"]["ol_IN"] - ps.RATE["main"]), abs(c["speeds"]["ol_TUR"] - ps.RATE["aux"])), c["gear"])
         if c["steer"] == "straight" and c["gear"] > 0:
             v = c["speeds"]
             note("sprockets apart, straight", abs(v["fd_L_carrier"] + v["fd_R_carrier"]), c["gear"])
@@ -680,13 +723,14 @@ def main(out: Path) -> None:
     rig = Rig(vehicle)
     engine(rig, where)
     fan_drives(rig)
+    propeller_shafts(rig)
     cases = drivetrain(rig, vehicle)
     running_gear(rig)
     turret(rig, vehicle)
     worst = check(rig, where, cases)
     for k, v in worst.items():
         print(f"  largest difference, {k}: {v[0]} mm at {v[1]}")
-    assert worst["rest"][0] < 0.02 and max(worst[k][0] for k in ("engine", "fan drives", "turret")) < 0.05, worst
+    assert worst["rest"][0] < 0.02 and max(worst[k][0] for k in ("engine", "fan drives", "propeller shafts", "coupling", "gearbox to propeller shafts", "turret")) < 0.05, worst
 
     ch, bodies = rig.channels, list(cases[0]["motion"])
     data = {

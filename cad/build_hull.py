@@ -42,7 +42,7 @@ COLORS = {"armour": (0.66, 0.60, 0.42), "fitting": (0.56, 0.50, 0.34), "deck": (
           "fuel": (0.62, 0.36, 0.28), "exhaust": (0.40, 0.36, 0.34), "fender": (0.52, 0.52, 0.38),
           "running": (0.40, 0.40, 0.40), "drivetrain": (0.50, 0.56, 0.62), "turret": (0.70, 0.64, 0.46),
           "engine": (0.36, 0.48, 0.42), "auxiliaries": (0.62, 0.50, 0.30),
-          "engine bay": (0.70, 0.40, 0.25)}
+          "engine bay": (0.70, 0.40, 0.25), "propshaft": (0.55, 0.60, 0.72)}
 HULL_SIDE = ("hull_seat", "toothed_ring", "hull_bolt")      # turret parts that stay with the hull
 
 _SHAPES: dict = {}
@@ -55,7 +55,7 @@ def placements() -> dict[str, np.ndarray]:
     engine = np.diag([-1.0, -1.0, 1.0, 1.0])               # its X runs to the rear
     engine[:3, 3] = (P["engine_bay"].engine_x, 0, P["engine_bay"].crank_z)
     return {"running": shift, "drivetrain": shift, "turret": np.eye(4), "engine": engine,
-            "auxiliaries": engine, "engine bay": np.eye(4)}
+            "auxiliaries": engine, "engine bay": np.eye(4), "propshaft": np.eye(4)}
 
 
 def turret_turn(deg: float) -> np.ndarray:
@@ -73,7 +73,8 @@ def others(out_dir: Path):
              "drivetrain": ["drivetrain/assembly_drivetrain.json"], "turret": ["turret/assembly_turret.json"],
              "engine": ["engine_body/assembly_engine_body.json"],
              "auxiliaries": ["engine_aux/assembly_engine_aux.json"],
-             "engine bay": ["engine_bay/assembly_engine_bay.json"]}
+             "engine bay": ["engine_bay/assembly_engine_bay.json"],
+             "propshaft": ["propshaft/assembly_propshaft.json"]}
     inst, paths, missing = [], {}, []
     where = placements()
     for group, names in files.items():

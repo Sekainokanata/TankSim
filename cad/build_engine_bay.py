@@ -35,7 +35,7 @@ from tiger_cad import engine_body as eb
 from tiger_cad import hull as hu
 
 RHO = ba.RHO | {"bronze": 8800.0}
-RGB = ba.RGB | {"pipe": (0.72, 0.50, 0.28), "vent": (0.35, 0.55, 0.72), "fuel": (0.70, 0.30, 0.22)}
+RGB = ba.RGB | {"bronze": (0.72, 0.53, 0.25), "pipe": (0.72, 0.50, 0.28), "vent": (0.35, 0.55, 0.72), "fuel": (0.70, 0.30, 0.22)}
 ANGLES = (0.0, 1.7, 3.3, 5.9, 8.4, 47.0, 90.0)          # of the engine flange, deg
 MIN_DEPTH = 2 * be.MESH_TOL
 # hull parts too far away to matter

@@ -80,6 +80,16 @@ case:
   clutch_slope:     {value: 30,   unit: mm, status: estimated, source: "膨らみの前後の縁を 45° で落とす幅。D21 p.64 の側面図で、膨らみの後ろの縁は斜めに箱へつながる(前の縁はレバーに隠れて見えない)。角のままだと左の第1トーションバーに 4 mm かかる"}
   wall:             {value: 8,    unit: mm, status: estimated, source: "Gehäuse 200 kg(H60 p.73)に近くなる厚さ"}
 
+turret_output:      # 砲塔の動力の出口(Turmantrieb)。後ろのふたの右下。クラッチの手前なので、エンジンが回れば必ず回る
+  drive_teeth:      {value: 43, unit: "", status: estimated, source: "入力軸の側。砲塔の油圧ポンプがクランクの約 0.38 倍になる比(tools/tank_aux_sound)と軸の間隔から。D656/21 S.42 は「変速機の副軸から」とだけ書く。歯車は H60 S.72-73 の Rad 13・14 と油ポンプの軸の可能性がある"}
+  driven_teeth:     {value: 50, unit: "", status: estimated, source: "同"}
+  module:           {value: 3.5, unit: mm, status: estimated, source: "同"}
+  width:            {value: 18, unit: mm, status: estimated, source: "推定"}
+  y:                {value: -150, unit: mm, status: estimated, source: "H60 Tafel 30a: 上から見て入力の継手の中心から右へ約 150。Tafel 31 で継手より少し低い"}
+  d_gear:           {value: 1073, unit: mm, status: estimated, source: "歯車の面(後ろのふたの中)"}
+  d_flange:         {value: 1169, unit: mm, status: estimated, source: "継手の面。Tafel 30a で入力の継手より少し前"}
+  bearing:          {value: "35x72x17", unit: mm, status: estimated, source: "6207。推定"}
+
 bearings:
   rad8:             {value: "110x170x28", unit: mm, status: confirmed, source: "H60 p.86: 6022 を2個"}
   output:           {value: "90x160x30",  unit: mm, status: confirmed, source: "H60 p.84〜85: RNUM 90 / RNIL 90 / 3318"}

@@ -55,11 +55,13 @@ from build123d import (
 from . import aux_layout as al
 from . import engine as en
 from . import valvetrain as vt
+from .params import load
 
 B = vt.B
 BK, LN, BL, BE, PN, HD = (B[k] for k in ("bank", "liner", "block", "bearing", "pan", "head"))
 VA, SP, CS, RK, GE = (B[k] for k in ("valve", "spring", "camshaft", "rocker", "gears"))
 FW, DA, IN, EX = (B[k] for k in ("flywheel", "damper", "intake", "exhaust"))
+PS = load("propshaft")["main_shaft"]                       # its flange is bolted to the flywheel
 
 PITCH = en.EN.cylinder_pitch
 BORE = en.EN.bore
@@ -1006,7 +1008,10 @@ def flywheel() -> Part:
     p = xrod(xf - T, xf - RING_SEAT_W, 0, 0, R) + xrod(xf - T, xf, 0, 0, RING_SEAT_R)
     p = p.cut(xrod(xf - T + web, xf + 1, 0, 0, R - 42) - xrod(xf - T, xf + 1, 0, 0, 75),
               xrod(xf - T - 1, xf + 1, 0, 0, en.CR.end_shaft_diameter / 2 + 0.02),
-              *[xrod(xf - T - 1, xf + 1, 58 * cos(k * pi / 6), 58 * sin(k * pi / 6), 7) for k in range(12)])
+              *[xrod(xf - T - 1, xf + 1, 58 * cos(k * pi / 6), 58 * sin(k * pi / 6), 7) for k in range(12)],
+              # studs of the propeller shaft (params/propshaft.yaml)
+              *[xrod(xf - T - 1, xf - T + web + 1, PS.bolt_circle * cos((k + 0.5) * pi / 4), PS.bolt_circle * sin((k + 0.5) * pi / 4),
+                     PS.bolt_diameter / 2 + 0.05) for k in range(int(PS.bolts))])
     return solid(p)
 
 

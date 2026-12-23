@@ -25,6 +25,7 @@ python build.py out
 - `python build_engine_body.py out` エンジン本体(クランクケース・シリンダー、ライナー、主軸受、ヘッド、カム軸、弁とロッカー、歯車列、はずみ車、ダンパー、吸排気マニホールド)。寸法は `params/engine_body.yaml`。圧縮比と 720° ぶんの部品の重なりも検査し、`out/engine_body/report.md` に書く。
 - `python build_engine_aux.py out` エンジンの補機(ファン駆動、磁石発電機、水・油・燃料ポンプ、オイルクーラー、オイルタンク、発電機、始動機、エアフィルター、排気管の覆い、点火線)。先に `build_engine_body.py` を同じ出力先へ実行する。寸法は `params/engine_aux.yaml`、軸の位置と回転比は `tiger_cad/aux_layout.py`。まとめは `docs/engine_aux_cad_2026-12-22.md`。
 - `python build_engine_bay.py out` 機関室の壁に付く物(ファンの歯車箱と自在軸、ファンの箱の中の軸、燃料の管)。車両座標。先に上の3つを同じ出力先へ実行する。検査は車体・エンジンのほか、出力先にある走行装置・駆動系・砲塔とも行う。寸法は `params/engine_bay.yaml`。まとめは `docs/engine_bay_cad_2026-12-23.md`。
+- `python build_propshaft.py out` エンジンと変速機をつなぐ推進軸2本、砲塔の下の歯車箱、変速機から砲塔への自在軸、旋回床の中央の継手。車両座標。先に `build_engine_body.py` と `build_drivetrain.py` を同じ出力先へ実行する。寸法は `params/propshaft.yaml`。まとめは `docs/propshaft_cad_2026-12-23.md`。
 - エンジンの3つは同じ座標系で、`assembly_*.json` の行列をそのまま重ねられる。弁の開きとロッカーの角度は `valve_train.csv`。
 
 ## 砲塔
@@ -37,12 +38,12 @@ python build.py out
 ## 車体
 車体(Tiger 131): `python build_hull.py out`(出力 `out/hull/`。検査に約8分、画像に約2分。`--no-check`、`--no-render` で省ける)。
 - 部品 85 種: 装甲板、隔壁とくぼみ、底の補強材、乗員の床、天板とハッチ、機関室とラジエーター室(格子、導風板、ラジエーター、ファン)、燃料タンク、マフラー、泥よけ。寸法は `params/hull.yaml`。
-- 先に `build.py`、`build_drivetrain.py`、`build_turret.py`、`build_engine_body.py`、`build_engine_aux.py`、`build_engine_bay.py` を同じ出力先へ実行しておくと、それらとの当たりも調べる。砲塔は 45° おきに回す。
+- 先に `build.py`、`build_drivetrain.py`、`build_turret.py`、`build_engine_body.py`、`build_engine_aux.py`、`build_engine_bay.py`、`build_propshaft.py` を同じ出力先へ実行しておくと、それらとの当たりも調べる。砲塔は 45° おきに回す。
 - `assembly_hull.json` に全部品の位置(車両座標)、開口の位置と大きさ、ほかの組立を車両座標へ置く行列がある。
 - 分かったことと残る不確かさは `docs/hull_cad_2026-12-22.md`。
 
 ## 1両の組み立て(Blender → UE)
-上の8つ(`build.py`、`build_engine.py`、`build_drivetrain.py`、`build_engine_body.py`、`build_engine_aux.py`、`build_turret.py`、`build_engine_bay.py`、`build_hull.py`)を同じ `out` へ実行したあとで、
+上の9つ(`build.py`、`build_engine.py`、`build_drivetrain.py`、`build_engine_body.py`、`build_engine_aux.py`、`build_turret.py`、`build_engine_bay.py`、`build_propshaft.py`、`build_hull.py`)を同じ `out` へ実行したあとで、
 1. `cad/` で `python build_vehicle.py out` … 全部の組立を車両座標の1つの表 `out/vehicle/assembly_vehicle.json` にまとめる(部品、材質、回る物の軸)。
 2. Blender で `blender/assemble_tiger131.py` … `blender/tiger131.blend` と `blender/export/tiger131.glb` を作る(glb は git に入れない)。
 3. UE エディタの Python で `cad/ue/ue_tiger131.py` … `build()` でレベル `/Game/TankSim/Maps/Tiger131` に取り込み、`check()` と `check_pose()` で全部品の位置を CAD と比べる。
@@ -64,7 +65,7 @@ CAD を変えたら同じ順にやり直せばよい。UE の Outliner では `T
 - 砲塔: `J`/`L` 油圧旋回、`,`/`.` 手回し旋回、`I`/`K` 俯仰、`F` 発砲。`B` はファンの段。
 - `Mechanism` の `Drive` を切ると、前と同じく台の上でその場で回る。エディタのまま動かすときは `Preview In Editor` を入れる。
 
-推定の値: 変速にかかる時間、後座と復座の時間、砲塔の油圧ポンプの回転比 0.38、摩擦係数、緩衝器とゴムのばね、スイングアームの厚さ 80 mm。地面は固いものとして計算し、土の沈みこみはまだない。地面は 10 cm 間隔で読むので、段差の角では履板が 7〜8 cm、30° の坂を全開で下りきった瞬間には約 12 cm 食い込む。ほかにまだ計算しないもの: 駆動力で張った履帯が転輪を押す力、砲塔の向きによる重心の移動。
+推定の値: 変速にかかる時間、後座と復座の時間、摩擦係数、緩衝器とゴムのばね、スイングアームの厚さ 80 mm。地面は固いものとして計算し、土の沈みこみはまだない。地面は 10 cm 間隔で読むので、段差の角では履板が 7〜8 cm、30° の坂を全開で下りきった瞬間には約 12 cm 食い込む。ほかにまだ計算しないもの: 駆動力で張った履帯が転輪を押す力、砲塔の向きによる重心の移動。
 
 ### 走行の音
 再生中は、エンジン(排気・吸気・本体)、駆動系、履帯、補機の音が走行の計算に追従する。UE の `VehicleSound/DriveSound.cpp` が毎フレームの状態(クランクと左右の起動輪の回転数、燃料の量、クラッチ、段、操向、ブレーキ、転輪16個の上下と荷重)を音のスレッドへ渡し、音の駆動系(`ThirdParty/tanksnd`)はその回転数を両端の条件にして、間のクラッチ・歯車・軸の力を自分で解く。`M` で、カメラの位置・操縦手の席・なしを切り替える。

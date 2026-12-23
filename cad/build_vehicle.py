@@ -3,7 +3,7 @@
 usage: python build_vehicle.py [output_dir]
 
 Run build.py, build_engine.py, build_drivetrain.py, build_engine_body.py,
-build_engine_aux.py, build_turret.py, build_engine_bay.py and build_hull.py into the same output_dir first. Needs numpy only.
+build_engine_aux.py, build_turret.py, build_engine_bay.py, build_propshaft.py and build_hull.py into the same output_dir first. Needs numpy only.
 
 Writes output_dir/vehicle/assembly_vehicle.json:
   nodes      the tree of the vehicle: groups, and the pivots of everything that
@@ -170,6 +170,16 @@ def engine_bay(v: Vehicle) -> None:
               ENGINE_MATERIAL[i["material"]], "Fan_drives" if i["group"] == "fan drive" else "Fuel_pipes", mat4(i["matrix"]))
 
 
+def propshaft(v: Vehicle) -> None:
+    """Propeller shafts and the gearbox below the turret; already in the vehicle frame."""
+    top = v.node("Propshaft", "Tiger131")
+    v.node("Propshaft_case", top)
+    v.node("Propshaft_shafts", top)
+    for i in load(v.out / "propshaft" / "assembly_propshaft.json")["instances"]:
+        v.add(f"prop_{i['name']}", f"prop_{i['part']}", v.out / "propshaft" / "parts" / f"{i['part']}.glb",
+              ENGINE_MATERIAL[i["material"]], "Propshaft_shafts" if i["body"] else "Propshaft_case", mat4(i["matrix"]))
+
+
 def turret(v: Vehicle, where: np.ndarray) -> None:
     data = load(v.out / "turret" / "assembly_turret.json")
     j = data["joints"]
@@ -194,6 +204,7 @@ def main(out: Path) -> None:
     drivetrain(v, where["drivetrain"])
     engine(v, where["engine"])
     engine_bay(v)
+    propshaft(v)
     turret(v, where["turret"])
     path = v.write()
     print(f"{path}: {len(v.instances)} instances, {len(v.meshes)} meshes, {len(v.nodes)} nodes")
