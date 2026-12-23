@@ -110,8 +110,9 @@ def _data() -> dict:
 
 # ---- build ----------------------------------------------------------------
 
-def _ground_material(name: str, dark, light):
-    """Squares of 5 m in two shades close to each other, so that one sees the vehicle move."""
+def _ground_material(name: str, dark, light, kinds: bool = False):
+    """Squares of 5 m in two shades close to each other, so that one sees the vehicle move.
+    kinds: with the vertex colours of TigerSoil.cpp (red soft soil, green pressed, blue road)."""
     path = f"{COURSE_CONTENT}/{name}"
     if unreal.EditorAssetLibrary.does_asset_exist(path):
         return unreal.load_asset(path)
@@ -143,8 +144,20 @@ def _ground_material(name: str, dark, light):
     for k, rgb in enumerate((dark, light)):
         colors.append(node(unreal.MaterialExpressionConstant3Vector, -400, 150 + 150 * k))
         colors[-1].set_editor_property("constant", unreal.LinearColor(*rgb, 1))
-    lib.connect_material_property(node(unreal.MaterialExpressionLinearInterpolate, -200, 0, A=colors[0], B=colors[1], Alpha=odd),
-                                  "", unreal.MaterialProperty.MP_BASE_COLOR)
+    base = node(unreal.MaterialExpressionLinearInterpolate, -200, 0, A=colors[0], B=colors[1], Alpha=odd)
+    if kinds:
+        vertex = node(unreal.MaterialExpressionVertexColor, -400, 500)
+        # share of the colour that is left: soft soil is dark and moist, pressed soil darker, the road grey
+        for k, (channel, rgb) in enumerate((("r", (0.50, 0.42, 0.34)), ("b", (1.25, 1.35, 1.5)), ("g", (0.62, 0.60, 0.57)))):
+            mask = node(unreal.MaterialExpressionComponentMask, -200, 500 + 150 * k, one=vertex)
+            for c in "rgba":
+                mask.set_editor_property(c, c == channel)
+            one, left = (node(unreal.MaterialExpressionConstant3Vector, -200, y + 150 * k) for y in (550, 600))
+            one.set_editor_property("constant", unreal.LinearColor(1, 1, 1, 1))
+            left.set_editor_property("constant", unreal.LinearColor(*rgb, 1))
+            share = node(unreal.MaterialExpressionLinearInterpolate, 0, 500 + 150 * k, A=one, B=left, Alpha=mask)
+            base = node(unreal.MaterialExpressionMultiply, 150 + 150 * k, 0, A=base, B=share)
+    lib.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
     rough = node(unreal.MaterialExpressionConstant, -200, 300)
     rough.set_editor_property("r", 0.95)
     lib.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
@@ -156,6 +169,26 @@ def _ground_material(name: str, dark, light):
 def _floor_material():
     """Of the brightness of dry ground, so that the exposure suits the vehicle."""
     return _ground_material("M_Ground", (0.135, 0.125, 0.11), (0.175, 0.165, 0.15))
+
+
+def _soil() -> None:
+    """Which ground gives way (TigerSoil.h): the floor is a dry field; a road to the left, soft soil to the right."""
+    floor = _find(["Floor"])["Floor"]
+    floor.set_editor_property("tags", [unreal.Name("SoilFirm")])
+    areas = json.loads((COURSE.parent / "course.json").read_text(encoding="utf-8"))["areas"]
+    for name, a in areas.items():
+        have = _by_label().get(name, [])
+        actor = have[0] if have else _actors().spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0))
+        actor.set_actor_label(name)
+        (x0, x1), (y0, y1) = a["x"], a["y"]
+        actor.static_mesh_component.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Cube"))     # 1 m, never drawn
+        actor.static_mesh_component.set_collision_profile_name("NoCollision")
+        actor.static_mesh_component.set_editor_property("visible", False)
+        actor.set_actor_location_and_rotation(unreal.Vector(50 * (x0 + x1), -50 * (y0 + y1), -100), unreal.Rotator(0, 0, 0), False, False)
+        actor.set_actor_scale3d(unreal.Vector(x1 - x0, y1 - y0, 0.1))
+        actor.set_editor_property("tags", [unreal.Name(a["tag"])])
+    _find([MECHANISM])[MECHANISM].set_editor_property("soil_material",
+                                                      _ground_material("M_Soil", (0.135, 0.125, 0.11), (0.175, 0.165, 0.15), True))
 
 
 def _surroundings() -> None:
@@ -403,6 +436,7 @@ def course() -> dict:
     actor.static_mesh_component.set_static_mesh(mesh)
     actor.static_mesh_component.set_collision_profile_name("BlockAll")
     _find(["Floor"])["Floor"].static_mesh_component.set_material(0, _floor_material())
+    _soil()
     _levels().save_current_level()
 
     want = json.loads((COURSE.parent / "course.json").read_text(encoding="utf-8"))["box"]
@@ -458,7 +492,7 @@ def check_mechanism() -> dict:
                 row, by = rig["motion"][case], (1.0, *rig["sides"][case])
                 want = {n: sum(row[3 * place[n] + j] * by[j] for j in range(3)) if n in place else 0.0 for n in ix}
                 rate_error = max([rate_error] + [abs((b[k] - a[k]) / crank - want[n]) for n, k in ix.items()
-                                                 if n not in ("crank", "fan")])
+                                                 if n not in ("crank", "fan", "shaft")])
                 for c in rig["claws"][g]:
                     off = (b[ix[c["a"]]] - b[ix[c["b"]]] - c["at"]) / rig["claw_pitch"]
                     claw_error = max(claw_error, abs(off - round(off)) * rig["claw_pitch"])
@@ -480,13 +514,13 @@ def check_drive(seconds: float = 45.0) -> dict:
     actor = _find([MECHANISM])[MECHANISM]
     data = _data()
     parts = _find([i["name"] for i in data["instances"]])
-    keep = {k: actor.get_editor_property(k) for k in ("gear", "steer", "time_scale", "throttle", "brake", "auto_shift", "fan_stage",
+    keep = {k: actor.get_editor_property(k) for k in ("gear", "steer", "time_scale", "throttle", "brake", "auto_shift", "fan_stage", "soil", "turret_lever",
                                                       "traverse_rate", "hand_traverse_rate", "elevation_rate")}
     step, out = 1 / 60, {}
     # what the engine turns while the vehicle stands: by its joints, or below a node that it turns
     rig = json.loads(RIG.read_text(encoding="utf-8"))
     neutral = rig["motion"][rig["gears"].index(0) * len(rig["steers"])]
-    turning = {"crank", "fan"} | {n for k, n in enumerate(rig["motion_channels"]) if neutral[3 * k]}
+    turning = {"crank", "fan", "shaft"} | {n for k, n in enumerate(rig["motion_channels"]) if neutral[3 * k]}
 
     def runs(name, node):
         joints = rig["movers"].get(name, {"joints": []})["joints"]
@@ -513,6 +547,7 @@ def check_drive(seconds: float = 45.0) -> dict:
         actor.set_editor_property("steer", unreal.TigerSteer.STRAIGHT)
         actor.set_editor_property("gear", 0)
         actor.set_editor_property("auto_shift", False)
+        actor.set_editor_property("soil", False)
         if not actor.begin_drive():
             raise RuntimeError("the vehicle cannot drive, see the output log")
         run(2.0)
@@ -529,6 +564,40 @@ def check_drive(seconds: float = 45.0) -> dict:
                          "pitch_deg": [round(math.degrees(f(r[3] for r in rows)), 1) for f in (min, max)],
                          "roll_deg": [round(math.degrees(f(r[4] for r in rows)), 1) for f in (min, max)],
                          "fastest_kmh": round(3.6 * max(r[6] for r in rows), 1)}
+
+        # the same start on the field, where the tracks sink in; then the turret by its oil gear and the lever to the bilge pump
+        actor.reset_pose()
+        actor.set_editor_property("soil", True)
+        actor.set_editor_property("auto_shift", False)
+        actor.set_editor_property("gear", 0)
+        actor.begin_drive()
+        run(2.0)
+        actor.set_editor_property("gear", 1)
+        actor.set_editor_property("throttle", 0.6)
+        rows = run(8.0)
+        out["field"] = {"x_after_8_s": round(rows[-1][0], 4), "sunk_mm": round(1000 * rows[-1][9], 1),      # as sim/drive_check on soil:1:flat
+                        "ruts_kN": round(rows[-1][10] / 1000, 2), "tiles": int(rows[-1][11])}
+        actor.set_editor_property("throttle", 0.0)
+        actor.set_editor_property("brake", 1.0)
+        actor.set_editor_property("gear", 0)
+        run(4.0)
+        names = [str(n) for n in actor.get_channel_names()]
+        ix = {n: names.index(n) for n in ("oil", "selector", "shaft", "bilge")}
+
+        def rate(channel, time):
+            a = actor.get_channels()[ix[channel]]
+            run(time)
+            return (actor.get_channels()[ix[channel]] - a) / time
+        actor.set_editor_property("traverse_rate", 6.0)
+        run(3.0)
+        out["turret"] = {"deg_per_s_idling": round(rate("oil", 2.0), 3)}                                    # 2.5 in sim/drive_check
+        actor.set_editor_property("turret_lever", 1)
+        run(8.0)
+        out["turret"]["deg_per_s_lever_off"] = round(rate("oil", 1.0), 4)
+        actor.set_editor_property("traverse_rate", 0.0)
+        actor.set_editor_property("turret_lever", 2)
+        run(8.0)
+        out["turret"] |= {"lever": actor.get_channels()[ix["selector"]], "pump_over_shaft": round(rate("bilge", 1.0) / rate("shaft", 1.0), 3)}
     finally:
         for k, v in keep.items():
             actor.set_editor_property(k, v)
@@ -537,6 +606,9 @@ def check_drive(seconds: float = 45.0) -> dict:
     # right after loading the level the ground is not yet there for the traces: the vehicle then misses the hill (4 m)
     out["felt_the_course"] = out["course"]["highest"] > 3.5
     ok = out["standing_cm"][0] < 0.1 and out["home_cm"][0] < 0.01 and out["felt_the_course"]
+    t = out["turret"]
+    ok = ok and 20 < out["field"]["sunk_mm"] < 60 and 2 < t["deg_per_s_idling"] < 3 and abs(t["deg_per_s_lever_off"]) < 0.05
+    ok = ok and t["lever"] == 2 and abs(t["pump_over_shaft"] - 1) < 0.05
     out["ok"] = ok
     (unreal.log if ok else unreal.log_error)(f"[tiger131] drive {out}")
     return out

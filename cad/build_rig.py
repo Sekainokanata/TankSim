@@ -42,6 +42,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from tiger_cad import bilge as bi
 from tiger_cad import drivetrain as dt
 from tiger_cad import engine as en
 from tiger_cad import engine_aux as ea
@@ -268,7 +269,7 @@ def drive_values(cases: list[dict]) -> dict:
     P, N = load("drive"), yaml.safe_load(SOUND.read_text(encoding="utf-8"))
     n = {a: {b: e["value"] for b, e in v.items() if isinstance(e, dict) and "value" in e} for a, v in N.items()
          if isinstance(v, dict)}
-    M, S, C, D, SU, SP = P["mass"], P["suspension"], P["contact"], P["driver"], rg.SU, rg.SP
+    M, S, C, D, S0, SU, SP = P["mass"], P["suspension"], P["contact"], P["driver"], P["ground"], rg.SU, rg.SP
     ix, pins, _, sag = lo.solve_track()
     r = rg.sprocket_pitch_radius()
     centre = np.array([lo.SPL.x, SP.center_height])
@@ -304,8 +305,11 @@ def drive_values(cases: list[dict]) -> dict:
         "bump_travel": S.bump_travel / 1000, "bump_stiffness": S.bump_stiffness, "max_travel": S.max_travel / 1000,
         "damper_rebound": S.damper_rebound, "arm_friction": S.arm_friction,
         **{a: getattr(C, a) for a in ("wheel_stiffness", "wheel_damping", "belt_stiffness", "belt_damping", "track_stiffness",
-                                      "track_damping", "friction_long",
-                                      "friction_lat", "shear_stiffness", "shear_damping")},
+                                      "track_damping", "shear_damping")},
+        **{a: getattr(S0, a) for a in ("friction_long", "friction_lat", "cohesion", "shear_length")},
+        "soil_modulus": np.array(S0.kc, float) / (rg.TR.width / 1000) + np.array(S0.kphi, float), "soil_exponent": S0.exponent,
+        "soil_weight": S0.weight, "track_width": rg.TR.width / 1000, "patch_length": S0.patch_length / 1000,
+        "gear_loss": P["drive_loss"].gears,
         "rolling": n["running"]["rolling_coeff"],
         "curve_rpm": e["torque_curve_rpm"], "curve_nm": e["torque_curve_nm"],
         "engine_friction": e["friction_nm"], "engine_friction_per_rpm": e["friction_per_rpm"],
@@ -322,12 +326,34 @@ def drive_values(cases: list[dict]) -> dict:
         "brake_capacity": b["mu_kinetic"] * b["normal_force_max"] * b["mean_radius"] * b["faces"] *
         b["self_energizing"] * abs(neutral["st_out_L"][1]),
         "gun_impulse": P["gun"].impulse,
+        **turret_values(P["turret"]),
         "main_per_side": neutral["ol_OUT"][1:].tolist(), "out_per_sprocket": float(neutral["st_out_L"][1]),
         "support_per_side": neutral["st_support"][1:].tolist(),
         "gear_ratio": [0.0 if g == 0 else float(m["ol_L1"][1] / m["ol_OUT"][1]) for g, m in zip(GEARS, ratio)],
         "steer_ratio": [next(c for c in cases if c["gear"] == 1 and c["steer"] == s)["speeds"]["st_support"] for s in STEERS],
     }
     return {a: [float(x) for x in np.atleast_1d(v)] for a, v in out.items()}
+
+
+def turret_values(T) -> dict:
+    """The oil gear of the turret: the numbers of the traverse sound, tooth counts and sizes of the CAD."""
+    A = {k: v["value"] for k, v in yaml.safe_load(AUX.read_text(encoding="utf-8"))["turret"].items() if isinstance(v, dict)}
+    TV, HY = tu.TV, tu.HY
+    axis = tu.PL.axis_x
+    # both worms work on one differential, so each turns the pinion shaft half as fast as its wheel
+    ratio = 2 * TV.wheel_teeth / TV.worm_starts * tu.RI.teeth / TV.pinion_teeth
+    assert abs(ratio / (A["differential"] * A["wheel_teeth"] / A["worm_starts"] * A["ring_teeth"] / A["pinion_teeth"]) - 1) < 1e-9
+    return {
+        "turret_mass": T.mass, "turret_inertia": T.inertia, "turret_axis_x": axis / 1000,
+        "turret_offset": [T.centre_u / 1000, T.centre_v / 1000],
+        "turret_friction": A["bearing_mu"] * T.mass * 9.81 * A["race_radius"] + A["extra_friction"],
+        "pump_ratio": ps.RATE["centre"] * HY.input_small_teeth / HY.input_large_teeth, "pump_volume": A["pump_vmax"], "motor_volume": A["motor_v"],
+        "oil_leak": A["leak"], "relief_pressure": A["relief_pressure"], "relief_gain": A["relief_gain"],
+        "oil_efficiency": A["motor_eff"], "pedal_time": A["pedal_tau"], "stroke_rate": A["stroke_rate"] / A["max_eccentricity"],
+        "traverse_ratio": ratio, "worm_tan": A["worm_lead_tan"], "worm_mu": A["worm_mu"], "worm_radius": A["worm_radius"],
+        "worm_inertia": A["worm_inertia"], "worm_friction": T.worm_friction, "worm_viscous": T.worm_viscous,
+        "turret_clutch_time": T.clutch_time, "turret_run_down": T.run_down,
+    }
 
 
 # -------------------------------------------------------------------- engine --
@@ -465,8 +491,40 @@ def fan_drives(rig: Rig) -> None:
 
 # ---------------------------------------------------------- propeller shafts --
 
-def prop_pose(crank: float) -> dict[str, np.ndarray]:
-    return {f"prop_{n}": m for n, _, m, _ in ps.assembly(crank)}
+def prop_pose(crank: float, selector: float = 0.0) -> dict[str, np.ndarray]:
+    return {f"prop_{n}": m for n, _, m, _ in ps.assembly(crank, selector)}
+
+
+def turret_lever(rig: Rig, rest: dict, cone: dict) -> None:
+    """Lever between turret and bilge pump, the parts it moves, and the pump.
+    Channels: selector (0 turret, 1 off, 2 pump); shaft and bilge, the angles behind the cone
+    clutch and behind the claws, as degrees of the crank with the clutches in."""
+    step = 0.01
+    s = np.arange(0, 2 + step / 2, step)
+    angles = np.array([bi.lever_angles(v) for v in s])
+    curves = {"cone": [bi.cone_open(v) * bi.DR.cone_travel for v in s], "claws": [bi.claws_in(v) * bi.DR.claw_travel for v in s],
+              "clutch_lever": angles[:, 0], "pump_lever": angles[:, 1]}
+
+    def by_lever(kind, m, name, sign=1.0, axis=2):
+        return rig.joint(kind, {"selector": 1.0}, m[:3, 3], sign * m[:3, axis], rig.table(f"selector_{name}", 0.0, step, curves[name]))
+
+    rate = ps.RATE["aux"]
+    gear, down = rest["pump_bevel_gear"], rest["pump_shaft"]
+    rig.move("prop_clutch_cone", by_lever("slide", rest["clutch_cone"], "cone"), cone)
+    rig.move("prop_cone_fork", by_lever("slide", rest["cone_fork"], "cone"))
+    rig.move("prop_shift_rail", by_lever("slide", rest["shift_rail"], "claws"))
+    rig.move("prop_claw_sleeve", by_lever("slide", rest["shift_rail"], "claws"), rig.joint("rotate", {"shaft": -rate}, gear[:3, 3], gear[:3, 2]))
+    rig.move("prop_pump_bevel_gear", rig.joint("rotate", {"bilge": -rate}, gear[:3, 3], gear[:3, 2]))
+    for n in ("pump_shaft", "bilge_pump_rotor"):
+        rig.move(f"prop_{n}", rig.joint("rotate", {"bilge": rate}, down[:3, 3], down[:3, 2]))
+    for k in ("clutch", "pump"):
+        lever = by_lever("rotate", rest[f"{k}_lever"], f"{k}_lever")
+        rig.move(f"prop_{k}_lever", lever)
+        rig.move(f"prop_{k}_column_shaft", by_lever("rotate", rest[f"{k}_column_shaft"], f"{k}_lever"))
+        # arms and levers are equal: the rod stays parallel
+        rig.move(f"prop_{k}_rod", lever, by_lever("rotate", rest[f"{k}_rod"], f"{k}_lever", -1.0))
+    m = rest["turret_drive_lever"]
+    rig.move("prop_turret_drive_lever", rig.joint("rotate", {"selector": bi.SE.lever_angle}, m[:3, 3], m[:3, 2]))
 
 
 def propeller_shafts(rig: Rig) -> None:
@@ -476,11 +534,16 @@ def propeller_shafts(rig: Rig) -> None:
     def even(m, rate):
         return rig.joint("rotate", {"crank": rate}, m[:3, 3], m[:3, 2])
 
+    for c in ("shaft", "bilge", "selector"):
+        rig.channel(c)
     first = {}
     for n, _, m, body in ps.assembly(0.0):
-        if body and body != "joint":
-            first[n] = even(m, (-1 if body[0] == "-" else 1) * ps.RATE[body.lstrip("-")])
-            rig.move(f"prop_{n}", first[n])
+        if body and body.lstrip("-") in ps.RATE:
+            sign, key = (-1, body[1:]) if body[0] == "-" else (1, body)
+            first[n] = rig.joint("rotate", {"crank" if key in ("main", "aux") else "shaft": sign * ps.RATE[key]}, m[:3, 3], m[:3, 2])
+            if n != "clutch_cone":
+                rig.move(f"prop_{n}", first[n])
+    turret_lever(rig, {n: m for n, _, m, _ in ps.assembly(0.0)}, first["clutch_cone"])
     for c in (ps.REAR, ps.FRONT, ps.AUX):
         # one table over a turn of the flanges; they turn with c.rate per crank
         t = np.arange(361.0)
@@ -564,7 +627,7 @@ def turret(rig: Rig, vehicle: dict) -> None:
     # the upright shaft hangs on the coupling in the middle of the floor: against the turret it turns
     # by the coupling less the traverse
     down, back = (np.array(rig.inst[f"turret_bevel_1{k}"]["matrix"])[:3, 2] for k in "ba")
-    upright = {"crank": down[2] * ps.RATE["centre"], "oil": -down[2], "hand": -down[2]}
+    upright = {"shaft": down[2] * ps.RATE["centre"], "oil": -down[2], "hand": -down[2]}
     # both axes point away from the common apex, so the two gears turn opposite ways about them
     large = {c: -v * HY.input_small_teeth / HY.input_large_teeth for c, v in upright.items()}
     pump = rig.joint("rotate", {c: v * np.sign(back @ ax[:3, 2]) for c, v in large.items()}, ax[:3, 3], ax[:3, 2])
@@ -618,7 +681,9 @@ def check(rig: Rig, where: np.ndarray, cases: list[dict]) -> dict:
             note("engine", difference(got[n], m, n), (n, round(t, 1)))
         for n, m in bay_pose(t).items():
             note("fan drives", difference(got[n], m, n), (n, round(t, 1)))
-        for n, m in prop_pose(t).items():
+        lever = float(rng.uniform(0, 2))
+        got = rig.pose({"crank": t, "shaft": t, "bilge": t, "selector": lever})
+        for n, m in prop_pose(t, lever).items():
             note("propeller shafts", difference(got[n], m, n), (n, round(t, 1)))
         q = {"oil": float(rng.uniform(-300, 300)), "hand": float(rng.uniform(-3, 3)),
              "elevation": float(rng.uniform(tu.EL.min, tu.EL.max)), "recoil": float(rng.uniform(0, tu.GU.recoil_max))}
@@ -627,7 +692,7 @@ def check(rig: Rig, where: np.ndarray, cases: list[dict]) -> dict:
             if not n.startswith(("turret_pump", "turret_bevel_1")):
                 note("turret", difference(got[n], m, n), (n, {k: round(v, 2) for k, v in q.items()}))
         # the shaft of the bevel gears in the turret stays in the coupling while turret and engine turn
-        got = rig.pose(q | {"crank": t})
+        got = rig.pose(q | {"crank": t, "shaft": t})
         a, b = (got[n] @ inv(np.array(rig.inst[n]["matrix"])) for n in ("turret_bevel_1b", "prop_upper_driver"))
         note("coupling", float(np.abs(a - b)[:3, :3].max()) * 100, (round(t, 1), round(q["oil"], 1)))
     # speeds of meshing gears against the tooth counts, in every gear: solved by drivetrain.speeds,
@@ -696,7 +761,7 @@ def run(q: dict, vehicle: dict, cases: list[dict], gear: int, steer: str, crank:
         off -= round(off / CLAW_PITCH) * CLAW_PITCH
         q |= {n: q.get(n, 0.0) - off * v for n, v in turn_.items()}
     q |= {n: q.get(n, 0.0) + v * crank for n, v in case["speeds"].items()}
-    return q | {"crank": q.get("crank", 0.0) + crank, "fan": q.get("fan", 0.0) + crank}
+    return q | {n: q.get(n, 0.0) + crank for n in ("crank", "fan", "shaft")}
 
 
 def samples(rig: Rig, vehicle: dict, cases: list[dict]) -> list[dict]:
@@ -705,9 +770,9 @@ def samples(rig: Rig, vehicle: dict, cases: list[dict]) -> list[dict]:
     arms = {f"arm_{s}{k + 1}": round(9 * float(np.sin(k + (s == "R"))), 3) for s in "LR" for k in range(8)}
     for crank, gear, steer, extra in (
             (37.3, 1, "straight", {}),
-            (123456.7, 4, "left_small", {"oil": 23.4, "elevation": 11.0, "recoil": 310.0}),
-            (3512.9, -1, "right_large", {"oil": -60.2, "hand": 1.7, "elevation": -6.5, "recoil": 580.0}),
-            (1e6, 8, "right_large", {"oil": 71.0, "hand": -20.3, "elevation": 3.0, "recoil": 0.0} | arms)):
+            (123456.7, 4, "left_small", {"oil": 23.4, "elevation": 11.0, "recoil": 310.0, "selector": 0.4}),
+            (3512.9, -1, "right_large", {"oil": -60.2, "hand": 1.7, "elevation": -6.5, "recoil": 580.0, "selector": 1.3, "bilge": 77.7}),
+            (1e6, 8, "right_large", {"oil": 71.0, "hand": -20.3, "elevation": 3.0, "recoil": 0.0, "selector": 2.0, "bilge": -1234.5} | arms)):
         q = run(q, vehicle, cases, gear, steer, crank) | extra
         q = {n: float(q.get(n, 0.0)) for n in rig.channels}
         pose = rig.pose(q)
@@ -754,6 +819,9 @@ def main(out: Path) -> None:
         "tracks": {k: t | {"rest": [local(rig, n)["rest"] for n in t["links"]]} for k, t in rig.tracks.items()},
         "gun": {"axis_x": vehicle["nodes"]["Turret"]["matrix"][0][3],       # where the shot pushes, mm
                 "trunnion": [vehicle["nodes"]["Gun_elevating"]["matrix"][r][3] for r in range(3)]},
+        # selector where the cone clutch is wide open and where the claws of the bilge pump enter; their pitch on the crank
+        "turret_lever": {"open": bi.OPEN, "claws": bi.CLAWS, "claw_pitch": 360 / bi.DR.claws / abs(ps.RATE["aux"]),
+                         "pump_rate": abs(ps.RATE["aux"]), "pump_flow": bi.PU.flow, "pump_speed": bi.PU.speed},
         "drive": drive_values(cases),
         "covers": covers(rig),
     }

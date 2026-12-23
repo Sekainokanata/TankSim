@@ -12,13 +12,20 @@
 //   wheels     each arm moves against its torsion bar (bar rate from diameter and length, preload from
 //              the load in the CAD position); shock absorbers on the first and last arms act on rebound
 //              only, rubber stops there; tyres and ground are one spring
-//   tracks     the lower run grips the ground at each wheel with a limited friction force (spring, then
-//              sliding), so the tank drives, slips, skids round in turns and holds on slopes; the parts
-//              in front of the first and behind the last wheel also touch obstacles. A track that has
-//              become tight because wheels hang down holds them back
+//   tracks     the lower run lies still on the ground and is sheared against it from the front to the rear
+//              (Janosi and Hanamoto), so the tank drives, slips, skids round in turns and holds on slopes;
+//              the parts in front of the first and behind the last wheel also touch obstacles. A track that
+//              has become tight because wheels hang down holds them back, and so does the pull of the ground,
+//              which runs over idler and upper run to the sprocket (when braking straight to it)
+//   ground     hard, or soil that yields under the wheels (pressure over sinkage after Bekker) and stays
+//              pressed: the wheels behind run in the rut of the first ones. Making the rut costs force, and
+//              its walls hold the tracks sideways
 //   drive      engine with its torque curve, main clutch, gear, the steering unit and brakes as clutches
 //              between three speeds: crankshaft, left and right sprocket. The ratios are those of the CAD
-// Not modelled: soil deformation, tension of the driven track on wheels and arms, turret weight shift.
+//   turret     the oil gear: a pump with adjustable stroke that the engine turns, an oil motor, leakage and
+//              safety valves, the worm with its friction, the turret on its bearing. Its centre of gravity
+//              is off the axis, so it weighs on the drive on slopes and shifts the weight of the vehicle
+// Not modelled: a rut that gets deeper with every pass, soil that is thrown up or sticks to the track.
 
 #pragma once
 
@@ -28,6 +35,7 @@ namespace TigerDrive
 	constexpr int Links = 96;
 	constexpr int MaxPoints = 3200;          // polygon of one track
 	constexpr int CurvePoints = 16;
+	constexpr int Soils = 3;                 // hard, firm field, soft
 
 	struct FVec
 	{
@@ -52,6 +60,45 @@ namespace TigerDrive
 	public:
 		virtual ~IGround() = default;
 		virtual double Height(double X, double Y) = 0;
+		/** 0 hard, 1 firm field, 2 soft. */
+		virtual int Soil(double /*X*/, double /*Y*/) { return 0; }
+	};
+
+	/** How deep the ground has been pressed (m), in square tiles that are kept where a track has been. */
+	class FRuts
+	{
+	public:
+		static constexpr int Cells = 40;             // points of a tile each way
+		static constexpr int Most = 512;             // tiles; then the oldest ones go
+		static constexpr double Grid = 0.1;          // m, points at whole multiples
+		struct FTile
+		{
+			int I = 0, J = 0;                        // covers the points I * Cells .. I * Cells + Cells - 1
+			bool bChanged = false;                   // for whoever draws it
+			float Depth[Cells][Cells] = {};
+		};
+
+		FRuts() = default;
+		~FRuts() { delete[] Tiles; }
+		FRuts(const FRuts&) = delete;
+		FRuts& operator=(const FRuts&) = delete;
+
+		void Clear();
+		double Depth(double X, double Y) const;
+		double PointDepth(int I, int J) const;
+		/** Press a line across the track down to this depth: Half to each side of (X, Y) along the unit (Lx, Ly). */
+		void Press(double X, double Y, double Lx, double Ly, double Half, double To);
+		int Num() const { return Count < Most ? Count : Most; }
+		FTile& Tile(int K) { return Tiles[K]; }
+
+	private:
+		static constexpr int Slots = 2048;           // power of two
+		int Find(int I, int J) const;
+		int Make(int I, int J);
+		void Index();
+		FTile* Tiles = nullptr;
+		int Count = 0;                               // ever made; the next one goes to Count % Most
+		short Slot[Slots] = {};                      // tile + 1
 	};
 
 	/** All values by name, see Set. Lengths in m, angles in rad, forces in N. */
@@ -71,13 +118,28 @@ namespace TigerDrive
 		double WheelStiffness = 0, WheelDamping = 0, BeltStiffness = 0, BeltDamping = 0;
 		double TrackStiffness = 0;           // N/m, whole round of one track once it is tight
 		double TrackDamping = 0;             // N s/m
-		double FrictionLong = 0, FrictionLat = 0, ShearStiffness = 0, ShearDamping = 0, Rolling = 0;
+		double ShearDamping = 0, Rolling = 0;
+		// ground, by soil: friction, cohesion (Pa), slip that brings 63 % of the grip (m), pressure = k z^n (0: hard)
+		double FrictionLong[Soils] = {}, FrictionLat[Soils] = {}, Cohesion[Soils] = {}, ShearLength[Soils] = {};
+		double SoilModulus[Soils] = {}, SoilExponent[Soils] = {}, SoilWeight = 0;      // N/m3
+		double TrackWidth = 0, PatchLength = 0;                        // ground that carries one wheel
+		double GearLoss = 0;                 // part of the torque that the gears between clutch and sprockets lose
 		double CurveRpm[CurvePoints] = {}, CurveNm[CurvePoints] = {}, CurveCount = 0;
 		double EngineFriction = 0, EngineFrictionPerRpm = 0, IdleRpm = 0, GovernorRpm = 0, MaxRpm = 0;
 		double FanPower[2] = {}, FanRefRpm = 3000;                     // all fans at the reference speed, by stage
 		double EngineInertia = 0, InputInertia = 0, SideInertia = 0, MainInertia = 0, DeltaInertia = 0;
 		double ClutchCapacity = 0, BiteRpm = 0, FullRpm = 0, SteerCapacity = 0, SteerTime = 0, BrakeCapacity = 0;
 		double GunImpulse = 0;
+		// turret; angles + = left. The oil gear is one speed from the motor to the turret
+		double TurretMass = 0, TurretInertia = 0;                      // inertia about the axis of the turret
+		double TurretAxisX = 0, TurretOffset[2] = {};                  // centre of gravity from the axis, forward and left, at 0 deg
+		double TurretFriction = 0;           // N m, bearing and seals
+		double PumpRatio = 0, PumpVolume = 0, MotorVolume = 0;         // pump over crank; m3 per turn at full stroke
+		double OilLeak = 0, ReliefPressure = 0, ReliefGain = 0, OilEfficiency = 0;
+		double PedalTime = 0, StrokeRate = 0;                          // s; full strokes per second
+		double TraverseRatio = 0;            // oil motor over turret
+		double WormTan = 0, WormMu[3] = {}, WormRadius = 0, WormInertia = 0, WormFriction = 0, WormViscous = 0;
+		double TurretClutchTime = 0, TurretRunDown = 0;                // s
 		// ratios per engine or per sprocket, all angles about axes that make forward positive
 		double MainPerSide[2] = {};          // gearbox output over the left and the right sprocket
 		double OutPerSprocket = 0;           // steering output over sprocket
@@ -104,6 +166,9 @@ namespace TigerDrive
 		double StartTime = -1;               // s since the starter's button while the engine starts (EngineStart.h), else < 0
 		FVec GunForce;                       // on the trunnions, vehicle frame
 		FVec GunPoint;
+		double Traverse = 0;                 // gunner's foot plate, -1..1, + = left
+		double HandAngle = 0;                // of the turret by the hand wheels, rad, + = left
+		bool bTurretDrive = true;            // cone clutch between gearbox and turret is in
 	};
 
 	struct FWheel
@@ -111,7 +176,11 @@ namespace TigerDrive
 		double Rise = 0, Rate = 0;           // of the axle over the CAD position, along the vehicle's Z (m, m/s)
 		double Arm = 0;                      // turn of the arm about +Y from the CAD position (rad)
 		double Load = 0;                     // from the ground (N)
-		double Slip[2] = {};                 // stretch of the grip along and across the track (m)
+		double Slip[2] = {};                 // how far the track has been sheared against the ground, along and across (m)
+		double Grip = 0;                     // force of the ground along the track (N)
+		double Pull = 0;                     // the same in the stretching track, a little later
+		double Sink = 0;                     // depth of the pressed ground under the wheel (m)
+		int Soil = 0;
 		double AxleX = 0, AxleZ = 0;         // vehicle frame
 	};
 
@@ -121,6 +190,19 @@ namespace TigerDrive
 		static constexpr int Count = 72;
 		double X[Count] = {}, Z[Count] = {};
 		double Read(double AtX) const;
+	};
+
+	/** The turret on its oil gear. Steps shorter than a few milliseconds. */
+	struct FTurret
+	{
+		double Shaft = 0, ShaftAngle = 0;    // behind the cone clutch, as crank speed and angle: rad/s, rad
+		double Stroke = 0;                   // of the pump, -1..1
+		double Pressure = 0;                 // Pa, + drives to the left
+		double Relief = 0;                   // m3/s through the safety valve
+		double Rate = 0, Angle = 0;          // by the oil motor, against the hull: rad/s, rad
+
+		/** Load: moment on the turret about its axis (N m). Returns the torque it takes from the crankshaft. */
+		double Step(const FParams& P, double Dt, double Crank, const FInput& In, double Load);
 	};
 
 	/** How long a start takes (s); StartTime runs up to it. */
@@ -163,6 +245,9 @@ namespace TigerDrive
 		double Braking = 0;                  // 0..1, both brakes, with what the driver does by himself
 		double Traction[2] = {};             // forward force of the ground on each track (N)
 		FWheel Wheels[2][Stations];
+		double Compaction = 0;               // force that making the ruts costs (N)
+		FRuts Ruts;
+		FTurret Turret;
 		const FParams& Params() const { return P; }
 
 	private:
@@ -170,7 +255,8 @@ namespace TigerDrive
 		void Drivetrain(double Dt, const FInput& In, const double Roll[2]);
 		double Curve(double Rpm) const;
 		double Contact(IGround& Ground, const FVec& Centre, double Radius, double Reach, FVec& Normal, FVec& Point) const;
-		void TightTrack(const FWheel* Row, double* Fx, double* Fz) const;
+		void TightTrack(const FWheel* Row, double* Fx, double* Fz, double* Lift) const;
+		double Settle(IGround& Ground, const FVec& Foot, const FVec& Ahead, double Load, double Dt, double& Sink, int& Soil, FVec& Hold);
 		void Push(const FVec& Force, const FVec& Point);
 
 		FParams P;
@@ -182,11 +268,14 @@ namespace TigerDrive
 		double SprungMass = 0;
 		double Preload[Stations] = {}, RestLoad[Stations] = {}, RestSag[Stations] = {};
 		double TrackLength = 0;
+		double NoseSink[2][6] = {}, NoseLoad[2][6] = {};
 		FVec Force, Moment;                  // of the step, world and vehicle frame
 		FVec Acceleration, SpinRate;         // of the last step, vehicle frame (without gravity)
 		double Slope = 0;                    // sine, + = uphill, smoothed
+		double SoilDrag = 0;                 // N, smoothed
 		double SteerGrip = 1;
 		int SteerNow = 0;
+		double TurretTorque = 0;             // of the last step, on the crankshaft (N m)
 		double SlowBrake = 0;                // 0..1, the brake against an engine that would turn too fast
 		double Lambda[4] = {};
 	};

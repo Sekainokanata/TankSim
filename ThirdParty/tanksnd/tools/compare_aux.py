@@ -54,7 +54,7 @@ SCATTER_K = 2.0
 #  deterministic given the literal parts: ring contact, spur, relay, slots,
 #  vane ripple (random phases only -> level fixed), fan gearbox meshes;
 #  random-amplitude pulses / noise: wider.
-FORCE_TOL = {"default": 0.3, "random": 2.0, "grit": 6.0}
+FORCE_TOL = {"default": 0.3, "random": 2.0, "grit": 4.0}
 FORCE_RANDOM = ("/race_", "/relief", "/worm", "/chain", "/detent", "/brush", "/mount")
 
 
@@ -68,12 +68,22 @@ COHERENT = {"fan_inlet_L": (4.0, 12.0), "fan_inlet_R": (4.0, 12.0)}
 
 
 def ftol(name):
-    # race forces are dominated by about 90 sparse grit hits whose sizes are
-    # spread over a decade (log-uniform), so their rms is heavy tailed:
-    # traverse_manual race_b, C++ seeds 0..8: 1.1..2.0, Python 1.87..2.07.
+    # race forces are dominated by 60..90 sparse grit hits whose sizes are spread over a decade
+    # (log-uniform) and which fall on one of three points at random. The rms of one point is so
+    # scattered that one seed says little (traverse_manual, 2026-12-23: C++ seeds 0..39 0.84..2.14,
+    # Python 0..399 0.78..2.09 for 99 %), so the three are compared as one (2.1..3.2 and 1.8..3.1).
     if "/race_" in name:
         return FORCE_TOL["grit"]
     return FORCE_TOL["random"] if any(s in name for s in FORCE_RANDOM) else FORCE_TOL["default"]
+
+
+def join_races(forces):
+    """race_a, race_b, race_c -> their power sum race_abc."""
+    out = {k: v for k, v in forces.items() if "/race_" not in k}
+    for k in forces:
+        if k.endswith("/race_a"):
+            out[k + "bc"] = sum(forces.get(k[:-1] + c, 0.0) ** 2 for c in "abc") ** 0.5
+    return out
 
 
 def scatter_tol(R, src):
@@ -134,9 +144,9 @@ def main():
                 bad += not ok
                 print(f"  relay switching samples {relay} {'ok' if ok else 'FAIL vs ' + str(R['relay'])}")
             # ---- 2. force levels
-            fc = {l.split()[0]: float(l.split()[1]) for l in ftxt if not l.startswith("#")}
+            fc = join_races({l.split()[0]: float(l.split()[1]) for l in ftxt if not l.startswith("#")})
             worst = (0.0, "")
-            for k, v in R["forces"].items():
+            for k, v in join_races(R["forces"]).items():
                 if k not in fc:
                     print(f"  force {k}: missing in C++"); bad += 1; continue
                 if v <= 1e-9 and fc[k] <= 1e-9:

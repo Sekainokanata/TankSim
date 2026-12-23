@@ -130,13 +130,90 @@ def hill_start():
         f"at x = {x[0]:.1f} m rolls {1000 * (x[1] - x[0]):.0f} mm in 5 s, then {x[2] - x[1]:.1f} m in 8 s in gear {r['gear'][-1]:.0f}"
 
 
+def part_throttle():
+    """The driver shifts for the torque he asks for: no stall in a gear that only full throttle would hold."""
+    r = run("slope:20", "t=0 hold=1 auto=1 gear=1 throttle=0.6 t=40 end=1")
+    return "20 deg with 60 % throttle", r["x"][-1] > 25 and r["speed"][-1] > 0.5, \
+        f"at x = {r['x'][-1]:.1f} m after 40 s, {3.6 * r['speed'][-1]:.1f} km/h in gear {r['gear'][-1]:.0f}"
+
+
 def downhill():
     r = run("slope:-20", "t=0 hold=1 auto=1 gear=1 throttle=1 t=25 end=1")
     return "20 deg down with full throttle", r["rpm"].max() < 3000, f"engine at most {r['rpm'].max():.0f} rpm, {r['speed'].max() * 3.6:.1f} km/h"
 
 
+def at(r, name, t):
+    return r[name][np.searchsorted(r["t"], t - 1e-6)]
+
+
+def traverse():
+    out = []
+    for throttle in (0, 1):
+        r = run("flat", f"t=0 gear=0 throttle={throttle} t=4 traverse=1 t=12 traverse=0 t=14 end=1")
+        out.append((at(r, "rpm", 11), np.degrees(at(r, "turret_rate", 11)), np.degrees(at(r, "turret_rate", 13.9))))
+    # 6 deg/s, the 60 s per turn of D 656/22, at the 2000 rpm of the traverse sound
+    ratio = [rate / rpm * 2000 for rpm, rate, _ in out]
+    ok = all(5.7 < x < 6.5 for x in ratio) and all(rest == 0 for *_, rest in out)
+    return "turret with the engine", ok, ", ".join(f"{b:.1f} deg/s at {a:.0f} rpm" for a, b, _ in out)
+
+
+def traverse_clutch():
+    r = run("flat", "t=0 throttle=1 t=3 traverse=1 t=6 turret=0 t=14 turret=1 t=18 end=1")
+    v = [np.degrees(at(r, "turret_rate", t)) for t in (5.9, 13.9, 17.9)]
+    return "turret without its drive", v[1] < 0.02 * v[0] and abs(v[2] / v[0] - 1) < 0.02, \
+        f"{v[0]:.1f} deg/s, clutch out {v[1]:.2f}, in again {v[2]:.1f}"
+
+
+def traverse_slope():
+    # the gun is the heavy end: from straight ahead it goes downhill easily, and not uphill where the valves open
+    down, up = [run("side:15", f"t=0 throttle=1 brake=1 t=4 traverse={s} t=10 end=1") for s in (-1, 1)]
+    a, b, oil = [np.degrees(r["turret"][-1]) for r in (down, up)] + [up["oil"][-1]]
+    return "turret on a 15 deg side slope", a < -40 and abs(b) < 5 and oil > P["relief_pressure"][0], \
+        f"{a:.0f} deg downhill in 6 s, uphill {b:.1f} deg with {oil / 1e5:.1f} bar at the safety valve"
+
+
+def soil(kind: int):
+    """Depth of the rut under a standing vehicle against Bekker's formula, and the force of making it against its work."""
+    name = ("hard", "firm field", "soft ground")[kind]
+    r = run(f"soil:{kind}:flat", "t=0 hold=1 auto=1 gear=1 t=2 throttle=1 t=40 end=1")
+    k, n, b, l = P["soil_modulus"][kind], P["soil_exponent"][kind], P["track_width"][0], P["patch_length"][0]
+    # it is put down with the loads of level hard ground
+    sink, load = r["sink_l8"][0], run("flat", "t=0.1 end=1")["load_l8"][0]
+    want = (load / (b * l * k)) ** (1 / n)
+    late = r["t"] > 35
+    work = 2 * b * k / (n + 1) * r["sink_l8"][late].mean() ** (n + 1)
+    force = r["compaction"][late].mean()
+    ok = abs(sink / want - 1) < 0.03 and 0.95 < force / work < 1.1
+    return name, ok, f"ruts {1000 * sink:.0f} mm (formula {1000 * want:.0f}), {force / 1000:.1f} kN to make them, {r['speed'][-1] * 3.6:.1f} km/h in gear {r['gear'][-1]:.0f} after 38 s"
+
+
+def second_pass():
+    # out, back to the start in the same ruts
+    r = run("soil:2:flat", "t=0 hold=1 gear=1 throttle=1 t=3 gear=2 t=20 throttle=0 brake=1 t=24 brake=0 gear=-2 throttle=0.7 t=40 end=1")
+    k = (r["x"] > 7) & (r["x"] < 12)
+    first, back = [r["compaction"][k & c].mean() for c in (r["speed"] > 0.3, r["speed"] < -0.3)]
+    return "back in its own ruts", back < 0.5 * first, f"{first / 1000:.1f} kN the first time, {back / 1000:.1f} kN the second"
+
+
+def pull():
+    # uphill the pull of the ground goes over the idler to the sprocket and lifts the last wheels
+    r = run("slope:20", "t=0 gear=1 throttle=1 t=30 end=1")
+    k = r["t"] > 25
+    load = [(r[f"load_l{i}"][k] + r[f"load_r{i}"][k]).mean() for i in range(1, 9)]
+    want = P["mass"][0] * 9.81 * np.cos(np.radians(20))
+    return "loads on 20 deg uphill", abs(sum(load) / want - 1) < 0.01, "kN " + " ".join(f"{x / 1000:.0f}" for x in load)
+
+
+def turret_weight():
+    r = run("flat", "t=0 throttle=1 t=3 traverse=1 t=26 end=1")
+    k = np.searchsorted(r["turret"], np.pi)
+    front = [r["load_l1"][i] + r["load_r1"][i] for i in (100, k)]
+    lean = np.degrees(r["pitch"][k])
+    return "gun to the rear", front[1] < 0.8 * front[0] and lean < -0.3, f"first wheels {front[0] / 1000:.0f} to {front[1] / 1000:.0f} kN, nose up {-lean:.2f} deg"
+
+
 if __name__ == "__main__":
-    jobs = [belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, downhill, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
+    jobs = [belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, part_throttle, downhill, traverse, traverse_clutch, traverse_slope, turret_weight, lambda: soil(1), lambda: soil(2), second_pass, pull, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
     turns = [(g, s) for g in range(1, 9) for s in (1, 2)]
     with ThreadPoolExecutor(3) as pool:
         for r in pool.map(lambda f: f(), jobs):

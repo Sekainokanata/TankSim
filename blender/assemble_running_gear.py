@@ -136,6 +136,12 @@ def main() -> dict:
 
     BLEND_OUT.parent.mkdir(parents=True, exist_ok=True)
     GLB_OUT.parent.mkdir(parents=True, exist_ok=True)
+    # file browsers of the start-up layout remember the home folder of the user: not for a public file
+    for area in (a for screen in bpy.data.screens for a in screen.areas):
+        for space in area.spaces:
+            if space.type == "FILE_BROWSER" and space.params:
+                space.params.directory = b"/" * 1000            # the short value alone leaves the old text behind it
+                space.params.directory = b"//"
     bpy.ops.wm.save_as_mainfile(filepath=str(BLEND_OUT))
     bpy.ops.export_scene.gltf(filepath=str(GLB_OUT), export_format="GLB",
                               use_active_scene=True, export_apply=False)
