@@ -265,7 +265,7 @@ double Weapons::arrivalTime(double r, double Edir) const {
 // ------------------------------------------------------------------ shock.py
 double Weapons::cd(double M, double scale) const { return scale * interp(M, cdM_, cdV_); }
 
-void Weapons::fly(const Vec3& muzzle, const Vec3& direction, int ai) {
+void Weapons::fly(const Vec3& muzzle, const Vec3& direction, int ai, const Vec3* heard) {
     const Ammo& a = ammo_[size_t(ai)];
     const double dt = 5e-4, tMax = 6.0;
     double d = calibre_;
@@ -282,7 +282,8 @@ void Weapons::fly(const Vec3& muzzle, const Vec3& direction, int ai) {
     trajD_ = d; trajL_ = a.length;
     size_t n = 0;
     tt_[n] = 0; tx_[n] = x; ts_[n] = norm(v); ++n;
-    double t = 0;
+    double t = 0, first = 1e30;
+    size_t past = 0;
     while (t < tMax && n < tt_.size()) {
         Vec3 k1v = acc(v), k1x = v;
         Vec3 v2, v3, v4;
@@ -299,6 +300,11 @@ void Weapons::fly(const Vec3& muzzle, const Vec3& direction, int ai) {
         t += dt;
         tt_[n] = t; tx_[n] = x; ts_[n] = norm(v); ++n;
         if (x[2] < -50) break;
+        if (heard) {                       // the sound of each point comes earlier and earlier, then later and later
+            const double at = t + norm(Vec3{{(*heard)[0] - x[0], (*heard)[1] - x[1], (*heard)[2] - x[2]}}) / c_;
+            if (at < first) { first = at; past = n; }
+            else if (n > past + 8) break;
+        }
     }
     nTraj_ = int(n);
 }
@@ -420,7 +426,7 @@ Shot Weapons::mainGunShot(int ai, const Vec3& mz, const Vec3& bore, const Vec3& 
     Event& p = sh.ev[sh.count++];
     p.kind = 1; p.tStart = tShot + ta - lead_ * std::min(1.0, 10.0 / r); p.segDur = 8 * sh.precursor.T + 0.02;
     p.a = sh.precursor.peakPa; p.T = sh.precursor.T; p.tau = sh.precursor.rise; p.r = r;
-    fly(mz, bore, ai);
+    fly(mz, bore, ai, &L);
     sh.shock = shockAt(L);
     if (sh.shock.valid) {
         Event& s = sh.ev[sh.count++];
@@ -445,14 +451,21 @@ void Weapons::render(const Event& e, float* out, int nOut, double gain) {
     double t0 = double(ib) / FS;
     size_t nHi = size_t(std::ceil((e.segDur + 2 * preBl + 1.0 / FS) * fsHi));
     nHi = std::min(nHi, hi_.size());
+    // behind the front a blast is so smooth that its samples are its values: only the front is drawn finely
+    long mSmooth = long((nHi + size_t(os_) - 1) / size_t(os_));
+    const long mEnd = mSmooth;
+    if (e.kind != 2) {
+        const long front = long(std::ceil((std::max(frac0, 0.0) + 40 * e.tau) * FS)) - ib + centre_ / os_ + 4;
+        if (front < mSmooth) { mSmooth = front; nHi = std::min(nHi, size_t(mSmooth * os_ + centre_ + 1)); }
+    }
     for (size_t k = 0; k < nHi; ++k) hi_[k] = e.eval((t0 + double(k) / fsHi) - frac0);
-    long nY = long((nHi + size_t(os_) - 1) / size_t(os_));
     const int nf = int(fir_.size());
-    for (long m = 0; m < nY; ++m) {
+    for (long m = 0; m < mEnd; ++m) {
         long iSeg = ib + m;
         if (iSeg < 0 || iSeg >= nSeg) continue;
         long io = i0 + iSeg;
         if (io < 0 || io >= nOut) continue;
+        if (m >= mSmooth) { out[io] += float(gain * e.eval(t0 + double(m) / FS - frac0)); continue; }
         long base = long(os_) * m + centre_;
         int jlo = int(std::max(0L, base - long(nHi) + 1)), jhi = int(std::min(long(nf) - 1, base));
         double y = 0;
