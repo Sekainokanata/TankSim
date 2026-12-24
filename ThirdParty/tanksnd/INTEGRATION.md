@@ -369,7 +369,7 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   `data/vehicle_mix.json` の `gearbox_mounts` の形が変わり、`engine_support` が増えたので、ライブラリと data は同じコミットでそろえる。C の窓口は同じ。
   床の板の形と新しい力の点が変わったので、`data/interior` は各 PC で焼き直す(焼き直す前の伝達では新しい 3 点は鳴らず、変速機の取付けは旧の床のまま)。
 - 2026-12-23(API 8): 主砲(`tools/tank_weapon_sound/作業メモ_2026-12-23_走行中の発砲音.md`)。撃つときにブロックの間で `tanksnd_vehicle_fire(v, &shot)` を呼ぶ
-  (弾の名前、砲塔の角、仰角、次のブロックの頭からの遅れ)。車外と車内の両方が鳴る。§11 の計算(弾道と描画、1 回だけ約 3〜4 ms)は render の中で、
+  (弾の名前、砲塔の角、仰角、次のブロックの頭からの遅れ)。車外と車内の両方が鳴る。§11 の計算(弾道と描画)は render の中で、
   聞き手の位置が分かってから行う。遠くでは爆風が音速より先に着くので、伝搬の遅れに収めるために、車外の全部を数 ms 遅らせる(11 m で 0.8 ms、100 m で 3 ms)。
   同時に鳴るのは 2 発まで。`TANKSND_GROUP_GUN` で切れる(`TANKSND_GROUP_ALL` は 31 になった)。
   データは `data/weapons.json` と `data/gun_shot.json`・`gun_shot.i16`(LFS。`tools/bake_gun_shot.py`)。なければ `-1` を返して鳴らない。`data/interior` は焼き直さなくてよい。
@@ -407,3 +407,7 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   - `tanksnd_vehicle_coax_belt(v, 残りの秒)`: 新しい弾帯が入るまでの秒。毎ブロック呼んでよい。0 から変わった時が最後の 1 発で、その後は引き金を引いても撃たない。
   - `data/weapons.json`・`coax.json`・`coax.i16` が変わったので、ライブラリと一緒に入れ替える。`data/interior` は焼き直さなくてよい。
   - UE では `DriveSound::FMoment` の `AddImpact` と `BeltChange` に入れる。
+- 2026-12-24: 撃った瞬間と破裂の瞬間を軽くした。C の窓口も `data` も `data/interior` も変わらない。車外で、その 1 ブロックの render は主砲が 3.4〜3.6 → 0.6〜0.9 ms、
+  榴弾の破裂が 2.0 → 0.7 ms(クラウド、10 回の最小)。鳴っている間のほかのブロック(最大 1.7 ms)より軽い。
+  弾道は聞き手に衝撃波が着く所まで、爆風は立ち上がりだけを 16 倍で計算し、反響の見渡し(0.55 ms)は 8 ブロックに分ける(最も近い斜面の返事は 90 ms 後なので間に合う)。
+  直接の音は同じ波形(差は最大値の 2e-6)。反響は乱数の並びが変わるだけで、大きさの差は 0.1 dB。
