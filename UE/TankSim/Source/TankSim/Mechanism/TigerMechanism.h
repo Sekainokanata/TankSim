@@ -55,6 +55,7 @@ enum class ETigerHearing : uint8 { Outside, Driver, Off };
 class UTankVehicleSoundComponent;
 class UTigerShots;
 struct FTigerGunPose;
+struct FTigerImpacts;
 
 UCLASS()
 class TANKSIM_API ATigerMechanism : public AActor
@@ -339,6 +340,7 @@ private:
 	double StartClock = -1.0;                         // since the button of the starter, while the engine starts
 	bool bCoaxTrigger = false;                        // what comes of it: UTigerShots
 	bool bSoundFire = false;                          // a shot the sound does not know of yet
+	TUniquePtr<FTigerImpacts> SoundImpacts;           // the same for what the projectiles hit
 	ETigerCover CoverNow = ETigerCover::All;
 	bool bGearChange = false;                     // the running change is one of the gear, not only of the steering
 

@@ -2,6 +2,7 @@
 
 #include "../Mechanism/TigerDrive.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -65,6 +66,17 @@ namespace DriveSound
 		Out.Engine = !In.bIgnition ? TANKSND_ENGINE_STOP : In.StartTime >= 0 ? TANKSND_ENGINE_START : TANKSND_ENGINE_RUN;
 	}
 
+	bool FMoment::AddImpact(const tanksnd_hit& Impact, double Age)
+	{
+		if (NumImpacts == MaxImpacts)
+		{
+			return false;
+		}
+		ImpactAge[NumImpacts] = Age;
+		Impacts[NumImpacts++] = Impact;
+		return true;
+	}
+
 	void FTimeline::Add(const FMoment& Moment)
 	{
 		if (Num > 0 && Moment.Time <= At(Num - 1).Time)
@@ -72,6 +84,13 @@ namespace DriveSound
 			return;
 		}
 		const bool bNew = Num == 0 || Moment.Time - At(Num - 1).Time > Gap;
+		// at once like a shot, which left at the start of its frame; within the frame at their time
+		for (int K = 0; K < Moment.NumImpacts && NumImpacts < FMoment::MaxImpacts; ++K)
+		{
+			tanksnd_hit& Impact = Impacts[NumImpacts++];
+			Impact = Moment.Impacts[K];
+			Impact.delay_s = bNew ? 0 : Clamp(Moment.Time - Moment.ImpactAge[K] - At(Num - 1).Time, 0, 0.1);
+		}
 		FMoment& M = Moments[Num % Size];
 		M = Moment;
 		M.Motion.drive.jump = M.Motion.drive.jump || bNew ? 1 : 0;
@@ -191,6 +210,10 @@ namespace DriveSound
 		bShot = false;
 		Out.bCoax = bPulled || At(Num - 1).bCoax;
 		bPulled = false;
+		Out.BeltChange = At(Num - 1).BeltChange;
+		Out.NumImpacts = NumImpacts;
+		std::copy_n(Impacts, NumImpacts, Out.Impacts);
+		NumImpacts = 0;
 		PlaceListener(Out, bJump);
 		return true;
 	}

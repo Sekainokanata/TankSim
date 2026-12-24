@@ -2,7 +2,7 @@
 
 クラウドで作成(2026-12-16)。Python の試作(tank_track_sound、tank_drivetrain_sound、tank_aux_sound)を
 C++17 に移したもの。UE にも外部ライブラリにも依存しない。GitHub には push していない。
-2026-12-17(本拠のレビュー v2 の T6)で伝搬・車体の前計算・車内音・武装を足した。C の窓口の版は 11(`TANKSND_API_VERSION`、2026-12-24。車両 1 両をまとめて鳴らすなら §13 だけ読めばよい)。
+2026-12-17(本拠のレビュー v2 の T6)で伝搬・車体の前計算・車内音・武装を足した。C の窓口の版は 14(`TANKSND_API_VERSION`、2026-12-24。車両 1 両をまとめて鳴らすなら §13 だけ読めばよい)。
 
 ## 1. 中身
 
@@ -401,3 +401,9 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   - `data` も `data/interior` も変わらない。
 - 2026-12-24: 爪と軸のばねと減衰を帯域ごとに合わせ直した(`tools/tank_drivetrain_sound/作業メモ_2026-12-24_変速の打音.md` 4 章)。段差の直後の変速で、床の 146 Hz が続いて大きくなる回が減る。
   C の窓口は同じ。`data/drivetrain.json` が変わったので、ライブラリと一緒に入れ替える。`data/interior` は焼き直さなくてよい。
+- 2026-12-24(API 14): 着弾と弾帯(`tools/tank_weapon_sound/作業メモ_2026-12-24_着弾と弾帯.md`)。どちらもブロックの間で呼ぶ。
+  - `tanksnd_vehicle_hit(v, &hit)`: 弾が着いた瞬間に 1 回(1 ブロックに 8 つまで)。`tanksnd_hit` は `{0}` で初期化する。場所は世界座標、`depth` は地面より上なら負。届くまでの時間は音の側が計算する。
+    跳ねた後に空中で破裂したときは、`speed` 0・`bursts` 1 でもう 1 回呼ぶ。弾の名前は主砲の 4 種と `"sS"`(機銃弾)。
+  - `tanksnd_vehicle_coax_belt(v, 残りの秒)`: 新しい弾帯が入るまでの秒。毎ブロック呼んでよい。0 から変わった時が最後の 1 発で、その後は引き金を引いても撃たない。
+  - `data/weapons.json`・`coax.json`・`coax.i16` が変わったので、ライブラリと一緒に入れ替える。`data/interior` は焼き直さなくてよい。
+  - UE では `DriveSound::FMoment` の `AddImpact` と `BeltChange` に入れる。
