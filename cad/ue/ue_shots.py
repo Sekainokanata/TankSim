@@ -133,19 +133,20 @@ def materials() -> None:
 
 
 NAMES = ("in_the_air", "impacts", "clouds", "clods_flying", "shell", "distance", "time", "speed", "bounced", "burst", "x", "y", "z", "slowest_ms",
-         "game_ms", "step_ms", "pictures_ms", "steps", "balls")
+         "game_ms", "step_ms", "pictures_ms", "steps", "balls", "on_card")
 # where the gun points for the check: to the right of the bow and up (deg); past the hills of the course, and into the land before the tank
 AIM = {"Tiger131": (10.0, 0.0), "Tunisia": (0.0, -7.2)}
 
 
 def check(right: float | None = None, up: float | None = None, seconds: float = 26.0, draw: bool = True, cores: int = 64, solve: bool = True,
-          sound: bool = True) -> None:
+          sound: bool = True, card: bool = True) -> None:
     """Turns the gun (AIM, unless told), fires Pzgr. 39, then Sprgr., then the machine gun for 2 s. Ends by itself; see RESULT.
 
     RESULT["each_second"] tells what the frames cost while clods fly, clouds are drawn or nothing happens (the seconds before 0: aiming).
     draw=False: the clouds are solved but not drawn; the difference is what the graphics card needs for them.
     cores: for each cloud that is being solved (64: all there are).
     solve=False: clouds are drawn but stand still, nothing is solved; the difference is what the solving costs, wherever it costs it.
+    card=False: the processor solves the clouds, as it did before the graphics card could; cores counts only then.
     sound=False: the sound of the vehicle and the shots is off.
     """
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
@@ -156,6 +157,7 @@ def check(right: float | None = None, up: float | None = None, seconds: float = 
     shots.set_editor_property("draw_clouds", draw)
     shots.set_editor_property("cloud_cores", cores)
     shots.set_editor_property("solve_clouds", solve)
+    shots.set_editor_property("clouds_on_card", card)
     heard = tiger.get_editor_property("hearing")
     if not sound:
         tiger.set_editor_property("hearing", unreal.TigerHearing.OFF)
@@ -164,7 +166,7 @@ def check(right: float | None = None, up: float | None = None, seconds: float = 
     rate = {"hand": "hand_traverse_rate", "elevation": "elevation_rate"}
     names = [str(n) for n in tiger.get_channel_names()]
     RESULT.clear()
-    RESULT.update(done=False, aim=goal, draw=draw, cores=cores, solve=solve, sound=sound and heard != unreal.TigerHearing.OFF, impacts=[], each_second=[], frames=0, longest_frame_ms=0.0)
+    RESULT.update(done=False, aim=goal, draw=draw, cores=cores, solve=solve, card=card, sound=sound and heard != unreal.TigerHearing.OFF, impacts=[], each_second=[], frames=0, longest_frame_ms=0.0)
     todo = [(0.5, lambda: shots.next_shell()), (0.6, tiger.fire), (8.0, tiger.fire), (16.0, lambda: tiger.set_coax_trigger(True)),
             (18.0, lambda: tiger.set_coax_trigger(False))]
     state = {"t": 0.0, "seen": int(dict(zip(NAMES, shots.get_shot_state()))["impacts"]), "aimed": False, "waited": 0.0}
@@ -210,6 +212,7 @@ def check(right: float | None = None, up: float | None = None, seconds: float = 
             shots.set_editor_property("draw_clouds", True)
             shots.set_editor_property("cloud_cores", 64)
             shots.set_editor_property("solve_clouds", True)
+            shots.set_editor_property("clouds_on_card", True)
             tiger.set_editor_property("hearing", heard)
             unreal.log(f"[shots] {RESULT}")
         except Exception as error:                       # the game has ended

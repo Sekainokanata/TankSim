@@ -1,0 +1,558 @@
+// The air of a cloud (Source/TankSim/Shots/Cloud.h) on the graphics card: the same steps as FCloud, one function for each pass.
+//
+// This file is read twice: by the shader compiler (ShotCloud.usf) and by a C++ compiler (sim/shot_check/gpu.cpp), which runs it against
+// FCloud. So it keeps to what both understand: no swizzles, no in/out, numbers with f, vectors written out as float3(x, y, z).
+//
+// Cubes run x first, then y, then z. The pressure has levels, each with one more cube all round, one behind the other in one buffer.
+// Which pass comes after which, and the numbers in CloudC, are told by CloudPlan.cpp.
+
+static const int ScNx = 72;
+static const int ScNy = 72;
+static const int ScNz = 40;
+static const int ScSize = 207360;                // Nx Ny Nz
+static const int ScAll = 267407;                 // cubes of all levels
+static const int ScRows = 4;                     // CloudSums: 4 numbers of the whole, then 4 for each row, then 3 for each column
+static const int ScColumns = 292;                // 4 + 4 Ny
+
+// ---- numbers of a pass (Slot in CloudPlan.h)
+float ScSide() { return CloudC[0].x; }
+float ScDt() { return CloudC[0].y; }
+float ScForce() { return CloudC[0].z; }           // of the small eddies x time
+float ScGravity() { return CloudC[0].w; }
+float3 ScFrame() { return float3(CloudC[1].x, CloudC[1].y, CloudC[1].z); }
+float ScDensity() { return CloudC[1].w; }
+float3 ScOrigin() { return float3(CloudC[2].x, CloudC[2].y, CloudC[2].z); }
+float ScVolumes() { return CloudC[2].w; }         // of a cube before over one now, for the sums
+float3 ScWas() { return float3(CloudC[3].x, CloudC[3].y, CloudC[3].z); }       // corner and cube before a change of the grid
+float ScWasSide() { return CloudC[3].w; }
+int ScAxis() { return int(CloudC[10].z); }
+int ScFrom() { return int(CloudC[10].x); }        // which half of a buffer is read, which is written
+int ScTo() { return int(CloudC[10].y); }
+
+int ScAt(int I, int J, int K) { return I + ScNx * (J + ScNy * K); }
+int ScPick(int A, int I, int J, int K) { return A == 0 ? I : A == 1 ? J : K; }
+
+// ---- levels of the pressure
+int ScLx() { return int(CloudC[8].x); }
+int ScLy() { return int(CloudC[8].y); }
+int ScLz() { return int(CloudC[8].z); }
+int ScL0() { return int(CloudC[8].w); }
+int ScCx() { return int(CloudC[9].x); }           // the coarser one (for ScOpen: the finer one)
+int ScCy() { return int(CloudC[9].y); }
+int ScCz() { return int(CloudC[9].z); }
+int ScC0() { return int(CloudC[9].w); }
+int ScLevelAt(int I, int J, int K) { return ScL0() + I + ScLx() * (J + ScLy() * K); }
+int ScCoarseAt(int I, int J, int K) { return ScC0() + I + ScCx() * (J + ScCy() * K); }
+int ScFineAt(int I, int J, int K) { return I + 1 + (ScNx + 2) * (J + 1 + (ScNy + 2) * (K + 1)); }        // of a cube of the grid in level 0
+bool ScInside(int3 Id) { return Id.x > 0 && Id.y > 0 && Id.z > 0 && Id.x < ScLx() - 1 && Id.y < ScLy() - 1 && Id.z < ScLz() - 1; }
+bool ScSolid(int I, int J, int K) { return CloudOpen[ScFineAt(I, J, K)].x <= 0.f; }
+
+// ---- ground and wind
+float ScLand(float X, float Y)
+{
+	const int N = int(CloudC[5].x), M = int(CloudC[5].y);
+	const float U = clamp((X - CloudC[4].x) / CloudC[4].z, 0.f, float(N) - 1.001f), V = clamp((Y - CloudC[4].y) / CloudC[4].z, 0.f, float(M) - 1.001f);
+	const int I = int(U), J = int(V);
+	const float A = U - float(I), B = V - float(J);
+	const int Q = I + N * J;
+	return (1.f - A) * ((1.f - B) * CloudHeights[Q] + B * CloudHeights[Q + N]) + A * ((1.f - B) * CloudHeights[Q + 1] + B * CloudHeights[Q + N + 1]);
+}
+
+int ScLandAt(float X, float Y)
+{
+	const int N = int(CloudC[5].x), M = int(CloudC[5].y);
+	const int I = int(clamp((X - CloudC[4].x) / CloudC[4].z + 0.5f, 0.f, float(N - 1)));
+	const int J = int(clamp((Y - CloudC[4].y) / CloudC[4].z + 0.5f, 0.f, float(M - 1)));
+	return I + N * J;
+}
+
+float3 ScWind(float Above)
+{
+	const float Rough = CloudC[4].w;
+	const float S = Above > Rough ? log(Above / Rough) / log(10.f / Rough) : 0.f;
+	return float3(CloudC[6].x * S, CloudC[6].y * S, 0.f);
+}
+
+/** The wind in a cube, in the frame of the grid. */
+float3 ScAround(int I, int J, int K)
+{
+	if (ScSolid(I, J, K)) { return ScFrame() * -1.f; }
+	return ScWind((float(K - CloudFloor[I + ScNx * J]) + 0.5f) * ScSide()) - ScFrame();
+}
+
+// ---- what is solid
+void ScPassFloor(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z > 0) { return; }
+	const float3 O = ScOrigin();
+	const float High = ScLand(O.x + (float(Id.x) + 0.5f) * ScSide(), O.y + (float(Id.y) + 0.5f) * ScSide());
+	CloudFloor[Id.x + ScNx * Id.y] = int(clamp(floor((High - O.z) / ScSide() + 0.5f), 0.f, float(ScNz - 1)));
+}
+
+void ScPassSolid(int3 Id)
+{
+	if (Id.x >= ScNx + 2 || Id.y >= ScNy + 2 || Id.z >= ScNz + 2) { return; }
+	float Air = Id.z == 0 ? 0.f : 1.f;               // below the grid is ground
+	if (Id.x > 0 && Id.y > 0 && Id.z > 0 && Id.x <= ScNx && Id.y <= ScNy && Id.z <= ScNz)
+	{
+		const int I = Id.x - 1, J = Id.y - 1, K = Id.z - 1;
+		if (K < CloudFloor[I + ScNx * J]) { Air = 0.f; }
+		const float3 X = ScOrigin() + float3(float(I) + 0.5f, float(J) + 0.5f, float(K) + 0.5f) * ScSide();
+		const int Boxes = int(CloudC[10].w);
+		for (int B = 0; B < Boxes; ++B)
+		{
+			const float4 Q0 = CloudC[12 + 4 * B], Q1 = CloudC[13 + 4 * B], Q2 = CloudC[14 + 4 * B], Q3 = CloudC[15 + 4 * B];
+			const float3 D = X - float3(Q0.x, Q0.y, Q0.z);
+			if (abs(dot(D, float3(Q1.x, Q1.y, Q1.z))) < Q1.w && abs(dot(D, float3(Q2.x, Q2.y, Q2.z))) < Q2.w && abs(dot(D, float3(Q3.x, Q3.y, Q3.z))) < Q3.w)
+			{
+				Air = 0.f;
+			}
+		}
+	}
+	CloudOpen[Id.x + (ScNx + 2) * (Id.y + (ScNy + 2) * Id.z)] = float2(Air, 0.f);
+}
+
+/** A coarser level from the finer one, which stands in the place of the coarse one here. */
+void ScPassOpen(int3 Id)
+{
+	if (Id.x >= ScLx() || Id.y >= ScLy() || Id.z >= ScLz()) { return; }
+	float Air = Id.z == 0 ? 0.f : 1.f;
+	if (ScInside(Id))
+	{
+		float Sum = 0.f;
+		for (int A = 0; A < 8; ++A)
+		{
+			Sum += CloudOpen[ScCoarseAt(2 * Id.x - 1 + (A & 1), 2 * Id.y - 1 + ((A >> 1) & 1), 2 * Id.z - 1 + (A >> 2))].x;
+		}
+		Air = Sum >= 4.f ? 1.f : 0.f;
+	}
+	CloudOpen[ScLevelAt(Id.x, Id.y, Id.z)] = float2(Air, 0.f);
+}
+
+void ScPassShare(int3 Id)
+{
+	if (!ScInside(Id)) { return; }
+	const int N = ScLevelAt(Id.x, Id.y, Id.z), Y = ScLx(), Z = ScLx() * ScLy();
+	const float Here = CloudOpen[N].x;
+	const float Sum = CloudOpen[N - 1].x + CloudOpen[N + 1].x + CloudOpen[N - Y].x + CloudOpen[N + Y].x + CloudOpen[N - Z].x + CloudOpen[N + Z].x;
+	CloudOpen[N].y = Here > 0.f && Sum > 0.f ? 1.f / Sum : 0.f;
+}
+
+// ---- small eddies
+void ScPassCurl(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z >= ScNz) { return; }
+	const int N = ScAt(Id.x, Id.y, Id.z), Y = ScNx, Z = ScNx * ScNy;
+	float3 W = float3(0.f, 0.f, 0.f);
+	if (Id.x > 0 && Id.y > 0 && Id.z > 0 && Id.x < ScNx - 1 && Id.y < ScNy - 1 && Id.z < ScNz - 1 && !ScSolid(Id.x, Id.y, Id.z))
+	{
+		const float Half = 0.5f / ScSide();
+		W = float3(Half * (CloudAir[N + Y].z - CloudAir[N - Y].z - CloudAir[N + Z].y + CloudAir[N - Z].y),
+			Half * (CloudAir[N + Z].x - CloudAir[N - Z].x - CloudAir[N + 1].z + CloudAir[N - 1].z),
+			Half * (CloudAir[N + 1].y - CloudAir[N - 1].y - CloudAir[N + Y].x + CloudAir[N - Y].x));
+	}
+	CloudForthAir[N] = float4(W.x, W.y, W.z, length(W));
+}
+
+void ScPassTurn(int3 Id)
+{
+	if (Id.x < 2 || Id.y < 2 || Id.z < 2 || Id.x >= ScNx - 2 || Id.y >= ScNy - 2 || Id.z >= ScNz - 2) { return; }
+	// next to a wall the shear is the wall's
+	const int F = ScFineAt(Id.x, Id.y, Id.z), Fy = ScNx + 2, Fz = (ScNx + 2) * (ScNy + 2);
+	if (CloudOpen[F].x * CloudOpen[F - 1].x * CloudOpen[F + 1].x * CloudOpen[F - Fy].x * CloudOpen[F + Fy].x * CloudOpen[F - Fz].x * CloudOpen[F + Fz].x <= 0.f) { return; }
+	const int N = ScAt(Id.x, Id.y, Id.z), Y = ScNx, Z = ScNx * ScNy;
+	const float3 S = float3(CloudForthAir[N + 1].w - CloudForthAir[N - 1].w, CloudForthAir[N + Y].w - CloudForthAir[N - Y].w, CloudForthAir[N + Z].w - CloudForthAir[N - Z].w);
+	const float Size = length(S);
+	if (Size < 1e-3f) { return; }
+	const float4 W = CloudForthAir[N], V = CloudAir[N];
+	const float3 Turned = cross(S, float3(W.x, W.y, W.z)) * (ScForce() / Size);
+	CloudAir[N] = float4(V.x + Turned.x, V.y + Turned.y, V.z + Turned.z, V.w);
+}
+
+// ---- weight, and dust that the wind tears from the ground
+void ScPassPush(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z >= ScNz) { return; }
+	const int N = ScAt(Id.x, Id.y, Id.z);
+	const bool bBorder = Id.x == 0 || Id.y == 0 || Id.x == ScNx - 1 || Id.y == ScNy - 1 || Id.z == ScNz - 1;
+	const bool bSolid = ScSolid(Id.x, Id.y, Id.z);
+	const float4 V = CloudAir[N];
+	if (bSolid || bBorder)
+	{
+		const float3 W = ScAround(Id.x, Id.y, Id.z);
+		CloudAirNew[N] = float4(W.x, W.y, bSolid ? 0.f : V.z, 0.f);
+		CloudMatterNew[N] = float2(0.f, 0.f);
+		return;
+	}
+	const float2 M = CloudMatter[N];
+	const float Up = V.z + ScGravity() * ScDt() * (V.w - M.y / ScDensity());
+	const float Above = CloudMatter[N + ScNx * ScNy].y;
+	float Dust = M.y + min(CloudC[5].z * ScDt() / ScSide(), 0.5f) * (Above - M.y);
+	if (Id.z == CloudFloor[Id.x + ScNx * Id.y])
+	{
+		const float Vx = V.x + ScFrame().x, Vy = V.y + ScFrame().y, U = sqrt(Vx * Vx + Vy * Vy) - CloudC[5].w;
+		if (U > 0.f)
+		{
+			const float3 X = ScOrigin() + float3(float(Id.x) + 0.5f, float(Id.y) + 0.5f, 0.f) * ScSide();
+			const int L = ScLandAt(X.x, X.y), Kind = CloudKinds[L];
+			const float Rise = Kind == 0 ? CloudC[7].x : Kind == 1 ? CloudC[7].y : CloudC[7].z;
+			// whole hundredths of a gram: many cubes take from the same place at once
+			const float Share = ScSide() * ScSide() / (CloudC[4].z * CloudC[4].z), Left = float(CloudLoose[L]) * 1e-5f;
+			const float Mass = min(Rise * ScDensity() * U * ScDt(), max(Left, 0.f) / max(Share, 1.f));
+			InterlockedAdd(CloudLoose[L], -int(Mass * Share * 1e5f + 0.5f));
+			Dust += Mass / ScSide();
+		}
+	}
+	CloudAirNew[N] = float4(V.x, V.y, Up, V.w);
+	CloudMatterNew[N] = float2(M.x, Dust);
+}
+
+// ---- pressure
+void ScPassDiverge(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z >= ScNz) { return; }
+	const int N = ScAt(Id.x, Id.y, Id.z), F = ScFineAt(Id.x, Id.y, Id.z), Fy = ScNx + 2, Fz = (ScNx + 2) * (ScNy + 2);
+	const int X0 = max(Id.x - 1, 0), X1 = min(Id.x + 1, ScNx - 1), Y0 = max(Id.y - 1, 0), Y1 = min(Id.y + 1, ScNy - 1), Z0 = max(Id.z - 1, 0), Z1 = min(Id.z + 1, ScNz - 1);
+	float Sum = 0.f;
+	if (CloudOpen[F].x > 0.f)
+	{
+		const float4 V = CloudAirNew[N];
+		const float3 Wall = ScFrame() * -1.f;
+		// at the border the neighbour is the cube itself: what leaves is what is there
+		Sum = (CloudOpen[F + 1].x <= 0.f ? Wall.x : 0.5f * (V.x + CloudAirNew[ScAt(X1, Id.y, Id.z)].x))
+			- (CloudOpen[F - 1].x <= 0.f ? Wall.x : 0.5f * (V.x + CloudAirNew[ScAt(X0, Id.y, Id.z)].x))
+			+ (CloudOpen[F + Fy].x <= 0.f ? Wall.y : 0.5f * (V.y + CloudAirNew[ScAt(Id.x, Y1, Id.z)].y))
+			- (CloudOpen[F - Fy].x <= 0.f ? Wall.y : 0.5f * (V.y + CloudAirNew[ScAt(Id.x, Y0, Id.z)].y))
+			+ (CloudOpen[F + Fz].x <= 0.f ? 0.f : 0.5f * (V.z + CloudAirNew[ScAt(Id.x, Id.y, Z1)].z))
+			- (CloudOpen[F - Fz].x <= 0.f ? 0.f : 0.5f * (V.z + CloudAirNew[ScAt(Id.x, Id.y, Z0)].z));
+	}
+	CloudRight[F] = Sum * ScSide();
+}
+
+/** Pressures around, each where there is air. Half: of CloudPress. */
+float ScPressures(int N, int Half)
+{
+	const int Y = ScLx(), Z = ScLx() * ScLy(), Q = N + Half * ScAll;
+	return CloudOpen[N - 1].x * CloudPress[Q - 1] + CloudOpen[N + 1].x * CloudPress[Q + 1] + CloudOpen[N - Y].x * CloudPress[Q - Y]
+		+ CloudOpen[N + Y].x * CloudPress[Q + Y] + CloudOpen[N - Z].x * CloudPress[Q - Z] + CloudOpen[N + Z].x * CloudPress[Q + Z];
+}
+
+void ScPassSmooth(int3 Id)
+{
+	if (!ScInside(Id)) { return; }
+	const int N = ScLevelAt(Id.x, Id.y, Id.z);
+	const float Share = CloudOpen[N].y, P = CloudPress[N + ScFrom() * ScAll];
+	CloudPress[N + ScTo() * ScAll] = Share > 0.f ? P + 0.857f * ((ScPressures(N, ScFrom()) - CloudRight[N]) * Share - P) : P;
+}
+
+void ScPassZero(int3 Id)
+{
+	if (Id.x >= ScLx() || Id.y >= ScLy() || Id.z >= ScLz()) { return; }
+	const int N = ScLevelAt(Id.x, Id.y, Id.z);
+	CloudPress[N] = 0.f;
+	CloudPress[N + ScAll] = 0.f;
+}
+
+/** What is left over goes to the coarser level. */
+void ScPassRestrict(int3 Id)
+{
+	if (Id.x < 1 || Id.y < 1 || Id.z < 1 || Id.x >= ScCx() - 1 || Id.y >= ScCy() - 1 || Id.z >= ScCz() - 1) { return; }
+	float Sum = 0.f;
+	for (int A = 0; A < 8; ++A)
+	{
+		const int N = ScLevelAt(2 * Id.x - 1 + (A & 1), 2 * Id.y - 1 + ((A >> 1) & 1), 2 * Id.z - 1 + (A >> 2));
+		const float Share = CloudOpen[N].y;
+		if (Share > 0.f) { Sum += CloudRight[N] - (ScPressures(N, ScFrom()) - CloudPress[N + ScFrom() * ScAll] / Share); }
+	}
+	// mean of eight, and the square of a cube twice as wide
+	CloudRight[ScCoarseAt(Id.x, Id.y, Id.z)] = 0.5f * Sum;
+}
+
+/** The coarser level comes back, between its cubes, those in solid left out. */
+void ScPassProlong(int3 Id)
+{
+	if (!ScInside(Id)) { return; }
+	const int N = ScLevelAt(Id.x, Id.y, Id.z);
+	if (CloudOpen[N].y <= 0.f) { return; }
+	const int Di = (Id.x & 1) != 0 ? -1 : 1, Dj = (Id.y & 1) != 0 ? -1 : 1, Dk = (Id.z & 1) != 0 ? -1 : 1;
+	const int M0 = ScCoarseAt((Id.x + 1) / 2, (Id.y + 1) / 2, (Id.z + 1) / 2);
+	float Sum = 0.f, All = 0.f;
+	for (int A = 0; A < 8; ++A)
+	{
+		const int Ax = A & 1, Ay = (A >> 1) & 1, Az = A >> 2;
+		const int M = M0 + Ax * Di + (Ay * Dj + Az * Dk * ScCy()) * ScCx();
+		const float W = (Ax != 0 ? 0.25f : 0.75f) * (Ay != 0 ? 0.25f : 0.75f) * (Az != 0 ? 0.25f : 0.75f) * CloudOpen[M].x;
+		Sum += W * CloudPress[M + ScTo() * ScAll];
+		All += W;
+	}
+	CloudPress[N + ScFrom() * ScAll] += All > 0.f ? Sum / All : 0.f;
+}
+
+void ScPassProject(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z >= ScNz) { return; }
+	const int N = ScAt(Id.x, Id.y, Id.z), F = ScFineAt(Id.x, Id.y, Id.z), Fy = ScNx + 2, Fz = (ScNx + 2) * (ScNy + 2), Q = F + ScFrom() * ScAll;
+	const float4 V = CloudAirNew[N];
+	const float3 Wall = float3(ScFrame().x * -1.f, ScFrame().y * -1.f, 0.f);
+	CloudMatter[N] = CloudMatterNew[N];
+	if (CloudOpen[F].x <= 0.f) { CloudAir[N] = float4(Wall.x, Wall.y, Wall.z, V.w); return; }
+	const float P = CloudPress[Q], S = 1.f / ScSide();
+	const float Gx = (CloudOpen[F - 1].x > 0.f ? (P - CloudPress[Q - 1]) * S : V.x - Wall.x) + (CloudOpen[F + 1].x > 0.f ? (CloudPress[Q + 1] - P) * S : V.x - Wall.x);
+	const float Gy = (CloudOpen[F - Fy].x > 0.f ? (P - CloudPress[Q - Fy]) * S : V.y - Wall.y) + (CloudOpen[F + Fy].x > 0.f ? (CloudPress[Q + Fy] - P) * S : V.y - Wall.y);
+	const float Gz = (CloudOpen[F - Fz].x > 0.f ? (P - CloudPress[Q - Fz]) * S : V.z - Wall.z) + (CloudOpen[F + Fz].x > 0.f ? (CloudPress[Q + Fz] - P) * S : V.z - Wall.z);
+	CloudAir[N] = float4(V.x - 0.5f * Gx, V.y - 0.5f * Gy, V.z - 0.5f * Gz, V.w);
+}
+
+// ---- everything goes with the air
+float3 ScWithin(float3 X)
+{
+	return float3(clamp(X.x, 0.f, float(ScNx) - 1.001f), clamp(X.y, 0.f, float(ScNy) - 1.001f), clamp(X.z, 0.f, float(ScNz) - 1.001f));
+}
+
+float4 ScReadAir(float3 X)
+{
+	const int I = int(X.x), J = int(X.y), K = int(X.z), N = ScAt(I, J, K), Y = ScNx, Z = ScNx * ScNy;
+	const float A = X.x - float(I), B = X.y - float(J), C = X.z - float(K);
+	return lerp(lerp(lerp(CloudAir[N], CloudAir[N + 1], A), lerp(CloudAir[N + Y], CloudAir[N + Y + 1], A), B),
+		lerp(lerp(CloudAir[N + Z], CloudAir[N + Z + 1], A), lerp(CloudAir[N + Z + Y], CloudAir[N + Z + Y + 1], A), B), C);
+}
+
+float2 ScReadMatter(float3 X)
+{
+	const int I = int(X.x), J = int(X.y), K = int(X.z), N = ScAt(I, J, K), Y = ScNx, Z = ScNx * ScNy;
+	const float A = X.x - float(I), B = X.y - float(J), C = X.z - float(K);
+	return lerp(lerp(lerp(CloudMatter[N], CloudMatter[N + 1], A), lerp(CloudMatter[N + Y], CloudMatter[N + Y + 1], A), B),
+		lerp(lerp(CloudMatter[N + Z], CloudMatter[N + Z + 1], A), lerp(CloudMatter[N + Z + Y], CloudMatter[N + Z + Y + 1], A), B), C);
+}
+
+/** Where the air of a cube was a step ago (Way 1) or will be (-1); half a step first, for paths that bend. */
+float3 ScPlace(int3 Id, float Way)
+{
+	const float S = Way * ScDt() / ScSide();
+	const float3 X = float3(float(Id.x), float(Id.y), float(Id.z));
+	const float4 V = CloudAir[ScAt(Id.x, Id.y, Id.z)];
+	const float4 M = ScReadAir(ScWithin(X - float3(V.x, V.y, V.z) * (0.5f * S)));
+	return ScWithin(X - float3(M.x, M.y, M.z) * S);
+}
+
+void ScPassForth(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z >= ScNz) { return; }
+	const int N = ScAt(Id.x, Id.y, Id.z);
+	if (ScSolid(Id.x, Id.y, Id.z))
+	{
+		CloudForthAir[N] = CloudAir[N];
+		CloudForthMatter[N] = CloudMatter[N];
+		return;
+	}
+	const float3 X = ScPlace(Id, 1.f);
+	CloudForthAir[N] = ScReadAir(X);
+	CloudForthMatter[N] = ScReadMatter(X);
+}
+
+/** And back again: the difference is the error of the way. */
+void ScPassCarry(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z >= ScNz) { return; }
+	const int N = ScAt(Id.x, Id.y, Id.z), Y = ScNx, Z = ScNx * ScNy;
+	const float4 Went = CloudForthAir[N];
+	const float2 WentM = CloudForthMatter[N], WasM = CloudMatter[N];
+	// clean air far from the cloud needs no more than the first way
+	if (ScSolid(Id.x, Id.y, Id.z) || (WentM.x + WentM.y + WasM.x + WasM.y < 1e-9f && abs(Went.w) < 1e-5f))
+	{
+		CloudAirNew[N] = Went;
+		CloudMatterNew[N] = WentM;
+		return;
+	}
+	const float3 S = ScPlace(Id, 1.f), R = ScPlace(Id, -1.f);
+	const int Ri = int(R.x), Rj = int(R.y), Rk = int(R.z), Rn = ScAt(Ri, Rj, Rk), Q = ScAt(int(S.x), int(S.y), int(S.z));
+	const float A = R.x - float(Ri), B = R.y - float(Rj), C = R.z - float(Rk);
+	float4 Back = float4(0.f, 0.f, 0.f, 0.f), Low = CloudAir[Q], High = CloudAir[Q];
+	float2 BackM = float2(0.f, 0.f), LowM = CloudMatter[Q], HighM = CloudMatter[Q];
+	for (int L = 0; L < 8; ++L)
+	{
+		const int Lx = L & 1, Ly = (L >> 1) & 1, Lz = L >> 2, Off = Lx + Ly * Y + Lz * Z;
+		const float W = (Lx != 0 ? A : 1.f - A) * (Ly != 0 ? B : 1.f - B) * (Lz != 0 ? C : 1.f - C);
+		Back = Back + CloudForthAir[Rn + Off] * W;
+		BackM = BackM + CloudForthMatter[Rn + Off] * W;
+		Low = min(Low, CloudAir[Q + Off]);
+		High = max(High, CloudAir[Q + Off]);
+		LowM = min(LowM, CloudMatter[Q + Off]);
+		HighM = max(HighM, CloudMatter[Q + Off]);
+	}
+	CloudAirNew[N] = min(max(Went + (CloudAir[N] - Back) * 0.5f, Low), High);
+	CloudMatterNew[N] = min(max(WentM + (WasM - BackM) * 0.5f, LowM), HighM);
+}
+
+/** A wider grid: Open, Floor and the numbers are those of the new one. */
+void ScPassRegrid(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z >= ScNz) { return; }
+	const int N = ScAt(Id.x, Id.y, Id.z);
+	const float3 X = (ScOrigin() + float3(float(Id.x) + 0.5f, float(Id.y) + 0.5f, float(Id.z) + 0.5f) * ScSide() - ScWas()) * (1.f / ScWasSide()) - float3(0.5f, 0.5f, 0.5f);
+	const bool bIn = X.x >= 0.f && X.y >= 0.f && X.z >= 0.f && X.x < float(ScNx - 1) && X.y < float(ScNy - 1) && X.z < float(ScNz - 1);
+	if (!bIn || ScSolid(Id.x, Id.y, Id.z))
+	{
+		const float3 W = ScAround(Id.x, Id.y, Id.z);
+		CloudAirNew[N] = float4(W.x, W.y, 0.f, 0.f);
+		CloudMatterNew[N] = float2(0.f, 0.f);
+		return;
+	}
+	CloudAirNew[N] = ScReadAir(X);
+	CloudMatterNew[N] = ScReadMatter(X);
+}
+
+// ---- sums, over columns, rows and all: mass before (CloudMatter) and now (CloudMatterNew), and what the plan wants to know
+void ScPassColumns(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z > 0) { return; }
+	float4 Mass = float4(0.f, 0.f, 0.f, 0.f);
+	float Tau = 0.f, Fast = 0.f, Low = 1000.f, High = -1.f, Near = 0.f;
+	const int Margin = int(CloudC[11].w);
+	const bool bSide = Id.x < Margin || Id.y < Margin || Id.x >= ScNx - Margin || Id.y >= ScNy - Margin;
+	for (int K = 0; K < ScNz; ++K)
+	{
+		const int N = ScAt(Id.x, Id.y, K);
+		const float2 Was = CloudMatter[N], Now = CloudMatterNew[N];
+		const float4 V = CloudAirNew[N];
+		Mass = Mass + float4(Was.x, Was.y, Now.x, Now.y);
+		const float Takes = CloudC[6].z * Now.x + CloudC[6].w * Now.y, Here = Takes * ScSide();
+		Tau += Here;
+		Fast = max(Fast, max(abs(V.x), max(abs(V.y), abs(V.z))));
+		if (Takes > 1e-3f)
+		{
+			Low = min(Low, float(K));
+			High = max(High, float(K));
+		}
+		if (Here > 0.004f && (bSide || K >= ScNz - Margin)) { Near = 1.f; }
+	}
+	const int Q = ScColumns + 3 * (Id.x + ScNx * Id.y);
+	CloudSums[Q] = Mass;
+	CloudSums[Q + 1] = float4(Tau, Fast, Low, High);
+	CloudSums[Q + 2] = float4(Near, 0.f, 0.f, 0.f);
+}
+
+void ScPassRows(int3 Id)
+{
+	if (Id.x >= ScNy || Id.y > 0 || Id.z > 0) { return; }
+	float4 Mass = float4(0.f, 0.f, 0.f, 0.f), B = float4(0.f, 0.f, 0.f, 0.f), C = float4(1000.f, -1.f, 1000.f, -1.f);
+	float Near = 0.f;
+	for (int I = 0; I < ScNx; ++I)
+	{
+		const int Q = ScColumns + 3 * (I + ScNx * Id.x);
+		const float4 One = CloudSums[Q + 1];
+		Mass = Mass + CloudSums[Q];
+		B = float4(B.x + One.x, B.y + One.x * (float(I) + 0.5f), max(B.z, One.x), max(B.w, One.y));
+		if (One.w >= 0.f) { C = float4(min(C.x, float(I)), max(C.y, float(I)), min(C.z, One.z), max(C.w, One.w)); }
+		Near = max(Near, CloudSums[Q + 2].x);
+	}
+	const int To = ScRows + 4 * Id.x;
+	CloudSums[To] = Mass;
+	CloudSums[To + 1] = B;
+	CloudSums[To + 2] = C;
+	CloudSums[To + 3] = float4(Near, 0.f, 0.f, 0.f);
+}
+
+void ScPassTotal(int3 Id)
+{
+	if (Id.x > 0 || Id.y > 0 || Id.z > 0) { return; }
+	float4 Mass = float4(0.f, 0.f, 0.f, 0.f), B = float4(0.f, 0.f, 0.f, 0.f), C = float4(1000.f, -1.f, 1000.f, -1.f);
+	float SumJ = 0.f, J0 = 1000.f, J1 = -1.f, Near = 0.f;
+	for (int J = 0; J < ScNy; ++J)
+	{
+		const int Q = ScRows + 4 * J;
+		const float4 One = CloudSums[Q + 1], Two = CloudSums[Q + 2];
+		Mass = Mass + CloudSums[Q];
+		B = float4(B.x + One.x, B.y + One.y, max(B.z, One.z), max(B.w, One.w));
+		SumJ += One.x * (float(J) + 0.5f);
+		if (Two.y >= 0.f)
+		{
+			C = float4(min(C.x, Two.x), max(C.y, Two.y), min(C.z, Two.z), max(C.w, Two.w));
+			J0 = min(J0, float(J));
+			J1 = max(J1, float(J));
+		}
+		Near = max(Near, CloudSums[Q + 3].x);
+	}
+	CloudSums[0] = float4(Mass.x * ScVolumes(), Mass.y * ScVolumes(), Mass.z, Mass.w);
+	CloudSums[1] = B;
+	CloudSums[2] = C;
+	CloudSums[3] = float4(SumJ, J0, J1, Near);
+}
+
+/** Interpolation does not keep the mass by itself. */
+void ScPassScale(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z >= ScNz) { return; }
+	const int N = ScAt(Id.x, Id.y, Id.z);
+	const float4 Mass = CloudSums[0];
+	const float Most = ScVolumes() != 1.f ? 1.4f : 10.f, S = Mass.z > 0.f ? clamp(Mass.x / Mass.z, 1.f / Most, Most) : 1.f, D = Mass.w > 0.f ? clamp(Mass.y / Mass.w, 1.f / Most, Most) : 1.f;
+	CloudAir[N] = CloudAirNew[N];
+	CloudMatter[N] = float2(CloudMatterNew[N].x * S, CloudMatterNew[N].y * D);
+}
+
+// ---- the picture: light taken out by smoke and by dust (1/m), sun that arrives, temperature over the air (K)
+void ScPassLook(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z >= ScNz) { return; }
+	const int N = ScAt(Id.x, Id.y, Id.z);
+	const float Light = CloudAir[N].w;
+	CloudLook[N] = float4(CloudC[6].z * CloudMatter[N].x, CloudC[6].w * CloudMatter[N].y, 1.f, CloudC[7].w * Light / (1.f - min(Light, 0.85f)));
+}
+
+/** 1 2 1 along an axis, not into the ground: thick smoke would show the edges of the cubes. Axis 0 to 2: all but the sun, 3 to 5: the sun. */
+void ScPassSoft(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z >= ScNz) { return; }
+	const int N = ScAt(Id.x, Id.y, Id.z), From = ScFrom() * ScSize, To = ScTo() * ScSize;
+	const float4 Own = CloudLook[N + From];
+	float4 Out = Own;
+	if (!ScSolid(Id.x, Id.y, Id.z))
+	{
+		const int A = ScAxis() % 3, Along = ScPick(A, Id.x, Id.y, Id.z), Next = ScPick(A, 1, ScNx, ScNx * ScNy);
+		const int Dx = A == 0 ? 1 : 0, Dy = A == 1 ? 1 : 0, Dz = A == 2 ? 1 : 0;
+		float4 Left = Own, Right = Own;
+		if (Along > 0 && !ScSolid(Id.x - Dx, Id.y - Dy, Id.z - Dz)) { Left = CloudLook[N + From - Next]; }
+		if (Along < ScPick(A, ScNx, ScNy, ScNz) - 1 && !ScSolid(Id.x + Dx, Id.y + Dy, Id.z + Dz)) { Right = CloudLook[N + From + Next]; }
+		const float4 Mean = (Left + Right) * 0.25f + Own * 0.5f;
+		if (ScAxis() < 3) { Out = float4(Mean.x, Mean.y, Own.z, Mean.w); }
+		else { Out = float4(Own.x, Own.y, Mean.z, Own.w); }
+	}
+	CloudLook[N + To] = Out;
+}
+
+/** From each cube towards the sun, one layer after the other. */
+void ScPassSun(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z >= ScNz) { return; }
+	const int N = ScAt(Id.x, Id.y, Id.z), From = ScFrom() * ScSize;
+	const float4 Own = CloudLook[N + From];
+	const float3 Sun = float3(CloudC[11].x, CloudC[11].y, CloudC[11].z);
+	const float Ax = abs(Sun.x), Ay = abs(Sun.y), Az = abs(Sun.z);
+	const int A = Az >= Ax && Az >= Ay ? 2 : Ay >= Ax ? 1 : 0, B = (A + 1) % 3, C = (A + 2) % 3;
+	const float Sa = A == 0 ? Sun.x : A == 1 ? Sun.y : Sun.z, Sb = B == 0 ? Sun.x : B == 1 ? Sun.y : Sun.z, Sc = C == 0 ? Sun.x : C == 1 ? Sun.y : Sun.z;
+	const int Way = Sa > 0.f ? 1 : -1, Na = ScPick(A, ScNx, ScNy, ScNz), Nb = ScPick(B, ScNx, ScNy, ScNz), Nc = ScPick(C, ScNx, ScNy, ScNz);
+	const int Ma = ScPick(A, 1, ScNx, ScNx * ScNy), Mb = ScPick(B, 1, ScNx, ScNx * ScNy), Mc = ScPick(C, 1, ScNx, ScNx * ScNy);
+	const float Path = ScSide() / abs(Sa), Db = Sb / abs(Sa), Dc = Sc / abs(Sa);
+	float Tau = 0.5f * (Own.x + Own.y);
+	int I = ScPick(A, Id.x, Id.y, Id.z) + Way;
+	float U = float(ScPick(B, Id.x, Id.y, Id.z)) + Db, V = float(ScPick(C, Id.x, Id.y, Id.z)) + Dc;
+	for (int Row = 0; Row < 72; ++Row)
+	{
+		if (I < 0 || I >= Na || U < 0.f || V < 0.f || U > float(Nb) - 1.001f || V > float(Nc) - 1.001f || Tau * Path > 12.f) { break; }
+		const int Q = From + I * Ma + int(U) * Mb + int(V) * Mc;
+		const float Fu = U - float(int(U)), Fv = V - float(int(V));
+		const float4 L0 = lerp(CloudLook[Q], CloudLook[Q + Mb], Fu), L1 = lerp(CloudLook[Q + Mc], CloudLook[Q + Mc + Mb], Fu);
+		Tau += lerp(L0.x + L0.y, L1.x + L1.y, Fv);
+		I += Way;
+		U += Db;
+		V += Dc;
+	}
+	const float Arrives = exp(-1.f * Path * Tau);
+	CloudLook[N + ScTo() * ScSize] = float4(Own.x, Own.y, Arrives, Own.w);
+}
+
+void ScPassPicture(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z >= ScNz) { return; }
+	CloudPicture[Id] = CloudLook[ScAt(Id.x, Id.y, Id.z) + ScFrom() * ScSize];
+}

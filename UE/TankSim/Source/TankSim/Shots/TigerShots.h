@@ -1,6 +1,6 @@
 // The shots of the Tiger in the game: main gun and coaxial machine gun fire real projectiles (Ballistics.h), that fly, hit
 // what the traces find, bounce or stay, throw up soil and leave a crater in the ground of TigerSoil; the smoke of the gun
-// and the dust are air that moves on a grid (Cloud.h), solved beside the game thread.
+// and the dust are air that moves on a grid (Cloud.h), solved by the graphics card (CloudPlan.h, ShotCloud.ush).
 //
 // ATigerMechanism owns it, tells it each frame where the gun is, and asks nothing else of it. The values come from
 // Content/TankSim/Shots/shots.txt (cad/build_shots.py), the materials from cad/ue/ue_shots.py.
@@ -80,14 +80,18 @@ public:
 
 	/** For tests: number of shells in the air, impacts, clouds, clods; then of the last impact shell, distance (m), time (s), speed (m/s),
 	 *  bounced, burst, and place (m, right-handed); time of the slowest state of a cloud (ms); then what it costs: ms of the game thread
-	 *  for a frame (mean of the last ones), ms of one step of the air, ms and number of all pictures and steps until now, small round clouds. */
+	 *  for a frame (mean of the last ones), ms of one step of the air, ms and number of all pictures and steps until now, small round clouds,
+	 *  1 when the graphics card solves the air (then the ms are those of the game thread that tells it what to do). */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	TArray<double> GetShotState() const;
 
 	/** For tests: without them the air is solved all the same. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
 	bool bDrawClouds = true;
-	/** For each cloud that is being solved. */
+	/** The graphics card solves the air (CloudPlan.h), otherwise the processor (Cloud.h). For clouds that begin from now on. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
+	bool bCloudsOnCard = true;
+	/** For each cloud that the processor solves. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "1", ClampMax = "64"))
 	int32 CloudCores = 64;
 	/** For tests: without it a cloud stays as it was in its first moment and goes after 10 s. */

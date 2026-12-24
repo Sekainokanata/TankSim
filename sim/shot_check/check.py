@@ -104,6 +104,19 @@ def cloud() -> None:
     expect("  divergence left over (speed / cube)", max(x["leak"] / (x["fastest"] / x["cell"]) for x in lines), 0, 0.03)
     expect("  slower at the end, m/s", lines[-1]["fastest"], 2, 15)
     print("     time of one step, ms", f"{sum(x['ms'] for x in lines) / len(lines):.0f}")
+    # the passes for the graphics card (ShotCloud.ush) against FCloud: the same steps, then their own ones with sums that come late
+    for name, kind, side in (("gun", 0, 0.22), ("impact", 1, 0.16)):
+        cpu, gpu = ([named(x[4:]) for x in ask([f"card {kind} 0.08 {side} - same"]) if x.startswith(w)][-1] for w in ("cpu", "gpu"))
+        expect(f"card, {name}, same steps: largest difference of place and size, m", max(abs(cpu[k] - gpu[k]) for k in ("x", "y", "z", "wide", "deep", "high", "top")), 0, 0.01)
+        expect("  light taken, over that of FCloud", gpu["takes"] / cpu["takes"], 0.998, 1.002)
+        expect("  fastest, over that", gpu["fastest"] / cpu["fastest"], 0.995, 1.005)
+        lines = ask([f"card {kind} 2 {side} -"])
+        cpu, gpu = ([named(x[4:]) for x in lines if x.startswith(w)] for w in ("cpu", "gpu"))
+        expect("  after 2 s with its own steps: smoke kept", gpu[-1]["smoke"] / gpu[0]["smoke"], 0.98, 1.02)
+        expect("  highest place, over that", gpu[-1]["top"] / cpu[-1]["top"], 0.8, 1.25)
+        expect("  width, over that", gpu[-1]["wide"] / cpu[-1]["wide"], 0.8, 1.25)
+        expect("  light taken at the border of the grid", max(x["border"] for x in cpu + gpu), 0, 0.004)
+        expect("  cubes to be seen outside the box that is drawn", max(float(x.split()[6]) for x in lines if x.startswith("steps")), 0, 0)
     # a steady round jet of 30 shots in 2 s (80 N) has 57 / x m/s in its middle and half of that over its width: 5.7 m/s at 5 m
     jet = named(ask(["jet 2 2 0"])[0])
     expect("machine gun, 2 s: momentum kept", jet["has"] / jet["given"], 0.999, 1.001)

@@ -10,9 +10,11 @@
 //   puff <shell> <soil> <speed> <angle deg> <count> <seconds>   -> the dust and gas of an impact after that time
 //   jet <seconds of fire> <seconds> <wind 0/1> <file or ->   -> smoke of a burst of the machine gun after that time, from the side
 //   strike <shell> <soil> <speed> <angle deg> <seconds> <cell> <file or ->   -> the same for the cloud of an impact
+//   card <0 muzzle, 1 impact> <seconds> <cell> <file or -> [same]   -> the same cloud by FCloud (cpu) and by the passes of the graphics card (gpu)
 //   cloud <soil> <height of the bore> <seconds> <cell> <file or ->   -> a line each tenth of a second or so; pictures into <file>_<n>.ppm
 
 #include "Cloud.h"
+#include "gpu.h"
 
 #include <algorithm>
 #include <atomic>
@@ -65,7 +67,17 @@ static std::vector<FBox> TankBoxes()
 }
 
 /** What the eye sees from there, by marching through the cubes; as the material in Unreal does. */
-static void Draw(const FCloud& C, const std::vector<FBox>& Tank, const std::string& Name)
+struct FView
+{
+	const std::vector<FCloud::FLook>& Picture;
+	FVec Low;
+	double Side;
+	const std::vector<FCloud::FLook>& Look() const { return Picture; }
+	FVec Corner() const { return Low; }
+	double Cell() const { return Side; }
+};
+
+static void Draw(const FView& C, const std::vector<FBox>& Tank, const std::string& Name)
 {
 	constexpr int W = 480, H = 270;
 	const FVec Eye(-6, 17, 2.6), To(0.5, 0, 2.2), Sun = FVec(-0.35, 0.55, 0.62).Unit();
@@ -160,8 +172,148 @@ static void Watch(FCloud& C, const std::vector<FBox>& Tank, double Seconds, cons
 		std::printf("time %.2f cell %.3f smoke %.4f dust %.3f fastest %.2f leak %.4g deep %.2f top %.2f steps %d ms %.1f light_ms %.1f\n", T, C.Cell(), C.SmokeMass(), C.DustMass(),
 			C.Fastest(), C.Leak, Deep, Top, Steps, std::chrono::duration<double, std::milli>(T1 - T0).count() / std::max(Steps, 1), std::chrono::duration<double, std::milli>(T2 - T1).count());
 		std::fflush(stdout);
-		if (Name != "-") { Draw(C, Tank, Name + "_" + std::to_string(Shot++) + ".ppm"); }
+		if (Name != "-") { Draw({C.Look(), C.Corner(), C.Cell()}, Tank, Name + "_" + std::to_string(Shot++) + ".ppm"); }
 	}
+}
+
+/** What a shot of the main gun over flat ground, or the high explosive shell in it, starts with. */
+static FCloud Scene(const FParams& P, bool bImpact, double Cell, std::vector<FBox>& Tank)
+{
+	FGroundPatch Land;
+	Land.Nx = Land.Ny = 81;
+	Land.Grid = 2;
+	Land.X0 = Land.Y0 = -80;
+	Land.Height.assign(81 * 81, 0.f);
+	Land.Kind.assign(81 * 81, static_cast<unsigned char>(Field));
+	FCloud C;
+	if (!bImpact)
+	{
+		Tank = TankBoxes();
+		const FMuzzleGas M = Discharge(P, {0, 0, 2.2}, {1, 0, 0}, {0, 1, 0}, 40);
+		C.Boxes(Tank);
+		const std::vector<FPuff> Gas(M.Puff, M.Puff + 3);
+		FVec Middle;
+		FCloud::Room(P, Land, Gas, Middle, Cell);
+		C.Begin(P, Land, Middle, Cell, 5);
+		C.AddBlast({0, 0, 2.2}, M.Blast);
+		for (const FPuff& Q : Gas) { C.Add(Q); }
+		return C;
+	}
+	Tank.clear();
+	FFlight F;
+	F.Kind = 1;
+	F.Speed = FVec(-0.95, 0, -0.31).Unit() * 500;
+	F.Place = {3, 0, 0};
+	const FHit H = Enter(P, F, {0, 0, 1}, Field);
+	FDice Dice(3);
+	std::vector<FPuff> Q;
+	Splash(P, H, H.bBursts ? P.Shell[F.Kind].Charge : 0, {0, 0, 1}, Field, 144, Dice, Q);
+	Settle(P, Q, 40, 0);
+	FVec Middle;
+	FCloud::Room(P, Land, Q, Middle, Cell);
+	C.Begin(P, Land, Middle, Cell, 5);
+	if (H.bBursts) { C.AddBlast(H.Place, P.Shell[F.Kind].Charge * 4.184e6); }
+	for (const FPuff& A : Q) { C.Add(A); }
+	return C;
+}
+
+static void Measure(const char* Who, double Time, const FView& V, double Smoke, double Dust, double Fastest)
+{
+	// by the light it takes: how much (m2), its middle, how wide, how high, how much sun arrives in it
+	double All = 0, X = 0, Y = 0, Z = 0, X2 = 0, Y2 = 0, Z2 = 0, Sun = 0, Hot = 0, Deep = 0, Top = 0, Out = 0;
+	for (int K = 0; K < FCloud::Nz; ++K)
+	{
+		for (int J = 0; J < FCloud::Ny; ++J)
+		{
+			double Row = 0;
+			for (int I = 0; I < FCloud::Nx; ++I)
+			{
+				const FCloud::FLook& L = V.Picture[static_cast<size_t>(I + FCloud::Nx * (J + FCloud::Ny * K))];
+				const double W = L.Smoke + L.Dust, Px = V.Low.X + (I + 0.5) * V.Side, Py = V.Low.Y + (J + 0.5) * V.Side, Pz = V.Low.Z + (K + 0.5) * V.Side;
+				Row += W * V.Side;
+				All += W;
+				X += W * Px;
+				Y += W * Py;
+				Z += W * Pz;
+				X2 += W * Px * Px;
+				Y2 += W * Py * Py;
+				Z2 += W * Pz * Pz;
+				Sun += W * L.Sun;
+				Hot = std::max(Hot, static_cast<double>(L.Hot));
+				if (I == 0 || J == 0 || K == FCloud::Nz - 1 || I == FCloud::Nx - 1 || J == FCloud::Ny - 1) { Out = std::max(Out, W * V.Side); }
+			}
+			Deep = std::max(Deep, Row);
+			if (Row > 0.1) { Top = V.Low.Z + (K + 1) * V.Side; }
+		}
+	}
+	const double M = std::max(All, 1e-12);
+	std::printf("%s time %.3f cell %.3f smoke %.4f dust %.3f fastest %.2f takes %.4g x %.3f y %.3f z %.3f wide %.3f deep %.3f high %.3f top %.2f thick %.3f sun %.4f hot %.2f border %.4f\n", Who, Time, V.Side,
+		Smoke, Dust, Fastest, All * V.Side * V.Side * V.Side, X / M, Y / M, Z / M, std::sqrt(std::max(X2 / M - X * X / M / M, 0.0)), std::sqrt(std::max(Y2 / M - Y * Y / M / M, 0.0)),
+		std::sqrt(std::max(Z2 / M - Z * Z / M / M, 0.0)), Top, Deep, Sun / M, Hot, Out);
+}
+
+/** The same start for both; the sums of the card come three frames late, as in the game. Same: also the same steps, and the sums at once. */
+static void Compare(const FParams& P, bool bImpact, double Seconds, double Cell, const std::string& Name, bool bSame)
+{
+	std::vector<FBox> Tank;
+	FCloud C = Scene(P, bImpact, Cell, Tank);
+	const FVec Sun = FVec(-0.35, 0.55, 0.62).Unit();
+	std::printf("begin cell %.3f corner %.2f %.2f %.2f smoke %.4f dust %.3f\n", C.Cell(), C.Corner().X, C.Corner().Y, C.Corner().Z, C.SmokeMass(), C.DustMass());
+	FCloudPlan Plan;
+	FCloudStart Start;
+	if (bSame) { Plan.Margin = 4; }              // as FCloud, which knows at once
+	Plan.Boxes(Tank);
+	Plan.Begin(C, Start);
+	FFakeCard Card;
+	Card.Begin(Start);
+	struct FLate { int Mark; std::vector<float> Numbers; };
+	std::vector<FLate> Mail;
+	int Shot = 0, Missed = 0;
+	double Next = std::min(0.1, Seconds);
+	for (double T = 0; T < Seconds - 1e-6;)
+	{
+		// as long as a step or two, but not less than a frame
+		const double Go = bSame ? 0.004 : std::min(std::max(1.0 / 60, std::min(4 * Plan.Cell() / std::max(Plan.Fastest, 0.1), T < 5 ? 0.05 : 0.1)), Next - T);
+		std::vector<FCloudPass> Passes;
+		Plan.Run(Go, 100, Sun, Passes);
+		Card.Run(Passes);
+		Mail.push_back({Plan.Mark(), std::vector<float>(Card.Sums(), Card.Sums() + 16)});
+		if (Mail.size() > (bSame ? 0u : 3u))
+		{
+			Plan.Hear(Mail.front().Numbers.data(), Mail.front().Mark);
+			Mail.erase(Mail.begin());
+		}
+		T += Go;
+		if (bSame) { C.Run(Go, 1, TwoCores); }
+		FVec Low, High;
+		Plan.Reach(Low, High);
+		const auto Look = Card.Picture();
+		for (int N = 0; N < FCloud::Size; ++N)
+		{
+			const int I = N % FCloud::Nx, J = N / FCloud::Nx % FCloud::Ny, K = N / (FCloud::Nx * FCloud::Ny);
+			const bool bIn = I >= Low.X && J >= Low.Y && K >= Low.Z && I < High.X && J < High.Y && K < High.Z;
+			const FCloud::FLook& L = Look[static_cast<size_t>(N)];
+			if (!bIn && (L.Smoke + L.Dust) * Plan.Cell() > 0.004) { ++Missed; }
+		}
+		if (T > Next - 1e-6)
+		{
+			while (!bSame && C.Time() < T - 1e-6 && !C.Over()) { C.Run(T - C.Time(), 1, TwoCores); }
+			C.Shine(Sun);
+			Measure("cpu", C.Time(), {C.Look(), C.Corner(), C.Cell()}, C.SmokeMass(), C.DustMass(), C.Fastest());
+			Measure("gpu", Plan.Time(), {Look, Plan.Corner(), Plan.Cell()}, Plan.SmokeMass, Plan.DustMass, Plan.Fastest);
+			std::printf("steps %d %d passes %d missed %d over %d %d\n", C.Steps(), Plan.Steps(), static_cast<int>(Passes.size()), Missed, C.Over(), Plan.Over());
+			std::fflush(stdout);
+			if (Name != "-")
+			{
+				Draw({C.Look(), C.Corner(), C.Cell()}, Tank, Name + "_cpu_" + std::to_string(Shot) + ".ppm");
+				Draw({Look, Plan.Corner(), Plan.Cell()}, Tank, Name + "_gpu_" + std::to_string(Shot++) + ".ppm");
+			}
+			Next = Next < 0.35 ? Next + 0.2 : Next < 0.75 ? 1 : Next < 1.5 ? 2 : Next + 2;
+			Next = std::min(Next, Seconds);
+			if (C.Over() && Plan.Over()) { break; }
+		}
+	}
+	std::printf("end\n");
 }
 
 int main(int Count, char** Words)
@@ -372,6 +524,16 @@ int main(int Count, char** Words)
 			for (const FPuff& A : Q) { C.Add(A); }
 			Watch(C, {}, Seconds, Name);
 			std::printf("end\n");
+		}
+		else if (Word == "card")
+		{
+			int Kind = 0;
+			double Seconds = 1, Cell = 0.2;
+			std::string Name = "-";
+			In >> Kind >> Seconds >> Cell >> Name;
+			std::string Same;
+			In >> Same;
+			Compare(P, Kind != 0, Seconds, Cell, Name, Same == "same");
 		}
 		else if (Word == "cloud")
 		{

@@ -5,6 +5,7 @@
 #include "Ballistics.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Cloud.h"
+#include "CloudPlan.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -20,6 +21,7 @@
 #include "Misc/ScopeExit.h"
 #include "RHICommandList.h"
 #include "RenderingThread.h"
+#include "ShotCard.h"
 #include "Tasks/Task.h"
 #include "TextureResource.h"
 
@@ -77,8 +79,12 @@ namespace
 
 	struct FCloudWork
 	{
-		Shot::FCloud Flow;
+		Shot::FCloud Flow;                        // only the first state when the graphics card goes on with it
 		FCloudFrame Next;
+		bool bOnCard = false;
+		Shot::FCloudPlan Plan;
+		Shot::FCloudStart First;
+		FShotCardPtr Card;
 		UE::Tasks::FTask Job;
 		bool bJob = false, bUsed = false, bOver = false;
 		int32 Frames = 0;                         // received; the last one is in texture Frames % 2
@@ -124,6 +130,55 @@ namespace
 			const Shot::FCloud::FLook& L = Look[static_cast<size_t>(K)];
 			Out.Texels[K] = FFloat16Color(FLinearColor(L.Smoke, L.Dust, L.Sun, L.Hot));
 		}
+	}
+
+	ShotCard::FStart Packed(const Shot::FCloudStart& From)
+	{
+		static_assert(sizeof(FVector4f) == 4 * sizeof(float) && sizeof(FVector2f) == 2 * sizeof(float) && sizeof(int32) == sizeof(int));
+		ShotCard::FStart Out;
+		Out.Grid = FIntVector(Shot::FCloud::Nx, Shot::FCloud::Ny, Shot::FCloud::Nz);
+		Out.AllCubes = Shot::FCloudPlan::AllCubes;
+		Out.Sums = Shot::FCloudPlan::Sums;
+		Out.Air.Append(reinterpret_cast<const FVector4f*>(From.Air.data()), static_cast<int32>(From.Air.size() / 4));
+		Out.Matter.Append(reinterpret_cast<const FVector2f*>(From.Matter.data()), static_cast<int32>(From.Matter.size() / 2));
+		Out.Heights.Append(From.Heights.data(), static_cast<int32>(From.Heights.size()));
+		Out.Kinds.Append(From.Kinds.data(), static_cast<int32>(From.Kinds.size()));
+		Out.Loose.Append(From.Loose.data(), static_cast<int32>(From.Loose.size()));
+		return Out;
+	}
+
+	/** The next state, for the picture of this frame: the graphics card has it done before it draws. */
+	void RunOnCard(FCloudWork& C, double Seconds, int32 Most, const Shot::FVec& Sun, UTextureRenderTargetVolume* const (&Targets)[2])
+	{
+		const double From = FPlatformTime::Seconds();
+		const int32 Before = C.Plan.Steps();
+		std::vector<Shot::FCloudPass> Todo;
+		C.Plan.Run(Seconds, Most, Sun, Todo);
+		TArray<ShotCard::FPass> Passes;
+		Passes.SetNum(static_cast<int32>(Todo.size()));
+		for (int32 K = 0; K < Passes.Num(); ++K)
+		{
+			const Shot::FCloudPass& Q = Todo[static_cast<size_t>(K)];
+			static_assert(sizeof(Q.C) == sizeof(Passes[K].C));
+			Passes[K].Kernel = Q.Kernel;
+			Passes[K].Count = FIntVector(Q.Count[0], Q.Count[1], Q.Count[2]);
+			FMemory::Memcpy(Passes[K].C, Q.C, sizeof(Q.C));
+		}
+		++C.Frames;
+		FCloudFrame& To = C.Shown[C.Frames % 2];
+		To.Time = C.Plan.Time();
+		To.Side = C.Plan.Cell();
+		To.Corner = C.Plan.Corner();
+		C.Plan.Reach(To.Low, To.High);
+		if (C.Frames == 1)
+		{
+			C.Shown[0] = C.Shown[1];
+		}
+		ShotCard::Run(C.Card, MoveTemp(Passes), C.Plan.Mark(), Targets[C.Frames % 2]->GameThread_GetRenderTargetResource());
+		C.Spent[0] = 1000.0 * (FPlatformTime::Seconds() - From);
+		C.Spent[1] = 0.0;
+		C.Spent[2] = C.Plan.Steps() - Before;
+		C.Slowest = FMath::Max(C.Slowest, C.Spent[0]);
 	}
 
 	void Send(UTextureRenderTargetVolume* Target, TArray<FFloat16Color> Texels)
@@ -353,7 +408,7 @@ namespace
 			for (int32 J = FMath::CeilToInt32((C.Place.Y - Reach) / Cell); J * Cell <= C.Place.Y + Reach; ++J)
 			{
 				const double Depth = C.At(I * Cell, J * Cell);
-				if (Depth > 0.003)
+				if (Depth > 1e-4)                    // the flat rim as well: the next tile has to go on where this one ends
 				{
 					Ruts.Press(I * Cell, J * Cell, 1.0, 0.0, 0.02, Depth);
 				}
@@ -395,15 +450,19 @@ namespace
 		return Free;
 	}
 
-	/** The first state: puffs in still air. Blast: J, 0: none. Beside the game. */
-	void BeginCloud(FCloudWork& C, const Shot::FParams& P, const Shot::FGroundPatch& Land, const Shot::FVec& Middle, double Side,
-		std::vector<Shot::FPuff> Puffs, double Start, const Shot::FVec& Origin, double Blast, std::vector<Shot::FBox> Tank, const Shot::FVec& Sun, unsigned Seed)
+	/** The first state: puffs in still air. Blast: J, 0: none. Beside the game. Finest: m, of a cube. */
+	void BeginCloud(FCloudWork& C, bool bOnCard, const Shot::FParams& P, const Shot::FGroundPatch& Land, double Finest, std::vector<Shot::FPuff> Puffs,
+		double Start, const Shot::FVec& Origin, double Blast, std::vector<Shot::FBox> Tank, const Shot::FVec& Sun, unsigned Seed)
 	{
+		C.bOnCard = bOnCard;
 		C.Start = Start;
 		C.Origin = Origin;
 		C.bJob = true;
-		C.Job = UE::Tasks::Launch(TEXT("TigerCloudBegin"), [&C, P, Land, Middle, Side, Puffs = std::move(Puffs), Origin, Blast, Tank = std::move(Tank), Sun, Seed]
+		C.Job = UE::Tasks::Launch(TEXT("TigerCloudBegin"), [&C, P, Land, Finest, Puffs = std::move(Puffs), Origin, Blast, Tank = std::move(Tank), Sun, Seed]
 		{
+			Shot::FVec Middle = Origin;
+			double Side = Finest;
+			Shot::FCloud::Room(P, Land, Puffs, Middle, Side);
 			C.Flow.Boxes(Tank);
 			C.Flow.Begin(P, Land, Middle, Side, Seed);
 			if (Blast > 0)
@@ -414,7 +473,15 @@ namespace
 			{
 				C.Flow.Add(Q);
 			}
-			Pack(C.Flow, Sun, C.Next);
+			if (C.bOnCard)
+			{
+				C.Plan.Boxes(Tank);
+				C.Plan.Begin(C.Flow, C.First);
+			}
+			else
+			{
+				Pack(C.Flow, Sun, C.Next);
+			}
 		}, UE::Tasks::ETaskPriority::BackgroundNormal);
 	}
 }
@@ -516,6 +583,7 @@ void UTigerShots::Clear()
 			C->Job.Wait();
 		}
 		C->bJob = C->bUsed = false;
+		ShotCard::End(C->Card);
 	}
 	for (UStaticMeshComponent* Box : CloudBoxes)
 	{
@@ -622,7 +690,8 @@ TArray<double> UTigerShots::GetShotState() const
 	const Shot::FVec At = ToShot(S.Last.Place);
 	return {static_cast<double>(S.Shells.Num()), static_cast<double>(S.Impacts), Working, static_cast<double>(S.Flying.Num()), static_cast<double>(S.Last.Shell),
 		S.Last.Distance, S.Last.Flight, S.Last.Speed, S.Last.bBounced ? 1.0 : 0.0, S.Last.bBurst ? 1.0 : 0.0, At.X, At.Y, At.Z, Slowest,
-		S.Cost, S.Spent[2] > 0.0 ? S.Spent[0] / S.Spent[2] : 0.0, S.Spent[1], S.Spent[2], static_cast<double>(S.Puffs.Num())};
+		S.Cost, S.Spent[2] > 0.0 ? S.Spent[0] / S.Spent[2] : 0.0, S.Spent[1], S.Spent[2], static_cast<double>(S.Puffs.Num()),
+		bCloudsOnCard && ShotCard::Works() ? 1.0 : 0.0};
 }
 
 // ------------------------------------------------------ run of the time ----
@@ -643,6 +712,8 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 	const Shot::FVec Along = S.bPose ? (Tip - S.Tip) * (1.0 / Seconds) : Shot::FVec();
 	S.Tip = Tip;
 	S.bPose = true;
+
+	const bool bCard = bCloudsOnCard && ShotCard::Works();
 
 	// ---- the ground around, a few points in each frame
 	constexpr int32 Points = 57;
@@ -689,7 +760,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		{
 			C->White = P.GunWhite;
 			const Shot::FMuzzleGas Gas = Shot::Discharge(P, Tip, Bore, Left, 40.0);
-			BeginCloud(*C, P, S.Land, Tip + Bore, 0.22, {Gas.Puff[0], Gas.Puff[1], Gas.Puff[2]}, Gas.Time, Tip, Gas.Blast, BoxesOf(Gun), SunOf(*World), S.Dice.State);
+			BeginCloud(*C, bCard, P, S.Land, 0.22, {Gas.Puff[0], Gas.Puff[1], Gas.Puff[2]}, Gas.Time, Tip, Gas.Blast, BoxesOf(Gun), SunOf(*World), S.Dice.State);
 		}
 	}
 	if (S.Change > 0.0 && (S.Change -= Seconds) <= 0.0)
@@ -772,7 +843,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			{
 				FeelPoint(S, *World, Patch, N, Middle.Z);
 			}
-			BeginCloud(*C, P, Patch, Middle + Normal * 1.5, FMath::Max(Charge > 0.0 ? 0.16 : 0.12, CubeSeen * Away), std::move(Puffs), Start, Middle, Charge * 4.184e6, {}, SunOf(*World), S.Dice.State);
+			BeginCloud(*C, bCard, P, Patch, FMath::Max(Charge > 0.0 ? 0.16 : 0.12, CubeSeen * Away), std::move(Puffs), Start, Middle, Charge * 4.184e6, {}, SunOf(*World), S.Dice.State);
 		}
 		else
 		{
@@ -1040,7 +1111,34 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		C.Fade -= C.FadeRate * Seconds;
 		const bool bReady = C.bJob && C.Job.IsCompleted();
 		const double Until = C.Frames > 0 ? C.Shown[C.Frames % 2].Time + C.Start : 0.0;
-		if (bReady && (C.Frames == 0 || C.ShownTime >= Until - 1e-6))
+		if (C.bOnCard)
+		{
+			for (const ShotCard::FSums& Sums : ShotCard::Hear(C.Card))
+			{
+				C.Plan.Hear(Sums.Numbers, Sums.Mark);
+			}
+			C.bOver = C.Frames > 0 && C.Plan.Over();
+			UTextureRenderTargetVolume* const Targets[2] = {CloudTextures[2 * K], CloudTextures[2 * K + 1]};
+			if (bReady && C.Frames == 0)
+			{
+				C.bJob = false;
+				C.Card = ShotCard::Begin(Packed(C.First));
+				C.First = Shot::FCloudStart();
+				RunOnCard(C, 0.0, 0, Sun, Targets);
+			}
+			else if (C.Frames > 0 && !C.bOver && bSolveClouds && C.ShownTime >= Until - 1e-6)
+			{
+				const double Now = C.Plan.Time();
+				C.Plan.Boxes(BoxesOf(Gun));
+				RunOnCard(C, Now < 0.3 ? 0.017 : Now < 5.0 ? 0.05 : 0.1, 4, Sun, Targets);
+			}
+			for (int32 N = 0; N < 3; ++N)
+			{
+				S.Spent[N] += C.Spent[N];
+				C.Spent[N] = 0.0;
+			}
+		}
+		else if (bReady && (C.Frames == 0 || C.ShownTime >= Until - 1e-6))
 		{
 			C.bJob = false;
 			++C.Frames;
@@ -1066,6 +1164,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		if (C.Frames > 0 && !C.bJob && ((C.bOver && C.ShownTime >= C.Shown[C.Frames % 2].Time + C.Start - 1e-6) || C.Fade <= 0.0))
 		{
 			C.bUsed = false;
+			ShotCard::End(C.Card);
 			Box->SetVisibility(false);
 			continue;
 		}
@@ -1073,7 +1172,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		{
 			C.FadeRate = 0.5;
 		}
-		if (C.Frames > 0 && !C.bJob && !C.bOver && bSolveClouds)
+		if (!C.bOnCard && C.Frames > 0 && !C.bJob && !C.bOver && bSolveClouds)
 		{
 			C.Flow.Boxes(BoxesOf(Gun));
 			C.bJob = true;

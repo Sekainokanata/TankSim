@@ -12,7 +12,7 @@ public class TankSim : ModuleRules
 	
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "MovieScene", "LevelSequence", "AudioMixer", "Json", "ProceduralMeshComponent" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "RHI", "RenderCore" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "RHI", "RenderCore", "TankSimShaders" });
 
 		// The tank sound library (engine independent, ThirdParty/tanksnd/INTEGRATION.md 2):
 		//   cmake -S ThirdParty/tanksnd -B ThirdParty/tanksnd/build && cmake --build ThirdParty/tanksnd/build --config Release

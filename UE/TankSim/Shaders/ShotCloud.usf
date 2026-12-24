@@ -1,0 +1,79 @@
+// The passes of ShotCloud.ush for the shader compiler; TankSimShaders/ShotCard.cpp calls them, by the numbers of Shot::ECloudKernel
+// (TankSim/Shots/CloudPlan.h).
+
+#include "/Engine/Public/Platform.ush"
+
+float4 CloudC[32];
+StructuredBuffer<float> CloudHeights;
+StructuredBuffer<int> CloudKinds;
+RWStructuredBuffer<int> CloudFloor;
+RWStructuredBuffer<int> CloudLoose;
+RWStructuredBuffer<float> CloudPress;
+RWStructuredBuffer<float> CloudRight;
+RWStructuredBuffer<float2> CloudOpen;
+RWStructuredBuffer<float2> CloudMatter;
+RWStructuredBuffer<float2> CloudMatterNew;
+RWStructuredBuffer<float2> CloudForthMatter;
+RWStructuredBuffer<float4> CloudAir;
+RWStructuredBuffer<float4> CloudAirNew;
+RWStructuredBuffer<float4> CloudForthAir;
+RWStructuredBuffer<float4> CloudSums;
+RWStructuredBuffer<float4> CloudLook;
+RWTexture3D<float4> CloudPicture;
+
+#include "ShotCloud.ush"
+
+[numthreads(4, 4, 4)]
+void MainCS(uint3 Thread : SV_DispatchThreadID)
+{
+	const int3 Id = int3(Thread);
+#if SHOT_KERNEL == 0
+	ScPassFloor(Id);
+#elif SHOT_KERNEL == 1
+	ScPassSolid(Id);
+#elif SHOT_KERNEL == 2
+	ScPassOpen(Id);
+#elif SHOT_KERNEL == 3
+	ScPassShare(Id);
+#elif SHOT_KERNEL == 4
+	ScPassCurl(Id);
+#elif SHOT_KERNEL == 5
+	ScPassTurn(Id);
+#elif SHOT_KERNEL == 6
+	ScPassPush(Id);
+#elif SHOT_KERNEL == 7
+	ScPassDiverge(Id);
+#elif SHOT_KERNEL == 8
+	ScPassSmooth(Id);
+#elif SHOT_KERNEL == 9
+	ScPassZero(Id);
+#elif SHOT_KERNEL == 10
+	ScPassRestrict(Id);
+#elif SHOT_KERNEL == 11
+	ScPassProlong(Id);
+#elif SHOT_KERNEL == 12
+	ScPassProject(Id);
+#elif SHOT_KERNEL == 13
+	ScPassForth(Id);
+#elif SHOT_KERNEL == 14
+	ScPassCarry(Id);
+#elif SHOT_KERNEL == 15
+	ScPassRegrid(Id);
+#elif SHOT_KERNEL == 16
+	ScPassColumns(Id);
+#elif SHOT_KERNEL == 17
+	ScPassRows(Id);
+#elif SHOT_KERNEL == 18
+	ScPassTotal(Id);
+#elif SHOT_KERNEL == 19
+	ScPassScale(Id);
+#elif SHOT_KERNEL == 20
+	ScPassLook(Id);
+#elif SHOT_KERNEL == 21
+	ScPassSoft(Id);
+#elif SHOT_KERNEL == 22
+	ScPassSun(Id);
+#elif SHOT_KERNEL == 23
+	ScPassPicture(Id);
+#endif
+}

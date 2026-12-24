@@ -1,0 +1,87 @@
+// What the graphics card has to do for a cloud (Cloud.h): the passes of UE/TankSim/Shaders/ShotCloud.ush one after the other, with their
+// numbers. No Unreal here: sim/shot_check runs the same passes with a C++ compiler and compares them with FCloud.
+//
+// FCloud sets the first state up, with the puffs and the dust of the blast. From then on the card keeps the air to itself; only four
+// times four sums come back, some frames late: how fast the air is (for the length of the steps) and how far the cloud reaches
+// (for a wider grid).
+
+#pragma once
+
+#include "Cloud.h"
+
+namespace Shot
+{
+	/** Names and order as in ShotCloud.usf. */
+	enum ECloudKernel
+	{
+		CloudFloor, CloudSolid, CloudOpen, CloudShare, CloudCurl, CloudTurn, CloudPush, CloudDiverge, CloudSmooth, CloudZero, CloudRestrict, CloudProlong,
+		CloudProject, CloudForth, CloudCarry, CloudRegrid, CloudColumns, CloudRows, CloudTotal, CloudScale, CloudLook, CloudSoft, CloudSun, CloudPicture, CloudKernels
+	};
+
+	struct FCloudPass
+	{
+		static constexpr int Slots = 32;         // of four numbers
+		int Kernel = 0;
+		int Count[3] = {};                       // threads
+		float C[4 * Slots] = {};                 // CloudC
+	};
+
+	/** What the card begins with. */
+	struct FCloudStart
+	{
+		std::vector<float> Air;                  // four for each cube: speed, light
+		std::vector<float> Matter;               // two: smoke, dust
+		std::vector<float> Heights;              // of the ground
+		std::vector<int> Kinds, Loose;           // of the ground; dust that lies ready, 10 mg/m2
+	};
+
+	class FCloudPlan
+	{
+	public:
+		static constexpr int Levels = 4, AllCubes = 267407;       // of the pressure, with one more cube all round
+		static constexpr int Sums = 4 + 4 * FCloud::Ny + 3 * FCloud::Nx * FCloud::Ny;      // of four numbers; the first four come back
+
+		/** Goes on from here instead of the cloud. */
+		void Begin(const FCloud& From, FCloudStart& Out);
+		void Boxes(const std::vector<FBox>& There) { Tank = There; }
+		/** Passes for so much time, in at most Most steps, and for a picture at the end. Gives the time. */
+		double Run(double Seconds, int Most, const FVec& Sun, std::vector<FCloudPass>& Out);
+		/** The sums that the passes up to this mark left (Mark after Run), four times four numbers. */
+		void Hear(const float* Numbers, int Of);
+
+		int Mark() const { return Number; }
+		bool Over() const { return bOver; }
+		double Time() const { return Clock; }
+		double Cell() const { return H; }
+		FVec Corner() const { return Origin; }
+		int Steps() const { return Stepped; }
+		/** Where there may be anything to see, in cubes from the corner: what was heard last, and as far as it can have gone since. */
+		void Reach(FVec& Low, FVec& High) const;
+
+		/** Heard last. */
+		double SmokeMass = 0, DustMass = 0, Fastest = 0, Thick = 0;
+		int Margin = 6;                          // cubes; closer to the border the grid grows. The sums come late, so more than in FCloud
+
+	private:
+		struct FMark { int Number; double Clock, H; FVec Origin; };
+		FCloudPass Make(int Kernel, int X, int Y, int Z) const;
+		void Level(FCloudPass& Pass, int Slot, int Level) const;
+		void Solids(std::vector<FCloudPass>& Out) const;
+		void Pressure(std::vector<FCloudPass>& Out, int AtLevel) const;
+		void Add(std::vector<FCloudPass>& Out, int Kernel) const;
+		void AddSums(std::vector<FCloudPass>& Out, double Volumes);
+
+		FParams P;
+		FGroundPatch Land;
+		std::vector<FBox> Tank;
+		FVec Origin, Frame, SunWay;
+		double H = 0.2, Clock = 0, Dt = 0;
+		int Number = 0, Grown = 0, Stepped = 0;  // sums asked for; the first ones of the present grid
+		bool bOver = true, bFirst = true;
+		std::vector<FMark> Marks;                // that have not been heard yet
+		FMark Heard = {0, 0, 1, {}};
+		double Low[3] = {}, High[3] = {};        // of the cloud, cubes of the grid of Heard
+		double MiddleX = 0, MiddleY = 0;         // cubes
+		bool bNear = false;
+	};
+}

@@ -12,6 +12,7 @@ namespace Shot
 		constexpr double Mixing = 0.25;          // a puff gets this much wider for each metre it goes; measured on puffs and thermals 0.2 .. 0.3
 		constexpr double Stirred = 0.06;         // the same for the eddies of the wind: sigma grows by about 0.1 m for each metre of wind close to the ground
 		constexpr double KeepsTurn = 0.25;       // of the forces that hold small eddies together
+		constexpr double AboveFoot = 0.35;       // part of a new grid below its middle
 		constexpr double GasFuel = 4.5e6;        // J/kg that the gas of the powder still has when it meets air
 
 		double Within(double X, double A, double B) { return std::min(std::max(X, A), B); }
@@ -303,6 +304,29 @@ namespace Shot
 
 	// --------------------------------------------------------------- grid ----
 
+	void FCloud::Room(const FParams& P, const FGroundPatch& Ground, const std::vector<FPuff>& Puffs, FVec& Middle, double& Side)
+	{
+		constexpr double Moment = 0.1;           // s; the grid can grow later, but not as fast as a cloud begins
+		constexpr int Free = 7, Under = 2;       // cubes at the sides and above; below
+		if (Puffs.empty()) { return; }
+		FVec Low(1e9, 1e9, 1e9), High(-1e9, -1e9, -1e9);
+		for (const FPuff& A : Puffs)
+		{
+			FPuff Q = A;
+			const double Floor = Ground.At(Q.Place.X, Q.Place.Y);
+			for (int K = 0; K <= 10; ++K)
+			{
+				// three sigma of the round cloud that Add makes of it
+				const double R = 1.5 * Q.Radius;
+				Low = {std::min(Low.X, Q.Place.X - R), std::min(Low.Y, Q.Place.Y - R), std::min(Low.Z, std::max(Q.Place.Z - R, Floor))};
+				High = {std::max(High.X, Q.Place.X + R), std::max(High.Y, Q.Place.Y + R), std::max(High.Z, Q.Place.Z + R)};
+				Q.Step(P, Moment / 10, Floor);
+			}
+		}
+		Side = std::max(Side, std::max((High.X - Low.X) / (Nx - 2 * Free), std::max((High.Y - Low.Y) / (Ny - 2 * Free), (High.Z - Low.Z) / (Nz - Free - Under))));
+		Middle = {(Low.X + High.X) / 2, (Low.Y + High.Y) / 2, Low.Z + (AboveFoot * Nz - Under) * Side};
+	}
+
 	void FCloud::Begin(const FParams& InP, const FGroundPatch& Ground, const FVec& Middle, double Side, unsigned Seed)
 	{
 		P = InP;
@@ -314,7 +338,7 @@ namespace Shot
 		bOver = false;
 		Frame = P.WindAt(4.0);
 		Origin = {Middle.X - Nx * H / 2, Middle.Y - Ny * H / 2, 0};
-		Origin.Z = Middle.Z - 0.35 * Nz * H;
+		Origin.Z = Middle.Z - AboveFoot * Nz * H;
 		for (int K = 0; K < Fields; ++K)
 		{
 			F[K].assign(Size, 0.f);

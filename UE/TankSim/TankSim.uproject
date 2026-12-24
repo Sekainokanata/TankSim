@@ -8,6 +8,11 @@
       "Name": "TankSim",
       "Type": "Runtime",
       "LoadingPhase": "Default"
+    },
+    {
+      "Name": "TankSimShaders",
+      "Type": "Runtime",
+      "LoadingPhase": "PostConfigInit"
     }
   ],
   "Plugins": [

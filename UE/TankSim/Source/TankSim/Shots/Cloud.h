@@ -90,6 +90,8 @@ namespace Shot
 
 		/** Air at rest with the wind, around Middle. Side: of a cube, m. */
 		void Begin(const FParams& P, const FGroundPatch& Ground, const FVec& Middle, double Side, unsigned Seed);
+		/** For Begin: a grid that holds these puffs and where they will be a moment later, with cubes not smaller than Side. */
+		static void Room(const FParams& P, const FGroundPatch& Ground, const std::vector<FPuff>& Puffs, FVec& Middle, double& Side);
 		void Add(const FPuff& Puff);
 		/** Dust in the lowest cubes, by the wave of a blast there. */
 		void AddBlast(const FVec& Place, double Joule);
@@ -120,6 +122,7 @@ namespace Shot
 		double Leak = 0;
 
 	private:
+		friend class FCloudPlan;                 // the same on the graphics card, from the first state on
 		enum { VelX, VelY, VelZ, Light, Smoke, Dust, Fields };      // m/s in the frame of the grid; 1 - density over that of the air around; kg/m3; kg/m3
 		static int At(int I, int J, int K) { return I + Nx * (J + Ny * K); }
 		FVec Centre(int I, int J, int K) const { return {Origin.X + (I + 0.5) * H, Origin.Y + (J + 0.5) * H, Origin.Z + (K + 0.5) * H}; }
