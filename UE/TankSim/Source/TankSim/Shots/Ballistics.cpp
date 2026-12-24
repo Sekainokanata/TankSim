@@ -253,7 +253,7 @@ namespace Shot
 
 		std::vector<FPatch> Skin(const FShell& S)
 		{
-			std::vector<FPatch> Skin;
+			std::vector<FPatch> Out;
 			const double R = S.Calibre / 2, Front = 0.6 * S.Length, L = S.Nose;
 			// ogive that runs into the cylinder without an edge
 			const double Arc = (R * R + L * L) / (2 * R);
@@ -268,11 +268,11 @@ namespace Shot
 				for (int A = 0; A < Round; ++A)
 				{
 					const double Up = std::cos(Pi * (A + 0.5) / Round);                // one half, the other is its mirror image
-					Skin.push_back({Front - (From + To) / 2, Mid * Up, (Rb - Ra) / Slant, Up * (To - From) / Slant, 2 * Pi * Mid * Slant / Round});
+					Out.push_back({Front - (From + To) / 2, Mid * Up, (Rb - Ra) / Slant, Up * (To - From) / Slant, 2 * Pi * Mid * Slant / Round});
 				}
 			}
-			for (const double Z : {-0.5 * R, 0.5 * R}) { Skin.push_back({Front - S.Length, Z, -1, 0, Pi * R * R / 2}); }
-			return Skin;
+			for (const double Z : {-0.5 * R, 0.5 * R}) { Out.push_back({Front - S.Length, Z, -1, 0, Pi * R * R / 2}); }
+			return Out;
 		}
 	}
 

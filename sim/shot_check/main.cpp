@@ -8,6 +8,7 @@
 //   gas                                         -> what comes out of the muzzle: time, momentum, heat, the three puffs
 //   dust <joule> <distance> <soil>              -> kg/m2 that the wave raises
 //   puff <shell> <soil> <speed> <angle deg> <count> <seconds>   -> the dust and gas of an impact after that time
+//   strike <shell> <soil> <speed> <angle deg> <seconds> <cell> <file or ->   -> the same for the cloud of an impact
 //   cloud <soil> <height of the bore> <seconds> <cell> <file or ->   -> a line each tenth of a second or so; pictures into <file>_<n>.ppm
 
 #include "Cloud.h"
@@ -91,7 +92,7 @@ static void Draw(const FCloud& C, const std::vector<FBox>& Tank, const std::stri
 			}
 			FVec Sum;
 			double Rest = 1;
-			for (double T = 0.5 * C.Cell(); T < std::min(Far, 80.0) && Rest > 0.01; T += 0.5 * C.Cell())
+			for (double T = 0.25 * C.Cell(); T < std::min(Far, 80.0) && Rest > 0.01; T += 0.25 * C.Cell())
 			{
 				const FVec X = (Eye + D * T - C.Corner()) * (1 / C.Cell()) - FVec(0.5, 0.5, 0.5);
 				if (X.X < 0 || X.Y < 0 || X.Z < 0 || X.X >= FCloud::Nx - 1 || X.Y >= FCloud::Ny - 1 || X.Z >= FCloud::Nz - 1) { continue; }
@@ -108,7 +109,7 @@ static void Draw(const FCloud& C, const std::vector<FBox>& Tank, const std::stri
 				}
 				const double E = S + U;
 				if (E < 1e-5) { continue; }
-				const double Out = 1 - std::exp(-E * 0.5 * C.Cell());
+				const double Out = 1 - std::exp(-E * 0.25 * C.Cell());
 				const FVec Own = (FVec(0.75, 0.75, 0.76) * S + FVec(0.72, 0.58, 0.40) * U) * (1 / E);
 				const double Cos = D.Dot(Sun), Phase = 0.25 * (1 - 0.25) / std::pow(1.25 - Cos, 1.5) + 0.75;
 				const FVec Light = FVec(1.0, 0.95, 0.85) * (0.9 * L * Phase) + FVec(0.30, 0.36, 0.45) * (0.4 + 0.6 * L);
@@ -123,6 +124,43 @@ static void Draw(const FCloud& C, const std::vector<FBox>& Tank, const std::stri
 	std::ofstream Out(Name, std::ios::binary);
 	Out << "P6\n" << W << " " << H << "\n255\n";
 	Out.write(reinterpret_cast<const char*>(Image.data()), static_cast<std::streamsize>(Image.size()));
+}
+
+/** Lets the cloud go on, a line for each while, and draws it. */
+static void Watch(FCloud& C, const std::vector<FBox>& Tank, double Seconds, const std::string& Name)
+{
+	int Shot = 0;
+	for (double T = 0; T < Seconds && !C.Over();)
+	{
+		const double Go = T < 0.5 ? 0.1 : T < 2 ? 0.25 : 1.0;
+		const auto T0 = std::chrono::steady_clock::now();
+		const double Was = C.Time();
+		int Steps = 0;
+		while (C.Time() < Was + Go - 1e-6 && !C.Over()) { C.Run(Was + Go - C.Time(), 1, AllCores); ++Steps; }
+		const auto T1 = std::chrono::steady_clock::now();
+		C.Shine(FVec(-0.35, 0.55, 0.62).Unit());
+		const auto T2 = std::chrono::steady_clock::now();
+		T = C.Time();
+		double Deep = 0, Top = 0;
+		for (int K = 0; K < FCloud::Nz; ++K)
+		{
+			for (int J = 0; J < FCloud::Ny; ++J)
+			{
+				double Sum = 0;
+				for (int I = 0; I < FCloud::Nx; ++I)
+				{
+					const FCloud::FLook& L = C.Look()[static_cast<size_t>(I + FCloud::Nx * (J + FCloud::Ny * K))];
+					Sum += (L.Smoke + L.Dust) * C.Cell();
+				}
+				Deep = std::max(Deep, Sum);
+				if (Sum > 0.1) { Top = C.Corner().Z + (K + 1) * C.Cell(); }
+			}
+		}
+		std::printf("time %.2f cell %.3f smoke %.4f dust %.3f fastest %.2f leak %.4g deep %.2f top %.2f steps %d ms %.1f light_ms %.1f\n", T, C.Cell(), C.SmokeMass(), C.DustMass(),
+			C.Fastest(), C.Leak, Deep, Top, Steps, std::chrono::duration<double, std::milli>(T1 - T0).count() / std::max(Steps, 1), std::chrono::duration<double, std::milli>(T2 - T1).count());
+		std::fflush(stdout);
+		if (Name != "-") { Draw(C, Tank, Name + "_" + std::to_string(Shot++) + ".ppm"); }
+	}
 }
 
 int main(int Count, char** Words)
@@ -236,6 +274,34 @@ int main(int Count, char** Words)
 			}
 			std::printf("dust %.4g smoke %.4g fastest %.2f top %.2f radius %.2f\n", Dust, Smoke, Fast, Top, Wide);
 		}
+		else if (Word == "strike")
+		{
+			FFlight F;
+			int Soil = 0;
+			double Speed = 0, Angle = 0, Seconds = 0, Cell = 0.2;
+			std::string Name = "-";
+			In >> F.Kind >> Soil >> Speed >> Angle >> Seconds >> Cell >> Name;
+			F.Speed = FVec(-std::cos(Angle * Pi / 180), 0, -std::sin(Angle * Pi / 180)) * Speed;
+			F.Place = {3, 0, 0};
+			const FHit H = Enter(P, F, {0, 0, 1}, Soil);
+			FGroundPatch Land;
+			Land.Nx = Land.Ny = 41;
+			Land.Grid = 2;
+			Land.X0 = Land.Y0 = -40;
+			Land.Height.assign(41 * 41, 0.f);
+			Land.Kind.assign(41 * 41, static_cast<unsigned char>(Soil));
+			FDice Dice(3);
+			std::vector<FPuff> Q;
+			Splash(P, H, H.bBursts ? P.Shell[F.Kind].Charge : 0, {0, 0, 1}, Soil, 24, Dice, Q);
+			const double Start = Settle(P, Q, 40, 0);
+			std::printf("start %.4f\n", Start);
+			FCloud C;
+			C.Begin(P, Land, H.Crater.Place + FVec(0, 0, 2), Cell, 5);
+			if (H.bBursts) { C.AddBlast(H.Place, P.Shell[F.Kind].Charge * 4.184e6); }
+			for (const FPuff& A : Q) { C.Add(A); }
+			Watch(C, {}, Seconds, Name);
+			std::printf("end\n");
+		}
 		else if (Word == "cloud")
 		{
 			int Soil = 0;
@@ -255,38 +321,7 @@ int main(int Count, char** Words)
 			C.Begin(P, Land, {1, 0, High}, Cell, 5);
 			C.AddBlast({0, 0, High}, M.Blast);
 			for (const FPuff& Q : M.Puff) { C.Add(Q); }
-			int Shot = 0;
-			for (double T = 0; T < Seconds && !C.Over();)
-			{
-				const double Go = T < 0.5 ? 0.1 : T < 2 ? 0.25 : 1.0;
-				const auto T0 = std::chrono::steady_clock::now();
-				const double Was = C.Time();
-				int Steps = 0;
-				while (C.Time() < Was + Go - 1e-6 && !C.Over()) { C.Run(Was + Go - C.Time(), 1, AllCores); ++Steps; }
-				const auto T1 = std::chrono::steady_clock::now();
-				C.Shine(FVec(-0.35, 0.55, 0.62).Unit());
-				const auto T2 = std::chrono::steady_clock::now();
-				T = C.Time();
-				double Deep = 0, Top = 0;
-				for (int K = 0; K < FCloud::Nz; ++K)
-				{
-					for (int J = 0; J < FCloud::Ny; ++J)
-					{
-						double Sum = 0;
-						for (int I = 0; I < FCloud::Nx; ++I)
-						{
-							const FCloud::FLook& L = C.Look()[static_cast<size_t>(I + FCloud::Nx * (J + FCloud::Ny * K))];
-							Sum += (L.Smoke + L.Dust) * C.Cell();
-						}
-						Deep = std::max(Deep, Sum);
-						if (Sum > 0.1) { Top = C.Corner().Z + (K + 1) * C.Cell(); }
-					}
-				}
-				std::printf("time %.2f cell %.3f smoke %.4f dust %.3f fastest %.2f leak %.4g deep %.2f top %.2f steps %d ms %.1f light_ms %.1f\n", T, C.Cell(), C.SmokeMass(), C.DustMass(),
-					C.Fastest(), C.Leak, Deep, Top, Steps, std::chrono::duration<double, std::milli>(T1 - T0).count() / std::max(Steps, 1), std::chrono::duration<double, std::milli>(T2 - T1).count());
-				std::fflush(stdout);
-				if (Name != "-") { Draw(C, Tank, Name + "_" + std::to_string(Shot++) + ".ppm"); }
-			}
+			Watch(C, Tank, Seconds, Name);
 			std::printf("end\n");
 		}
 		std::fflush(stdout);

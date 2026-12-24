@@ -11,9 +11,10 @@ namespace Shot
 		constexpr double Pressure = 101325;      // Pa
 		constexpr double Mixing = 0.25;          // a puff gets this much wider for each metre it goes; measured on puffs and thermals 0.2 .. 0.3
 		constexpr double Stirred = 0.06;         // the same for the eddies of the wind: sigma grows by about 0.1 m for each metre of wind close to the ground
+		constexpr double KeepsTurn = 0.25;       // of the forces that hold small eddies together
 		constexpr double GasFuel = 4.5e6;        // J/kg that the gas of the powder still has when it meets air
 
-		double Clamp(double X, double A, double B) { return std::min(std::max(X, A), B); }
+		double Within(double X, double A, double B) { return std::min(std::max(X, A), B); }
 
 		double AirThere(const FParams& P, double Height) { return P.Density(Height); }
 	}
@@ -68,18 +69,27 @@ namespace Shot
 		const double Fine = Hit.Thrown * std::sqrt(std::min(0.005 / P.Soil[Soil].Clod, 1.0));
 		// the air inside the throng of the pieces when it is as wide as the crater is long, and the gas of the charge with the first air
 		const double Wide = Hit.Crater.Radius + Hit.Crater.Length / 2, First = P.AirDensity * 4 * Pi / 3 * (Wide * Wide * Wide) + 8 * Gas;
-		for (const FPiece& Piece : Pieces)
+		// soil and gas leave in rays, not evenly all round
+		std::vector<double> Shares;
+		double All = 0;
+		for (size_t K = 0; K < Pieces.size(); ++K)
 		{
+			Shares.push_back(std::exp(1.2 * Dice.Normal()));
+			All += Shares.back();
+		}
+		for (size_t K = 0; K < Pieces.size(); ++K)
+		{
+			const FPiece& Piece = Pieces[K];
 			FPuff Q;
-			const double Share = 1.0 / static_cast<double>(Pieces.size()), Own = Share * (Dust + Gas);
+			const double Share = Shares[K] / All, Own = Share * (Dust + Gas);
 			Q.Place = Piece.Place;
 			Q.Air = Own + Share * First;
 			Q.Speed = Piece.Speed * std::min((Share * Fine + Own) / Q.Air, 1.0);
 			if (Gas > 0)
 			{
-				// away from the ground, as wide as a half ball: the gas keeps a tenth of the energy as motion
+				// away from the ground, as wide as a half ball: the gas keeps a twentieth of the energy as motion
 				const FVec Way = (Piece.Speed.Unit() + Normal * 0.6).Unit();
-				Q.Speed = Q.Speed + Way * std::sqrt(2 * 0.1 * Gas * 4.184e6 / (First + Dust + Gas));
+				Q.Speed = Q.Speed + Way * (std::sqrt(2 * 0.05 * Gas * 4.184e6 / (First + Dust + Gas)) * std::exp(0.5 * Dice.Normal()));
 			}
 			Q.Dust = Share * Dust;
 			Q.Smoke = Share * Gas * P.BurstSmoke;
@@ -142,6 +152,22 @@ namespace Shot
 		return M;
 	}
 
+	double Settle(const FParams& P, std::vector<FPuff>& Puffs, double Slowest, double Ground)
+	{
+		constexpr double Dt = 5e-4;
+		double Time = 0;
+		for (double Fastest = Slowest; Fastest >= Slowest && Time < 0.5; Time += Dt)
+		{
+			Fastest = 0;
+			for (FPuff& Q : Puffs)
+			{
+				Q.Step(P, Dt, Ground);
+				Fastest = std::max(Fastest, Q.Speed.Size());
+			}
+		}
+		return Time;
+	}
+
 	double BlastDust(const FParams& P, double Joule, double Distance, int Soil)
 	{
 		const double W = Joule / 4.184e6, R = std::max(Distance, 0.3);
@@ -156,7 +182,7 @@ namespace Shot
 	double FGroundPatch::At(double X, double Y) const
 	{
 		if (Height.empty()) { return 0; }
-		const double U = Clamp((X - X0) / Grid, 0, Nx - 1.001), V = Clamp((Y - Y0) / Grid, 0, Ny - 1.001);
+		const double U = Within((X - X0) / Grid, 0, Nx - 1.001), V = Within((Y - Y0) / Grid, 0, Ny - 1.001);
 		const int I = static_cast<int>(U), J = static_cast<int>(V);
 		const double A = U - I, B = V - J;
 		const float* H = &Height[static_cast<size_t>(I + Nx * J)];
@@ -166,18 +192,18 @@ namespace Shot
 	int FGroundPatch::KindAt(double X, double Y) const
 	{
 		if (Kind.empty()) { return Field; }
-		const int I = static_cast<int>(Clamp((X - X0) / Grid + 0.5, 0, Nx - 1)), J = static_cast<int>(Clamp((Y - Y0) / Grid + 0.5, 0, Ny - 1));
+		const int I = static_cast<int>(Within((X - X0) / Grid + 0.5, 0, Nx - 1)), J = static_cast<int>(Within((Y - Y0) / Grid + 0.5, 0, Ny - 1));
 		return Kind[static_cast<size_t>(I + Nx * J)];
 	}
 
 	// --------------------------------------------------------------- grid ----
 
-	void FCloud::Begin(const FParams& InP, const FGroundPatch& Ground, const FVec& Middle, double Cell, unsigned Seed)
+	void FCloud::Begin(const FParams& InP, const FGroundPatch& Ground, const FVec& Middle, double Side, unsigned Seed)
 	{
 		P = InP;
 		Land = Ground;
 		Dice = FDice(Seed);
-		H = Cell;
+		H = Side;
 		Clock = 0;
 		bOver = false;
 		Frame = P.WindAt(4.0);
@@ -247,7 +273,7 @@ namespace Shot
 			for (int I = 0; I < Nx; ++I)
 			{
 				const double High = Land.At(Origin.X + (I + 0.5) * H, Origin.Y + (J + 0.5) * H);
-				const int Below = static_cast<int>(Clamp(std::floor((High - Origin.Z) / H + 0.5), 0, Nz - 1));
+				const int Below = static_cast<int>(Within(std::floor((High - Origin.Z) / H + 0.5), 0, Nz - 1));
 				Floor[I + Nx * J] = Below;
 				for (int K = 0; K < Nz; ++K) { Solid[At(I, J, K)] = K < Below; }
 			}
@@ -349,35 +375,55 @@ namespace Shot
 			Power += 0.5 * Shake[N].Dot(Shake[N]);
 		}
 		const double Eddy = Q.Speed.Size() * 0.25 * std::sqrt(3.0) / std::sqrt(Power), Fold = 0.45 * Q.Radius / std::sqrt(Power);
+		struct FPart { int N; double W; FVec Stir; };
+		std::vector<FPart> Parts;
 		double Sum = 0;
-		for (int Pass = 0; Pass < 2; ++Pass)
+		const int I0 = std::max(Ci - Reach, 0), I1 = std::min(Ci + Reach, Nx - 1);
+		for (int K = std::max(Ck - Reach, 0); K <= std::min(Ck + Reach, Nz - 1); ++K)
 		{
-			if (Pass == 1 && Sum <= 0) { return; }
-			for (int K = std::max(Ck - Reach, 0); K <= std::min(Ck + Reach, Nz - 1); ++K)
+			for (int J = std::max(Cj - Reach, 0); J <= std::min(Cj + Reach, Ny - 1); ++J)
 			{
-				for (int J = std::max(Cj - Reach, 0); J <= std::min(Cj + Reach, Ny - 1); ++J)
+				// sine and cosine of every wave, turned on from cube to cube along the row
+				double Sn[Waves], Cs[Waves], StepS[Waves], StepC[Waves];
+				for (int A = 0; A < Waves; ++A)
 				{
-					for (int I = std::max(Ci - Reach, 0); I <= std::min(Ci + Reach, Nx - 1); ++I)
+					const double Start = Along[A].Dot(Centre(I0, J, K) - Q.Place) + Phase[A];
+					Sn[A] = std::sin(Start);
+					Cs[A] = std::cos(Start);
+					StepS[A] = std::sin(Along[A].X * H);
+					StepC[A] = std::cos(Along[A].X * H);
+				}
+				for (int I = I0; I <= I1; ++I)
+				{
+					FVec Stir;
+					for (int A = 0; A < Waves; ++A)
 					{
-						const int N = At(I, J, K);
-						if (Solid[N]) { continue; }
-						const FVec X = Centre(I, J, K) - Q.Place;
-						FVec Stir;
-						for (int A = 0; A < Waves; ++A) { Stir = Stir + Shake[A] * std::sin(Along[A].Dot(X) + Phase[A]); }
-						const FVec D = X - Stir * Fold;
-						const double R = D.Size() / Wide, W = R < 3 ? std::exp(-0.5 * R * R) : 0;
-						if (Pass == 0) { Sum += W; continue; }
-						const double Per = W / (Sum * H * H * H), Moves = Q.Air / Rho * Per;
-						const FVec V = Q.Speed + Stir * Eddy;
-						F[VelX][N] += static_cast<float>(V.X * Moves);
-						F[VelY][N] += static_cast<float>(V.Y * Moves);
-						F[VelZ][N] += static_cast<float>(V.Z * Moves);
-						F[Light][N] = std::min(F[Light][N] + static_cast<float>(Q.Heat * Per / (Rho * AirHeat * P.AirTemperature)), 0.85f);
-						F[Smoke][N] += static_cast<float>(Q.Smoke * Per);
-						F[Dust][N] += static_cast<float>(Q.Dust * Per);
+						Stir.X += Shake[A].X * Sn[A];
+						Stir.Y += Shake[A].Y * Sn[A];
+						Stir.Z += Shake[A].Z * Sn[A];
+						const double Turned = Sn[A] * StepC[A] + Cs[A] * StepS[A];
+						Cs[A] = Cs[A] * StepC[A] - Sn[A] * StepS[A];
+						Sn[A] = Turned;
 					}
+					const int N = At(I, J, K);
+					const double R = (Centre(I, J, K) - Q.Place - Stir * Fold).Size() / Wide;
+					if (Solid[N] || R > 3) { continue; }
+					Parts.push_back({N, std::exp(-0.5 * R * R), Stir});
+					Sum += Parts.back().W;
 				}
 			}
+		}
+		for (const FPart& Part : Parts)
+		{
+			const double Per = Part.W / (Sum * H * H * H), Moves = Q.Air / Rho * Per;
+			const FVec V = Q.Speed + Part.Stir * Eddy;
+			const int N = Part.N;
+			F[VelX][N] += static_cast<float>(V.X * Moves);
+			F[VelY][N] += static_cast<float>(V.Y * Moves);
+			F[VelZ][N] += static_cast<float>(V.Z * Moves);
+			F[Light][N] = std::min(F[Light][N] + static_cast<float>(Q.Heat * Per / (Rho * AirHeat * P.AirTemperature)), 0.85f);
+			F[Smoke][N] += static_cast<float>(Q.Smoke * Per);
+			F[Dust][N] += static_cast<float>(Q.Dust * Per);
 		}
 	}
 
@@ -389,7 +435,9 @@ namespace Shot
 			{
 				const int K = Floor[I + Nx * J];
 				const FVec C = Centre(I, J, K), D = C - FVec(0, 0, H / 2) - Place;
-				const double Mass = BlastDust(P, Joule, D.Size(), Land.KindAt(C.X, C.Y));
+				// what lies farther out than the grid is left out, without an edge
+				const double Out = std::hypot((I + 0.5) / Nx - 0.5, (J + 0.5) / Ny - 0.5) * 2, Kept = Within((0.92 - Out) / 0.4, 0, 1);
+				const double Mass = Kept * Kept * (3 - 2 * Kept) * BlastDust(P, Joule, D.Size(), Land.KindAt(C.X, C.Y));
 				// it leaves the ground with a hundredth of the wind that tore it loose and is spread over the lowest half metre
 				const int Rows = std::max(1, static_cast<int>(0.5 / H + 0.5));
 				for (int A = 0; A < Rows && K + A < Nz; ++A)
@@ -398,7 +446,7 @@ namespace Shot
 				}
 				if (Loose.size() > 1)
 				{
-					const int A = static_cast<int>(Clamp((C.X - Land.X0) / Land.Grid + 0.5, 0, Land.Nx - 1)), B = static_cast<int>(Clamp((C.Y - Land.Y0) / Land.Grid + 0.5, 0, Land.Ny - 1));
+					const int A = static_cast<int>(Within((C.X - Land.X0) / Land.Grid + 0.5, 0, Land.Nx - 1)), B = static_cast<int>(Within((C.Y - Land.Y0) / Land.Grid + 0.5, 0, Land.Ny - 1));
 					float& Left = Loose[static_cast<size_t>(A + Land.Nx * B)];
 					Left = std::max(Left - static_cast<float>(Mass * H * H / (Land.Grid * Land.Grid)), 0.f);
 				}
@@ -419,7 +467,7 @@ namespace Shot
 			Y = std::min(std::max(Y, 0.f), Ny - 1.001f);
 			Z = std::min(std::max(Z, 0.f), Nz - 1.001f);
 			const int I = static_cast<int>(X), J = static_cast<int>(Y), K = static_cast<int>(Z);
-			return FSpot{At(I, J, K), X - I, Y - J, Z - K};
+			return FSpot{At(I, J, K), X - static_cast<float>(I), Y - static_cast<float>(J), Z - static_cast<float>(K)};
 		};
 		constexpr int Y = Nx, Z = Nx * Ny;
 		auto Read = [](const float* V, const FSpot& S)
@@ -434,8 +482,9 @@ namespace Shot
 		auto From = [&](int I, int J, int K, float Way)
 		{
 			const int N = At(I, J, K);
-			const FSpot M = Spot(I - 0.5f * Way * F[VelX][N], J - 0.5f * Way * F[VelY][N], K - 0.5f * Way * F[VelZ][N]);
-			return Spot(I - Way * Read(F[VelX].data(), M), J - Way * Read(F[VelY].data(), M), K - Way * Read(F[VelZ].data(), M));
+			const float X = static_cast<float>(I), Yf = static_cast<float>(J), Zf = static_cast<float>(K);
+			const FSpot M = Spot(X - 0.5f * Way * F[VelX][N], Yf - 0.5f * Way * F[VelY][N], Zf - 0.5f * Way * F[VelZ][N]);
+			return Spot(X - Way * Read(F[VelX].data(), M), Yf - Way * Read(F[VelY].data(), M), Zf - Way * Read(F[VelZ].data(), M));
 		};
 		Parallel(Nz, [&](int K)
 		{
@@ -505,6 +554,52 @@ namespace Shot
 					}
 					F[VelZ][N] += Up * F[Light][N] - Weight * F[Dust][N];
 					F[Dust][N] += Sinks * (F[Dust][N + Nx * Ny] - F[Dust][N]);       // from the cube above, which is not changed yet
+				}
+			}
+		});
+	}
+
+	/** Eddies of the size of a cube or two lose their turn to the grid much faster than to the air: gives it back (vorticity confinement, Steinhoff). */
+	void FCloud::Curl(double Dt, const FParallel& Parallel)
+	{
+		constexpr int Y = Nx, Z = Nx * Ny;
+		const float Half = static_cast<float>(0.5 / H), Force = static_cast<float>(KeepsTurn * H * Dt);
+		Parallel(Nz, [&](int K)
+		{
+			for (int J = 0; J < Ny; ++J)
+			{
+				for (int I = 0; I < Nx; ++I)
+				{
+					const int N = At(I, J, K);
+					float W[3] = {0.f, 0.f, 0.f};
+					if (I > 0 && J > 0 && K > 0 && I < Nx - 1 && J < Ny - 1 && K < Nz - 1 && !Solid[N])
+					{
+						const float *U = &F[VelX][N], *V = &F[VelY][N], *Q = &F[VelZ][N];
+						W[0] = Half * (Q[Y] - Q[-Y] - V[Z] + V[-Z]);
+						W[1] = Half * (U[Z] - U[-Z] - Q[1] + Q[-1]);
+						W[2] = Half * (V[1] - V[-1] - U[Y] + U[-Y]);
+					}
+					for (int A = 0; A < 3; ++A) { G[A][N] = W[A]; }
+					G[3][N] = std::sqrt(W[0] * W[0] + W[1] * W[1] + W[2] * W[2]);
+				}
+			}
+		});
+		Parallel(Nz - 4, [&](int Slab)
+		{
+			for (int J = 2; J < Ny - 2; ++J)
+			{
+				for (int I = 2; I < Nx - 2; ++I)
+				{
+					const int N = At(I, J, Slab + 2);
+					// next to a wall the shear is the wall's
+					if (Solid[N] || Solid[N - Z] || Solid[N + Z] || Solid[N - Y] || Solid[N + Y] || Solid[N - 1] || Solid[N + 1]) { continue; }
+					const float* M = &G[3][N];
+					const float X = M[1] - M[-1], S = M[Y] - M[-Y], T = M[Z] - M[-Z], Size1 = std::sqrt(X * X + S * S + T * T);
+					if (Size1 < 1e-3f) { continue; }
+					const float By = Force / Size1;
+					F[VelX][N] += By * (S * G[2][N] - T * G[1][N]);
+					F[VelY][N] += By * (T * G[0][N] - X * G[2][N]);
+					F[VelZ][N] += By * (X * G[1][N] - S * G[0][N]);
 				}
 			}
 		});
@@ -682,7 +777,7 @@ namespace Shot
 				double Mass = S.Rise * P.AirDensity * (U - P.DustThreshold) * Dt;
 				if (Loose.size() > 1)
 				{
-					const int A = static_cast<int>(Clamp((C.X - Land.X0) / Land.Grid + 0.5, 0, Land.Nx - 1)), B = static_cast<int>(Clamp((C.Y - Land.Y0) / Land.Grid + 0.5, 0, Land.Ny - 1));
+					const int A = static_cast<int>(Within((C.X - Land.X0) / Land.Grid + 0.5, 0, Land.Nx - 1)), B = static_cast<int>(Within((C.Y - Land.Y0) / Land.Grid + 0.5, 0, Land.Ny - 1));
 					float& Left = Loose[static_cast<size_t>(A + Land.Nx * B)];
 					const double Share = H * H / (Land.Grid * Land.Grid);
 					Mass = std::min(Mass, Left / std::max(Share, 1.0));
@@ -695,14 +790,14 @@ namespace Shot
 
 	// ---------------------------------------------------------- the grid's place ----
 
-	void FCloud::Regrid(double Cell, const FVec& Corner)
+	void FCloud::Regrid(double Side, const FVec& From)
 	{
 		const double Before[2] = {SmokeMass(), DustMass()};
 		const FVec Was = Origin;
 		const double Old = H;
 		for (int A = 0; A < Fields; ++A) { G[A] = F[A]; }
-		H = Cell;
-		Origin = Corner;
+		H = Side;
+		Origin = From;
 		MarkSolid();
 		for (FLevel& L : Levels) { std::fill(L.P.begin(), L.P.end(), 0.f); }
 		for (int K = 0; K < Nz; ++K)
@@ -739,7 +834,7 @@ namespace Shot
 		const double After[2] = {SmokeMass(), DustMass()};
 		for (int Q = 0; Q < 2; ++Q)
 		{
-			const float More = After[Q] > 0 ? static_cast<float>(Clamp(Before[Q] / After[Q], 0.7, 1.4)) : 1.f;
+			const float More = After[Q] > 0 ? static_cast<float>(Within(Before[Q] / After[Q], 0.7, 1.4)) : 1.f;
 			for (float& V : F[Q == 0 ? Smoke : Dust]) { V *= More; }
 		}
 	}
@@ -773,16 +868,16 @@ namespace Shot
 		bOver = Clock > 1.0 && (Thick < 0.03 || Clock > 60);
 		if (bNear && !bOver)
 		{
-			const double Cell = 1.25 * H;
-			FVec Corner(Origin.X + X / Sum * H - Nx * Cell / 2, Origin.Y + Y / Sum * H - Ny * Cell / 2, 0);
+			const double Wider = 1.25 * H;
+			FVec Start(Origin.X + X / Sum * H - Nx * Wider / 2, Origin.Y + Y / Sum * H - Ny * Wider / 2, 0);
 			// the lowest ground under the middle of the grid; a valley beside it may stay below
 			double Low = 1e9;
 			for (int J = Ny / 5; J <= Ny * 4 / 5; J += 4)
 			{
-				for (int I = Nx / 5; I <= Nx * 4 / 5; I += 4) { Low = std::min(Low, Land.At(Corner.X + I * Cell, Corner.Y + J * Cell)); }
+				for (int I = Nx / 5; I <= Nx * 4 / 5; I += 4) { Low = std::min(Low, Land.At(Start.X + I * Wider, Start.Y + J * Wider)); }
 			}
-			Corner.Z = std::min(Low - Cell, Origin.Z);
-			Regrid(Cell, Corner);
+			Start.Z = std::min(Low - Wider, Origin.Z);
+			Regrid(Wider, Start);
 		}
 	}
 
@@ -791,7 +886,8 @@ namespace Shot
 		double Done = 0;
 		for (int Steps = 0; Steps < Most && Done < Seconds - 1e-6 && !bOver; ++Steps)
 		{
-			const double Dt = std::min(Clamp(4.0 * H / std::max(Fastest(), 0.1), 0.004, Clock < 5 ? 0.05 : 0.1), Seconds - Done);
+			const double Dt = std::min(Within(4.0 * H / std::max(Fastest(), 0.1), 0.004, Clock < 5 ? 0.05 : 0.1), Seconds - Done);
+			Curl(Dt, Parallel);
 			Push(Dt, Parallel);
 			Raise(Dt);
 			Solve(Parallel);

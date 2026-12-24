@@ -52,6 +52,9 @@ namespace Shot
 	/** Dust, and the gas of a burst, that an impact throws into the air: Count balls with the speeds that the soil has. Charge: kg TNT. */
 	void Splash(const FParams& P, const FHit& Hit, double Charge, const FVec& Normal, int Soil, int Count, FDice& Dice, std::vector<FPuff>& Out);
 
+	/** Lets them go on until all are slower than this, so that they can go on the grid; gives the time (s). */
+	double Settle(const FParams& P, std::vector<FPuff>& Puffs, double Slowest, double Ground);
+
 	/** Kilograms of dust on each m2 that the wave of a blast of this energy raises at this distance. */
 	double BlastDust(const FParams& P, double Joule, double Distance, int Soil);
 
@@ -80,8 +83,8 @@ namespace Shot
 		/** Runs Body(0) .. Body(Count - 1), in any order, at once if it can. */
 		using FParallel = std::function<void(int, const std::function<void(int)>&)>;
 
-		/** Air at rest with the wind, around Middle. Cell: m. */
-		void Begin(const FParams& P, const FGroundPatch& Ground, const FVec& Middle, double Cell, unsigned Seed);
+		/** Air at rest with the wind, around Middle. Side: of a cube, m. */
+		void Begin(const FParams& P, const FGroundPatch& Ground, const FVec& Middle, double Side, unsigned Seed);
 		void Add(const FPuff& Puff);
 		/** Dust in the lowest cubes, by the wave of a blast there. */
 		void AddBlast(const FVec& Place, double Joule);
@@ -115,11 +118,12 @@ namespace Shot
 		FVec Around(int I, int J, int K) const;               // the wind there, in the frame of the grid
 		void MarkSolid();
 		void Carry(double Dt, const FParallel& Parallel);
+		void Curl(double Dt, const FParallel& Parallel);
 		void Push(double Dt, const FParallel& Parallel);
 		void Solve(const FParallel& Parallel);
 		void Raise(double Dt);
 		void Fit();
-		void Regrid(double Cell, const FVec& Corner);
+		void Regrid(double Side, const FVec& From);
 
 		struct FLevel
 		{
