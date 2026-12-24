@@ -50,7 +50,7 @@ float rough = lerp(lerp(0.95, 0.88, Trod), 0.55, Wet);
 float3 crop = lerp(float3(0.082, 0.128, 0.034), float3(0.36, 0.285, 0.13), saturate(f.g * 1.1)) * (0.75 + 0.25 * patches);
 float3 grass = lerp(float3(0.105, 0.120, 0.042), float3(0.30, 0.245, 0.125), saturate(0.25 + 0.6 * patches - 0.3 * f.b));
 float cover = smoothstep(35.0, 190.0, Near) * (1.0 - Trod);
-colour = lerp(colour, crop, w.r * cover * 0.94);
+colour = lerp(colour, crop * lerp(0.75, 1.0, cover), w.r * smoothstep(20.0, 65.0, Near) * (1.0 - Trod) * 0.94);      // the gaps between the broad tufts too
 colour = lerp(colour, grass, w.g * cover * 0.62);
 colour *= lerp(1.0, patches, 0.35);
 
