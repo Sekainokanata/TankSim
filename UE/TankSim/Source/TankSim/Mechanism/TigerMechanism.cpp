@@ -1133,6 +1133,7 @@ void ATigerMechanism::SendSound(float Seconds)
 	M.Input.turret_azimuth = FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand]);
 	M.bFires = bFires;
 	M.bCoax = Shots->CoaxFires();
+	M.Shot.ammo = Shots->FiredAmmo();
 	M.Shot.turret_azimuth = M.Input.turret_azimuth;
 	M.Shot.elevation = FMath::DegreesToRadians(Channels[ChElevation]);
 
