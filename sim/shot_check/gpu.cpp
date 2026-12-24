@@ -64,7 +64,7 @@ void FFakeCard::Run(const std::vector<Shot::FCloudPass>& Passes)
 	// in the order of Shot::ECloudKernel
 	static void (*const Kernels[])(int3) = {ScPassFloor, ScPassSolid, ScPassOpen, ScPassShare, ScPassCurl, ScPassTurn, ScPassPush, ScPassDiverge, ScPassSmooth,
 		ScPassZero, ScPassRestrict, ScPassProlong, ScPassProject, ScPassForth, ScPassCarry, ScPassRegrid, ScPassColumns, ScPassRows, ScPassTotal, ScPassScale,
-		ScPassLook, ScPassSoft, ScPassSun, ScPassPicture};
+		ScPassLook, ScPassSoft, ScPassSun, ScPassPicture, ScPassGive};
 	static_assert(sizeof(Kernels) / sizeof(Kernels[0]) == Shot::CloudKernels);
 	for (const Shot::FCloudPass& Q : Passes)
 	{
@@ -87,6 +87,17 @@ void FFakeCard::Run(const std::vector<Shot::FCloudPass>& Passes)
 		Work(0);
 		for (std::thread& T : Crew) { T.join(); }
 	}
+}
+
+float FFakeCard::Along(const Shot::FVec& Place, const Shot::FVec& Corner, double Side) const
+{
+	const int I = static_cast<int>((Place.X - Corner.X) / Side);
+	float Most = 0;
+	for (int K = 0; K < ScNz && I >= 0 && I < ScNx; ++K)
+	{
+		for (int J = 0; J < ScNy; ++J) { Most = std::max(Most, CloudAir.V[static_cast<size_t>(ScAt(I, J, K))].x); }
+	}
+	return Most;
 }
 
 const float* FFakeCard::Sums() const { return &CloudSums.V[0].x; }

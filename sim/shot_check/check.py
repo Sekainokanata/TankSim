@@ -117,6 +117,11 @@ def cloud() -> None:
         expect("  width, over that", gpu[-1]["wide"] / cpu[-1]["wide"], 0.8, 1.25)
         expect("  light taken at the border of the grid", max(x["border"] for x in cpu + gpu), 0, 0.004)
         expect("  cubes to be seen outside the box that is drawn", max(float(x.split()[6]) for x in lines if x.startswith("steps")), 0, 0)
+    lines = ask(["stream 2 3 0.1 -"])
+    jet = [named(x.replace(" card ", " ")) for x in lines if x.startswith("shots")]
+    expect("machine gun in the grid of the card, 2 s: smoke kept", jet[-1]["takes"] / jet[-1]["smoke_given"] / (jet[0]["takes"] / jet[0]["smoke_given"]), 0.97, 1.03)
+    expect("  fastest air 5 m ahead while it fires, m/s (steady jet 11, shot by shot more)", sum(x["speed_5m"] for x in jet[1:4]) / 3, 8, 18)
+    expect("  shots outside the grid, cubes seen outside the box that is drawn", lines.count("outside") + jet[-1]["missed"], 0, 0)
     # a steady round jet of 30 shots in 2 s (80 N) has 57 / x m/s in its middle and half of that over its width: 5.7 m/s at 5 m
     jet = named(ask(["jet 2 2 0"])[0])
     expect("machine gun, 2 s: momentum kept", jet["has"] / jet["given"], 0.999, 1.001)

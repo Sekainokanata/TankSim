@@ -11,6 +11,7 @@
 //   jet <seconds of fire> <seconds> <wind 0/1> <file or ->   -> smoke of a burst of the machine gun after that time, from the side
 //   strike <shell> <soil> <speed> <angle deg> <seconds> <cell> <file or ->   -> the same for the cloud of an impact
 //   card <0 muzzle, 1 impact> <seconds> <cell> <file or -> [same]   -> the same cloud by FCloud (cpu) and by the passes of the graphics card (gpu)
+//   stream <seconds of fire> <seconds> <cell> <file or ->   -> the smoke of the machine gun in the grid of the graphics card, still air
 //   cloud <soil> <height of the bore> <seconds> <cell> <file or ->   -> a line each tenth of a second or so; pictures into <file>_<n>.ppm
 
 #include "Cloud.h"
@@ -316,6 +317,77 @@ static void Compare(const FParams& P, bool bImpact, double Seconds, double Cell,
 	std::printf("end\n");
 }
 
+/** The machine gun gives a cloud puff by puff, as in the game. */
+static void Stream(FParams P, double Fires, double Seconds, double Cell, const std::string& Name)
+{
+	P.Wind[0] = P.Wind[1] = 0;
+	const FVec Tip(0, 0, 2.27), Bore(1, 0, 0), Sun = FVec(-0.35, 0.55, 0.62).Unit();
+	FDice Dice(3);
+	FPuff Gas[MachineParts];
+	MachinePuffs(P, Tip, Bore, Dice, Gas);
+	std::vector<FPuff> Room(Gas, Gas + MachineParts);
+	Room.push_back(Gas[0]);
+	Room.back().Place = Tip + Bore * JetAhead;
+	Room.back().Speed = FVec();
+	Room.back().Radius = JetWide;
+	double Given = 0, Side = Cell;
+	FVec Middle;
+	FCloud C;
+	FCloud::Room(P, FGroundPatch(), Room, Middle, Side);
+	C.Begin(P, FGroundPatch(), Middle, Side, 5);
+	auto Count = [&] { for (const FPuff& A : Gas) { Given += A.Speed.X * A.Air; } };
+	Count();
+	FCloudPlan Plan;
+	FCloudStart Start;
+	Plan.Begin(C, Start);
+	Plan.Give(Gas, MachineParts);
+	FFakeCard Card;
+	Card.Begin(Start);
+	struct FLate { int Mark; std::vector<float> Numbers; };
+	std::vector<FLate> Mail;
+	double Next = 1 / P.MgRate, Say = 0.5;
+	int Shots = 1, Picture = 0, Missed = 0;
+	for (double T = 0; T < Seconds - 1e-6 && !Plan.Over();)
+	{
+		for (; Next <= T && Next < Fires; Next += 1 / P.MgRate)
+		{
+			if (!Plan.Holds(Tip + Bore, 6)) { std::printf("outside\n"); }
+			MachinePuffs(P, Tip, Bore, Dice, Gas);
+			Plan.Give(Gas, MachineParts);
+			Count();
+			++Shots;
+		}
+		std::vector<FCloudPass> Passes;
+		T += Plan.Run(T < 0.3 ? 0.017 : 0.05, 4, Sun, Passes);
+		Card.Run(Passes);
+		Mail.push_back({Plan.Mark(), std::vector<float>(Card.Sums(), Card.Sums() + 16)});
+		if (Mail.size() > 3)
+		{
+			Plan.Hear(Mail.front().Numbers.data(), Mail.front().Mark);
+			Mail.erase(Mail.begin());
+		}
+		const auto Look = Card.Picture();
+		FVec Low, High;
+		Plan.Reach(Low, High);
+		for (int N = 0; N < FCloud::Size; ++N)
+		{
+			const int I = N % FCloud::Nx, J = N / FCloud::Nx % FCloud::Ny, K = N / (FCloud::Nx * FCloud::Ny);
+			const bool bIn = I >= Low.X && J >= Low.Y && K >= Low.Z && I < High.X && J < High.Y && K < High.Z;
+			const FCloud::FLook& L = Look[static_cast<size_t>(N)];
+			Missed += !bIn && (L.Smoke + L.Dust) * Plan.Cell() > 0.004;
+		}
+		if (T > Say - 1e-6)
+		{
+			Say += 0.5;
+			std::printf("shots %d steps %d missed %d given %.4g smoke_given %.4g speed_5m %.3f ", Shots, Plan.Steps(), Missed, Given, Shots * P.MgCharge * P.MgSmoke, Card.Along(Tip + Bore * 5, Plan.Corner(), Plan.Cell()));
+			std::fflush(stdout);
+			Measure("card", Plan.Time(), {Look, Plan.Corner(), Plan.Cell()}, Plan.SmokeMass, Plan.DustMass, Plan.Fastest);
+			if (Name != "-") { Draw({Look, Plan.Corner(), Plan.Cell()}, TankBoxes(), Name + "_" + std::to_string(Picture++) + ".ppm"); }
+		}
+	}
+	std::printf("end\n");
+}
+
 int main(int Count, char** Words)
 {
 	FParams P;
@@ -534,6 +606,13 @@ int main(int Count, char** Words)
 			std::string Same;
 			In >> Same;
 			Compare(P, Kind != 0, Seconds, Cell, Name, Same == "same");
+		}
+		else if (Word == "stream")
+		{
+			double Fires = 2, Seconds = 3, Cell = 0.1;
+			std::string Name = "-";
+			In >> Fires >> Seconds >> Cell >> Name;
+			Stream(P, Fires, Seconds, Cell, Name);
 		}
 		else if (Word == "cloud")
 		{

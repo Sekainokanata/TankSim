@@ -9,6 +9,7 @@ namespace Shot
 	{
 		constexpr int PlanNx = FCloud::Nx, PlanNy = FCloud::Ny, PlanNz = FCloud::Nz;
 		constexpr double PlanKeepsTurn = 0.25;       // as in Cloud.cpp
+		constexpr double PlanAirHeat = 1005;     // J/(kg K), as in Cloud.cpp
 		constexpr int Coarsest = 14;             // rounds on the smallest level
 
 		void Four(FCloudPass& Q, int Slot, double A, double B, double C, double D)
@@ -34,6 +35,8 @@ namespace Shot
 		bFirst = true;
 		bNear = false;
 		Marks.clear();
+		Given.clear();
+		News.clear();
 		if (Land.Height.empty())
 		{
 			Land.Nx = Land.Ny = 2;
@@ -196,6 +199,37 @@ namespace Shot
 		Out.back().C[4 * 2 + 3] = static_cast<float>(Volumes);
 	}
 
+	void FCloudPlan::Give(const FPuff* Parts, int Count)
+	{
+		// as wide as all of them need to be, so that in their middle there is once their air and not several times: the speed stays theirs
+		double Air = 0, Room = 0, Spread = 0;
+		FVec Middle;
+		for (int K = 0; K < Count; ++K)
+		{
+			Air += Parts[K].Air;
+			Room += Parts[K].Radius * Parts[K].Radius * Parts[K].Radius;
+			Middle = Middle + Parts[K].Place * Parts[K].Air;
+		}
+		if (Air <= 0) { return; }
+		Middle = Middle * (1 / Air);
+		for (int K = 0; K < Count; ++K)
+		{
+			const FVec D = Parts[K].Place - Middle;
+			Spread += D.Dot(D) * Parts[K].Air / Air / 3;
+		}
+		const double Whole = std::cbrt(4 * Pi / 3 * Room / std::pow(2 * Pi, 1.5));
+		for (int K = 0; K < Count; ++K)
+		{
+			Given.push_back({Parts[K], std::max(std::sqrt(std::max(Whole * Whole - Spread, 0.0)), 0.5 * Parts[K].Radius)});
+		}
+	}
+
+	bool FCloudPlan::Holds(const FVec& Place, double Cubes) const
+	{
+		const FVec D = (Place - Origin) * (1 / H);
+		return D.X > Cubes && D.Y > Cubes && D.Z > 0 && D.X < PlanNx - Cubes && D.Y < PlanNy - Cubes && D.Z < PlanNz - Cubes;
+	}
+
 	double FCloudPlan::Run(double Seconds, int Most, const FVec& Sun, std::vector<FCloudPass>& Out)
 	{
 		SunWay = Sun;
@@ -235,6 +269,26 @@ namespace Shot
 			AddSums(Out, (Old * Old * Old) / (Wider * Wider * Wider));
 			Grown = Number + 1;
 		}
+		constexpr size_t Together = (FCloudPass::Slots - 12) / 3;
+		for (size_t K = 0; K < Given.size() && Most > 0 && !bOver; K += Together)
+		{
+			Add(Out, CloudGive);
+			const size_t Count = std::min(Given.size() - K, Together);
+			Out.back().C[4 * 10 + 3] = static_cast<float>(Count);
+			for (size_t N = 0; N < Count; ++N)
+			{
+				const FPuff& Q = Given[K + N].Puff;
+				const double Wide = std::max(Given[K + N].Sigma, 0.7 * H), Per = 1 / (std::pow(2 * Pi, 1.5) * Wide * Wide * Wide), Rho = P.Density(Q.Place.Z);
+				const FVec Moves = Q.Speed * (Q.Air / Rho * Per);
+				const int Slot = 12 + 3 * static_cast<int>(N);
+				Four(Out.back(), Slot, Q.Place.X, Q.Place.Y, Q.Place.Z, 0.5 / (Wide * Wide));
+				Four(Out.back(), Slot + 1, Moves.X, Moves.Y, Moves.Z, Q.Heat * Per / (Rho * PlanAirHeat * P.AirTemperature));
+				Four(Out.back(), Slot + 2, Q.Smoke * Per, Q.Dust * Per, 0, 0);
+				News.push_back({Number + 1, Clock, Q.Place, 3 * Wide});
+				Fastest = std::max(Fastest, Q.Speed.Size());
+			}
+		}
+		if (Most > 0) { Given.clear(); }
 		for (int K = 0; K < Most && Done < Seconds - 1e-6 && !bOver; ++K)
 		{
 			Dt = std::min(std::min(std::max(4.0 * H / std::max(Fastest, 0.1), 0.004), Clock < 5 ? 0.05 : 0.1), Seconds - Done);
@@ -280,13 +334,15 @@ namespace Shot
 		while (K < Marks.size() && Marks[K].Number != Of) { ++K; }
 		if (K == Marks.size()) { return; }
 		Heard = Marks[K];
+		News.erase(std::remove_if(News.begin(), News.end(), [Of](const FNews& Q) { return Q.Number <= Of; }), News.end());
 		Marks.erase(Marks.begin(), Marks.begin() + static_cast<std::ptrdiff_t>(K) + 1);
 		const float *Mass = Numbers, *B = Numbers + 4, *C = Numbers + 8, *D = Numbers + 12;
 		const double Room = Heard.H * Heard.H * Heard.H;
 		SmokeMass = Mass[0] * Room;
 		DustMass = Mass[1] * Room;
 		Thick = B[2];
-		Fastest = B[3];
+		// what has been given since then blows as well
+		Fastest = std::max(static_cast<double>(B[3]), News.empty() ? 0.0 : Fastest);
 		if (B[0] > 0)
 		{
 			MiddleX = B[1] / B[0];
@@ -314,6 +370,17 @@ namespace Shot
 			const bool bNone = High[K] <= Low[K];
 			A[K] = bNone ? 0 : std::min(std::max(std::floor(Low[K] * Turn + Off[K] - More), 0.0), Count[K]);
 			B[K] = bNone ? 0 : std::min(std::max(std::ceil(High[K] * Turn + Off[K] + More), 0.0), Count[K]);
+		}
+		for (const FNews& Q : News)
+		{
+			const double Half = Q.Half / H + 2 + Fastest * (Clock - Q.Clock) / H;
+			const FVec X = (Q.Place + Frame * (Clock - Q.Clock) - Origin) * (1 / H);
+			const double At[3] = {X.X, X.Y, X.Z};
+			for (int K = 0; K < 3; ++K)
+			{
+				A[K] = std::max(std::min(A[K], std::floor(At[K] - Half)), 0.0);
+				B[K] = std::min(std::max(B[K], std::ceil(At[K] + Half)), Count[K]);
+			}
 		}
 		From = {A[0], A[1], A[2]};
 		To = {B[0], B[1], B[2]};

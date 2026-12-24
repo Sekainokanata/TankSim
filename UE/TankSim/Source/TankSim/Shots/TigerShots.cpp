@@ -30,8 +30,9 @@
 
 namespace
 {
-	constexpr int32 CloudCount = 6;               // that can be drawn
-	constexpr int32 CloudsAtWork = 4;             // the oldest of more than these fades away
+	constexpr int32 CloudCount = 8;               // that can be drawn
+	constexpr int32 CloudsAtWork = 4, CloudsOnCard = 6;      // the oldest of more than these fades away
+	constexpr double JetCube = 0.1, JetCubeMost = 0.3;       // m; a longer burst of the machine gun begins another cloud, the old one is too coarse for its jet
 	constexpr int32 BallCount = 1000, ClodCount = 3000, TracerCount = 64;
 	constexpr double CubeSeen = 0.0004;           // the first cubes of a cloud, over its distance: about half a pixel
 	constexpr double CloudRange = 1500.0;         // m from the eye; hits beyond it are small round clouds
@@ -85,6 +86,8 @@ namespace
 		Shot::FCloudPlan Plan;
 		Shot::FCloudStart First;
 		FShotCardPtr Card;
+		bool bJet = false;                        // of the machine gun: its next shots go into it
+		TArray<Shot::FPuff> Later;                // of these shots, MachineParts each, for the next state
 		UE::Tasks::FTask Job;
 		bool bJob = false, bUsed = false, bOver = false;
 		int32 Frames = 0;                         // received; the last one is in texture Frames % 2
@@ -416,7 +419,7 @@ namespace
 		}
 	}
 
-	FCloudWork* FreeCloud(FTigerShotsState& S)
+	FCloudWork* FreeCloud(FTigerShotsState& S, bool bOnCard)
 	{
 		int32 Working = 0;
 		FCloudWork* Free = nullptr;
@@ -434,7 +437,7 @@ namespace
 				Oldest = !Oldest || C->Clock > Oldest->Clock ? C.Get() : Oldest;
 			}
 		}
-		if (Oldest && Working >= CloudsAtWork)
+		if (Oldest && Working >= (bOnCard ? CloudsOnCard : CloudsAtWork))
 		{
 			Oldest->FadeRate = 0.5;
 		}
@@ -446,11 +449,13 @@ namespace
 			Free->Clock = Free->ShownTime = Free->Slowest = 0.0;
 			Free->Fade = 1.0;
 			Free->FadeRate = 0.0;
+			Free->bJet = false;
+			Free->Later.Reset();
 		}
 		return Free;
 	}
 
-	/** The first state: puffs in still air. Blast: J, 0: none. Beside the game. Finest: m, of a cube. */
+	/** The first state: puffs in still air. Blast: J, 0: none. Beside the game. Finest: m, of a cube. For a jet the puffs only say how much room it needs. */
 	void BeginCloud(FCloudWork& C, bool bOnCard, const Shot::FParams& P, const Shot::FGroundPatch& Land, double Finest, std::vector<Shot::FPuff> Puffs,
 		double Start, const Shot::FVec& Origin, double Blast, std::vector<Shot::FBox> Tank, const Shot::FVec& Sun, unsigned Seed)
 	{
@@ -471,7 +476,10 @@ namespace
 			}
 			for (const Shot::FPuff& Q : Puffs)
 			{
-				C.Flow.Add(Q);
+				if (!C.bJet)
+				{
+					C.Flow.Add(Q);
+				}
 			}
 			if (C.bOnCard)
 			{
@@ -483,6 +491,31 @@ namespace
 				Pack(C.Flow, Sun, C.Next);
 			}
 		}, UE::Tasks::ETaskPriority::BackgroundNormal);
+	}
+
+	/** The cloud that the machine gun fires into: the one it has, or another one where that is too far away, too coarse or over. */
+	FCloudWork* JetCloud(FTigerShotsState& S, const Shot::FVec& Tip, const Shot::FVec& Bore, const Shot::FPuff (&Gas)[Shot::MachineParts], const Shot::FVec& Sun)
+	{
+		for (const TUniquePtr<FCloudWork>& C : S.Clouds)
+		{
+			if (C->bUsed && C->bJet && C->FadeRate == 0.0 && (C->Frames == 0 || (!C->Plan.Over() && C->Plan.Cell() < JetCubeMost && C->Plan.Holds(Tip + Bore, 6.0))))
+			{
+				return C.Get();
+			}
+		}
+		FCloudWork* C = FreeCloud(S, true);
+		if (C)
+		{
+			C->bJet = true;
+			C->White = S.P.GunWhite;
+			std::vector<Shot::FPuff> Room(Gas, Gas + Shot::MachineParts);
+			Room.push_back(Gas[0]);
+			Room.back().Place = Tip + Bore * Shot::JetAhead;
+			Room.back().Speed = Shot::FVec();
+			Room.back().Radius = Shot::JetWide;
+			BeginCloud(*C, true, S.P, S.Land, JetCube, std::move(Room), 0.0, Tip, 0.0, {}, Sun, S.Dice.State);
+		}
+		return C;
 	}
 }
 
@@ -756,7 +789,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		S.bFire = false;
 		Shoot(S.Loaded, Tip, 0.0);
 		S.Loaded = S.Wanted;
-		if (FCloudWork* C = FreeCloud(S))
+		if (FCloudWork* C = FreeCloud(S, bCard))
 		{
 			C->White = P.GunWhite;
 			const Shot::FMuzzleGas Gas = Shot::Discharge(P, Tip, Bore, Left, 40.0);
@@ -777,12 +810,19 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			Shoot(bTracer ? Shot::MachineTracer : Shot::Machine, From, S.NextRound);
 			Shot::FPuff Gas[Shot::MachineParts];
 			Shot::MachinePuffs(P, From, Bore, S.Dice, Gas);
-			for (const Shot::FPuff& Q : Gas)
+			if (FCloudWork* C = bCard && bSolveClouds ? JetCloud(S, From, Bore, Gas, SunOf(*World)) : nullptr)
 			{
-				S.Puffs.Add(Q);
-				S.PuffGround.Add(S.Land.At(From.X, From.Y));
-				S.PuffAge.Add(0.0);
-				S.PuffWhite.Add(P.GunWhite);
+				C->Later.Append(Gas, Shot::MachineParts);
+			}
+			else
+			{
+				for (const Shot::FPuff& Q : Gas)
+				{
+					S.Puffs.Add(Q);
+					S.PuffGround.Add(S.Land.At(From.X, From.Y));
+					S.PuffAge.Add(0.0);
+					S.PuffWhite.Add(P.GunWhite);
+				}
 			}
 			if (--S.Belt == 0)
 			{
@@ -821,7 +861,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		}
 		std::vector<Shot::FPuff> Puffs;
 		const Shot::FVec Middle = Hit.Thrown > 0.0 ? Hit.Crater.Place : Hit.Place;
-		FCloudWork* C = bLarge && Away < CloudRange ? FreeCloud(S) : nullptr;
+		FCloudWork* C = bLarge && Away < CloudRange ? FreeCloud(S, bCard) : nullptr;
 		Shot::FHit From = Hit;
 		if (Hit.Thrown <= 0.0)
 		{
@@ -1130,6 +1170,11 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			{
 				const double Now = C.Plan.Time();
 				C.Plan.Boxes(BoxesOf(Gun));
+				for (int32 N = 0; N + Shot::MachineParts <= C.Later.Num(); N += Shot::MachineParts)
+				{
+					C.Plan.Give(&C.Later[N], Shot::MachineParts);
+				}
+				C.Later.Reset();
 				RunOnCard(C, Now < 0.3 ? 0.017 : Now < 5.0 ? 0.05 : 0.1, 4, Sun, Targets);
 			}
 			for (int32 N = 0; N < 3; ++N)

@@ -5,8 +5,8 @@
 // ATigerMechanism owns it, tells it each frame where the gun is, and asks nothing else of it. The values come from
 // Content/TankSim/Shots/shots.txt (cad/build_shots.py), the materials from cad/ue/ue_shots.py.
 //
-// What is drawn: the clouds as volumes; the smoke of the machine gun, the dust of its bullets and of hits far away as
-// small round clouds; clods as stones; tracers as streaks as long as their way in one frame, as bright as their light.
+// What is drawn: the clouds as volumes; the dust of the bullets and of hits far away as small round clouds (and the smoke of the
+// machine gun, when the processor solves the air); clods as stones; tracers as streaks as long as their way in one frame, as bright as their light.
 
 #pragma once
 

@@ -52,6 +52,7 @@ namespace Shot
 
 	/** Gas of one shot of the machine gun, a metre before it, in parts that go a little apart. */
 	constexpr int MachineParts = 4;
+	constexpr double JetAhead = 6, JetWide = 1;   // m; room that a cloud of the machine gun needs from the start
 	void MachinePuffs(const FParams& P, const FVec& Tip, const FVec& Bore, FDice& Dice, FPuff (&Out)[MachineParts]);
 
 	/** Dust, and the gas of a burst, that an impact throws into the air: Count balls with the speeds that the soil has. Charge: kg TNT. */

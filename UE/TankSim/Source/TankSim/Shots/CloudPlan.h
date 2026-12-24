@@ -15,7 +15,7 @@ namespace Shot
 	enum ECloudKernel
 	{
 		CloudFloor, CloudSolid, CloudOpen, CloudShare, CloudCurl, CloudTurn, CloudPush, CloudDiverge, CloudSmooth, CloudZero, CloudRestrict, CloudProlong,
-		CloudProject, CloudForth, CloudCarry, CloudRegrid, CloudColumns, CloudRows, CloudTotal, CloudScale, CloudLook, CloudSoft, CloudSun, CloudPicture, CloudKernels
+		CloudProject, CloudForth, CloudCarry, CloudRegrid, CloudColumns, CloudRows, CloudTotal, CloudScale, CloudLook, CloudSoft, CloudSun, CloudPicture, CloudGive, CloudKernels
 	};
 
 	struct FCloudPass
@@ -44,6 +44,10 @@ namespace Shot
 		/** Goes on from here instead of the cloud. */
 		void Begin(const FCloud& From, FCloudStart& Out);
 		void Boxes(const std::vector<FBox>& There) { Tank = There; }
+		/** More air with its motion, from the next Run on, in parts that overlap: the smoke of the machine gun comes shot by shot. */
+		void Give(const FPuff* Parts, int Count);
+		/** So far inside the grid (cubes) that it can go on there. */
+		bool Holds(const FVec& Place, double Cubes) const;
 		/** Passes for so much time, in at most Most steps, and for a picture at the end. Gives the time. */
 		double Run(double Seconds, int Most, const FVec& Sun, std::vector<FCloudPass>& Out);
 		/** The sums that the passes up to this mark left (Mark after Run), four times four numbers. */
@@ -78,6 +82,10 @@ namespace Shot
 		double H = 0.2, Clock = 0, Dt = 0;
 		int Number = 0, Grown = 0, Stepped = 0;  // sums asked for; the first ones of the present grid
 		bool bOver = true, bFirst = true;
+		struct FGift { FPuff Puff; double Sigma; };
+		std::vector<FGift> Given;                // for the next Run
+		struct FNews { int Number; double Clock; FVec Place; double Half; };
+		std::vector<FNews> News;                 // puffs that are in no sum yet: from this one on they are
 		std::vector<FMark> Marks;                // that have not been heard yet
 		FMark Heard = {0, 0, 1, {}};
 		double Low[3] = {}, High[3] = {};        // of the cloud, cubes of the grid of Heard

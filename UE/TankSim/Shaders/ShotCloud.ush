@@ -207,6 +207,30 @@ void ScPassPush(int3 Id)
 	CloudMatterNew[N] = float2(M.x, Dust);
 }
 
+/** Puffs that come later, as FCloud::Add but without eddies of their own: place and 1 / 2 sigma^2; speed x volume and heat, smoke and dust in the middle. */
+void ScPassGive(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z >= ScNz || ScSolid(Id.x, Id.y, Id.z)) { return; }
+	const int N = ScAt(Id.x, Id.y, Id.z), Puffs = int(CloudC[10].w);
+	const float3 X = ScOrigin() + float3(float(Id.x) + 0.5f, float(Id.y) + 0.5f, float(Id.z) + 0.5f) * ScSide();
+	float4 V = CloudAir[N];
+	float2 M = CloudMatter[N];
+	for (int B = 0; B < Puffs; ++B)
+	{
+		const float4 Q0 = CloudC[12 + 3 * B], Q1 = CloudC[13 + 3 * B], Q2 = CloudC[14 + 3 * B];
+		const float3 D = X - float3(Q0.x, Q0.y, Q0.z);
+		const float Far = dot(D, D) * Q0.w;
+		if (Far < 4.5f)
+		{
+			const float W = exp(-1.f * Far);
+			V = V + Q1 * W;
+			M = M + float2(Q2.x, Q2.y) * W;
+		}
+	}
+	CloudAir[N] = float4(V.x, V.y, V.z, min(V.w, 0.85f));
+	CloudMatter[N] = M;
+}
+
 // ---- pressure
 void ScPassDiverge(int3 Id)
 {
