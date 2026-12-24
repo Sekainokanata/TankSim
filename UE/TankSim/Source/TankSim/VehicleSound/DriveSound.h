@@ -32,6 +32,13 @@ namespace DriveSound
 		bool bFires = false;                      // the main gun is fired in this frame; from Next: now
 		tanksnd_vehicle_shot Shot = {};           // the elevation is always filled in
 		bool bCoax = false;                       // the trigger of the coaxial machine gun is pressed
+		double BeltChange = 0;                    // s until a new belt lies in it, 0: there is one
+		static constexpr int MaxImpacts = 8;
+		int NumImpacts = 0;                       // projectiles that arrived in this frame; from Next: now
+		tanksnd_hit Impacts[MaxImpacts] = {};
+		double ImpactAge[MaxImpacts] = {};        // s before Time
+		/** False when there are too many for one frame. */
+		bool AddImpact(const tanksnd_hit& Impact, double Age);
 	};
 
 	/** What the vehicle and the driver do now; the turret and the listener stay with the caller. */
@@ -74,6 +81,8 @@ namespace DriveSound
 		int LateNum = 0;
 		bool bShot = false, bPulled = false;      // since the last block
 		tanksnd_vehicle_shot Shot = {};
+		int NumImpacts = 0;
+		tanksnd_hit Impacts[FMoment::MaxImpacts] = {};
 		double Distance = -1;
 	};
 }

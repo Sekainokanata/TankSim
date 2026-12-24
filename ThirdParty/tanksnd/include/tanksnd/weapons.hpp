@@ -102,6 +102,7 @@ public:
     static void directionTerms(const Vec3& src, const Vec3& bore, const Vec3& dest, double& c, double& sEl, double& r);
     double riseTime(double dp) const;
     BlastInfo muzzleEvent(double E, double r, double cosTheta, double sinElev, int table) const;
+    BlastInfo blastAt(double E, double r) const;     // of an explosion that is the same all round
     double arrivalTime(double r, double Edir) const;
 
     // shock.py: trajectory into the internal buffer (no allocation after load)

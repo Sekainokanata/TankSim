@@ -48,15 +48,17 @@ void GunData::load(const std::string& dir) {
 void CoaxData::load(const std::string& dir) {
     Json J;
     const std::vector<Signal> all = read(dir + "/coax", J);
-    variants = int(J["variants"].num());
+    static const char* called[PARTS] = {"fire", "lock", "change"};
+    variants[FIRE] = variants[LOCK] = int(J["variants"].num());
+    if (J.has("changes")) { variants[CHANGE] = int(J["changes"].num()); change = J["change_s"].num(); }
     period = J["period_s"].num(); jitter = J["period_jitter"].num(); sear = J["sear"].num();
     for (size_t i = 0; i < 3; ++i) muzzle[i] = J["muzzle"][i].num();
-    for (int p = 0; p < 2; ++p) {
-        for (int v = 0; v < variants; ++v) {
+    for (int p = 0; p < PARTS; ++p) {
+        for (int v = 0; v < variants[p]; ++v) {
             first[p].push_back(int(parts[p].size()));
             for (size_t i = 0; i < all.size(); ++i) {
                 const Json& T = J["signals"][i];
-                if (int(T["variant"].num()) != v || (T["part"].str() == "lock") != (p == LOCK)) continue;
+                if (int(T["variant"].num()) != v || T["part"].str() != called[p]) continue;
                 size_t k = size_t(std::find(names.begin(), names.end(), all[i].name) - names.begin());
                 if (k == names.size()) names.push_back(all[i].name);
                 parts[p].push_back({int(k), all[i]});
@@ -64,7 +66,7 @@ void CoaxData::load(const std::string& dir) {
         }
         first[p].push_back(int(parts[p].size()));
     }
-    if (variants < 1 || period <= 0) throw std::runtime_error("coax.json");
+    if (variants[FIRE] < 1 || period <= 0) throw std::runtime_error("coax.json");
 }
 
 }  // namespace tanksnd

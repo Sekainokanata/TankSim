@@ -4,6 +4,7 @@ Per round, at the cycle rate with a small period jitter:
   muzzle blast   Kinney-Graham with blast_energy and the rifle directivity
                  (render.py places it, as for the main gun)
   bullet shock   Whitham N-wave on the bullet trajectory (shock.py)
+  change         a new belt (change): the coax gun's 150 rounds are through
   mechanics      inside the vehicle, by modal synthesis: bolt hits the rear
                  buffer, case is ejected and hits the chute, the feed pawl
                  pulls the belt (link clicks), bolt runs forward and locks.
@@ -66,6 +67,42 @@ def belt_rattle(on, seed):
     return svf_noise(on * 0.4, 3500.0, 0.7, seed)
 
 
+def _strike(B, F, n, bank, point, t0, J, tc, ke):
+    """Impulse J [N s] on a bank within tc [s]; the vibration gets no more than its share of ke [J]."""
+    bk = B[bank]
+    x = bk.f * tc
+    S = np.abs(np.cos(np.pi * x) / np.maximum(np.abs(1 - 4 * x * x), 1e-3))
+    E_mod = float(np.sum(bk.M * (J * bk.point(point) * S) ** 2) / 2)
+    E_max = P("gun", "vib_energy_frac") * ke
+    if E_mod > E_max:
+        J *= math.sqrt(E_max / E_mod)
+    hertz_pulse(F[bank].setdefault(point, np.zeros(n)), t0, J, tc)
+
+
+def change(seed=0):
+    """A new belt, from the last round of the old one: name -> Pa*m, change_time long (the bolt running home on
+    the empty chamber is the lock of mechanics). What is struck, when and how hard: mg34.change_events."""
+    n = int(_m("change_time") * FS)
+    rng = np.random.default_rng(seed)
+    B = banks("coax")
+    a, b, h = _m("cover_plate")
+    f, M, r = modal.plate_modes(a, b, h, 12000, 25, np.random.default_rng(6))
+    B["cover"] = modal.Bank("mg_cover", f, M, r / math.sqrt(2), 0.006)
+    F = {k: {} for k in B}
+    for t, bank, m, v, R, e in _m("change_events"):
+        v *= rng.uniform(0.85, 1.15)
+        _strike(B, F, n, bank, "change", t + rng.uniform(-0.03, 0.03), m * v * e, hertz_duration(m, R, v), 0.5 * m * v ** 2)
+    m = _m("case_mass") + _m("bullet_mass")
+    for t0, t1, rate in _m("change_rattle"):
+        for t in np.sort(rng.uniform(t0, t1, rng.poisson(rate * (t1 - t0)))):
+            v = 0.15 * rng.exponential()
+            _strike(B, F, n, "link" if rng.uniform() < 0.7 else "cover", "belt", t, m * v, hertz_duration(m, 0.004, max(v, 1e-3), "brass", "steel"),
+                    0.5 * m * v ** 2)
+    out = {f"mg_{k}": B[k].respond(v, n) for k, v in F.items() if v}
+    out["mg_receiver"] = out["mg_receiver"] + out.pop("mg_cover")          # the cover lies on it
+    return out
+
+
 def mechanics(mount, times, dur, seed=5, lock=None):
     """lock: None = everything; True = only the bolt running home (it belongs to the next round);
     False = everything but that and the rattle of the belt."""
@@ -73,20 +110,11 @@ def mechanics(mount, times, dur, seed=5, lock=None):
     rng = np.random.default_rng(seed)
     B = banks(mount)                                         # the same gun whatever the seed of the rounds
     F = {k: {} for k in B}
-    cap = P("gun", "vib_energy_frac")
     T = 60.0 / _m("rate")
 
     def add(bank, point, t0, J, tc, ke):
-        if lock is not None and lock != (point == "lock"):
-            return
-        bk = B[bank]
-        g = bk.point(point)
-        x = bk.f * tc
-        S = np.abs(np.cos(np.pi * x) / np.maximum(np.abs(1 - 4 * x * x), 1e-3))
-        E_mod = float(np.sum(bk.M * (J * g * S) ** 2) / 2)
-        if E_mod > cap * ke:
-            J *= math.sqrt(cap * ke / E_mod)
-        hertz_pulse(F[bank].setdefault(point, np.zeros(n)), t0, J, tc)
+        if lock is None or lock == (point == "lock"):
+            _strike(B, F, n, bank, point, t0, J, tc, ke)
 
     mb, vb, vl = _m("bolt_mass"), _m("bolt_buffer_speed"), _m("bolt_lock_speed")
     mc = _m("case_mass")

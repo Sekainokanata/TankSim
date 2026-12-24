@@ -533,11 +533,10 @@ void PropagationPath::setEnvironment(const PropagationEnv& env) {
 }
 
 void PropagationPath::reset(const VehiclePose& pose, const std::array<double, 3>& listener) {
-    std::fill(dry_.begin(), dry_.end(), 0.0);
     std::fill(ola_.begin(), ola_.end(), 0.0);
     histHead_ = 0; histCount_ = 1;
     hist_[0] = {0.0, pose, listener};
-    written_ = 0; nextGeom_ = 0; nextStft_ = 0;
+    written_ = 0; nextGeom_ = 0; nextStft_ = 0;              // dry_ keeps its values: only what is written from now on is read
 }
 
 void PropagationPath::poseAt(double t, VehiclePose& p, std::array<double, 3>& e) const {

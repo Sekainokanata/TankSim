@@ -1,8 +1,10 @@
 {
  "about": "tank_weapon_sound mg34, one round, baked by tools/bake_coax.py; signals in coax.i16 (int16 little endian x scale)",
  "fs": 48000,
- "samples": 557411,
+ "samples": 1166017,
  "variants": 6,
+ "changes": 2,
+ "change_s": 8.0,
  "period_s": 0.06666666666666667,
  "period_jitter": 0.02,
  "sear": 0.42,
@@ -389,6 +391,366 @@
    "at": 538939,
    "count": 18472,
    "scale": 0.00034746720750891523
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 62572,
+   "at": 557411,
+   "count": 9030,
+   "scale": 0.0002811140655983869
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 84954,
+   "at": 566441,
+   "count": 7993,
+   "scale": 9.798883010726194e-05
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 110961,
+   "at": 574434,
+   "count": 5670,
+   "scale": 2.081972234530486e-05
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 121121,
+   "at": 580104,
+   "count": 7851,
+   "scale": 7.786870958865344e-05
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 141410,
+   "at": 587955,
+   "count": 24248,
+   "scale": 1.1180478750352223e-05
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 192577,
+   "at": 612203,
+   "count": 32676,
+   "scale": 9.914205584160495e-06
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 227689,
+   "at": 644879,
+   "count": 3886,
+   "scale": 1.0582706714422428e-06
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 234274,
+   "at": 648765,
+   "count": 7947,
+   "scale": 1.0619137461717555e-05
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 247310,
+   "at": 656712,
+   "count": 38703,
+   "scale": 6.769413268061337e-06
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 296459,
+   "at": 695415,
+   "count": 11293,
+   "scale": 0.00011032396825000984
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 326639,
+   "at": 706708,
+   "count": 21741,
+   "scale": 7.321625387084958e-06
+  },
+  {
+   "name": "mg_coax_mount",
+   "part": "change",
+   "variant": 0,
+   "start": 146277,
+   "at": 728449,
+   "count": 9145,
+   "scale": 1.3272395237463732e-05
+  },
+  {
+   "name": "mg_coax_mount",
+   "part": "change",
+   "variant": 0,
+   "start": 202830,
+   "at": 737594,
+   "count": 13503,
+   "scale": 2.857826838655905e-05
+  },
+  {
+   "name": "mg_coax_link",
+   "part": "change",
+   "variant": 0,
+   "start": 139294,
+   "at": 751097,
+   "count": 14830,
+   "scale": 7.64173525093226e-06
+  },
+  {
+   "name": "mg_coax_link",
+   "part": "change",
+   "variant": 0,
+   "start": 192388,
+   "at": 765927,
+   "count": 14405,
+   "scale": 1.1540062150855585e-05
+  },
+  {
+   "name": "mg_coax_link",
+   "part": "change",
+   "variant": 0,
+   "start": 209255,
+   "at": 780332,
+   "count": 24268,
+   "scale": 7.768239225320555e-06
+  },
+  {
+   "name": "mg_coax_link",
+   "part": "change",
+   "variant": 0,
+   "start": 236179,
+   "at": 804600,
+   "count": 46800,
+   "scale": 9.42313522817021e-06
+  },
+  {
+   "name": "mg_coax_link",
+   "part": "change",
+   "variant": 0,
+   "start": 327828,
+   "at": 851400,
+   "count": 16769,
+   "scale": 1.261550229998493e-05
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 61536,
+   "at": 868169,
+   "count": 12029,
+   "scale": 0.00025814848779584965
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 84671,
+   "at": 880198,
+   "count": 8001,
+   "scale": 0.00010543957630284913
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 109079,
+   "at": 888199,
+   "count": 5526,
+   "scale": 1.7239326044575513e-05
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 121196,
+   "at": 893725,
+   "count": 7706,
+   "scale": 6.51718278981884e-05
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 143001,
+   "at": 901431,
+   "count": 4623,
+   "scale": 8.833697500983853e-07
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 150929,
+   "at": 906054,
+   "count": 2792,
+   "scale": 1.0054330052578486e-06
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 157320,
+   "at": 908846,
+   "count": 6881,
+   "scale": 4.2372861615973845e-06
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 194431,
+   "at": 915727,
+   "count": 19917,
+   "scale": 5.630253084057638e-06
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 218338,
+   "at": 935644,
+   "count": 12231,
+   "scale": 2.5202181205912292e-05
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 235003,
+   "at": 947875,
+   "count": 17401,
+   "scale": 7.379475516985811e-06
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 255836,
+   "at": 965276,
+   "count": 6826,
+   "scale": 1.2444401197288981e-05
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 265986,
+   "at": 972102,
+   "count": 19442,
+   "scale": 1.1623018857498869e-05
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 297411,
+   "at": 991544,
+   "count": 9594,
+   "scale": 0.00012894994649457196
+  },
+  {
+   "name": "mg_coax_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 326853,
+   "at": 1001138,
+   "count": 21157,
+   "scale": 5.448877117127289e-06
+  },
+  {
+   "name": "mg_coax_mount",
+   "part": "change",
+   "variant": 1,
+   "start": 146498,
+   "at": 1022295,
+   "count": 9145,
+   "scale": 1.331194549996054e-05
+  },
+  {
+   "name": "mg_coax_mount",
+   "part": "change",
+   "variant": 1,
+   "start": 202067,
+   "at": 1031440,
+   "count": 13518,
+   "scale": 2.909325542666253e-05
+  },
+  {
+   "name": "mg_coax_link",
+   "part": "change",
+   "variant": 1,
+   "start": 140661,
+   "at": 1044958,
+   "count": 10530,
+   "scale": 9.486917893519508e-06
+  },
+  {
+   "name": "mg_coax_link",
+   "part": "change",
+   "variant": 1,
+   "start": 154069,
+   "at": 1055488,
+   "count": 8964,
+   "scale": 8.664037805475771e-06
+  },
+  {
+   "name": "mg_coax_link",
+   "part": "change",
+   "variant": 1,
+   "start": 192582,
+   "at": 1064452,
+   "count": 39716,
+   "scale": 1.709084882635235e-05
+  },
+  {
+   "name": "mg_coax_link",
+   "part": "change",
+   "variant": 1,
+   "start": 236491,
+   "at": 1104168,
+   "count": 34445,
+   "scale": 1.3886995376439774e-05
+  },
+  {
+   "name": "mg_coax_link",
+   "part": "change",
+   "variant": 1,
+   "start": 274448,
+   "at": 1138613,
+   "count": 8513,
+   "scale": 1.0628300281398061e-05
+  },
+  {
+   "name": "mg_coax_link",
+   "part": "change",
+   "variant": 1,
+   "start": 326740,
+   "at": 1147126,
+   "count": 18891,
+   "scale": 1.115995948600977e-05
   }
  ]
 }

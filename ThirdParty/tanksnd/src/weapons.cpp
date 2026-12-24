@@ -216,14 +216,19 @@ double Weapons::riseTime(double dp) const {
 }
 
 BlastInfo Weapons::muzzleEvent(double E, double r, double cosTheta, double sinElev, int table) const {
+    const double dirDb = directivityDb(cosTheta, sinElev, table);
+    BlastInfo bi = blastAt(E * std::pow(10.0, dirDb / 10.0), r);
+    bi.dirDb = dirDb;
+    return bi;
+}
+
+BlastInfo Weapons::blastAt(double Edir, double r) const {      // blast_params
     BlastInfo bi;
-    bi.dirDb = directivityDb(cosTheta, sinElev, table);
-    bi.Edir = E * std::pow(10.0, bi.dirDb / 10.0);
-    // blast_params
-    double rh = handoffRadius(bi.Edir);
+    bi.Edir = Edir;
+    double rh = handoffRadius(Edir);
     double re = std::min(std::max(r, 0.3), rh);
     double Pk, T;
-    peakAndDuration(re, bi.Edir, Pk, T);
+    peakAndDuration(re, Edir, Pk, T);
     Pk = Pk * re / std::max(r, re);
     if (r > rh && stretch_) {
         double Ph = handoff_ * p0_;
