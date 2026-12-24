@@ -23,7 +23,7 @@
 //   U / O           steer left / right and keep it: large radius, again: small radius, other side: straight
 //   J / L           turret by the oil motor (faster with the engine)      , / .  by the hand wheel
 //   P               lever of the turret drive: turret / off / bilge pump
-//   I / K           gun up / down     F  fire (recoil)     B  fan stage
+//   I / K           gun up / down     F  fire     Y  Pzgr. 39 / Sprgr. for the next loading     Space  machine gun     B  fan stage
 //   T               time 1, 1/10, 1/100               H  show all, without shell, moving parts only
 //   M               sound: outside at the camera / at the driver's seat / off
 //   Home            back to the start
@@ -53,6 +53,8 @@ UENUM(BlueprintType)
 enum class ETigerHearing : uint8 { Outside, Driver, Off };
 
 class UTankVehicleSoundComponent;
+class UTigerShots;
+struct FTigerGunPose;
 
 UCLASS()
 class TANKSIM_API ATigerMechanism : public AActor
@@ -144,6 +146,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tiger")
 	TObjectPtr<UTankVehicleSoundComponent> Sound;
 
+	/** What the guns fire, and the smoke and dust; only while playing. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tiger")
+	TObjectPtr<UTigerShots> Shots;
+
 	/** Run in the editor viewport without playing. Switching it off puts every part back to the CAD position. */
 	UPROPERTY(EditAnywhere, Transient, BlueprintReadWrite, Category = "Tiger")
 	bool bPreviewInEditor = false;
@@ -196,6 +202,10 @@ public:
 
 	UFUNCTION(BlueprintCallable, CallInEditor, Category = "Tiger")
 	void Fire();
+
+	/** Trigger of the coaxial machine gun, as Space. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void SetCoaxTrigger(bool bPulled) { bCoaxTrigger = bPulled; }
 
 	/** On the ground: stops the engine, or starts it with the electric starter (4 s, EngineStart.h). Neutral until it runs. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
@@ -286,6 +296,8 @@ private:
 	void Bindings();
 	void ShowStatus() const;
 	void SendSound(float Seconds);
+	FTigerGunPose GunPose() const;
+	void BeginShots();
 	void StepTurret(double Dt, double WasShaft);
 	const TigerDrive::FTurret& Turret() const { return bOnGround ? Drive.Turret : StandTurret; }
 	/** The cone clutch between gearbox and turret drive closes. */
@@ -325,7 +337,7 @@ private:
 	double RecoilClock = -1.0;                        // since the shot, until the gun is loaded again
 	bool bIgnition = true;                            // on the ground
 	double StartClock = -1.0;                         // since the button of the starter, while the engine starts
-	bool bCoaxTrigger = false;                        // only heard so far: no bullets, no belt
+	bool bCoaxTrigger = false;                        // what comes of it: UTigerShots
 	bool bSoundFire = false;                          // a shot the sound does not know of yet
 	ETigerCover CoverNow = ETigerCover::All;
 	bool bGearChange = false;                     // the running change is one of the gear, not only of the steering
