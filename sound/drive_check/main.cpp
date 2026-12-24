@@ -7,7 +7,7 @@
 // ground: flat | course (the lane ahead of cad/build_course.py) | slope:<deg> (from X = 10 m)
 // options (before the events): fps=<mean> (55)  jitter=<0..1> (0.4)  view=chase|side|driver (chase)
 //         lift=1 (the played file with the quiet parts turned up)  groups=<mask>  azimuth=<deg> elevation=<deg> (turret and gun when it fires, 0)
-// events: t=<s> with any of throttle= brake= gear= steer= hold= auto= home=1 fire=1 engine=0|1 (off, starter) end=1, as
+// events: t=<s> with any of throttle= brake= gear= steer= hold= auto= home=1 fire=1 coax=0|1 (trigger of the machine gun) engine=0|1 (off, starter) end=1, as
 // sim/drive_check
 //
 // Checked by check.py.
@@ -130,7 +130,7 @@ int main(int Argc, char** Argv)
 
 	std::FILE* Csv = std::fopen((std::string(Argv[4]) + ".csv").c_str(), "w");
 	if (!Csv) { return 1; }
-	std::fprintf(Csv, "t,x,game_t,game_rpm,rpm,game_gear,gear,game_speed,speed,game_torque,torque,fuel,load,clutch,prop_torque,brake,yaw_rate,rise_l1,rate_l1,load_l1,stop_l1,peak,ms\n");
+	std::fprintf(Csv, "t,x,game_t,game_rpm,rpm,game_gear,gear,game_speed,speed,game_torque,torque,fuel,load,clutch,prop_torque,brake,yaw_rate,rise_l1,rate_l1,load_l1,stop_l1,peak,ms,blows,due,hits,wrong_hits,slide,accel_x\n");
 
 	constexpr int N = TANKSND_BLOCK;
 	const double Block = static_cast<double>(N) / TANKSND_SAMPLE_RATE;
@@ -144,8 +144,10 @@ int main(int Argc, char** Argv)
 	const float FullScale = View == "driver" && Sound->HasInterior() ? 200.f : 50.f;      // of the level Tiger131
 	FInput Input;
 	double Shift = 0, Since = 0, End = 1e9, Game = 0, Heard = 0;
-	bool bAuto = false, bJump = true, bOpen = true, bFires = false;
-	int Engine = TANKSND_ENGINE_RUN;
+	bool bAuto = false, bJump = true, bOpen = true, bFires = false, bCoax = false;
+	int Engine = TANKSND_ENGINE_RUN, Blows = 0, Due = 0, Hits = 0, WrongHits = 0;
+	struct FBlow { double Time, Speed; int Place; };
+	std::vector<FBlow> Coming;                    // blows of the track on the ground that the sound has not reached yet
 	while (bOpen && Heard < End)
 	{
 		// one frame of the game
@@ -167,6 +169,7 @@ int main(int Argc, char** Argv)
 			else if (Key == "home") { Drive->Place(0, 0, 0, Ground); bJump = true; }
 			else if (Key == "engine") { Input.bIgnition = X != 0; Input.StartTime = X != 0 ? 0 : -1; Input.Gear = 0; }
 			else if (Key == "fire") { bFires = X != 0; }
+			else if (Key == "coax") { bCoax = X != 0; }
 			else if (Key == "end") { bOpen = false; }
 			else { std::fprintf(stderr, "bad event %s\n", E); return 2; }
 		}
@@ -181,6 +184,11 @@ int main(int Argc, char** Argv)
 		Drive->Step(Dt, Input, Ground);
 		if (Input.StartTime >= 0 && (Input.StartTime += Dt) >= StartSeconds()) { Input.StartTime = -1; }
 		Game += Dt;
+		for (int K = 0; K < 20; ++K)
+		{
+			const FDrive::FHit& Blow = Drive->Hit(K / 10, K % 10);
+			if (Blow.Speed > 0) { Coming.push_back({Game - Blow.Age, Blow.Speed, K}); }
+		}
 
 		DriveSound::FMoment M;
 		M.Time = Game;
@@ -189,6 +197,7 @@ int main(int Argc, char** Argv)
 		bJump = false;
 		M.bFires = bFires;
 		M.Shot = Shot;
+		M.bCoax = bCoax;
 		bFires = false;
 		M.Input.turret_azimuth = Shot.turret_azimuth;
 		const double Yaw = M.Motion.pose[2], Look = View == "side" ? -Pi / 2 : Yaw - 30 * Pi / 180, Down = 14 * Pi / 180;
@@ -210,6 +219,7 @@ int main(int Argc, char** Argv)
 			const auto T0 = std::chrono::steady_clock::now();
 			if (Engine != Now.Engine) { Sound->SetEngine(Now.Engine); Engine = Now.Engine; }
 			if (Now.bFires && !Sound->Fire(Now.Shot)) { std::fprintf(stderr, "no data of the gun\n"); return 1; }
+			Sound->SetCoax(Now.bCoax, Now.Shot.elevation);
 			Sound->ProcessBlock(Now.Input, Now.Listener, L, R);
 			const double Ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - T0).count();
 			Heard += Block;
@@ -226,12 +236,32 @@ int main(int Argc, char** Argv)
 			}
 			auto Mean = [](const double* X) { double Sum = 0; for (int K = 0; K < TANKSND_BLOCK; ++K) { Sum += X[K]; } return Sum / TANKSND_BLOCK; };
 			const tanksnd_vehicle_motion& W = Now.Motion;
-			std::fprintf(Csv, "%.5f,%.4f,%.5f,%.2f,%.2f,%d,%d,%.4f,%.4f,%.1f,%.1f,%.4f,%.4f,%.3f,%.1f,%.3f,%.4f,%.5f,%.4f,%.3f,%.0f,%.4f,%.3f\n", Heard, W.pose[0], Now.Time,
+			double Slide = 0;
+			// of the blows at one place that fall into one block the hardest is played
+			double Hardest[20] = {};
+			for (size_t K = 0; K < Coming.size();)
+			{
+				const FBlow B = Coming[K];
+				if (B.Time > Now.Time) { ++K; continue; }
+				++Blows;
+				Hardest[B.Place] = std::fmax(Hardest[B.Place], B.Speed);
+				Coming.erase(Coming.begin() + static_cast<std::ptrdiff_t>(K));
+			}
+			for (int K = 0; K < 20; ++K)
+			{
+				const double Hit = W.hit[K / 10][K % 10];
+				Due += Hardest[K] > 0;
+				Hits += Hit > 0;
+				WrongHits += std::fabs(Hit - Hardest[K]) > 1e-9;
+			}
+			for (int K = 0; K < 16; ++K) { Slide += W.slide[K / 8][K % 8]; }
+			std::fprintf(Csv, "%.5f,%.4f,%.5f,%.2f,%.2f,%d,%d,%.4f,%.4f,%.1f,%.1f,%.4f,%.4f,%.3f,%.1f,%.3f,%.4f,%.5f,%.4f,%.3f,%.0f,%.4f,%.3f,%d,%d,%d,%d,%.4f,%.2f\n", Heard, W.pose[0], Now.Time,
 				W.drive.crank * 30 / Pi, tanksnd_drivetrain_engine_omega(Chain)[N - 1] * 30 / Pi, W.drive.gear, tanksnd_drivetrain_gear(Chain),
 				(W.drive.sprocket[0] + W.drive.sprocket[1]) / 2 * P.Pitch * P.SprocketTeeth / (2 * Pi), tanksnd_drivetrain_vehicle_speed(Chain)[N - 1],
 				Drive->EngineTorque, Mean(tanksnd_drivetrain_engine_torque(Chain)), Now.Input.driver.throttle, tanksnd_drivetrain_v1_load(Chain)[N - 1],
 				1 - Now.Input.driver.clutch_pedal, Mean(tanksnd_drivetrain_propshaft_torque(Chain)), Now.Input.driver.brake_l,
-				tanksnd_drivetrain_yaw_rate(Chain)[N - 1], W.wheel_rise[0][0], W.wheel_rate[0][0], W.wheel_load[0][0], W.stop_force[0][0], Peak, Ms);
+				tanksnd_drivetrain_yaw_rate(Chain)[N - 1], W.wheel_rise[0][0], W.wheel_rate[0][0], W.wheel_load[0][0], W.stop_force[0][0], Peak, Ms,
+				Blows, Due, Hits, WrongHits, Slide / 16, W.accel[0]);
 		}
 	}
 	std::fclose(Csv);

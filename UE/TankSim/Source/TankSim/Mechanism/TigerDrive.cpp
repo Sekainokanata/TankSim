@@ -54,7 +54,7 @@ namespace TigerDrive
 			One("sprocket_x", P.SprocketX); One("sprocket_z", P.SprocketZ); One("sprocket_radius", P.SprocketRadius); One("sprocket_teeth", P.SprocketTeeth);
 			One("idler_x", P.IdlerX); One("idler_z", P.IdlerZ); One("idler_radius", P.IdlerRadius); One("grouser", P.Grouser);
 			Many("rest_pin", P.RestPin, 2); One("rest_pin_index", P.RestPinIndex, true); One("rest_sag", P.RestSag);
-			One("bump_travel", P.BumpTravel); One("bump_stiffness", P.BumpStiffness); One("max_travel", P.MaxTravel);
+			One("bump_travel", P.BumpTravel); One("bump_stiffness", P.BumpStiffness); Many("max_travel", P.MaxTravel, Stations); One("max_stiffness", P.MaxStiffness);
 			One("damper_rebound", P.DamperRebound); One("arm_friction", P.ArmFriction);
 			One("wheel_stiffness", P.WheelStiffness); One("wheel_damping", P.WheelDamping);
 			One("belt_stiffness", P.BeltStiffness); One("belt_damping", P.BeltDamping);
@@ -82,6 +82,7 @@ namespace TigerDrive
 			One("worm_radius", P.WormRadius); One("worm_inertia", P.WormInertia);
 			One("worm_friction", P.WormFriction); One("worm_viscous", P.WormViscous);
 			One("turret_clutch_time", P.TurretClutchTime); One("turret_run_down", P.TurretRunDown);
+			Many("gun_floor", P.GunFloor, FloorPoints); One("gun_stop", P.GunStop);
 			Many("main_per_side", P.MainPerSide, 2); One("out_per_sprocket", P.OutPerSprocket); Many("support_per_side", P.SupportPerSide, 2);
 			Many("gear_ratio", P.GearRatio, 13); Many("steer_ratio", P.SteerRatio, 5);
 			return N;
@@ -113,6 +114,40 @@ namespace TigerDrive
 			}
 		}
 		return false;
+	}
+
+	double FParams::FloorAt(double Traverse) const
+	{
+		const double Turns = Traverse / (2 * Pi), At = (Turns - std::floor(Turns)) * FloorPoints;
+		const int I = static_cast<int>(At) % FloorPoints;
+		return GunFloor[I] + (GunFloor[(I + 1) % FloorPoints] - GunFloor[I]) * (At - std::floor(At));
+	}
+
+	double FParams::WayOut(double Traverse, double Elevation) const
+	{
+		const double Low = Elevation + 1e-6;     // a gun that lies on something is not in it
+		const double Here = FloorAt(Traverse);
+		if (Low >= Here) { return 0; }
+		// the floor is straight between the whole degrees: the first crossing on either side
+		const double Part = 2 * Pi / FloorPoints, At = Traverse / Part;
+		double Best = 0;
+		for (const double S : {1.0, -1.0})
+		{
+			double From = At, High = Here;
+			for (int K = 0; K < FloorPoints; ++K)
+			{
+				const double To = S > 0 ? std::floor(At) + 1 + K : std::ceil(At) - 1 - K, Next = FloorAt((To + S * 1e-9) * Part);
+				if (Next <= Low)
+				{
+					const double Way = (From + (To - From) * (High - Low) / (High - Next) - At) * Part;
+					Best = Best == 0 || std::fabs(Way) < std::fabs(Best) ? Way : Best;
+					break;
+				}
+				From = To;
+				High = Next;
+			}
+		}
+		return Best;
 	}
 
 	const char* FParams::Missing() const
@@ -258,7 +293,7 @@ namespace TigerDrive
 		Turn = {Cy * Cp * Cr + Sy * Sp * Sr, Cy * Cp * Sr - Sy * Sp * Cr, Cy * Sp * Cr + Sy * Cp * Sr, Sy * Cp * Cr - Cy * Sp * Sr};
 		const double Level = (FL + FR) / 2 - SlopeX * Front;
 		Position = FVec(X, Y, Level) + Turn.Rotate(Centre);
-		Velocity = Spin = Acceleration = SpinRate = FVec();
+		Velocity = Spin = Acceleration = SpinRate = Shake = FVec();
 		Crank = P.IdleRpm / ToRpm;
 		Side[0] = Side[1] = Clutch = EngineTorque = 0;
 		Turret = FTurret();
@@ -282,6 +317,8 @@ namespace TigerDrive
 				W.AxleZ = P.WheelZ;
 			}
 			for (int K = 0; K < 6; ++K) { NoseSink[Sd][K] = NoseLoad[Sd][K] = 0; }
+			for (FHit& Blow : Hits[Sd]) { Blow = FHit(); }
+			for (bool& B : bMeets[Sd]) { B = true; }       // it stands there already
 		}
 		Ruts.Clear();
 		Compaction = SoilDrag = 0;
@@ -317,6 +354,31 @@ namespace TigerDrive
 	double FDrive::ForwardSpeed() const
 	{
 		return Turn.Unrotate(Velocity).X;
+	}
+
+	double FDrive::EndLoad(int Sd, bool bFront) const
+	{
+		const double* L = NoseLoad[Sd] + (bFront ? 0 : 3);
+		return L[0] + L[1] + L[2];
+	}
+
+	/**
+	 * Speed: of the track towards the ground at one spot. A blow is the moment at which it begins to move in;
+	 * it is over when it no longer does.
+	 */
+	void FDrive::Meet(int Sd, int Place, int Spot, double Speed)
+	{
+		constexpr double Least = 0.1;              // m/s, slower is only a change of the load
+		bool& bIn = bMeets[Sd][Spot];
+		if (bIn)
+		{
+			bIn = Speed > 0.3 * Least;
+		}
+		else if (Speed > Least)
+		{
+			bIn = true;
+			if (Speed > Hits[Sd][Place].Speed) { Hits[Sd][Place] = {Speed, 0}; }
+		}
 	}
 
 	/**
@@ -516,8 +578,10 @@ namespace TigerDrive
 		const int N = static_cast<int>(std::ceil(Clamp(Seconds, 0.0, 0.25) / 0.0005 - 1e-9));
 		const double Dt = Clamp(Seconds, 0.0, 0.25) / N;
 		FInput Now = In;
+		for (auto& Row : Hits) { for (FHit& H : Row) { H = FHit(); } }
 		for (int K = 0; K < N; ++K)
 		{
+			for (auto& Row : Hits) { for (FHit& H : Row) { H.Age += Dt; } }
 			SubStep(Dt, Now, Ground);
 			Now.StartTime += Now.StartTime < 0 ? 0 : Dt;
 		}
@@ -566,8 +630,9 @@ namespace TigerDrive
 				FVec V = At(Foot);
 				V.Z += W.Rate;
 
-				double Load = 0;
+				double Load = 0, Loosely = 0;
 				FVec Grip;
+				Meet(Sd, I, I, Deep > 0 ? -Dot(V, N) : 0);
 				if (Deep > 0)
 				{
 					Load = P.WheelStiffness * Deep - P.WheelDamping * Dot(V, N);
@@ -610,6 +675,7 @@ namespace TigerDrive
 						F[0] /= std::sqrt(Over);
 						F[1] /= std::sqrt(Over);
 					}
+					Loosely = std::sqrt(Slide[0] * Slide[0] + Slide[1] * Slide[1]) * (1 - Loose);
 					Traction[Sd] += F[0];
 					W.Grip = F[0];
 					Grip = Along * F[0] + Across * F[1];
@@ -620,6 +686,7 @@ namespace TigerDrive
 					if (Deep < -0.02) { W.Slip[0] = W.Slip[1] = 0; }       // not when it only bounces
 				}
 				W.Pull += (W.Grip - W.Pull) * Dt / (Dt + 0.03);
+				W.Slide += (Loosely - W.Slide) * Dt / (Dt + 0.02);
 				W.Load = Load;
 				Carried[Sd] += Load;
 				const FVec Total = N * Load + Grip;
@@ -636,7 +703,7 @@ namespace TigerDrive
 					Spring += W.Rate < 0 ? P.DamperRebound * W.Rate : 0;
 					Spring += W.Rise > P.BumpTravel ? P.BumpStiffness * (W.Rise - P.BumpTravel) : 0;
 				}
-				Spring += W.Rise > P.MaxTravel ? 3 * P.BumpStiffness * (W.Rise - P.MaxTravel) : 0;
+				Spring += W.Rise > P.MaxTravel[I] ? P.MaxStiffness * (W.Rise - P.MaxTravel[I]) : 0;
 				Push({PullX[I + 1], 0, Spring - Lift[I]}, Axle);
 
 				const FVec R = Axle - Centre;
@@ -673,17 +740,20 @@ namespace TigerDrive
 				{
 					NoseSink[Sd][K] = Ruts.Depth(Point.X, Point.Y);
 					NoseLoad[Sd][K] = 0;
+					Meet(Sd, 0, Stations + K, 0);
 					continue;
 				}
 				Deep -= Settle(Ground, Point, Heading, NoseLoad[Sd][K], Dt, NoseSink[Sd][K], Soil, Hold);
 				if (Deep <= 0)
 				{
 					NoseLoad[Sd][K] = 0;
+					Meet(Sd, 0, Stations + K, 0);
 					continue;
 				}
 				const FVec N = Turn.Unrotate(Normal);
 				const FVec Foot = Mid - N * Radius;
 				const FVec V = At(Foot);
+				Meet(Sd, bFront ? Stations : Stations + 1, Stations + K, -Dot(V, N));
 				double Load = P.BeltStiffness * Deep - P.BeltDamping * Dot(V, N);
 				Load = Load > 0 ? Load : 0;
 				NoseLoad[Sd][K] = Load;
@@ -733,6 +803,7 @@ namespace TigerDrive
 		const double L = std::sqrt(Turn.W * Turn.W + Turn.X * Turn.X + Turn.Y * Turn.Y + Turn.Z * Turn.Z);
 		Turn = {Turn.W / L, Turn.X / L, Turn.Y / L, Turn.Z / L};
 
+		Shake = Shake + (Acceleration - Shake) * (Dt / (Dt + 0.003));
 		Slope += (Turn.Rotate({1, 0, 0}).Z - Slope) * Dt / 0.4;
 		SoilDrag += (Compaction * std::fabs(std::tanh(ForwardSpeed() / 0.1)) - SoilDrag) * Dt / 0.8;
 		CrankAngle += Crank * Dt;
@@ -950,6 +1021,9 @@ namespace TigerDrive
 
 	double FTurret::Step(const FParams& P, double Dt, double Crank, const FInput& In, double Load)
 	{
+		// the barrel against the air cleaners, the exhausts and so on when it is too low to pass over them
+		Load += P.GunStop * P.WayOut(Angle + In.HandAngle, In.Elevation);
+
 		// the cone clutch takes the shafts along, or they run down
 		if (In.bTurretDrive)
 		{

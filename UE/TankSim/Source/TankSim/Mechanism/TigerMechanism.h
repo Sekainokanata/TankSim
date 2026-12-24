@@ -324,6 +324,7 @@ private:
 	double RecoilClock = -1.0;                        // since the shot, until the gun is loaded again
 	bool bIgnition = true;                            // on the ground
 	double StartClock = -1.0;                         // since the button of the starter, while the engine starts
+	bool bCoaxTrigger = false;                        // only heard so far: no bullets, no belt
 	bool bSoundFire = false;                          // a shot the sound does not know of yet
 	ETigerCover CoverNow = ETigerCover::All;
 	bool bGearChange = false;                     // the running change is one of the gear, not only of the steering

@@ -11,6 +11,7 @@ tank_track_sound/track_sound/params/track_sound.yaml, and the engine v1 cycle
   gearbox_mounts   high-pass and all-pass per point of the mount force (isound.sources.mount_filters)
   engine_support   the engine body's vibration through its supports (isound.sources.engine_support_forces)
   track_structure  station / sprocket forces -> side plates and front plate (isound.sources.track)
+  hull_shake       acceleration of the hull -> pressure at the driver's ears, by the modes of the room (room_shake)
   engine_block     dp/dt of the 12 cylinder pressures: one cylinder's dp/dphi over the 720 deg
                    cycle (engine v1's closed cycle), and the rms of the 12-cylinder sum after the
                    150 Hz / 5 kHz filters, so the C++ can hold the empirical level law
@@ -230,6 +231,23 @@ def interior_map():
     return m
 
 
+def room_shake():
+    """A blow moves the whole hull, and its air stays behind: p(r) = -rho a . (r - centre) as long as it is slow,
+    and mode by mode -rho a . lever_n w_n^2 / (w_n^2 - w^2 + 2 j zeta w_n w), lever_n = phi_n(r) <(x, y, z), phi_n>.
+    The levers of all modes add up to r - centre. The strongest ones are baked, for a turret with closed hatches."""
+    from isound import cavity as CV, params as IP, paths as PA, render as IR
+    md = CV.modes(verbose=False)
+    g, room = md["grid"], PA.Interior({})
+    air = np.argwhere(g.mask)
+    x = g.centres(air)
+    phi = md["phi"][:, md["idx"][tuple(air.T)]].astype(float)
+    ear = room.phi_at(IR._crew_positions()[0]["driver"])
+    lever = ear[:, None] * (phi @ (x - x.mean(0))) * g.h ** 3
+    lever[0] = 0
+    keep = np.sort(np.argsort(-np.abs(lever).max(1))[:8])
+    return {"rho": IP.RHO, "modes": [{"f": float(md["f"][k]), "zeta": float(room.zeta[k]), "lever_m": lever[k].tolist()} for k in keep]}
+
+
 def main():
     P, F = _isound()
     prop = yaml.safe_load((PY_ROOT / "tank_propagation_sound" / "params" / "propagation.yaml").read_text(encoding="utf-8"))
@@ -252,6 +270,7 @@ def main():
                             "station_lowpass_hz": 2000.0, "sprocket_lowpass_hz": 3000.0,
                             "arm_share": P("paths", "arm_normal_share"), "torsion_bar_share": P("paths", "torsion_bar_share"),
                             "sprocket_share": P("paths", "sprocket_share")},
+        "hull_shake": room_shake(),
         "engine_block": engine_block(P),
         "emitters": emitters(F, prop),
         "interior": interior_map(),

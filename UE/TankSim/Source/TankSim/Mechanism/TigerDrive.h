@@ -35,6 +35,7 @@ namespace TigerDrive
 	constexpr int Links = 96;
 	constexpr int MaxPoints = 3200;          // polygon of one track
 	constexpr int CurvePoints = 16;
+	constexpr int FloorPoints = 360;         // of the traverse, one per degree
 	constexpr int Soils = 3;                 // hard, firm field, soft
 
 	struct FVec
@@ -114,7 +115,8 @@ namespace TigerDrive
 		double RestPin[2] = {};              // a pin on the sprocket in the CAD position (x, z)
 		double RestPinIndex = 0;
 		double RestSag = 0;                  // curvature of the hanging upper run, 1/m
-		double BumpTravel = 0, BumpStiffness = 0, MaxTravel = 0, DamperRebound = 0, ArmFriction = 0;
+		double BumpTravel = 0, BumpStiffness = 0, DamperRebound = 0, ArmFriction = 0;
+		double MaxTravel[Stations] = {}, MaxStiffness = 0;      // the track on the wheel meets the floor of the sponson
 		double WheelStiffness = 0, WheelDamping = 0, BeltStiffness = 0, BeltDamping = 0;
 		double TrackStiffness = 0;           // N/m, whole round of one track once it is tight
 		double TrackDamping = 0;             // N s/m
@@ -140,6 +142,8 @@ namespace TigerDrive
 		double TraverseRatio = 0;            // oil motor over turret
 		double WormTan = 0, WormMu[3] = {}, WormRadius = 0, WormInertia = 0, WormFriction = 0, WormViscous = 0;
 		double TurretClutchTime = 0, TurretRunDown = 0;                // s
+		double GunFloor[FloorPoints] = {};   // rad: the gun can not go lower there, + = up; from 0 deg to the left
+		double GunStop = 0;                  // N m/rad, of the barrel against what is in its way
 		// ratios per engine or per sprocket, all angles about axes that make forward positive
 		double MainPerSide[2] = {};          // gearbox output over the left and the right sprocket
 		double OutPerSprocket = 0;           // steering output over sprocket
@@ -151,6 +155,11 @@ namespace TigerDrive
 		bool Set(const char* Name, const double* Values, int Count);
 		/** Name of a value that is still missing (0 where it must not be), or null. */
 		const char* Missing() const;
+
+		/** Lowest elevation (rad) at this traverse (rad, + = left) over what stands on the hull. */
+		double FloorAt(double Traverse) const;
+		/** How far the turret must turn (rad, + = left) until a gun at this elevation is free; 0 when it is. */
+		double WayOut(double Traverse, double Elevation) const;
 	};
 
 	struct FInput
@@ -168,6 +177,7 @@ namespace TigerDrive
 		FVec GunPoint;
 		double Traverse = 0;                 // gunner's foot plate, -1..1, + = left
 		double HandAngle = 0;                // of the turret by the hand wheels, rad, + = left
+		double Elevation = 0;                // of the gun, rad
 		bool bTurretDrive = true;            // cone clutch between gearbox and turret is in
 	};
 
@@ -177,6 +187,7 @@ namespace TigerDrive
 		double Arm = 0;                      // turn of the arm about +Y from the CAD position (rad)
 		double Load = 0;                     // from the ground (N)
 		double Slip[2] = {};                 // how far the track has been sheared against the ground, along and across (m)
+		double Slide = 0;                    // speed at which it slides over the ground, for the sound (m/s, over 20 ms)
 		double Grip = 0;                     // force of the ground along the track (N)
 		double Pull = 0;                     // the same in the stretching track, a little later
 		double Sink = 0;                     // depth of the pressed ground under the wheel (m)
@@ -232,6 +243,18 @@ namespace TigerDrive
 		FQuatD Rotation() const { return Turn; }
 		double ForwardSpeed() const;         // m/s
 		double RestLoadOf(int Station) const { return RestLoad[Station]; }   // N
+
+		/** The track meets the ground: under wheel 0 to 7, in front of the first (8) or behind the last one (9). */
+		struct FHit
+		{
+			double Speed = 0;                // towards the ground (m/s), the hardest one of the last Step; 0: none
+			double Age = 0;                  // s before the end of the Step
+		};
+		const FHit& Hit(int Sd, int Place) const { return Hits[Sd][Place]; }
+		/** Force of the ground on the track in front of the first (true) or behind the last wheel (N). */
+		double EndLoad(int Sd, bool bFront) const;
+		/** Acceleration of the hull, vehicle frame (m/s2, over 3 ms; 0 when it stands), for the sound. */
+		const FVec& Shaken() const { return Shake; }
 		/** The part of the full torque curve that keeps the engine at this speed without load. */
 		double FuelToTurn(double Rpm, int FanStage) const;
 		double YawRate() const { return Spin.Z; }
@@ -269,6 +292,10 @@ namespace TigerDrive
 		double Preload[Stations] = {}, RestLoad[Stations] = {}, RestSag[Stations] = {};
 		double TrackLength = 0;
 		double NoseSink[2][6] = {}, NoseLoad[2][6] = {};
+		FHit Hits[2][Stations + 2];
+		bool bMeets[2][Stations + 6] = {};   // the track moves into the ground there
+		void Meet(int Sd, int Place, int Spot, double Speed);
+		FVec Shake;
 		FVec Force, Moment;                  // of the step, world and vehicle frame
 		FVec Acceleration, SpinRate;         // of the last step, vehicle frame (without gravity)
 		double Slope = 0;                    // sine, + = uphill, smoothed

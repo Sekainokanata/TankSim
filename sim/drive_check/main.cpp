@@ -6,9 +6,11 @@
 // ground: flat | slope:<deg> (up along X from 10 m) | step:<x>:<height> | side:<deg> (left side higher) |
 //         waves:<length>:<height> | one:<x>:<length>:<height> (bumps under the left track only)
 //         soil:<0 hard | 1 firm field | 2 soft>:<any of these> , for example soil:2:flat
-// events: t=<s> with any of throttle= brake= gear= steer= fan= hold= auto= traverse=
+// events: t=<s> with any of throttle= brake= gear= steer= fan= hold= auto= traverse= elevation=<deg>
 //         turret=<0|1, cone clutch of its drive> fire=1 end=1, for example
 //         t=0 gear=1 throttle=1 t=3 gear=2 t=10 end=1
+//         shape=<file>: from here on also the shape of both tracks, 50 times per second, for cad/check_clearance.py:
+//         t, side (0 left), 8 arm angles (rad against the CAD, + about Y), then X and Z of the pins (m, vehicle)
 // Output: CSV, 50 lines per second.
 
 #include "TigerDrive.h"
@@ -90,6 +92,7 @@ int main(int Argc, char** Argv)
 	double Shift = 0, End = Argc > 3 ? 1e9 : 10, FireTime = -1, Next = 0, Busy = 0, BusyTrack = 0;
 	int Event = 3, Frames = 0;
 	bool bOpen = true, bAuto = false;
+	std::ofstream Shape;
 	double Since = 0;
 	std::printf("t,x,y,z,roll,pitch,yaw,speed,yaw_rate,rpm,torque,clutch,side_l,side_r,traction_l,traction_r,track_ok,pitch_l,sag_l,low_l,gear,turret,turret_rate,oil,relief,turret_shaft,compaction");
 	for (int Sd = 0; Sd < 2; ++Sd) { for (int I = 1; I <= Stations; ++I) { std::printf(",rise_%c%d,load_%c%d,sink_%c%d,slip_%c%d", "lr"[Sd], I, "lr"[Sd], I, "lr"[Sd], I, "lr"[Sd], I); } }
@@ -116,7 +119,13 @@ int main(int Argc, char** Argv)
 			else if (Key == "hold") { Input.bHold = X != 0; }
 			else if (Key == "auto") { bAuto = X != 0; }
 			else if (Key == "traverse") { Input.Traverse = X; }
+			else if (Key == "elevation") { Input.Elevation = X * 3.14159265358979323846 / 180; }
 			else if (Key == "turret") { Input.bTurretDrive = X != 0; }
+			else if (Key == "shape")
+			{
+				Shape.open(V + 1);
+				if (!Shape) { std::fprintf(stderr, "cannot write %s\n", V + 1); return 2; }
+			}
 			else if (Key == "fire") { FireTime = 0; }
 			else if (Key == "end") { End = T; bOpen = false; }
 			else { std::fprintf(stderr, "bad event %s\n", E); return 2; }
@@ -163,6 +172,13 @@ int main(int Argc, char** Argv)
 				Drive->Turret.Angle, Drive->Turret.Rate, Drive->Turret.Pressure, Drive->Turret.Relief, Drive->Turret.Shaft, Drive->Compaction);
 			for (int Sd = 0; Sd < 2; ++Sd) { for (const FWheel& W : Drive->Wheels[Sd]) { std::printf(",%.5f,%.0f,%.4f,%.4f", W.Rise, W.Load, W.Sink, W.Slip[0]); } }
 			std::printf("\n");
+			for (int Sd = 0; Shape.is_open() && Sd < 2; ++Sd)
+			{
+				Shape << T << ' ' << Sd;
+				for (const FWheel& W : Drive->Wheels[Sd]) { Shape << ' ' << W.Arm; }
+				for (const auto& Pin : (Sd ? Right : Left)->Pins) { Shape << ' ' << Pin[0] << ' ' << Pin[1]; }
+				Shape << '\n';
+			}
 		}
 	}
 	std::fprintf(stderr, "%d frames, per frame: motion %.3f ms, both tracks %.3f ms\n", Frames, 1000 * Busy / Frames, 1000 * BusyTrack / Frames);

@@ -35,12 +35,17 @@ struct tanksnd_data {
     HullDirectivity hull;
     bool hasMix = false;
     Json mix;                    // data/vehicle_mix.json (API 6, vehicle_mix.cpp)
+    Json surroundings;           // data/surroundings.json (echo.cpp), null without it
     GunData gun;                 // data/weapons.json, gun_shot.json, gun_shot.i16 (API 8)
+    CoaxData coax;               // data/coax.json, coax.i16 (API 11)
+    TurnedTurretData turned;     // data/turned_turret.json, .i16 (API 12)
 };
 const EngineStartParams* tanksnd::dataStart(const tanksnd_data* d) { return d ? &d->estart : nullptr; }
 const GunData* tanksnd::dataGun(const tanksnd_data* d) { return d && d->gun.loaded() ? &d->gun : nullptr; }
+const CoaxData* tanksnd::dataCoax(const tanksnd_data* d) { return d && d->gun.loaded() && d->coax.loaded() ? &d->coax : nullptr; }
+const Json* tanksnd::dataSurroundings(const tanksnd_data* d) { return d && !d->surroundings.isNull() ? &d->surroundings : nullptr; }
 const Json* tanksnd::dataVehicleMix(const tanksnd_data* d) { return d && d->hasMix ? &d->mix : nullptr; }
-struct tanksnd_track { TrackSide t; };
+struct tanksnd_track { TrackSide t; Suspension ground; };     // ground: what tanksnd_track_on_ground gave
 struct tanksnd_engine_standin { EngineStandin e; EngineFrame f; };
 struct tanksnd_intake { IntakeStartSound s; EngineFrame f; };
 struct tanksnd_drivetrain {
@@ -112,7 +117,10 @@ tanksnd_data* tanksnd_data_load(const char* dir, char* err, int len) {
         if (fileExists(d + "/propagation.json")) { x.prop.load(Json::load(d + "/propagation.json")); x.hasProp = true; }
         if (fileExists(d + "/vehicle_mix.json")) { x.mix = Json::load(d + "/vehicle_mix.json"); x.hasMix = true; }
         if (fileExists(d + "/hull.json")) { x.hull.load(Json::load(d + "/hull.json")); x.hasHull = true; }
+        if (fileExists(d + "/surroundings.json")) x.surroundings = Json::load(d + "/surroundings.json");
         if (fileExists(d + "/weapons.json") && fileExists(d + "/gun_shot.json")) x.gun.load(d);
+        if (fileExists(d + "/coax.json")) x.coax.load(d);
+        if (fileExists(d + "/turned_turret.json")) x.turned.load(d);
     });
 }
 void tanksnd_data_free(tanksnd_data* d) { delete d; }
@@ -142,6 +150,14 @@ const double* tanksnd_track_station_force(const tanksnd_track* t, int station) {
     return (t && station >= 0 && station < 8) ? t->t.stationForce(station) : nullptr;
 }
 const double* tanksnd_track_sprocket_force(const tanksnd_track* t) { return t ? t->t.sprocketForce() : nullptr; }
+const double* tanksnd_track_hull_force(const tanksnd_track* t, int place) {
+    return (t && place >= 0 && place < 10) ? t->t.hullForce(place) : nullptr;
+}
+void tanksnd_track_on_ground(tanksnd_track* t, const double* slide, const double* end_force, const double* hit) {
+    if (slide) std::copy_n(slide, 8, t->ground.slide);
+    if (end_force) std::copy_n(end_force, 2, t->ground.endForce);
+    if (hit) std::copy_n(hit, 10, t->ground.hit);
+}
 
 // ---- engine stand-in
 tanksnd_engine_standin* tanksnd_engine_standin_create(const tanksnd_data* d, uint64_t seed, double rpm0, double warm) {
@@ -201,6 +217,8 @@ void tanksnd_track_process_follow(tanksnd_track* t, const double* speed, const d
     Suspension u;
     for (size_t i = 0; i < 8; ++i) { u.rise[i] = rise[i]; u.rate[i] = rate[i]; u.load[i] = load[i]; u.stopForce[i] = stop_force[i]; }
     u.jump = jump != 0;
+    std::copy_n(t->ground.slide, 8, u.slide); std::copy_n(t->ground.endForce, 2, u.endForce); std::copy_n(t->ground.hit, 10, u.hit);
+    t->ground = Suspension();
     TrackInput in;
     in.speed = speed;
     in.suspension = &u;
@@ -303,6 +321,7 @@ void tanksnd_prop_set_env(tanksnd_prop* p, const tanksnd_prop_env* e) {
     p->p.setEnvironment(v);
 }
 void tanksnd_prop_set_position(tanksnd_prop* p, const double q[3]) { p->p.setPosition({q[0], q[1], q[2]}); }
+void tanksnd_prop_set_minimum_phase(tanksnd_prop* p, int on) { p->p.setMinimumPhase(on != 0); }
 void tanksnd_prop_reset(tanksnd_prop* p, const double pose[3], const double lis[3]) {
     VehiclePose v; v.x = pose[0]; v.y = pose[1]; v.yaw = pose[2];
     p->p.reset(v, {lis[0], lis[1], lis[2]});
@@ -385,6 +404,10 @@ long tanksnd_interior_overruns(const tanksnd_interior* L) { return L ? L->L.over
 void tanksnd_interior_set_headset(tanksnd_interior* L, int on, uint64_t seed, int hiss) {
     if (L) L->L.setHeadset(on != 0, seed, hiss != 0);
 }
+int tanksnd_interior_set_turning(tanksnd_interior* L, const tanksnd_data* d) {
+    return L && d && d->turned.loaded() && L->L.setTurning(d->turned) ? 1 : 0;
+}
+void tanksnd_interior_set_turret(tanksnd_interior* L, double a) { if (L) L->L.setTurret(a); }
 void tanksnd_interior_add_input(tanksnd_interior* L, int rep, const float* x, float g) {
     if (L && x) L->L.addInput(rep, x, g);
 }

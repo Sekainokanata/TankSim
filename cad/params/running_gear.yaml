@@ -45,9 +45,10 @@ road_wheel:
   diameter:         {value: 800,   unit: mm, status: confirmed, source: "Hamby"}
   tyre_width:       {value: 95,    unit: mm, status: estimated, source: "一般に 800×95 とされるが一次資料未確認"}
   tyre_thickness:   {value: 45,    unit: mm, status: estimated, source: "写真から推定"}
-  disc_dish_depth:  {value: 60,    unit: mm, status: estimated, source: "写真から推定"}
+  disc_dish_depth:  {value: 52,    unit: mm, status: estimated, source: "写真から推定した 60 を、上下に動いたときハブが隣の転輪のタイヤに当たらない深さへ変更(外の2列の間隔 117 − タイヤの半幅 47.5 = 69.5 より内)"}
   disc_thickness:   {value: 8,     unit: mm, status: estimated, source: "推定"}
   hub_diameter:     {value: 220,   unit: mm, status: estimated, source: "写真から推定"}
+  hub_proud:        {value: 6,     unit: mm, status: estimated, source: "ハブが円板の外の面から出る量。同じ条件から(20 から変更)"}
   hub_bolts:        {value: 8,     unit: "", status: estimated, source: "写真から推定"}
   wheels_per_side:  {value: 24,    unit: "", status: confirmed, source: "初期型、1軸3輪 × 8軸"}
 

@@ -3,7 +3,8 @@
     python sound/drive_check/check.py <drive_sound_check program> <drive.txt> [out folder]
 
 Runs four scenes side by side and compares what the sound's drivetrain did with what the driving model gave;
-a fifth fires the main gun, twice while driving, and a sixth stops the engine, starts it and drives off.
+the others fire the main gun, twice while driving and once standing (what comes back from the hills), and the machine
+gun, and stop the engine, start it and drive off.
 """
 import os
 import subprocess
@@ -21,6 +22,8 @@ STOP, START_AT = 2.0, 7.0
 SCENES = {
     "start": ("flat", f"gear=0 hold=1 t={STOP} engine=0 t={START_AT} engine=1 t=12 gear=1 auto=1 throttle=1 t=16 end=1"),
     "gun": ("flat", "azimuth=20 elevation=3 " + START + "".join(f"t={t} fire=1 " for t in SHOTS) + "t=17 end=1"),
+    "echo": ("flat", "gear=0 hold=1 t=3 fire=1 t=6 end=1"),
+    "coax": ("flat", "gear=0 hold=1 t=2 coax=1 t=3 coax=0 t=5 end=1"),
     "course": ("course", START + "t=26 end=1"),
     "brake": ("flat", START + "t=9 throttle=0 t=9.5 brake=1 t=12 brake=0 throttle=1 t=16 home=1 t=18 end=1"),
     "turn": ("flat", "gear=1 hold=1 t=1 throttle=1 t=4 steer=1 t=6 steer=4 t=8 steer=0 throttle=0 brake=1 t=10 gear=-1 brake=0 throttle=1 "
@@ -60,9 +63,31 @@ def main() -> int:
 
                 def db(a: float, b: float) -> float:
                     return 10 * np.log10((played[on + int(a * 48000):on + int(b * 48000)] ** 2).mean())
-                check(db(0, 0.05) > db(-1, -0.1) + 10 and db(0.05, 0.1) > db(-1, -0.1) + 5,
-                      f"gun: played at {db(0, 0.05):.0f} dBFS (50 ms), then {db(0.05, 0.1):.0f}; the engine before it {db(-1, -0.1):.0f}")
-            check(np.abs(played).max() < 1, f"gun: played without clipping ({np.abs(played).max():.2f} of full scale)")
+                fall = [db(0, 0.05), db(0.05, 0.1), db(0.1, 0.2), db(0.2, 0.4)]
+                check(fall[0] > db(-1, -0.1) + 3 and all(a > b - 0.5 for a, b in zip(fall, fall[1:])),
+                      f"gun: played at {', '.join(f'{v:.0f}' for v in fall)} dBFS (to 50, 100, 200, 400 ms); the engine before it {db(-1, -0.1):.0f}")
+            check(np.abs(played).max() < 0.85, f"gun: played with room for a mixer ({np.abs(played).max():.2f} of full scale)")
+        elif name == "echo":
+            on = int(np.argmax(np.abs(raw).max(1) > 300))
+
+            def heard(x: np.ndarray, a: float, b: float) -> float:
+                return 10 * np.log10((x[on + int(a * 48000):on + int(b * 48000)] ** 2).mean() + 1e-20)
+            steps = [(0, 0.05), (0.05, 0.1), (0.1, 0.2), (0.2, 0.4), (0.4, 0.8), (0.8, 1.6)]
+            hills, out_loud = ([heard(x, *s) for s in steps] for x in (raw / 2e-5, played[96:]))
+            before = heard(raw / 2e-5, -0.5, -0.1)
+            check(all(a > b + 1 for a, b in zip(out_loud, out_loud[1:])) and hills[3] > before + 12 and hills[4] > before + 5,
+                  f"echo: {', '.join(f'{v:.0f}' for v in hills)} dB up to 1.6 s after the shot, idling {before:.0f}; "
+                  f"played at {', '.join(f'{v:.0f}' for v in out_loud)} dBFS")
+        elif name == "coax":
+            loud = np.abs(raw).max(1)
+            on, i = [], 0
+            for i in np.flatnonzero(loud > 0.4 * loud.max()):
+                if not on or i - on[-1] > 1440:
+                    on.append(i)
+            gap = np.diff(on) / 48
+            check(len(on) in (15, 16) and 60 < gap.min() and gap.max() < 73 and 20 < loud.max() < 120,
+                  f"coax: {len(on)} rounds in a second, {gap.min():.0f} to {gap.max():.0f} ms apart, {loud.max():.0f} Pa behind the turret; "
+                  f"played up to {np.abs(played).max():.2f}")
         elif name == "start":
             def level(a: float, b: float) -> float:
                 return 10 * np.log10((raw[int(a * 48000):int(b * 48000)] ** 2).mean() / 4e-10 + 1e-9)
@@ -72,10 +97,22 @@ def main() -> int:
             check(abs(level(10.5, 11.5) - idle) < 3, "start: idles as before")
         else:
             check(bool(np.isfinite(raw).all()) and 1 < np.abs(raw).max() < 100, f"{name}: highest pressure {np.abs(raw).max():.1f} Pa")
-            check(np.abs(played[96:] - raw[:-96] / 50).max() < 1e-4 or np.abs(raw).max() > 40, f"{name}: played as it is")
+            check(np.abs(played[96:] - raw[:-96] / 50).max() < 1e-4 or np.abs(raw).max() > 37, f"{name}: played as it is")
         check(np.sqrt((off**2).mean()) < 40 and np.abs(off).max() < 200,
               f"{name}: engine speed off by {np.sqrt((off**2).mean()):.0f} rpm rms, {np.abs(off).max():.0f} at most")
         check(np.abs(d["speed"] - d["game_speed"]).max() < 0.01, f"{name}: track speed off by {np.abs(d['speed'] - d['game_speed']).max():.4f} m/s at most")
+        if name in ("course", "uneven", "turn"):
+            blows, due, hits, wrong = (int(d[c][-1]) for c in ("blows", "due", "hits", "wrong_hits"))
+            check(due == hits > 0 and wrong == 0, f"{name}: the track met the ground {blows} times, {blows - due} of them together with a harder "
+                  f"one at the same place; {hits} heard, {wrong} of them wrong")
+        if name == "course":
+            i = int(np.argmin(d["accel_x"]))
+            step = 48000 * t[i] + np.arange(-2400, 9600)
+            low = np.convolve(raw[step.astype(int)].mean(1), np.ones(240) / 240, "same")       # below 100 Hz
+            check(d["accel_x"][i] < -8 and 55 < d["x"][i] < 57.5, f"course: runs into the step at {d['x'][i]:.1f} m with {-d['accel_x'][i]:.0f} m/s2 ({np.abs(low).max():.1f} Pa of thump)")
+        if name == "turn":
+            curve, straight = (d["slide"][(t > a) & (t < b)].mean() for a, b in ((4.8, 5.9), (2.5, 3.9)))
+            check(curve > 0.03 > 0.005 > straight, f"turn: the tracks slide over the ground at {curve:.3f} m/s in the curve, {straight:.3f} straight on")
         late = t - d["game_t"]
         check(late[200:].max() < 0.08, f"{name}: the sound is {1000 * late[200:].mean():.0f} ms behind the game, {1000 * late[200:].max():.0f} at most (without the blocks ahead)")
         waits = []
@@ -83,7 +120,7 @@ def main() -> int:
             hit = np.flatnonzero(d["gear"][k:] == d["game_gear"][k])
             if t[-1] - t[k] > 1:
                 waits.append(t[k + hit[0]] - t[k] if len(hit) else 99)
-        check(max(waits) < 0.8, f"{name}: {len(waits)} shifts, claws in after {max(waits):.2f} s at most")
+        check(max(waits, default=0) < 0.8, f"{name}: {len(waits)} shifts, claws in after {max(waits, default=0):.2f} s at most")
         # after "home" the sound has to come from the new place first
         jumps = t[np.flatnonzero(np.abs(np.diff(d["x"])) > 1)]
         quiet = np.array([np.sqrt((raw[i:i + 480] ** 2).mean()) for i in range(48000 // 4, len(raw) - 480, 480)

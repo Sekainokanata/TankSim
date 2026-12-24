@@ -224,16 +224,21 @@ def rattle_dof(s_drv, m, r_g, drag, te, loaded, k, bl, sub, c_sq=2.1, drag_visc=
     hb = 0.5 * bl
     # start on the driven flank, same pitch line speed
     v = (s_drv[1] - s_drv[0]) * FS
-    x = s_drv[0] - hb - drag / r_g[1] / k
+    x = s_drv[0] + te[1] - hb - drag / r_g[1] / k
+    follows = False
     for t in range(1, n):
         vd = (s_drv[t] - s_drv[t - 1]) * FS
         if loaded[t] > 0.5:
             x = s_drv[t] - hb
             v = vd
+            follows = True
             continue
+        if follows:                # let go: it lies on the flank as it is, transmission error included
+            x += te[t]
+            follows = False
         c = 2 * 0.05 * math.sqrt(k * m[t])
         for s in range(sub):
-            f = (s + 1.0) / sub
+            f = s / sub            # where the driving flank is now, as x is
             y = x - s_drv[t - 1] - f * (s_drv[t] - s_drv[t - 1]) - te[t]
             yd = v - vd
             F = 0.0

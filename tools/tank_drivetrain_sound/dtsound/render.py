@@ -153,8 +153,8 @@ def sources(tr, events, seed=7):
     w_lower = 0.0
     for k, m in enumerate(GS.gearbox_meshes()):
         # wheel speeds jump with the arrangement (the dogs are out then); the synchro brings
-        # the wheels there in ~0.1 s, not in one sample
-        w_ref = _glide(pick(k, "c_in"), 0.04) * tr["w2"] + _glide(pick(k, "c_out"), 0.04) * tr["w3"]
+        # the wheels there in ~0.1 s and without a jolt, not in one sample
+        w_ref = _glide(pick(k, "c_in"), 0.025) * tr["w2"] + _glide(pick(k, "c_out"), 0.025) * tr["w3"]
         th = _angle(w_ref)
         u = m.z * th / (2 * np.pi)
         # torque only while the dogs are in; in neutral every pair is unloaded
@@ -302,9 +302,12 @@ def _soft(mask, t=0.01):
 
 
 def _glide(x, t):
-    """One-pole smoothing that starts at the first value."""
+    """Three one-poles in a row, from the first value on: the acceleration starts and ends at zero."""
     a = math.exp(-1 / (t * FS))
-    return lfilter([1 - a], [1, -a], x, zi=[a * x[0]])[0]
+    x0 = x[0]
+    for _ in range(3):
+        x = lfilter([1 - a], [1, -a], x, zi=[a * x0])[0]
+    return x
 
 
 def _emit(out, sig, pos, ear, extra_gain=1.0):

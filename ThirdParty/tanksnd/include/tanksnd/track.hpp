@@ -54,6 +54,10 @@ struct Suspension {
     double rate[8] = {};          // m/s
     double load[8] = {};          // ground force over that at rest: 0 = in the air
     double stopForce[8] = {};     // N, on the bump stop
+    // API 12
+    double slide[8] = {};         // m/s, the track over the ground under each wheel
+    double endForce[2] = {};      // N, of the ground on the track in front of the first / behind the last wheel
+    double hit[10] = {};          // m/s: the track meets the ground in this block, under wheel 1..8, in front, behind; 0 = no
     bool jump = false;            // no way from the last values to these
 };
 
@@ -93,6 +97,9 @@ public:
     // as the sound (LATENCY).
     const double* stationForce(int station) const { return stationF_[size_t(station)].data(); }
     const double* sprocketForce() const { return sprocketF_.data(); }
+    // API 12: what presses on the hull itself [N]: 0..7 the stops of the arms, 8 the track in front of the first
+    // wheel (through sprocket and final drive), 9 behind the last one (idler)
+    const double* hullForce(int place) const { return hullF_[size_t(place)].data(); }
 
 private:
     struct Stream {
@@ -162,6 +169,15 @@ private:
     std::array<double, BLOCK> f_{}, g_{}, acc_{};
     std::array<std::array<double, BLOCK>, 8> stationF_{};   // N, last block
     std::array<double, BLOCK> sprocketF_{};
+    std::array<std::array<double, BLOCK>, 10> hullF_{};
+    // the track slides over the ground, or meets it: with Suspension
+    void slides(const Suspension& u, int n);
+    Rng slideRng_;
+    double slidePa_[4] = {}, sinFront_ = 1, slideAmp_[8] = {}, end0_[2] = {};
+    Sos slideFilt_[4][8];
+    OnePoleLP slideSlow_[8];
+    OverlapAdd hit_[8];
+    ModalBank mHit_[8];
     std::array<std::array<double, BLOCK>, COUNT> outD_{};
     std::vector<double> scratch_, scrapeGrain_;
 };

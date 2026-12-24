@@ -97,7 +97,7 @@ void ModeTable::makeBank(ModalBank& b, const std::string& point, double scale) c
 void TrackSide::initStream(Stream& st, double offset, const PulseBank* bank, double amp, bool wear, double jt, double hf) {
     st.offset = offset; st.bank = bank; st.amp = amp; st.wear = wear; st.jt = jt; st.hfLevel = hf;
     st.k = (long long)std::floor((s_ - offset) / pitch_) + 1;
-    size_t len = bank->maxLen() + BLOCK + LATENCY + 64;
+    size_t len = std::max(bank->maxLen(), bGround_[3].maxLen()) + BLOCK + 2 * LATENCY + 64;     // blows on the ground come in, too
     st.force.init(len);
     st.hf.init(1440 + BLOCK + LATENCY + 64);
 }
@@ -148,7 +148,7 @@ void TrackSide::init(const Json& J, int side, uint64_t seed) {
     const double mW = P.get("contact.wheel_unsprung_mass"), mTop = P.get("contact.top_run_mass_per_wheel");
     bWheel_.build(SPEED_GRID, [&](double v) { return dipPulse(v, mW, ksW, kT, zeta, dD, dL); });
     bTop_.build(SPEED_GRID, [&](double v) { return dipPulse(v, mTop, 0.0, kT, zeta, dD * 0.6, dL); });
-    const double sa = std::sin(frontAngle);
+    const double sa = sinFront_ = std::sin(frontAngle);
     for (int g = 0; g < 4; ++g) {
         std::string b = std::string("grounds.") + kGround[g] + ".";
         double k = P.get(b + "stiffness"), n = P.get(b + "exponent"), e = P.get(b + "restitution");
@@ -170,6 +170,21 @@ void TrackSide::init(const Json& J, int side, uint64_t seed) {
     kT3_ = 3 * kT;
     cT_ = 2 * 0.075 * std::sqrt(kT3_ * mSt_);
     const double cD = 0.6 * std::sqrt(ks_ * mSt_);
+
+    // ---- the track sliding over the ground: sound power = efficiency x friction x load x speed, so
+    // p at 1 m = sqrt(rho c Q / 4 pi x power). Absolute, therefore without the trim of the impacts
+    slideRng_.reseed(seed * 10 + 7 + uint64_t(side));
+    for (int g = 0; g < 4; ++g) {
+        auto of = [&](const char* what) { return P.get(std::string("ground_slide.") + what + "." + kGround[g]); };
+        const Sos f = butterBand(1, of("band_low"), of("band_high"));
+        Sos probe = f;
+        double e = 0;
+        for (int i = 0; i < 9600; ++i) { const double h = probe.tick(i == 0); e += h * h; }
+        slidePa_[g] = std::sqrt(RHO_C * of("efficiency") * of("friction") * P.get("ground_slide.rest_load_n") / e) * radNorm_ / trim_;
+        for (Sos& s : slideFilt_[g]) s = f;
+    }
+    for (auto& s : slideSlow_) s.set(40.0);
+    for (auto& h : hit_) h.init(bGround_[3].maxLen() + BLOCK + 2 * LATENCY + 64);
 
     // ---- hf grains (core.hf_grains): 8 decaying 4-12 kHz noise grains, unit energy
     hfGrains_.assign(8, std::vector<double>(size_t(0.03 * FS)));
@@ -263,6 +278,7 @@ void TrackSide::init(const Json& J, int side, uint64_t seed) {
     for (int i = 0; i < 8; ++i) {
         wheel.makeBank(mWheelW_[i], "rim_radial");
         link.makeBank(mWheelL_[i], (i % 2) ? "wheel_path_outer" : "wheel_path_centre");
+        link.makeBank(mHit_[i], "grouser_bottom");
         arm.makeBank(mBumpArm_[i], "tip");
         hull.makeBank(mBumpHull_[i], "drive", RHO_C * 0.3);
     }
@@ -287,7 +303,8 @@ void TrackSide::reset() {
     for (auto& st : sTop_) { st.force.reset(); st.hf.reset(); }
     for (ModalBank* b : {&mSprLink_, &mSprTooth_, &mIdlLink_, &mIdlRim_, &mTouch_, &mSlapL_, &mSlapW_, &mRub_, &mHull_})
         b->reset();
-    for (int i = 0; i < 8; ++i) { mWheelW_[i].reset(); mWheelL_[i].reset(); mBumpArm_[i].reset(); mBumpHull_[i].reset(); }
+    for (int i = 0; i < 8; ++i) { mWheelW_[i].reset(); mWheelL_[i].reset(); mBumpArm_[i].reset(); mBumpHull_[i].reset(); mHit_[i].reset(); hit_[i].reset(); slideAmp_[i] = 0; }
+    end0_[0] = end0_[1] = 0;
     for (int i = 0; i < 6; ++i) { mTopW_[i].reset(); mTopL_[i].reset(); }
     mHt90Hull_[0].reset(); mHt90Hull_[1].reset();
 }
@@ -374,6 +391,40 @@ void TrackSide::damper(Station& S, int q, int i, std::array<double, BLOCK>* flow
     S.histPos = (S.histPos + 1) & 127;
 }
 
+void TrackSide::slides(const Suspension& u, int n) {
+    // under the wheels; the bands of the ground, a little uneven as the grousers tear loose
+    std::array<double, 8> to{}, from{};
+    for (int i = 0; i < 8; ++i) {
+        const double a = u.jump ? 0.0 : slidePa_[ground_] * std::sqrt(std::max(u.load[i] * u.slide[i], 0.0));
+        static const int grpOf[8] = {0, 0, 0, 1, 1, 1, 2, 2};
+        const size_t k = size_t(grouped_ ? grpOf[i] : i);
+        to[k] += a * a; from[k] += slideAmp_[i] * slideAmp_[i];
+        slideAmp_[i] = a;
+    }
+    for (int k = 0; k < (grouped_ ? 3 : 8); ++k) {
+        const double a = std::sqrt(from[size_t(k)]), b = std::sqrt(to[size_t(k)]);
+        if (a < 1e-5 && b < 1e-5) continue;
+        double* o = outD_[(grouped_ ? WheelsFront : Wheel1) + k].data();
+        for (int j = 0; j < n; ++j) {
+            const double slow = slideSlow_[k].tick(slideRng_.normal()) * 19.5;    // about unit rms
+            o[j] += slideFilt_[ground_][k].tick(slideRng_.normal()) * (a + (b - a) * (j + 1) / n) * std::fabs(1 + 0.4 * slow);
+        }
+    }
+    // blows: two links lie under a wheel, and one after the other comes down
+    for (int i = 0; i < 10; ++i) {
+        if (!(u.hit[i] > 0) || u.jump) continue;
+        const auto& p = bGround_[ground_].pick(u.hit[i] / sinFront_);
+        for (int q = 0; q < 2; ++q) {
+            const double t = LATENCY * slideRng_.uniform(0.5, 1.5), g = slideRng_.uniform(0.5, 1.0);
+            if (i < 8) hit_[i].add(p.data(), p.size(), t, g);
+            else {
+                (i == 8 ? sTouch_ : sIdler_).force.add(p.data(), p.size(), t, g);
+                if (i == 8) sSprocket_.force.add(p.data(), p.size(), t, 0.5 * g);     // it hangs on the sprocket
+            }
+        }
+    }
+}
+
 void TrackSide::process(const TrackInput& in, int n, float* const* out) {
     ScopedNoDenormals ftz_;
     if (n > BLOCK) throw std::runtime_error("TrackSide::process: n > BLOCK");
@@ -402,6 +453,8 @@ void TrackSide::process(const TrackInput& in, int n, float* const* out) {
         sWheel_[q].amp = WHEEL_AMP * S.contact;
     }
     if (in.suspension) sTouch_.amp = st_[0].contact;
+    double slide = 0;                            // over all wheels, as vrel
+    if (in.suspension) for (int q = 0; q < 8; ++q) slide += in.suspension->load[q] * in.suspension->slide[q] / 8 / kmh30;
     std::array<double, BLOCK> flow[2];
     for (auto& f : flow) std::fill(f.begin(), f.begin() + n, 0.0);
 
@@ -454,19 +507,21 @@ void TrackSide::process(const TrackInput& in, int n, float* const* out) {
                 slapForce_.add(p.data(), p.size(), double(i + LATENCY), slapGain_ * (1.0 + 0.5 * rng_.uniform()));
             }
         }
-        // gravel grains
+        // gravel grains; those the sliding track throws up draw their own numbers
         if (grains_[g] > 0) {
-            double rate = grains_[g] * 900 * vrel / FS;
-            if (rng_.uniform() < rate) {
-                double fc = rng_.uniform(1500, 7000);
-                int L = int(FS * rng_.uniform(0.002, 0.008));
-                double ry = rng_.rayleigh(1.0);
+            auto grain = [&](Rng& rng) {
+                double fc = rng.uniform(1500, 7000);
+                int L = int(FS * rng.uniform(0.002, 0.008));
+                double ry = rng.rayleigh(1.0);
                 for (int q = 0; q < L; ++q) {
                     double tt = q / FS;
                     scratch_[q] = std::sin(2 * PI * fc * tt) * std::exp(-tt * fc / 60) * ry;
                 }
                 grainsBuf_.add(scratch_.data(), size_t(L), double(i + LATENCY), grainPa_ * grains_[g]);
-            }
+            };
+            const double often = grains_[g] * 900 / FS;
+            if (rng_.uniform() < often * vrel) grain(rng_);
+            if (slide > 0 && slideRng_.uniform() < often * slide) grain(slideRng_);
         }
         // guide tooth rub (instantaneous, no latency needed for noise)
         {
@@ -522,6 +577,21 @@ void TrackSide::process(const TrackInput& in, int n, float* const* out) {
 
     // ---- forces -> modes -> outputs
     double* f = f_.data();
+    for (auto& h : hullF_) h.fill(0.0);
+    if (in.suspension) {
+        const Suspension& u = *in.suspension;
+        slides(u, n);
+        for (int q = 0; q < 8; ++q) for (int j = 0; j < n; ++j) hullF_[size_t(q)][size_t(j)] = st_[q].stop0 + (stop1[q] - st_[q].stop0) * (j + 1) / n;
+        for (int e = 0; e < 2; ++e) {
+            if (u.jump) end0_[e] = u.endForce[e];
+            for (int j = 0; j < n; ++j) hullF_[size_t(8 + e)][size_t(j)] = end0_[e] + (u.endForce[e] - end0_[e]) * (j + 1) / n;
+            end0_[e] = u.endForce[e];
+        }
+        for (int q = 0; q < 8; ++q) {
+            hit_[q].read(f, n);
+            mHit_[q].process(f, outD_[grouped_ ? int(WheelsFront) + (q < 3 ? 0 : q < 6 ? 1 : 2) : int(Wheel1) + q].data(), n);
+        }
+    }
     // sprocket
     sSprocket_.force.read(f, n);
     std::copy(f, f + n, sprocketF_.begin());
@@ -588,10 +658,11 @@ void TrackSide::process(const TrackInput& in, int n, float* const* out) {
         Station& S = st_[q];
         S.strike.read(f, n);
         if (in.suspension) {                 // rubber stop: the force itself, no metal contact
-            for (int j = 0; j < n; ++j) f[j] += S.stop0 + (stop1[q] - S.stop0) * (j + 1) / n;
+            for (int j = 0; j < n; ++j) f[j] += hullF_[size_t(q)][size_t(j)];
             S.stop0 = stop1[q];
         }
         mBumpArm_[q].process(f, outD_[BumpStop1 + q].data(), n);
+        if (in.suspension && (q == 0 || q == 7)) for (int j = 0; j < n; ++j) f[j] += hullF_[q ? 9 : 8][size_t(j)];
         mBumpHull_[q].process(f, outD_[BumpStop1 + q].data(), n);    // scale 0.3 is in the bank
         S.strikeHf.read(outD_[BumpStop1 + q].data(), n, true);
         if (S.hasDamper) {
