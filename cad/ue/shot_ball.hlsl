@@ -13,4 +13,4 @@ oAlpha = 1 - exp(-Here);
 float Cos = dot(D, SunWay);
 float3 Off = (D * Along - To) / Sigma;                                    // where the ray passes the middle
 float Arrives = exp(-Takes * exp(-Past / (2 * Sigma * Sigma)) * saturate(0.5 - 0.35 * dot(Off, SunWay)));
-return oAlpha * ShotLight.Source(SmokeIn, DustIn, Arrives, Cos, Sun, SunWay.z, Sky);
+return oAlpha * ShotLight.Source(SmokeIn, DustIn, White, Arrives, Cos, Sun, SunWay.z, Sky);

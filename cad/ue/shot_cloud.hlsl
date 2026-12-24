@@ -1,8 +1,8 @@
 // A cloud of Shots/Cloud.h: the eye's ray goes step by step through two states of the grid and what lies between them.
 //
-// VolA, VolB: light taken out by smoke and by dust (1/m), part of the sun that arrives, temperature over the air (K).
+// White: of the smoke, see shot_light.hlsl. VolA, VolB: light taken out by smoke and by dust (1/m), part of the sun that arrives, temperature over the air (K).
 // CornerA.. SideB: where the grids lie (m; x, -y, z of Unreal) and the width of their cubes. Blend: share of B.
-// Dense: how much denser than in the picture (the first hundredths of a second). Eye, World: cm. Depth: of the scene, Pixel: of this face.
+// BoxLow, BoxHigh: the part of them that holds anything (m). Dense: how much denser than in the picture (the first hundredths of a second). Eye, World: cm. Depth: of the scene, Pixel: of this face.
 // Gives the light to the eye, oAlpha: how much of what lies behind is covered. Only the far faces of the box draw.
 oAlpha = 0;
 if (Facing > 0 || Fade <= 0) { return 0; }
@@ -10,15 +10,13 @@ const float3 Count = float3(72, 72, 40);
 float3 O = Eye * float3(0.01, -0.01, 0.01), W = World * float3(0.01, -0.01, 0.01);
 float3 D = normalize(W - O);
 float Far = length(W - O) * Depth / max(Pixel, 1.0);
-float3 Low = Blend >= 1 ? CornerB : Blend <= 0 ? CornerA : min(CornerA, CornerB);
-float3 High = Blend >= 1 ? CornerB + SideB * Count : Blend <= 0 ? CornerA + SideA * Count : max(CornerA + SideA * Count, CornerB + SideB * Count);
 float3 Flat = select(abs(D) < 1e-5, (float3)1e-5, D);
-float3 P0 = (Low - O) / Flat, P1 = (High - O) / Flat;
+float3 P0 = (BoxLow - O) / Flat, P1 = (BoxHigh - O) / Flat;
 float3 In = min(P0, P1), Out = max(P0, P1);
 float From = max(max(In.x, In.y), max(In.z, 0.0)), To = min(min(Out.x, Out.y), min(Out.z, Far));
 if (To <= From) { return 0; }
 float Side = Blend > 0.5 ? SideB : SideA;
-int Steps = clamp((int)((To - From) / (0.75 * Side)), 6, 110);
+int Steps = clamp((int)((To - From) / Side), 6, 90);
 float Step = (To - From) / Steps;
 float Shift = InterleavedGradientNoise(Parameters.SvPosition.xy, ResolvedView.StateFrameIndexMod8);
 float Cos = dot(D * float3(1, -1, 1), SunWay);
@@ -41,7 +39,7 @@ for (int K = 0; K < Steps; ++K)
 	float Takes = (V.x + V.y) * Dense * Fade;
 	if (Takes < 1e-5) { continue; }
 	float Covered = 1 - exp(-Takes * Step);
-	float3 Light = ShotLight.Source(V.x, V.y, V.z, Cos, Sun, SunWay.z, Sky) + 0.2 * V.x / (V.x + V.y) * ShotLight.Glow(V.w * Dense);
+	float3 Light = ShotLight.Source(V.x, V.y, White, V.z, Cos, Sun, SunWay.z, Sky) + 0.2 * V.x / (V.x + V.y) * ShotLight.Glow(V.w * Dense);
 	Sum += Rest * Covered * Light;
 	Rest *= 1 - Covered;
 	if (Rest < 0.005) { break; }

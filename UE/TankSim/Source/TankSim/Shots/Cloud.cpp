@@ -21,15 +21,15 @@ namespace Shot
 
 	// -------------------------------------------------------------- puffs ----
 
-	void FPuff::Step(const FParams& P, double Dt, double Ground)
+	void FPuff::Step(const FParams& P, double Dt, double Ground, double Free, const FVec& Around)
 	{
 		const bool bWind = Ground > -1e8;
-		const double Rho = AirThere(P, Place.Z), V = Speed.Size();
+		const double Rho = AirThere(P, Place.Z), V = (Speed - Around).Size();
 		const FVec Wind = bWind ? P.WindAt(std::max(Place.Z - Ground, 0.1)) : FVec();
 		// size: the air in it and what the heat has widened
 		const double Volume = Air / Rho + Heat / (Rho * AirHeat * P.AirTemperature);
 		Radius = std::cbrt(Volume * 3 / (4 * Pi));
-		const double More = 4 * Pi * Radius * Radius * (Mixing * V + Stirred * Wind.Size()) * Dt * Rho;
+		const double More = 4 * Pi * Radius * Radius * (Mixing * V + Stirred * Wind.Size()) * Free * Dt * Rho;
 		const double Lift = Gravity * (Heat / (AirHeat * P.AirTemperature) - Dust) * Dt;             // N s: weight of the air it takes the place of
 		Speed = (Speed * Air + FVec(0, 0, Lift)) * (1 / (Air + More));
 		Air += More;
@@ -45,7 +45,66 @@ namespace Shot
 		}
 	}
 
-	FPuff MachinePuff(const FParams& P, const FVec& Tip, const FVec& Bore)
+	void Together(const FParams& P, FPuff* Puffs, const double* Grounds, int Count, double Dt)
+	{
+		struct FPair { int A, B; double Of, Into; };        // part of the surface of A that lies in B, and of B in A
+		std::vector<FPair> Pairs;
+		std::vector<double> Free(static_cast<size_t>(Count), 1.0), Sum(static_cast<size_t>(Count), 0.0);
+		std::vector<FVec> Around(static_cast<size_t>(Count));
+		auto Inside = [](double Ra, double Rb, double Way) { return Within((Rb * Rb - (Way - Ra) * (Way - Ra)) / (4 * Way * Ra), 0, 1); };
+		for (int A = 0; A < Count; ++A)
+		{
+			const FPuff& Q = Puffs[A];
+			for (int B = A + 1; B < Count; ++B)
+			{
+				const FPuff& O = Puffs[B];
+				const double Reach = Q.Radius + O.Radius, Dx = Q.Place.X - O.Place.X, Dy = Q.Place.Y - O.Place.Y, Dz = Q.Place.Z - O.Place.Z;
+				if (Dx * Dx + Dy * Dy + Dz * Dz >= Reach * Reach) { continue; }
+				const double Way = std::max(std::sqrt(Dx * Dx + Dy * Dy + Dz * Dz), 1e-3);
+				Pairs.push_back({A, B, Inside(Q.Radius, O.Radius, Way), Inside(O.Radius, Q.Radius, Way)});
+			}
+		}
+		for (const FPair& Q : Pairs)
+		{
+			const size_t A = static_cast<size_t>(Q.A), B = static_cast<size_t>(Q.B);
+			Free[A] *= 1 - Q.Of;
+			Free[B] *= 1 - Q.Into;
+			Sum[A] += Q.Of;
+			Sum[B] += Q.Into;
+			Around[A] = Around[A] + Puffs[Q.B].Speed * Q.Of;
+			Around[B] = Around[B] + Puffs[Q.A].Speed * Q.Into;
+		}
+		for (size_t K = 0; K < Around.size(); ++K) { Around[K] = Around[K] * (Sum[K] > 0 ? (1 - Free[K]) / Sum[K] : 0.0); }
+		// as much air goes one way as the other: nothing is lost
+		for (const FPair& Q : Pairs)
+		{
+			FPuff& A = Puffs[Q.A];
+			FPuff& B = Puffs[Q.B];
+			const double Rho = AirThere(P, A.Place.Z);
+			auto Takes = [&](const FPuff& O, size_t K, double Part)
+			{
+				return Sum[K] > 0 ? 4 * Pi * O.Radius * O.Radius * Mixing * (O.Speed - Around[K]).Size() * (1 - Free[K]) * Part / Sum[K] * Dt * Rho : 0.0;
+			};
+			const double Mass = std::min(Takes(A, static_cast<size_t>(Q.A), Q.Of) + Takes(B, static_cast<size_t>(Q.B), Q.Into), 0.2 * std::min(A.Air, B.Air));
+			if (Mass <= 0) { continue; }
+			const double Fa = Mass / A.Air, Fb = Mass / B.Air;
+			auto Swap = [Fa, Fb](double& X, double& Y)
+			{
+				const double Over = Fa * X - Fb * Y;
+				X -= Over;
+				Y += Over;
+			};
+			Swap(A.Smoke, B.Smoke);
+			Swap(A.Dust, B.Dust);
+			Swap(A.Heat, B.Heat);
+			const FVec Push = (A.Speed - B.Speed) * Mass;
+			A.Speed = A.Speed - Push * (1 / A.Air);
+			B.Speed = B.Speed + Push * (1 / B.Air);
+		}
+		for (int K = 0; K < Count; ++K) { Puffs[K].Step(P, Dt, Grounds[K], Free[static_cast<size_t>(K)], Around[static_cast<size_t>(K)]); }
+	}
+
+	FPuff MachinePuff(const FParams& P, const FVec& Tip, const FVec& Bore, FDice& Dice)
 	{
 		const FShell& S = P.Shell[Machine];
 		FPuff Q;
@@ -57,6 +116,8 @@ namespace Shot
 		Q.Speed = Bore * std::sqrt(2 * Energy / P.MgCharge);
 		// the first metre at once
 		for (int K = 0; K < 400 && Q.Speed.Size() > 15; ++K) { Q.Step(P, 0.02 / Q.Speed.Size()); }
+		const double Off = P.MgUnsteady * Q.Speed.Size();
+		Q.Speed = Q.Speed + FVec(Dice.Normal(), Dice.Normal(), Dice.Normal()) * Off;
 		return Q;
 	}
 
@@ -205,6 +266,7 @@ namespace Shot
 		Dice = FDice(Seed);
 		H = Side;
 		Clock = 0;
+		Stepped = 0;
 		bOver = false;
 		Frame = P.WindAt(4.0);
 		Origin = {Middle.X - Nx * H / 2, Middle.Y - Ny * H / 2, 0};
@@ -216,6 +278,7 @@ namespace Shot
 			Forth[K].assign(Size, 0.f);
 		}
 		Solid.assign(Size, 0);
+		Origins.assign(Size, FSpot());
 		Floor.assign(Nx * Ny, 0);
 		Picture.assign(Size, FLook());
 		Loose.assign(Land.Height.empty() ? 1 : Land.Height.size(), 0.f);
@@ -460,7 +523,6 @@ namespace Shot
 	void FCloud::Carry(double Dt, const FParallel& Parallel)
 	{
 		const float Step = static_cast<float>(Dt / H);
-		struct FSpot { int N; float A, B, C; };
 		auto Spot = [](float X, float Y, float Z)
 		{
 			X = std::min(std::max(X, 0.f), Nx - 1.001f);
@@ -495,6 +557,7 @@ namespace Shot
 					const int N = At(I, J, K);
 					if (Solid[N]) { for (int A = 0; A < Fields; ++A) { Forth[A][N] = F[A][N]; } continue; }
 					const FSpot S = From(I, J, K, Step);
+					Origins[static_cast<size_t>(N)] = S;
 					for (int A = 0; A < Fields; ++A) { Forth[A][N] = Read(F[A].data(), S); }
 				}
 			}
@@ -507,7 +570,13 @@ namespace Shot
 				{
 					const int N = At(I, J, K);
 					if (Solid[N]) { for (int A = 0; A < Fields; ++A) { G[A][N] = F[A][N]; } continue; }
-					const FSpot S = From(I, J, K, Step), R = From(I, J, K, -Step);
+					// clean air far from the cloud needs no more than that
+					if (Forth[Smoke][N] + Forth[Dust][N] + F[Smoke][N] + F[Dust][N] < 1e-9f && std::fabs(Forth[Light][N]) < 1e-5f)
+					{
+						for (int A = 0; A < Fields; ++A) { G[A][N] = Forth[A][N]; }
+						continue;
+					}
+					const FSpot S = Origins[static_cast<size_t>(N)], R = From(I, J, K, -Step);
 					for (int A = 0; A < Fields; ++A)
 					{
 						const float* Q = F[A].data() + S.N;
@@ -895,6 +964,7 @@ namespace Shot
 			Origin = Origin + Frame * Dt;
 			MarkSolid();
 			Clock += Dt;
+			++Stepped;
 			Done += Dt;
 			Fit();
 		}
@@ -935,6 +1005,59 @@ namespace Shot
 
 	// -------------------------------------------------------------- light ----
 
+	/** Finds the cubes that hold anything to see, with one more around. */
+	void FCloud::Search()
+	{
+		const int Count[3] = {Nx, Ny, Nz};
+		int Low[3] = {Nx, Ny, Nz}, High[3] = {-1, -1, -1};
+		for (int N = 0; N < Size; ++N)
+		{
+			const FLook& L = Picture[static_cast<size_t>(N)];
+			if (L.Smoke + L.Dust < 1e-4f) { continue; }
+			const int Place[3] = {N % Nx, N / Nx % Ny, N / (Nx * Ny)};
+			for (int A = 0; A < 3; ++A)
+			{
+				Low[A] = std::min(Low[A], Place[A]);
+				High[A] = std::max(High[A], Place[A]);
+			}
+		}
+		const bool bNone = High[0] < 0;
+		for (int A = 0; A < 3; ++A)
+		{
+			Filled[0][A] = bNone ? 0 : std::max(Low[A] - 1, 0);
+			Filled[1][A] = bNone ? 0 : std::min(High[A] + 2, Count[A]);
+		}
+	}
+
+	/** Spreads one number of the picture over the next cubes (1 2 1 along each axis): thick smoke would show the edges of the cubes. */
+	void FCloud::Soften(float FLook::* Of)
+	{
+		const int Next[3] = {1, Nx, Nx * Ny};
+		std::vector<float> Line(static_cast<size_t>(std::max({Nx, Ny, Nz})));
+		for (int A = 0; A < 3; ++A)
+		{
+			const int B = (A + 1) % 3, C = (A + 2) % 3, From = Filled[0][A], To = Filled[1][A];
+			for (int K = Filled[0][C]; K < Filled[1][C]; ++K)
+			{
+				for (int J = Filled[0][B]; J < Filled[1][B]; ++J)
+				{
+					const int Start = J * Next[B] + K * Next[C];
+					for (int I = From; I < To; ++I) { Line[static_cast<size_t>(I)] = Picture[static_cast<size_t>(Start + I * Next[A])].*Of; }
+					for (int I = From; I < To; ++I)
+					{
+						const int N = Start + I * Next[A];
+						if (Solid[N]) { continue; }
+						// nothing goes into the ground
+						const float Own = Line[static_cast<size_t>(I)];
+						const float Left = I > From && !Solid[N - Next[A]] ? Line[static_cast<size_t>(I - 1)] : Own;
+						const float Right = I < To - 1 && !Solid[N + Next[A]] ? Line[static_cast<size_t>(I + 1)] : Own;
+						Picture[static_cast<size_t>(N)].*Of = 0.25f * (Left + Right) + 0.5f * Own;
+					}
+				}
+			}
+		}
+	}
+
 	void FCloud::Shine(const FVec& Sun)
 	{
 		const float So = static_cast<float>(P.SmokeOptics), Do = static_cast<float>(P.DustOptics), T0 = static_cast<float>(P.AirTemperature);
@@ -943,9 +1066,12 @@ namespace Shot
 			FLook& L = Picture[static_cast<size_t>(N)];
 			L.Smoke = So * F[Smoke][N];
 			L.Dust = Do * F[Dust][N];
+			L.Sun = 1.f;
 			L.Hot = T0 * F[Light][N] / (1.f - std::min(F[Light][N], 0.85f));
 		}
-		// from layer to layer, beginning on the side of the sun
+		Search();
+		for (float FLook::* Of : {&FLook::Smoke, &FLook::Dust, &FLook::Hot}) { Soften(Of); }
+		// from layer to layer, beginning on the side of the sun; around what is there the sun is free
 		const double S[3] = {Sun.X, Sun.Y, Sun.Z};
 		int A = 2;
 		for (int K = 0; K < 3; ++K) { A = std::fabs(S[K]) > std::fabs(S[A]) ? K : A; }
@@ -954,17 +1080,17 @@ namespace Shot
 		const int Way = S[A] > 0 ? 1 : -1;
 		const double Db = S[B] / std::fabs(S[A]), Dc = S[C] / std::fabs(S[A]);
 		const float Path = static_cast<float>(H / std::fabs(S[A]));
-		for (int Row = 0; Row < Count[A]; ++Row)
+		for (int Row = 0; Row < Filled[1][A] - Filled[0][A]; ++Row)
 		{
-			const int I = Way > 0 ? Count[A] - 1 - Row : Row;
-			for (int K = 0; K < Count[C]; ++K)
+			const int I = Way > 0 ? Filled[1][A] - 1 - Row : Filled[0][A] + Row;
+			for (int K = Filled[0][C]; K < Filled[1][C]; ++K)
 			{
-				for (int J = 0; J < Count[B]; ++J)
+				for (int J = Filled[0][B]; J < Filled[1][B]; ++J)
 				{
 					FLook& L = Picture[static_cast<size_t>(I * Next[A] + J * Next[B] + K * Next[C])];
 					float In = 1.f;
 					const double U = J + Db, V = K + Dc;
-					if (Row > 0 && U >= 0 && V >= 0 && U <= Count[B] - 1.001 && V <= Count[C] - 1.001)
+					if (I + Way >= 0 && I + Way < Count[A] && U >= 0 && V >= 0 && U <= Count[B] - 1.001 && V <= Count[C] - 1.001)
 					{
 						const int Ju = static_cast<int>(U), Kv = static_cast<int>(V);
 						const float Fu = static_cast<float>(U - Ju), Fv = static_cast<float>(V - Kv);
@@ -979,5 +1105,6 @@ namespace Shot
 				}
 			}
 		}
+		Soften(&FLook::Sun);
 	}
 }

@@ -17,6 +17,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
 #include "RHICommandList.h"
 #include "RenderingThread.h"
 #include "Tasks/Task.h"
@@ -58,6 +59,7 @@ namespace
 		Shot::FPiece Piece;
 		FQuat Turn = FQuat::Identity;
 		FVector Axis = FVector::UpVector;
+		FVector Shape = FVector::OneVector;       // no two are alike
 		Shot::FVec Plane, Normal;                 // of the ground where it came from
 		int32 Slot = 0;
 	};
@@ -67,6 +69,7 @@ namespace
 	{
 		double Time = 0, Side = 1;
 		Shot::FVec Corner;
+		Shot::FVec Low, High;                     // where there is anything to see, in cubes from the corner
 		TArray<FFloat16Color> Texels;
 	};
 
@@ -82,8 +85,10 @@ namespace
 		double ShownTime = 0;
 		double Start = 0;                         // s, of the first state; before it the cloud grows like a jet out of Origin
 		Shot::FVec Origin;
+		double White = 1;                         // of its smoke
 		double Fade = 1, FadeRate = 0;
-		double Slowest = 0;                       // ms of one step
+		double Slowest = 0;                       // ms of one state, that may take several steps
+		double Spent[3] = {};                     // ms for steps, ms for pictures, number of steps
 	};
 
 	/** On all cores, behind everything else. */
@@ -98,6 +103,8 @@ namespace
 		Out.Time = Flow.Time();
 		Out.Side = Flow.Cell();
 		Out.Corner = Flow.Corner();
+		Out.Low = {static_cast<double>(Flow.Filled[0][0]), static_cast<double>(Flow.Filled[0][1]), static_cast<double>(Flow.Filled[0][2])};
+		Out.High = {static_cast<double>(Flow.Filled[1][0]), static_cast<double>(Flow.Filled[1][1]), static_cast<double>(Flow.Filled[1][2])};
 		Out.Texels.SetNumUninitialized(Shot::FCloud::Size);
 		const std::vector<Shot::FCloud::FLook>& Look = Flow.Look();
 		for (int32 K = 0; K < Shot::FCloud::Size; ++K)
@@ -142,7 +149,9 @@ struct FTigerShotsState
 	int32 NextClod = 0;
 	int32 Drawn[2] = {};                          // streaks and small clouds of the last frame
 	TArray<Shot::FPuff> Puffs;
-	TArray<double> PuffGround, PuffAge;
+	TArray<double> PuffGround, PuffAge, PuffWhite;
+	double Cost = 0;                              // ms of the game thread for a frame, the mean of the last ones
+	double Spent[3] = {};                         // of all clouds: ms for steps, ms for pictures, steps
 	TArray<TUniquePtr<FCloudWork>> Clouds;
 
 	int32 Loaded = Shot::ArmourPiercing, Wanted = Shot::ArmourPiercing, Fired = Shot::ArmourPiercing;
@@ -424,7 +433,7 @@ void UTigerShots::Begin(TFunction<int32(const AActor*, double, double)> Kind, Ti
 	};
 	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-	UStaticMesh* Stone = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/TankSim/Terrain/Meshes/stone_1/stone_1.stone_1"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UStaticMesh* Stone = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/TankSim/Terrain/Meshes/stone_1/stone_1/StaticMeshes/stone_1.stone_1"), nullptr, LOAD_NoWarn | LOAD_Quiet);
 	auto Set = [Owner](UStaticMesh* Mesh, UMaterialInterface* Look, int32 Count, int32 Floats)
 	{
 		UInstancedStaticMeshComponent* Part = NewObject<UInstancedStaticMeshComponent>(Owner, NAME_None, RF_Transient);
@@ -443,7 +452,8 @@ void UTigerShots::Begin(TFunction<int32(const AActor*, double, double)> Kind, Ti
 		Part->AddInstances(None, false, true);
 		return Part;
 	};
-	Balls = Set(Sphere, Material(TEXT("M_ShotBall")), BallCount, 6);
+	Balls = Set(Sphere, Material(TEXT("M_ShotBall")), BallCount, 7);
+	UE_CLOG(!Stone, LogTemp, Warning, TEXT("TigerShots: no stone_1 (terrain/ue/ue_tunisia.py): clods are round"));
 	Clods = Set(Stone ? Stone : Sphere, Material(TEXT("M_ShotClod")), ClodCount, 1);
 	Clods->SetCastShadow(true);
 	Tracers = Set(Sphere, Material(TEXT("M_ShotTracer")), TracerCount, 3);
@@ -504,6 +514,7 @@ void UTigerShots::Clear()
 	State->Puffs.Reset();
 	State->PuffGround.Reset();
 	State->PuffAge.Reset();
+	State->PuffWhite.Reset();
 	TArray<FTransform> None;
 	for (UInstancedStaticMeshComponent* Part : {Balls.Get(), Clods.Get(), Tracers.Get()})
 	{
@@ -598,7 +609,8 @@ TArray<double> UTigerShots::GetShotState() const
 	}
 	const Shot::FVec At = ToShot(S.Last.Place);
 	return {static_cast<double>(S.Shells.Num()), static_cast<double>(S.Impacts), Working, static_cast<double>(S.Flying.Num()), static_cast<double>(S.Last.Shell),
-		S.Last.Distance, S.Last.Flight, S.Last.Speed, S.Last.bBounced ? 1.0 : 0.0, S.Last.bBurst ? 1.0 : 0.0, At.X, At.Y, At.Z, Slowest};
+		S.Last.Distance, S.Last.Flight, S.Last.Speed, S.Last.bBounced ? 1.0 : 0.0, S.Last.bBurst ? 1.0 : 0.0, At.X, At.Y, At.Z, Slowest,
+		S.Cost, S.Spent[2] > 0.0 ? S.Spent[0] / S.Spent[2] : 0.0, S.Spent[1], S.Spent[2], static_cast<double>(S.Puffs.Num())};
 }
 
 // ------------------------------------------------------ run of the time ----
@@ -611,6 +623,8 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		return;
 	}
 	FTigerShotsState& S = *State;
+	const double Began = FPlatformTime::Seconds();
+	ON_SCOPE_EXIT { S.Cost += 0.05 * (1000.0 * (FPlatformTime::Seconds() - Began) - S.Cost); };
 	const Shot::FParams& P = S.P;
 	const FVector Eye = EyeOf(*World);
 	const Shot::FVec Tip = PointOf(Gun, Muzzle, 2), Bore = WayOf(Gun, FVector(1, 0, 0), 2), Left = WayOf(Gun, FVector(0, 1, 0), 2);
@@ -661,6 +675,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		S.Loaded = S.Wanted;
 		if (FCloudWork* C = FreeCloud(S))
 		{
+			C->White = P.GunWhite;
 			const Shot::FMuzzleGas Gas = Shot::Discharge(P, Tip, Bore, Left, 40.0);
 			BeginCloud(*C, P, S.Land, Tip + Bore, 0.22, {Gas.Puff[0], Gas.Puff[1], Gas.Puff[2]}, Gas.Time, Tip, Gas.Blast, BoxesOf(Gun), SunOf(*World), S.Dice.State);
 		}
@@ -677,9 +692,10 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		{
 			const bool bTracer = ++S.Count % FMath::Max(FMath::RoundToInt32(P.MgTracerEach), 1) == 0;
 			Shoot(bTracer ? Shot::MachineTracer : Shot::Machine, From, S.NextRound);
-			S.Puffs.Add(Shot::MachinePuff(P, From, Bore));
+			S.Puffs.Add(Shot::MachinePuff(P, From, Bore, S.Dice));
 			S.PuffGround.Add(S.Land.At(From.X, From.Y));
 			S.PuffAge.Add(0.0);
+			S.PuffWhite.Add(P.GunWhite);
 			if (--S.Belt == 0)
 			{
 				S.Change = P.MgChange;
@@ -707,6 +723,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			Q.Piece = Piece;
 			Q.Axis = FVector(S.Dice.Normal(), S.Dice.Normal(), S.Dice.Normal()).GetSafeNormal(1e-6, FVector::UpVector);
 			Q.Turn = FQuat(Q.Axis, 6.0 * S.Dice.Flat());
+			Q.Shape = FVector(0.75 + 0.5 * S.Dice.Flat(), 0.75 + 0.5 * S.Dice.Flat(), 0.75 + 0.5 * S.Dice.Flat());
 			Q.Plane = Hit.Crater.Place;
 			Q.Normal = Normal;
 			Q.Slot = S.NextClod;
@@ -730,6 +747,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		Shot::Splash(P, From, Charge, Normal, Soil, C ? 24 : bLarge ? 12 : 3, S.Dice, Puffs);
 		if (C)
 		{
+			C->White = P.BurstWhite;
 			const double Ground = Hit.Crater.Place.Z;
 			const double Start = Shot::Settle(P, Puffs, 40.0, Hit.Thrown > 0.0 ? Ground : -1e9);
 			Shot::FGroundPatch Patch = Empty(Middle, 25, 2.5);
@@ -746,6 +764,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 				S.Puffs.Add(Q);
 				S.PuffGround.Add(Middle.Z);
 				S.PuffAge.Add(0.0);
+				S.PuffWhite.Add(P.BurstWhite);
 			}
 		}
 	};
@@ -888,7 +907,8 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 	// ---- clods
 	S.Flying.Append(New);
 	const bool bMoved = S.Flying.Num() > 0;
-	const double Size0 = Clods->GetStaticMesh() ? 2.0 * Clods->GetStaticMesh()->GetBounds().BoxExtent.GetMax() : 100.0;       // cm
+	const FBoxSphereBounds Stone = Clods->GetStaticMesh() ? Clods->GetStaticMesh()->GetBounds() : FBoxSphereBounds(FVector::ZeroVector, FVector(50.0), 50.0);
+	const double Size0 = 2.0 * FMath::Pow(FMath::Max(Stone.BoxExtent.X * Stone.BoxExtent.Y * Stone.BoxExtent.Z, 1e-3), 1.0 / 3.0);       // cm, as wide on the average
 	for (int32 K = S.Flying.Num() - 1; K >= 0; --K)
 	{
 		FClod& Q = S.Flying[K];
@@ -905,7 +925,8 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			const Shot::FVec Over = Q.Piece.Place + Shot::FVec(0, 0, 3);
 			if (Trace(*World, ToWorld(Over), ToWorld(Over - Shot::FVec(0, 0, 60)), Hit))
 			{
-				const double Ground = Hit.ImpactPoint.Z / 100.0;
+				// the traces do not know the craters and the ruts
+				const double Ground = Hit.ImpactPoint.Z / 100.0 - (S.Ruts && IsGround(Hit.GetActor()) ? S.Ruts->Depth(Q.Piece.Place.X, Q.Piece.Place.Y) : 0.0);
 				bLies = Q.Piece.Place.Z <= Ground + 0.2 * Q.Piece.Size;
 				if (bLies)
 				{
@@ -922,7 +943,8 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 				bLies = true;
 			}
 		}
-		Clods->UpdateInstanceTransform(Q.Slot, FTransform(Q.Turn, ToWorld(Q.Piece.Place), FVector(100.0 * Q.Piece.Size / Size0)), true, false, true);
+		const FVector Scale = Q.Shape * (100.0 * Q.Piece.Size / Size0);
+		Clods->UpdateInstanceTransform(Q.Slot, FTransform(Q.Turn, ToWorld(Q.Piece.Place) - Q.Turn.RotateVector(Scale * Stone.Origin), Scale), true, false, true);
 		if (bLies)
 		{
 			S.Flying.RemoveAtSwap(K);
@@ -934,13 +956,13 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 	}
 
 	// ---- small round clouds
+	for (double Rest = Seconds; Rest > 1e-9 && S.Puffs.Num() > 0; Rest -= 0.02)
+	{
+		Shot::Together(P, S.Puffs.GetData(), S.PuffGround.GetData(), S.Puffs.Num(), FMath::Min(Rest, 0.02));
+	}
 	for (int32 K = S.Puffs.Num() - 1; K >= 0; --K)
 	{
-		Shot::FPuff& Q = S.Puffs[K];
-		for (double Rest = Seconds; Rest > 1e-9; Rest -= 0.02)
-		{
-			Q.Step(P, FMath::Min(Rest, 0.02), S.PuffGround[K]);
-		}
+		const Shot::FPuff& Q = S.Puffs[K];
 		S.PuffAge[K] += Seconds;
 		// light that it takes away in its middle
 		const double Thick = (P.SmokeOptics * Q.Smoke + P.DustOptics * Q.Dust) / (UE_DOUBLE_PI * Q.Radius * Q.Radius / 2);
@@ -949,6 +971,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			S.Puffs.RemoveAtSwap(K);
 			S.PuffGround.RemoveAtSwap(K);
 			S.PuffAge.RemoveAtSwap(K);
+			S.PuffWhite.RemoveAtSwap(K);
 		}
 	}
 	if (S.Puffs.Num() > BallCount)
@@ -957,6 +980,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		S.Puffs.RemoveAt(0, Over);
 		S.PuffGround.RemoveAt(0, Over);
 		S.PuffAge.RemoveAt(0, Over);
+		S.PuffWhite.RemoveAt(0, Over);
 	}
 	TArray<FTransform> Places;
 	for (int32 K = 0; K < FMath::Max(S.Puffs.Num(), S.Drawn[1]); ++K)
@@ -969,9 +993,9 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		const Shot::FPuff& Q = S.Puffs[K];
 		const double Sigma = 0.5 * Q.Radius, Room = FMath::Pow(2 * UE_DOUBLE_PI, 1.5) * Sigma * Sigma * Sigma;
 		Places.Add(FTransform(FQuat::Identity, ToWorld(Q.Place), FVector(6.0 * Sigma)));             // three sigma to each side
-		const float Values[6] = {static_cast<float>(Q.Place.X), static_cast<float>(-Q.Place.Y), static_cast<float>(Q.Place.Z), static_cast<float>(Sigma),
-			static_cast<float>(P.SmokeOptics * Q.Smoke / Room), static_cast<float>(P.DustOptics * Q.Dust / Room)};
-		Balls->SetCustomData(K, MakeArrayView(Values, 6), false);
+		const float Values[7] = {static_cast<float>(Q.Place.X), static_cast<float>(-Q.Place.Y), static_cast<float>(Q.Place.Z), static_cast<float>(Sigma),
+			static_cast<float>(P.SmokeOptics * Q.Smoke / Room), static_cast<float>(P.DustOptics * Q.Dust / Room), static_cast<float>(S.PuffWhite[K])};
+		Balls->SetCustomData(K, MakeArrayView(Values, 7), false);
 	}
 	if (Places.Num() > 0)
 	{
@@ -1007,6 +1031,13 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			To.Time = C.Next.Time;
 			To.Side = C.Next.Side;
 			To.Corner = C.Next.Corner;
+			To.Low = C.Next.Low;
+			To.High = C.Next.High;
+			for (int32 N = 0; N < 3; ++N)
+			{
+				S.Spent[N] += C.Spent[N];
+				C.Spent[N] = 0.0;
+			}
 			Send(CloudTextures[2 * K + C.Frames % 2], MoveTemp(C.Next.Texels));
 			C.Next.Texels = TArray<FFloat16Color>();
 			if (C.Frames == 1)
@@ -1028,9 +1059,15 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			C.Job = UE::Tasks::Launch(TEXT("TigerCloud"), [&C, Sun]
 			{
 				const double Now = C.Flow.Time(), From = FPlatformTime::Seconds();
+				const int32 Before = C.Flow.Steps();
 				C.Flow.Run(Now < 0.3 ? 0.03 : Now < 5.0 ? 0.05 : 0.1, 6, InParallel);
+				const double Solved = FPlatformTime::Seconds();
 				Pack(C.Flow, Sun, C.Next);
-				C.Slowest = FMath::Max(C.Slowest, 1000.0 * (FPlatformTime::Seconds() - From));
+				const double End = FPlatformTime::Seconds();
+				C.Spent[0] = 1000.0 * (Solved - From);
+				C.Spent[1] = 1000.0 * (End - Solved);
+				C.Spent[2] = C.Flow.Steps() - Before;
+				C.Slowest = FMath::Max(C.Slowest, 1000.0 * (End - From));
 			}, UE::Tasks::ETaskPriority::BackgroundNormal);
 		}
 		UMaterialInstanceDynamic* Look = CloudLooks[K];
@@ -1060,17 +1097,20 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			Look->SetScalarParameterValue(SideName, static_cast<float>(Side));
 			if (bUse)
 			{
-				Bounds += ToWorld(Corner);
-				Bounds += ToWorld(Corner + Shot::FVec(Shot::FCloud::Nx, Shot::FCloud::Ny, Shot::FCloud::Nz) * Side);
+				Bounds += ToWorld(Corner + Q.Low * Side);
+				Bounds += ToWorld(Corner + Q.High * Side);
 			}
 		};
 		Tell(C.Shown[0], TEXT("CornerA"), TEXT("SideA"), New1 == 0 || Mix < 1.0);
 		Tell(C.Shown[1], TEXT("CornerB"), TEXT("SideB"), New1 == 1 || Mix < 1.0);
+		Look->SetVectorParameterValue(TEXT("BoxLow"), FLinearColor(FVector(Bounds.Min.X, -Bounds.Max.Y, Bounds.Min.Z) / 100.0));
+		Look->SetVectorParameterValue(TEXT("BoxHigh"), FLinearColor(FVector(Bounds.Max.X, -Bounds.Min.Y, Bounds.Max.Z) / 100.0));
 		Look->SetScalarParameterValue(TEXT("Blend"), static_cast<float>(New1 == 1 ? Mix : 1.0 - Mix));
+		Look->SetScalarParameterValue(TEXT("White"), static_cast<float>(C.White));
 		Look->SetScalarParameterValue(TEXT("Fade"), static_cast<float>(FMath::Clamp(C.Fade, 0.0, 1.0)));
 		Look->SetScalarParameterValue(TEXT("Dense"), static_cast<float>(1.0 / (Grown * Grown * Grown)));
 		Box->SetWorldLocationAndRotation(Bounds.GetCenter(), FQuat::Identity);
 		Box->SetWorldScale3D(Bounds.GetSize() / 100.0);
-		Box->SetVisibility(true);
+		Box->SetVisibility(bDrawClouds && Bounds.GetVolume() > 0.0);
 	}
 }

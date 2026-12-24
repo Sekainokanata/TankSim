@@ -3,7 +3,7 @@
     import sys; sys.path.insert(0, r"D:\\TankSim\\cad\\ue")
     import ue_shots as s
     s.materials()     # /Game/TankSim/Shots: M_ShotCloud, M_ShotBall, M_ShotClod, M_ShotTracer; not while playing
-    s.check()         # while playing (Tiger131 or Tunisia): fires both guns, writes what happened to the log and to s.RESULT
+    s.check()         # while playing (Tiger131 or Tunisia): aims, fires both guns, writes what happened to the log and to s.RESULT
 
 cad/build_shots.py has to have written Content/TankSim/Shots/shots.txt before.
 """
@@ -103,14 +103,16 @@ def materials() -> None:
         corner = g.node("VectorParameter", parameter_name=f"Corner{n}")
         pins[f"Corner{n}"] = g.after("ComponentMask", corner, r=True, g=True, b=True, a=False)
         pins[f"Side{n}"] = g.node("ScalarParameter", parameter_name=f"Side{n}", default_value=1.0)
-    for name, value in (("Blend", 0.0), ("Fade", 0.0), ("Dense", 1.0)):
+    for name in ("BoxLow", "BoxHigh"):
+        pins[name] = g.after("ComponentMask", g.node("VectorParameter", parameter_name=name), r=True, g=True, b=True, a=False)
+    for name, value in (("Blend", 0.0), ("Fade", 0.0), ("Dense", 1.0), ("White", 0.97)):
         pins[name] = g.node("ScalarParameter", parameter_name=name, default_value=value)
     g.cloud("shot_cloud.hlsl", pins | g.view())
     g.done()
 
     g = _Graph("M_ShotBall", used_with_instanced_static_meshes=True, **_CLOUD)
     g.cloud("shot_ball.hlsl", {"Middle": g.instance(0, True), "Sigma": g.instance(3, False), "SmokeIn": g.instance(4, False),
-                               "DustIn": g.instance(5, False)} | g.view())
+                               "DustIn": g.instance(5, False), "White": g.instance(6, False)} | g.view())
     g.done()
 
     g = _Graph("M_ShotClod", used_with_instanced_static_meshes=True)
@@ -130,37 +132,73 @@ def materials() -> None:
     unreal.log("[shots] 4 materials")
 
 
-NAMES = ("in_the_air", "impacts", "clouds", "clods_flying", "shell", "distance", "time", "speed", "bounced", "burst", "x", "y", "z", "slowest_ms")
+NAMES = ("in_the_air", "impacts", "clouds", "clods_flying", "shell", "distance", "time", "speed", "bounced", "burst", "x", "y", "z", "slowest_ms",
+         "game_ms", "step_ms", "pictures_ms", "steps", "balls")
+# where the gun points for the check: to the right of the bow and up (deg); past the hills of the course, and into the land before the tank
+AIM = {"Tiger131": (10.0, 0.0), "Tunisia": (0.0, -7.2)}
 
 
-def check(seconds: float = 26.0) -> None:
-    """Fires Pzgr. 39, then Sprgr., then the machine gun for 2 s; the gun stays where it points. Ends by itself; see RESULT."""
+def check(right: float | None = None, up: float | None = None, seconds: float = 26.0, draw: bool = True) -> None:
+    """Turns the gun (AIM, unless told), fires Pzgr. 39, then Sprgr., then the machine gun for 2 s. Ends by itself; see RESULT.
+
+    RESULT["each_second"] tells what the frames cost while clods fly, clouds are drawn or nothing happens (the seconds before 0: aiming).
+    draw=False: the clouds are solved but not drawn; the difference is what the graphics card needs for them.
+    """
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
     if not world:
         raise RuntimeError("not playing")
     tiger = unreal.GameplayStatics.get_actor_of_class(world, unreal.TigerMechanism)
     shots = tiger.get_editor_property("shots")
+    shots.set_editor_property("draw_clouds", draw)
+    aim = AIM.get(unreal.GameplayStatics.get_current_level_name(world), (0.0, 0.0))
+    goal = {"hand": -(aim[0] if right is None else right), "elevation": aim[1] if up is None else up}
+    rate = {"hand": "hand_traverse_rate", "elevation": "elevation_rate"}
+    names = [str(n) for n in tiger.get_channel_names()]
     RESULT.clear()
-    RESULT.update(done=False, impacts=[], frames=0, longest_frame_ms=0.0)
+    RESULT.update(done=False, aim=goal, draw=draw, impacts=[], each_second=[], frames=0, longest_frame_ms=0.0)
     todo = [(0.5, lambda: shots.next_shell()), (0.6, tiger.fire), (8.0, tiger.fire), (16.0, lambda: tiger.set_coax_trigger(True)),
             (18.0, lambda: tiger.set_coax_trigger(False))]
-    state = {"t": 0.0, "seen": 0}
+    state = {"t": 0.0, "seen": int(dict(zip(NAMES, shots.get_shot_state()))["impacts"]), "aimed": False, "waited": 0.0}
+    second = {"at": 0, "frames": 0, "time": 0.0, "longest": 0.0}
+
+    def point(dt: float) -> bool:
+        """Turns the hand wheels; true when the gun points there, or after 20 s."""
+        now = dict(zip(names, tiger.get_channels()))
+        off = {k: goal[k] - (now[k] + (now["oil"] if k == "hand" else 0.0)) for k in goal}
+        state["waited"] += dt
+        there = all(abs(x) < 0.02 for x in off.values()) or state["waited"] > 20
+        for k, x in off.items():
+            tiger.set_editor_property(rate[k], 0.0 if there else max(-5.0, min(5.0, 4 * x)))
+        if there:
+            RESULT["points"] = {k: round(goal[k] - x, 2) for k, x in off.items()}
+        return there
 
     def tick(dt: float) -> None:
         try:
+            if not state["aimed"]:
+                state["aimed"] = point(dt)
+                return
             state["t"] += dt
             while todo and state["t"] >= todo[0][0]:
                 todo.pop(0)[1]()
             now = dict(zip(NAMES, shots.get_shot_state()))
             RESULT["frames"] += 1
-            if state["t"] > 0.5:
-                RESULT["longest_frame_ms"] = max(RESULT["longest_frame_ms"], 1000 * dt)
+            RESULT["longest_frame_ms"] = max(RESULT["longest_frame_ms"], 1000 * dt)
+            second["frames"] += 1
+            second["time"] += dt
+            second["longest"] = max(second["longest"], 1000 * dt)
+            if int(state["t"]) > second["at"]:
+                RESULT["each_second"].append({"to": int(state["t"]), "fps": round(second["frames"] / second["time"], 1), "longest_ms": round(second["longest"], 1),
+                                              **{k: round(now[k], 2) for k in ("clouds", "clods_flying", "balls", "game_ms")}})
+                second.update(at=int(state["t"]), frames=0, time=0.0, longest=0.0)
             if int(now["impacts"]) > state["seen"]:
                 state["seen"] = int(now["impacts"])
                 RESULT["impacts"].append({"at": round(state["t"], 2), **{k: round(v, 3) for k, v in now.items()}})
             if state["t"] < seconds:
                 return
-            RESULT.update(done=True, mean_fps=round(RESULT["frames"] / state["t"], 1), slowest_cloud_step_ms=now["slowest_ms"])
+            RESULT.update(done=True, mean_fps=round(RESULT["frames"] / state["t"], 1), slowest_cloud_state_ms=now["slowest_ms"], cloud_step_ms=now["step_ms"],
+                          cloud_steps=now["steps"], cloud_pictures_ms=now["pictures_ms"])
+            shots.set_editor_property("draw_clouds", True)
             unreal.log(f"[shots] {RESULT}")
         except Exception as error:                       # the game has ended
             RESULT.update(done=True, error=str(error))

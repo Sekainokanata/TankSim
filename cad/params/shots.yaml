@@ -135,6 +135,7 @@ gun:
   gamma:       {value: 1.25, unit: "", status: estimated, source: "weapon.yaml jet"}
   gas_constant: {value: 330, unit: J/(kg K), status: estimated, source: "同上"}
   smoke:       {value: 0.02, unit: "", status: derived, source: "米 EPA AP-42 15.3 の実射の測定(105 mm M490): 粒は装薬の 1.6 %(PM10)〜2.4 %(全部)。https://www.epa.gov/sites/default/files/2020-11/documents/b15_fp5.pdf"}
+  white:       {value: 0.97, unit: "", status: estimated, source: "煙の粒が当たった光のうち散らす分。発射薬の煙は塩の粒が多く白い"}
   burn:        {value: 0.15, unit: "", status: estimated, source: "砲口の外で燃える分(ガスに残る CO と H2 の熱 約 4.5 MJ/kg に対して)。ジグリコール火薬は炎が小さい"}
   blast:       {value: 0.8, unit: "", status: estimated, source: "weapon.yaml blast.blast_frac_of_rest: 弾を押した残りのうち爆風になる分"}
   hot:         {value: 0.6, unit: "", status: estimated, source: "出たガスのエネルギーのうち、雲の熱になる分。残りは爆風として遠くへ行く(強い衝撃波は近くの空気も温めるので 1 − 0.8 × 0.5)"}
@@ -144,12 +145,13 @@ gun:
 
 mg_gun:
   charge:      {value: 0.00285, unit: kg, status: estimated, source: "weapon.yaml mg34"}
-  smoke:       {value: 0.02, unit: "", status: estimated, source: "主砲と同じ"}
+  smoke:       {value: 0.008, unit: "", status: derived, source: "米 EPA AP-42 15.1 の 7.62 mm 弾の実測: 光をさえぎる細かい粒(PM2.5)は装薬の 0.74〜0.84 %(M118 と M62)。全部では 1.1〜1.4 %。https://www.epa.gov/sites/default/files/2020-11/documents/d15s01_feb08.pdf"}
   heat:        {value: 3.8e6, unit: J/kg, status: estimated, source: "weapon.yaml mg34"}
   rate:        {value: 900, unit: 1/min, status: estimated, source: "weapon.yaml mg34(音と同じ)"}
   belt:        {value: 150, unit: "", status: estimated, source: "弾帯袋(Gurtsack)1 つ 150 発"}
   change:      {value: 8, unit: s, status: estimated, source: "弾帯の交換。資料なし"}
   tracer_each: {value: 5, unit: "", status: estimated, source: "何発に1発が曳光弾か。資料なし"}
+  unsteady:    {value: 0.2, unit: "", status: estimated, source: "1発ごとのガスの速さと向きの乱れ。乱れた噴流の中心で、速さの乱れは平均の 0.2〜0.28"}
 
 optics:
   smoke:       {value: 4000, unit: m2/kg, status: estimated, source: "1 µm 以下の煙の粒の減光 3〜6 m2/g"}
@@ -159,4 +161,5 @@ dust:
   threshold:   {value: 7.0, unit: m/s, status: estimated, source: "地面のすぐ上で乾いた土が舞い始める風"}
 burst:
   smoke:       {value: 0.10, unit: "", status: estimated, source: "アマトール 40/60 の爆発の煙。TNT より少ない"}
+  white:       {value: 0.8, unit: "", status: estimated, source: "煙の粒が当たった光のうち散らす分。酸素が約 18 % 足りず、煤が混じるので灰色(煤だけなら 0.2〜0.3、TNT は黒)"}
   heat:        {value: 0.5, unit: "", status: estimated, source: "爆風になった残りが熱い雲になる"}

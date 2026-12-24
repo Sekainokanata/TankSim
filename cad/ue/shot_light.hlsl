@@ -2,11 +2,11 @@
 struct FShotLight
 {
 	// Light that a cubic piece of the cloud sends to the eye, for each part of light it takes out of the way (scene units).
-	// Smoke scatters nearly all, dust of the ground less, and less of the blue. Sun, Arrives: light of the sun and the part of it
+	// Smoke scatters the part White of it, dust of the ground less of the blue. Sun, Arrives: light of the sun and the part of it
 	// that comes through to here; light that was scattered several times goes farther and has lost its direction (Wrenninge).
-	float3 Source(float Smoke, float Dust, float Arrives, float Cos, float3 Sun, float High, float3 Sky)
+	float3 Source(float Smoke, float Dust, float White, float Arrives, float Cos, float3 Sun, float High, float3 Sky)
 	{
-		float3 Own = (Smoke * float3(0.97, 0.97, 0.975) + Dust * float3(0.955, 0.90, 0.80)) / max(Smoke + Dust, 1e-6);
+		float3 Own = (Smoke * White + Dust * float3(0.955, 0.90, 0.80)) / max(Smoke + Dust, 1e-6);
 		float3 Sum = 0, Part = Own;
 		float Deep = -log(max(Arrives, 1e-6)), G = 0.55;
 		for (int K = 0; K < 5; ++K)
