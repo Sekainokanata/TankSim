@@ -69,6 +69,10 @@ namespace TankVehicleSound
 		bool Fire(const tanksnd_vehicle_shot& Shot) { return tanksnd_vehicle_fire(Vehicle, &Shot) == 0; }
 		/** The trigger of the coaxial machine gun, elevation in rad. */
 		void SetCoax(bool bTrigger, double Elevation) { tanksnd_vehicle_coax(Vehicle, bTrigger ? 1 : 0, Elevation); }
+		/** Its belt: seconds until a new one lies in the gun, 0 when there is one. */
+		void SetCoaxBelt(double Seconds) { tanksnd_vehicle_coax_belt(Vehicle, Seconds); }
+		/** A projectile arrives. False without the data or when there are too many at a time. */
+		bool Impact(const tanksnd_hit& Hit) { return tanksnd_vehicle_hit(Vehicle, &Hit) == 0; }
 		void SetFanStage(int Stage) { tanksnd_vehicle_set_fan_stage(Vehicle, Stage); }
 		bool SetHatches(const char* State, double FadeSeconds = 0.3);
 		void SetHeadset(bool bOn);

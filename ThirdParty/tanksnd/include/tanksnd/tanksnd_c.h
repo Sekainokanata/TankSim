@@ -26,7 +26,9 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 13  /* 13 (2026-12-24): the auxiliaries as a step of their own (tanksnd_vehicle_auxiliaries);
+#define TANKSND_API_VERSION 14  /* 14 (2026-12-24): where the projectiles arrive (tanksnd_vehicle_hit) and the change of the
+                                      machine gun's belt (tanksnd_vehicle_coax_belt);
+                                 * 13 (2026-12-24): the auxiliaries as a step of their own (tanksnd_vehicle_auxiliaries);
                                    12 (2026-12-24): the track on the ground (tanksnd_track_on_ground, three more
                                       values in tanksnd_vehicle_motion) and the turned turret inside
                                       (tanksnd_interior_set_turret);
@@ -465,9 +467,30 @@ int tanksnd_vehicle_fire(tanksnd_vehicle* v, const tanksnd_vehicle_shot* s);
 /* API 11: the coaxial MG 34. Between the blocks: whether the trigger is pressed from the next block on, and
  * where the gun points (rad, + = up); the turret from the input of begin. The gun runs its cycle by itself: it
  * fires from the open bolt, the first round 39 ms after the trigger, then 900 a minute, and stops with the bolt
- * at the rear. The belt never ends. Outside: blast and, in front, the bullet's shock wave, each for the place
+ * at the rear, as long as there is a belt (tanksnd_vehicle_coax_belt). Outside: blast and, in front, the bullet's shock wave, each for the place
  * of the listener, and echoes; inside: data/coax.*. 0 = ok, -1 = no data. */
 int tanksnd_vehicle_coax(tanksnd_vehicle* v, int trigger, double elevation);
+/* API 14: the belt of the coaxial gun, between the blocks, as often as the host likes: seconds until a new one lies
+ * in the gun, 0 = there is one. When it leaves 0 the last round was fired: the bolt runs home on the empty chamber
+ * and the belt is changed (8 s, heard inside); no trigger fires the gun until then. 0 = ok, -1 = no data. */
+int tanksnd_vehicle_coax_belt(tanksnd_vehicle* v, double change_s);
+/* API 14: a projectile arrives, between the blocks. The host works out its way and what the ground does; it calls
+ * this when it arrives, and the sound gets to the listener when it does. Heard: the burst, the blow, the thrown soil
+ * and the whine of what flies on; echoes of bursts from the hills; inside through the turret's roof. Up to 8 for one block. No
+ * allocation. 0 = ok, -1 = no data, unknown ammo or too many. */
+typedef struct tanksnd_hit {
+    const char* ammo;            /* as tanksnd_vehicle_shot, or "sS": a bullet of the machine guns */
+    int soil;                    /* 0 hard (rock, road), 1 dry field, 2 soft */
+    double place[2];             /* world, m */
+    double speed;                /* m/s when it arrives; 0: it bursts in the air */
+    double leaves[3];            /* m/s, world, z up: how it flies on; 0: it does not */
+    int bursts;
+    double depth;                /* m under the ground where it bursts; < 0: over it */
+    double in_ground_s;          /* from the ground's surface to the burst, or to its rest */
+    double thrown, thrown_energy;/* m3 of soil, J */
+    double delay_s;              /* after the start of the next block */
+} tanksnd_hit;
+int tanksnd_vehicle_hit(tanksnd_vehicle* v, const tanksnd_hit* h);
 /* API 9: the engine, between the blocks. STOP: the ignition is off. START: the electric starter turns the
  * engine from standstill until it runs, then it is RUN (the state after create). Only for a vehicle that
  * follows a host: the crank speed stays the host's (motion.drive.crank, fuel 0 while the ignition is off or

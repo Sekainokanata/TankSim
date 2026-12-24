@@ -29,13 +29,14 @@ struct GunData : BakedSignals {
 };
 // One round of the coaxial MG 34 inside (tools/bake_coax.py), on the clock of its cycle.
 struct CoaxData : BakedSignals {
-    enum { FIRE = 0, LOCK = 1 };
+    enum { FIRE = 0, LOCK = 1, CHANGE = 2, PARTS = 3 };         // CHANGE: a new belt, from the last round on
     std::vector<std::string> names;                      // sources of the interior bank
     struct Part { int source; Signal signal; };
-    std::vector<Part> parts[2];                          // FIRE, LOCK: variant after variant
-    std::vector<int> first[2];                           // of each variant in parts, and the end
-    int variants = 0;
+    std::vector<Part> parts[PARTS];                      // variant after variant
+    std::vector<int> first[PARTS];                           // of each variant in parts, and the end
+    int variants[PARTS] = {};
     double period = 0, jitter = 0, sear = 0;             // s; of the period: standard deviation, where the bolt is held
+    double change = 0;                                   // s, a new belt
     std::array<double, 3> muzzle{};
     void load(const std::string& dir);
 };

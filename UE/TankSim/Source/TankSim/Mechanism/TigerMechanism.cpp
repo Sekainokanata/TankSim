@@ -113,6 +113,11 @@ private:
 	TArray<FCell> Cells;
 };
 
+struct FTigerImpacts
+{
+	TArray<FTigerImpact> List;                     // of this frame
+};
+
 ATigerMechanism::~ATigerMechanism() = default;
 
 ATigerMechanism::ATigerMechanism(FVTableHelper& Helper) : Super(Helper) {}
@@ -1039,6 +1044,8 @@ void ATigerMechanism::BeginPlay()
 	{
 		Gear = 1;
 	}
+	SoundImpacts = MakeUnique<FTigerImpacts>();
+	Shots->OnImpact.AddWeakLambda(this, [this](const FTigerImpact& Impact) { SoundImpacts->List.Add(Impact); });
 	BeginShots();
 	if (bKeys)
 	{
@@ -1095,6 +1102,12 @@ void ATigerMechanism::SendSound(float Seconds)
 	SoundClock += Seconds;
 	const bool bFires = bSoundFire;
 	bSoundFire = false;
+	TArray<FTigerImpact> Impacts;
+	if (SoundImpacts)
+	{
+		Impacts = MoveTemp(SoundImpacts->List);
+		SoundImpacts->List.Reset();
+	}
 	const APlayerController* Player = GetWorld()->IsGameWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	if (!Player || !bLoaded || Hearing == ETigerHearing::Off || TimeScale < 0.999f)
 	{
@@ -1133,6 +1146,30 @@ void ATigerMechanism::SendSound(float Seconds)
 	M.Input.turret_azimuth = FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand]);
 	M.bFires = bFires;
 	M.bCoax = Shots->CoaxFires();
+	M.BeltChange = Shots->CoaxChange();
+	for (const FTigerImpact& Impact : Impacts)
+	{
+		static const char* const Names[] = {"Pzgr39", "Sprgr", "sS", "sS"};
+		tanksnd_hit Hit = {};
+		Hit.ammo = Names[FMath::Clamp(Impact.Shell, 0, 3)];
+		Hit.soil = Impact.Soil;
+		Hit.place[0] = Impact.Place.X / 100.0;
+		Hit.place[1] = -Impact.Place.Y / 100.0;
+		Hit.speed = Impact.Speed;
+		if (Impact.bBounced)
+		{
+			Hit.leaves[0] = Impact.Leaves.X;
+			Hit.leaves[1] = -Impact.Leaves.Y;
+			Hit.leaves[2] = Impact.Leaves.Z;
+		}
+		Hit.bursts = Impact.bBurst ? 1 : 0;
+		// high in the air the ground below it was not looked for: over the ground at the vehicle
+		Hit.depth = Impact.Depth > -99.0 ? Impact.Depth : FMath::Min(-10.0, (Floor - Impact.Place.Z) / 100.0);
+		Hit.in_ground_s = Impact.InGround;
+		Hit.thrown = Impact.Thrown;
+		Hit.thrown_energy = Impact.ThrownJoule;
+		M.AddImpact(Hit, Impact.Late);
+	}
 	M.Shot.ammo = Shots->FiredAmmo();
 	M.Shot.turret_azimuth = M.Input.turret_azimuth;
 	M.Shot.elevation = FMath::DegreesToRadians(Channels[ChElevation]);

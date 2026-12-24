@@ -24,6 +24,8 @@ SCENES = {
     "gun": ("flat", "azimuth=20 elevation=3 " + START + "".join(f"t={t} fire=1 " for t in SHOTS) + "t=17 end=1"),
     "echo": ("flat", "gear=0 hold=1 t=3 fire=1 t=6 end=1"),
     "coax": ("flat", "gear=0 hold=1 t=2 coax=1 t=3 coax=0 t=5 end=1"),
+    "impact": ("flat", "gear=0 hold=1 t=2 hit=Sprgr:500:40 t=5 hit=Pzgr39:400:-60 t=8 coax=1 belt=0 t=9 belt=8 coax=0 "
+               + " ".join(f"t={9.2 + k / 15:.3f} hit=sS:{150 + 7 * (k % 4)}:{k}" for k in range(15)) + " t=12 end=1"),
     "course": ("course", START + "t=26 end=1"),
     "brake": ("flat", START + "t=9 throttle=0 t=9.5 brake=1 t=12 brake=0 throttle=1 t=16 home=1 t=18 end=1"),
     "turn": ("flat", "gear=1 hold=1 t=1 throttle=1 t=4 steer=1 t=6 steer=4 t=8 steer=0 throttle=0 brake=1 t=10 gear=-1 brake=0 throttle=1 "
@@ -88,6 +90,13 @@ def main() -> int:
             check(len(on) in (15, 16) and 60 < gap.min() and gap.max() < 73 and 20 < loud.max() < 120,
                   f"coax: {len(on)} rounds in a second, {gap.min():.0f} to {gap.max():.0f} ms apart, {loud.max():.0f} Pa behind the turret; "
                   f"played up to {np.abs(played).max():.2f}")
+        elif name == "impact":
+            def loud(a: float, b: float) -> float:
+                return float(np.abs(raw[int(a * 48000):int(b * 48000)]).max())
+            i = int(2.5 * 48000)
+            on = 2.5 + np.argmax(np.abs(raw[i:]).max(1) > 5) / 48000
+            check(10 < loud(3, 4) < 100 and 1.45 < on - 2 < 1.65,
+                  f"impact: a high-explosive shell 512 m away is heard after {on - 2:.2f} s with {loud(3, 4):.0f} Pa; idling {loud(1, 2):.1f}, shot into the soil {loud(6, 7):.1f}")
         elif name == "start":
             def level(a: float, b: float) -> float:
                 return 10 * np.log10((raw[int(a * 48000):int(b * 48000)] ** 2).mean() / 4e-10 + 1e-9)

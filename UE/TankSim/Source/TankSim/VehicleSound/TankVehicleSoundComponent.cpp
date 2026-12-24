@@ -365,6 +365,11 @@ public:
 					Sound->Fire(Moment.Shot);
 				}
 				Sound->SetCoax(Moment.bCoax, Moment.Shot.elevation);
+				Sound->SetCoaxBelt(Moment.BeltChange);
+				for (int32 K = 0; K < Moment.NumImpacts; ++K)
+				{
+					Sound->Impact(Moment.Impacts[K]);
+				}
 				if (Applied.Engine != Moment.Engine)
 				{
 					Sound->SetEngine(Moment.Engine);
@@ -377,6 +382,7 @@ public:
 			{
 				Apply(*Sound, Now);
 				Sound->SetCoax(false, 0.0);
+				Sound->SetCoaxBelt(0.0);
 				Input = Now.Input;
 				Smooth(Listener, Now.Listener);
 			}
