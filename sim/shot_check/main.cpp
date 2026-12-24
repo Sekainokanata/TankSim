@@ -8,6 +8,7 @@
 //   gas                                         -> what comes out of the muzzle: time, momentum, heat, the three puffs
 //   dust <joule> <distance> <soil>              -> kg/m2 that the wave raises
 //   puff <shell> <soil> <speed> <angle deg> <count> <seconds>   -> the dust and gas of an impact after that time
+//   jet <seconds of fire> <seconds> <wind 0/1>  -> smoke of a burst of the machine gun after that time
 //   strike <shell> <soil> <speed> <angle deg> <seconds> <cell> <file or ->   -> the same for the cloud of an impact
 //   cloud <soil> <height of the bore> <seconds> <cell> <file or ->   -> a line each tenth of a second or so; pictures into <file>_<n>.ppm
 
@@ -273,6 +274,50 @@ int main(int Count, char** Words)
 				Wide = std::max(Wide, A.Radius);
 			}
 			std::printf("dust %.4g smoke %.4g fastest %.2f top %.2f radius %.2f\n", Dust, Smoke, Fast, Top, Wide);
+		}
+		else if (Word == "jet")
+		{
+			// a burst of the machine gun in still or moving air: the air that all shots together push, and how much light the smoke takes from the side
+			double Fires = 0, Seconds = 0, Windy = 0;
+			In >> Fires >> Seconds >> Windy;
+			FParams Air = P;
+			if (Windy == 0) { Air.Wind[0] = Air.Wind[1] = 0; }
+			FDice Dice(3);
+			std::vector<FPuff> Q;
+			std::vector<double> Grounds;
+			double Next = 0, Given = 0, Smoke = 0;
+			for (double T = 0; T < Seconds; T += 1.0 / 60)
+			{
+				for (; Next <= T && Next < Fires; Next += 1 / P.MgRate)
+				{
+					Q.push_back(MachinePuff(Air, {0, 0, 2.27}, {1, 0, 0}, Dice));
+					Grounds.push_back(0);
+					Given += Q.back().Speed.X * Q.back().Air;
+				}
+				Together(Air, Q.data(), Grounds.data(), static_cast<int>(Q.size()), 1.0 / 60);
+			}
+			double Has = 0, Fast = 0, Weight = 0, Thick = 0, Far = 0;
+			for (const FPuff& A : Q)
+			{
+				Has += A.Speed.X * A.Air;
+				Smoke += A.Smoke;
+				Far = std::max(Far, A.Place.X);
+				if (std::fabs(A.Place.X - 5) < 1) { Fast += A.Speed.X; Weight += 1; }
+			}
+			for (double X = 0; X < 30; X += 0.1)
+			{
+				for (double Z = 0; Z < 8; Z += 0.1)
+				{
+					double Sum = 0;
+					for (const FPuff& A : Q)
+					{
+						const double G = 0.5 * A.Radius, D2 = (A.Place.X - X) * (A.Place.X - X) + (A.Place.Z - Z) * (A.Place.Z - Z);
+						Sum += P.SmokeOptics * A.Smoke / (2 * Pi * G * G) * std::exp(-D2 / (2 * G * G));
+					}
+					Thick = std::max(Thick, Sum);
+				}
+			}
+			std::printf("shots %d given %.4g has %.4g smoke %.4g at_5m %.3g far %.3g thick %.4g\n", static_cast<int>(Q.size()), Given, Has, Smoke, Weight > 0 ? Fast / Weight : 0, Far, Thick);
 		}
 		else if (Word == "strike")
 		{

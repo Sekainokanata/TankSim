@@ -106,6 +106,7 @@ gun.bore 0.088
 gun.gamma 1.25
 gun.gas_constant 330
 gun.smoke 0.02
+gun.white 0.97
 gun.burn 0.15
 gun.blast 0.8
 gun.hot 0.6
@@ -113,15 +114,17 @@ gun.side_share 0.55
 gun.side_angle 0.698131701
 gun.window_back 0.222
 mg.charge 0.00285
-mg.smoke 0.02
+mg.smoke 0.008
 mg.heat 3800000
 mg.rate 15
 mg.belt 150
 mg.change 8
 mg.tracer_each 5
+mg.unsteady 0.2
 optics.smoke 4000
 optics.dust 45
 dust.sink 0.03
 dust.threshold 7
 burst.smoke 0.1
+burst.white 0.8
 burst.heat 0.5

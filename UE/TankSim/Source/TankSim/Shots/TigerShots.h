@@ -79,9 +79,14 @@ public:
 	FTigerImpactEvent OnImpact;
 
 	/** For tests: number of shells in the air, impacts, clouds, clods; then of the last impact shell, distance (m), time (s), speed (m/s),
-	 *  bounced, burst, and place (m, right-handed); time of the slowest step of a cloud (ms). */
+	 *  bounced, burst, and place (m, right-handed); time of the slowest state of a cloud (ms); then what it costs: ms of the game thread
+	 *  for a frame (mean of the last ones), ms of one step of the air, ms and number of all pictures and steps until now, small round clouds. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	TArray<double> GetShotState() const;
+
+	/** For tests: without them the air is solved all the same. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
+	bool bDrawClouds = true;
 
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 

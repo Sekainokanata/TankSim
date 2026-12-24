@@ -105,6 +105,9 @@ namespace Shot
 			One("mg.belt", P.MgBelt);
 			One("mg.change", P.MgChange);
 			One("mg.tracer_each", P.MgTracerEach);
+			One("mg.unsteady", P.MgUnsteady);
+			One("gun.white", P.GunWhite);
+			One("burst.white", P.BurstWhite);
 			One("optics.smoke", P.SmokeOptics);
 			One("optics.dust", P.DustOptics);
 			One("dust.sink", P.DustSink);

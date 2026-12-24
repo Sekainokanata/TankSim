@@ -87,7 +87,8 @@ namespace Shot
 		// the gun: gas that follows the shell (Muzzle.h)
 		double GunCharge = 0, GunHeat = 0, GunLoss = 0, GunVolume = 0, GunBore = 0, GasGamma = 0, GasR = 0;
 		double GunSmoke = 0, GunBurn = 0, GunBlast = 0, GunHot = 0, SideShare = 0, SideAngle = 0, WindowBack = 0;
-		double MgCharge = 0, MgSmoke = 0, MgHeat = 0, MgRate = 0, MgBelt = 0, MgChange = 0, MgTracerEach = 0;
+		double MgCharge = 0, MgSmoke = 0, MgHeat = 0, MgRate = 0, MgBelt = 0, MgChange = 0, MgTracerEach = 0, MgUnsteady = 0;
+		double GunWhite = 0, BurstWhite = 0;     // part of the light that a grain of the smoke sends on and does not swallow
 		double SmokeOptics = 0, DustOptics = 0;  // m2/kg of light taken out
 		double DustSink = 0;                     // m/s
 		double DustThreshold = 0;                // m/s of wind close to the ground

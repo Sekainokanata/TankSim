@@ -104,6 +104,11 @@ def cloud() -> None:
     expect("  divergence left over (speed / cube)", max(x["leak"] / (x["fastest"] / x["cell"]) for x in lines), 0, 0.03)
     expect("  slower at the end, m/s", lines[-1]["fastest"], 2, 15)
     print("     time of one step, ms", f"{sum(x['ms'] for x in lines) / len(lines):.0f}")
+    # a steady round jet of 30 shots in 2 s (80 N) has 57 / x m/s in its middle and half of that over its width: 5.7 m/s at 5 m
+    jet = named(ask(["jet 2 2 0"])[0])
+    expect("machine gun, 2 s: momentum kept", jet["has"] / jet["given"], 0.999, 1.001)
+    expect("  speed of the air 5 m ahead, m/s", jet["at_5m"], 3, 8)
+    expect("  light it takes from the side at the thickest place", 1 - 2.718 ** -jet["thick"], 0.1, 0.5)
     for name, kind, angle in (("Pzgr. 39", 0, 2), ("Sprgr.", 1, 5), ("s.S.", 2, 3)):
         h = named(ask([f"puff {kind} 1 600 {angle} 16 1"])[0])
         print(f"     {name}: dust {h['dust'] * 1000:.1f} g, smoke {h['smoke'] * 1000:.1f} g, after 1 s {h['top']:.1f} m high")

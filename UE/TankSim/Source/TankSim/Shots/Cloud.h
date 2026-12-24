@@ -30,9 +30,13 @@ namespace Shot
 		double Air = 0;                          // kg, all that moves with it
 		double Heat = 0;                         // J over the air around
 		double Smoke = 0, Dust = 0;              // kg
-		/** Goes on for this time and mixes with the air it meets. Ground: its height there; without it there is no wind either. */
-		void Step(const FParams& P, double Dt, double Ground = -1e9);
+		/** Goes on for this time and mixes with the air it meets. Ground: its height there; without it there is no wind either.
+		 *  Free: part of its surface where the air is not that of other puffs; Around: speed of the air at its surface against the wind. */
+		void Step(const FParams& P, double Dt, double Ground = -1e9, double Free = 1, const FVec& Around = FVec());
 	};
+
+	/** Many puffs go on for this time. Where they overlap they mix with each other instead of with fresh air: the shots of a burst become one jet. */
+	void Together(const FParams& P, FPuff* Puffs, const double* Grounds, int Count, double Dt);
 
 	/** Gas that a shot leaves behind: forward and through the windows, after so much time that it can go on the grid. */
 	struct FMuzzleGas
@@ -46,8 +50,8 @@ namespace Shot
 	/** Slowest: m/s; the fastest puff is as slow as that at the end. */
 	FMuzzleGas Discharge(const FParams& P, const FVec& Tip, const FVec& Bore, const FVec& Left, double Slowest);
 
-	/** Gas of one shot of the machine gun. */
-	FPuff MachinePuff(const FParams& P, const FVec& Tip, const FVec& Bore);
+	/** Gas of one shot of the machine gun, a metre before it; each one goes a little another way. */
+	FPuff MachinePuff(const FParams& P, const FVec& Tip, const FVec& Bore, FDice& Dice);
 
 	/** Dust, and the gas of a burst, that an impact throws into the air: Count balls with the speeds that the soil has. Charge: kg TNT. */
 	void Splash(const FParams& P, const FHit& Hit, double Charge, const FVec& Normal, int Soil, int Count, FDice& Dice, std::vector<FPuff>& Out);
@@ -97,6 +101,7 @@ namespace Shot
 
 		bool Over() const { return bOver; }
 		double Time() const { return Clock; }
+		int Steps() const { return Stepped; }    // since Begin
 		double Cell() const { return H; }
 		/** Corner of the grid (m); it moves with the wind. */
 		FVec Corner() const { return Origin; }
@@ -107,6 +112,8 @@ namespace Shot
 		/** For the picture, x first, then y, then z: light taken out by smoke and by dust (1/m), sun that arrives (0..1), temperature (K over the air). */
 		struct FLook { float Smoke, Dust, Sun, Hot; };
 		const std::vector<FLook>& Look() const { return Picture; }
+		/** The cubes that hold anything to see: from, to (not included); after Shine. */
+		int Filled[2][3] = {};
 
 		/** Of the last step, for the checks: largest divergence that is left, 1/s. */
 		double Leak = 0;
@@ -122,6 +129,8 @@ namespace Shot
 		void Push(double Dt, const FParallel& Parallel);
 		void Solve(const FParallel& Parallel);
 		void Raise(double Dt);
+		void Search();
+		void Soften(float FLook::* Of);
 		void Fit();
 		void Regrid(double Side, const FVec& From);
 
@@ -140,6 +149,8 @@ namespace Shot
 		FGroundPatch Land;
 		std::vector<FBox> Tank;
 		std::vector<float> F[Fields], G[Fields], Forth[Fields];
+		struct FSpot { int N = 0; float A = 0, B = 0, C = 0; };     // between eight cubes
+		std::vector<FSpot> Origins;              // where the air of each cube was a step ago
 		std::vector<unsigned char> Solid;
 		std::vector<int> Floor;                  // lowest cube with air of each column
 		std::vector<float> Loose;                // kg/m2 of dust that lies ready, on a grid of Land
@@ -147,6 +158,7 @@ namespace Shot
 		std::vector<FLook> Picture;
 		FVec Origin, Frame;                      // m; m/s of the grid
 		double H = 0.2, Clock = 0;
+		int Stepped = 0;
 		bool bOver = true;
 		FDice Dice;
 	};
