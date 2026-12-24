@@ -60,6 +60,8 @@ public:
 	void Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigger);
 	/** The machine gun really fires, with the trigger as it was at the last Move. */
 	bool CoaxFires() const;
+	/** The round of the last shot of the gun, as the sound calls it. */
+	const char* FiredAmmo() const;
 	/** Pzgr. 39 or Sprgr. for the next loading. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void NextShell();

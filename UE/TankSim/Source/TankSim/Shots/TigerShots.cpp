@@ -145,7 +145,7 @@ struct FTigerShotsState
 	TArray<double> PuffGround, PuffAge;
 	TArray<TUniquePtr<FCloudWork>> Clouds;
 
-	int32 Loaded = Shot::ArmourPiercing, Wanted = Shot::ArmourPiercing;
+	int32 Loaded = Shot::ArmourPiercing, Wanted = Shot::ArmourPiercing, Fired = Shot::ArmourPiercing;
 	bool bFire = false;
 	int32 Belt = 0, Count = 0;                    // rounds in the belt; fired
 	double Change = 0;                            // s until the new belt lies in the gun
@@ -535,7 +535,13 @@ void UTigerShots::Fire()
 	if (State && Balls)
 	{
 		State->bFire = true;
+		State->Fired = State->Loaded;
 	}
+}
+
+const char* UTigerShots::FiredAmmo() const
+{
+	return State && State->Fired == Shot::HighExplosive ? "Sprgr" : "Pzgr39";      // stay where they are: another thread reads them
 }
 
 bool UTigerShots::CoaxFires() const
