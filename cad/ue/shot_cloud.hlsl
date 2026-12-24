@@ -12,7 +12,7 @@ float3 D = normalize(W - O);
 float Far = length(W - O) * Depth / max(Pixel, 1.0);
 float3 Low = Blend >= 1 ? CornerB : Blend <= 0 ? CornerA : min(CornerA, CornerB);
 float3 High = Blend >= 1 ? CornerB + SideB * Count : Blend <= 0 ? CornerA + SideA * Count : max(CornerA + SideA * Count, CornerB + SideB * Count);
-float3 Flat = abs(D) < 1e-5 ? 1e-5 : D;
+float3 Flat = select(abs(D) < 1e-5, (float3)1e-5, D);
 float3 P0 = (Low - O) / Flat, P1 = (High - O) / Flat;
 float3 In = min(P0, P1), Out = max(P0, P1);
 float From = max(max(In.x, In.y), max(In.z, 0.0)), To = min(min(Out.x, Out.y), min(Out.z, Far));
