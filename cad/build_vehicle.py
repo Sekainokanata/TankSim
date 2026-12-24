@@ -206,6 +206,18 @@ def carried(v: Vehicle) -> None:
               "Turret_carried" if i["turret"] else "Hull_carried", mat4(i["matrix"]))
 
 
+def interior(v: Vehicle) -> None:
+    """Sight, machine gun, seats, ammunition and wiring, in nodes of their own because they stay when the
+    covers are taken away; and the crank arms of the idlers. Already in the vehicle frame."""
+    v.node("Turret_inside", "Turret")
+    v.node("Hull_inside", "Hull")
+    v.node("Idler_cranks", "Hull")
+    nodes = {"elevating": "Gun_elevating", "linked": "Turret_inside", "turret": "Turret_inside", "hull": "Hull_inside", "idler": "Idler_cranks"}
+    for i in load(v.out / "interior" / "assembly_interior.json")["instances"]:
+        v.add(f"in_{i['name']}", f"in_{i['part']}", v.out / "interior" / "parts" / f"{i['part']}.glb",
+              looks.interior_look(i["part"], i["material"]), nodes[i["moves"]], mat4(i["matrix"]))
+
+
 def main(out: Path) -> None:
     v = Vehicle(out)
     data = load(out / "hull" / "assembly_hull.json")
@@ -218,6 +230,7 @@ def main(out: Path) -> None:
     propshaft(v)
     turret(v, where["turret"])
     carried(v)
+    interior(v)
     path = v.write()
     print(f"{path}: {len(v.instances)} instances, {len(v.meshes)} meshes, {len(v.nodes)} nodes")
     for k, n in Counter(m["material"] for m in v.meshes.values()).items():

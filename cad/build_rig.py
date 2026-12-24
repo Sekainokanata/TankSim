@@ -50,6 +50,7 @@ from tiger_cad import engine_aux as ea
 from tiger_cad import engine_bay as bay
 from tiger_cad import engine_body as eb
 from tiger_cad import fittings as fi
+from tiger_cad import interior as it
 from tiger_cad import layout as lo
 from tiger_cad import olvar as ol
 from tiger_cad import propshaft as ps
@@ -697,6 +698,8 @@ def turret(rig: Rig, vehicle: dict) -> None:
         kind, o, axis, q = one_dof(d)
         rig.move(n, *before, rig.joint(kind, {"elevation": 1.0}, o, axis, rig.table(n, float(e[0]), 0.5, q)))
 
+    sight_and_balancer(rig, je)
+
     # oil pump and motor: rotors, and vanes that follow the eccentric casing ring
     motor = rig.movers["turret_motor_rotor"][0]
     ax = np.array(rig.inst["turret_pump_rotor"]["matrix"])
@@ -724,6 +727,28 @@ def turret(rig: Rig, vehicle: dict) -> None:
     for n, k in (("turret_bevel_1a", large), ("turret_bevel_1b", upright)):
         m = np.array(rig.inst[n]["matrix"])
         rig.move(n, rig.joint("rotate", k, m[:3, 3], m[:3, 2]))
+
+
+def sight_and_balancer(rig: Rig, je: dict) -> None:
+    """Sight and spring balancer. The head of the sight and the machine gun move with the gun (node Gun_elevating)."""
+    e = np.arange(tu.EL.min, tu.EL.max + 0.5, 0.5)
+    rest, series = it.poses(0.0), [it.poses(v) for v in e]
+    curve = lambda n, q: rig.table(f"in_{n}", float(e[0]), 0.5, q)  # noqa: E731
+    by_gun = lambda kind, o, axis, table: rig.joint(kind, {"elevation": 1.0}, o, axis, table)  # noqa: E731
+    for n, before in (("sight_body", [je]), ("sight_hanger", []), ("balance_lever", []), ("aux_spring", [je]), ("aux_rod", [])):
+        d = np.array([inv(rig.matrix(before, {"elevation": v})[0]) @ s[n] @ inv(rest[n]) for v, s in zip(e, series)])
+        kind, o, axis, q = one_dof(d)
+        assert kind == "rotate", n
+        rig.move(f"in_{n}", *before, by_gun(kind, o, axis, curve(n, q)))
+    rig.move("in_sight_pads", *rig.movers["in_sight_body"])
+    # the main spring follows the ball in the lever: it swings about its rear ball sideways and up, the spindle also slides
+    m = rest["balance_spring"]
+    x = np.array([s["balance_spring"][:3, 0] for s in series])
+    side = np.degrees(np.arctan2(x[:, 1], x[:, 0]))
+    down = -np.degrees(np.arcsin(x[:, 2]))
+    swing = [by_gun("rotate", m[:3, 3], (0, 0, 1), curve("balance_side", side)), by_gun("rotate", m[:3, 3], m[:3, 1], curve("balance_down", down))]
+    rig.move("in_balance_spring", *swing)
+    rig.move("in_balance_rod", *swing, by_gun("slide", (0, 0, 0), m[:3, 0], curve("balance_length", [it.spring_length(v) for v in e])))
 
 
 # -------------------------------------------------------------------- check --
@@ -768,6 +793,9 @@ def check(rig: Rig, where: np.ndarray, cases: list[dict]) -> dict:
         for n, m in want.items():
             if not n.startswith(("turret_pump", "turret_bevel_1")):
                 note("turret", difference(got[n], m, n), (n, {k: round(v, 2) for k, v in q.items()}))
+        for n, m in it.poses(q["elevation"]).items():
+            up = turn(rig.nodes["Turret"]["matrix"][0][3] * np.array([1.0, 0, 0]), (0, 0, 1), q["oil"] + q["hand"])
+            note("inside", difference(got[f"in_{n}"], up @ m, n), (n, round(q["elevation"], 2)))
         # the shaft of the bevel gears in the turret stays in the coupling while turret and engine turn
         got = rig.pose(q | {"crank": t, "shaft": t})
         a, b = (got[n] @ inv(np.array(rig.inst[n]["matrix"])) for n in ("turret_bevel_1b", "prop_upper_driver"))
@@ -874,7 +902,7 @@ def main(out: Path) -> None:
     worst = check(rig, where, cases)
     for k, v in worst.items():
         print(f"  largest difference, {k}: {v[0]} mm at {v[1]}")
-    assert worst["rest"][0] < 0.02 and max(worst[k][0] for k in ("engine", "fan drives", "propeller shafts", "coupling", "gearbox to propeller shafts", "turret")) < 0.05, worst
+    assert worst["rest"][0] < 0.02 and max(worst[k][0] for k in ("engine", "fan drives", "propeller shafts", "coupling", "gearbox to propeller shafts", "turret", "inside")) < 0.05, worst
 
     ch, bodies = rig.channels, list(cases[0]["motion"])
     data = {

@@ -141,7 +141,7 @@ def block(x, y, z):
 
 
 def rod(a, b, r: float):
-    a, b = Vector(*a), Vector(*b)
+    a, b = Vector(*map(float, a)), Vector(*map(float, b))      # Vector takes NumPy integers for zeros
     return Solid.make_cylinder(r, (b - a).length, Plane(a, z_dir=b - a))
 
 
@@ -276,6 +276,9 @@ def lower_side(which: str):
         s -= rod((x, 0, z), (x, BIG, z), bearing_tube_radius() + 0.5)
     x, z = dt.OUTPUT_AXIS
     s -= rod((x, 0, z), (x, BIG, z), fd.H.sleeve_diameter / 2 + 1)
+    from .interior import IA, crank_axis        # crank arm of the idler
+    x, z = crank_axis()
+    s -= rod((x, 0, z), (x, BIG, z), IA.sleeve_radius + 0.5)
     s = solid(s)
     return s if which == "L" else solid(mirrored(s))
 

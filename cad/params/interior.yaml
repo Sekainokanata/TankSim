@@ -1,0 +1,229 @@
+# Tiger 131(1943年4月)の車内の部品と、誘導輪のアームの寸法と位置
+#
+# 座標系(単位 mm)
+#   車両: X = 前、Y = 左、Z = 上。原点 = 第1転輪軸・車体中心線・地面
+#   砲塔: u(旋回軸から前)、v(左)、w(砲塔の底から上)
+#   砲耳: u'、v、w' = 砲耳軸から(仰角 0)。砲と一緒に動く部品はこの座標
+# 値の形式と status は hull.yaml と同じ(confirmed / derived / conflict / estimated)
+# 出典の略号
+#   D656/22 = D 656/22(Tiger E 砲塔の整備書)の図。縮尺は既知の寸法から取った
+#             Bild 6 は 2.93 mm/px、Bild 34 は 1.15 mm/px(照準孔の間隔 84 から)、Bild 31 は 0.95 mm/px(機銃の銃口が防盾の前へ約 30 出ることから)
+#   B:<名前> = David Byrden, tiger1.info の頁(Tiger 250122 = Tiger 131 などの実測)。図はリポジトリに入れない
+
+# 防盾の裏の逃げ(照準器の頭と機銃の台が入る)
+pocket:
+  depth_u:         {value: 125, unit: mm, status: derived, source: "両脇のくぼみの底 u'。D656/22 Bild 6 で 139、Bild 31 で約 130(中央の揺架の座は 60 のまま)"}
+  half_width:      {value: 92, unit: mm, status: estimated, source: "Bild 34 の頭の幅"}
+  w_low:           {value: 20, unit: mm, status: estimated, source: "Bild 34"}
+  w_high:          {value: 118, unit: mm, status: estimated, source: "同"}
+
+# 照準器 TZF 9b と台(D656/22 Bild 33、34)
+sight:
+  joint_u:         {value: -101, unit: mm, status: derived, source: "関節の中心 u'。Bild 34"}
+  joint_w:         {value: 84, unit: mm, status: derived, source: "同 w'"}
+  head_u:          {value: 117, unit: mm, status: derived, source: "頭の前端 u'。同"}
+  width:           {value: 150, unit: mm, status: derived, source: "頭の幅。同、J 方向の図"}
+  hanger_u:        {value: -632, unit: mm, status: derived, source: "つり金具の下の軸 u'(仰角 0)。Bild 34、Bild 6 では -609"}
+  hanger_w:        {value: 203, unit: mm, status: derived, source: "同 w'。Bild 6 では 182"}
+  roof_u:          {value: 506, unit: mm, status: derived, source: "天井の軸受の u。Bild 34、Bild 6 では 513"}
+  roof_drop:       {value: 20, unit: mm, status: derived, source: "天井の下面から軸まで。Bild 34"}
+  roof_spacing:    {value: 172, unit: mm, status: derived, source: "天井の軸受 2 個の間。同、K 方向の図"}
+  tube_radius:     {value: 27, unit: mm, status: derived, source: "筒の半径。Bild 34"}
+  tube_end_u:      {value: -503, unit: mm, status: derived, source: "後ろの箱の前。同"}
+  tube_end_w:      {value: 127, unit: mm, status: derived, source: "同"}
+  eye_u0:          {value: -600, unit: mm, status: derived, source: "接眼筒の付け根 u'。同"}
+  eye_u1:          {value: -756, unit: mm, status: derived, source: "接眼筒の後端 u'。同、Bild 6 では -726"}
+  eye_w0:          {value: 101, unit: mm, status: derived, source: "同 w'"}
+  eye_w1:          {value: 122, unit: mm, status: derived, source: "同"}
+  eye_spacing:     {value: 64, unit: mm, status: estimated, source: "目の間隔"}
+  eye_radius:      {value: 28, unit: mm, status: derived, source: "接眼筒の半径。Bild 34"}
+  table_u:         {value: -239, unit: mm, status: derived, source: "台(Spindelbock)の後端 u'。同"}
+  table_w:         {value: -22, unit: mm, status: derived, source: "台の上面 w'。同"}
+  table_half:      {value: 94, unit: mm, status: derived, source: "台の幅の半分。同"}
+
+# 同軸機銃 MG 34 と架台(D656/22 Bild 30、31)
+mg:
+  muzzle_u:        {value: 295, unit: mm, status: derived, source: "銃口 u'。防盾の前へ約 30(D656/22)"}
+  jacket_radius:   {value: 20, unit: mm, status: estimated, source: "戦車用の穴のない厚い被筒"}
+  receiver_u0:     {value: -296, unit: mm, status: derived, source: "尾筒の前 u'。Bild 31"}
+  rear_u:          {value: -654, unit: mm, status: derived, source: "後端 u'。同(銃床なし)"}
+  housing_u0:      {value: -48, unit: mm, status: derived, source: "ばねの入った筒 Gehäuse の前 u'。同"}
+  housing_u1:      {value: -186, unit: mm, status: derived, source: "同 後"}
+  housing_radius:  {value: 45, unit: mm, status: derived, source: "同"}
+  clamp_u0:        {value: -220, unit: mm, status: derived, source: "締め金 Klemmlager。同"}
+  clamp_u1:        {value: -258, unit: mm, status: derived, source: "同"}
+  arm_dv:          {value: 64, unit: mm, status: derived, source: "支えの腕 Stützarm の、銃の軸から左へ。同"}
+  arm_w:           {value: -6, unit: mm, status: derived, source: "同 w'"}
+  arm_radius:      {value: 14, unit: mm, status: derived, source: "同"}
+  bag_u0:          {value: -400, unit: mm, status: derived, source: "弾帯の袋の後ろ u'。同"}
+  bag_u1:          {value: -310, unit: mm, status: derived, source: "同 前"}
+
+# 釣合装置(D656/22 Bild 25、26、30)
+balancer:
+  lever:           {value: 353, unit: mm, status: derived, source: "屋根の軸から下の腕(Ansatz)の先まで。ばねの軸の高さから"}
+  lever_v:         {value: -735, unit: mm, status: estimated, source: "ばねを押す腕の面。壁の内側"}
+  lever_mid:       {value: 3.5, unit: deg, status: estimated, source: "下の腕が真下を向く砲の仰角。範囲 -8〜+15° の中央"}
+  rear_u:          {value: -100, unit: mm, status: derived, source: "後ろの玉受け。B:Turret-MG-ammunition の壁の図でばねの筒の後端が前から 96°"}
+  rear_v:          {value: -985, unit: mm, status: derived, source: "同。壁の内側"}
+  rear_w:          {value: 273, unit: mm, status: derived, source: "同図の縮尺(2.63 mm/px)"}
+  diameter:        {value: 128, unit: mm, status: derived, source: "筒の外径。同図"}
+  length:          {value: 842, unit: mm, status: derived, source: "筒の長さ。D656/22 Bild 26 の長さと径の比 6.6"}
+  aux_u:           {value: -300, unit: mm, status: estimated, source: "補助ばね(Zusatzausgleicher)の軸の、腕の上の位置 u'。Bild 25"}
+  aux_radius:      {value: 25, unit: mm, status: estimated, source: "同。筒の外径"}
+  aux_up:          {value: 130, unit: mm, status: estimated, source: "軸から筒の上端まで"}
+  aux_down:        {value: 70, unit: mm, status: estimated, source: "軸から筒の下端まで"}
+  foot_u:          {value: 890, unit: mm, status: estimated, source: "下の玉(Knopf)の u"}
+  foot_w:          {value: 212, unit: mm, status: estimated, source: "同 w。旋回環の上の台(Lagerbock)の上"}
+
+# 砲手の席と、それを付ける管(B:Gunners-seat、Turret-crossbeam)
+gunner_seat:
+  tube:            {value: 50, unit: mm, status: confirmed, source: "管の外径(B:Gunners-seat)"}
+  tube_w:          {value: -318, unit: mm, status: derived, source: "席の下の管の軸。同図の縮尺、D656/22 Bild 6 では -331"}
+  riser_u:         {value: 160, unit: mm, status: derived, source: "上へ曲がった所。同図"}
+  riser_v:         {value: 742, unit: mm, status: conflict, source: "同(図では 722。座面と重なるので 20 外へ)"}
+  pad_u:           {value: 221, unit: mm, status: derived, source: "座面の中心。同図"}
+  pad_v:           {value: 547, unit: mm, status: derived, source: "同"}
+  pad_top_w:       {value: -225, unit: mm, status: derived, source: "座面の高さ。同図と Bild 6(-237)"}
+  pad_width:       {value: 292, unit: mm, status: conflict, source: "同図(図では 320。管をよける)"}
+  pad_depth:       {value: 300, unit: mm, status: derived, source: "Bild 6"}
+  turn:            {value: 10, unit: deg, status: confirmed, source: "右への向き(B:Gunners-seat)"}
+  tilt:            {value: 5, unit: deg, status: confirmed, source: "座面の傾き(同)"}
+  back_width:      {value: 200, unit: mm, status: confirmed, source: "背当て(同)"}
+  back_height:     {value: 110, unit: mm, status: derived, source: "同図の縮尺"}
+  back_behind:     {value: 81, unit: mm, status: conflict, source: "管の軸から背当ての中心まで後ろへ。同図では 約 118 だが、旋回の動力軸(位置は推定)に当たる"}
+  back_v:          {value: 610, unit: mm, status: derived, source: "背当ての中心の v。同図"}
+  back_rise:       {value: 135, unit: mm, status: confirmed, source: "締め金の中心から背当ての中心まで(同)"}
+  clamp:           {value: 70, unit: mm, status: confirmed, source: "締め金の高さ(同)"}
+  rest_v:          {value: 490, unit: mm, status: confirmed, source: "車長の足掛けの中心(同)"}
+  rest_length:     {value: 400, unit: mm, status: confirmed, source: "同"}
+  rest_width:      {value: 108, unit: mm, status: confirmed, source: "同"}
+  rest_u:          {value: 89, unit: mm, status: derived, source: "同図の縮尺"}
+
+# 車長の席(B:Commanders-seat、初期型)
+commander_seat:
+  post_u:          {value: -740, unit: mm, status: confirmed, source: "柱の軸"}
+  post_v:          {value: 490, unit: mm, status: confirmed, source: "同"}
+  height:          {value: 383, unit: mm, status: confirmed, source: "旋回環に付く板の下面から上端まで"}
+  pad_pitch:       {value: 369, unit: mm, status: confirmed, source: "上の座の軸から下の座の軸まで"}
+  lower_depth:     {value: 323, unit: mm, status: confirmed, source: "下の座。軸から前端まで"}
+  lower_width:     {value: 380, unit: mm, status: confirmed, source: "同"}
+  upper_width:     {value: 270, unit: mm, status: confirmed, source: "上の座。起こして背もたれにした形で置く"}
+  upper_depth:     {value: 230, unit: mm, status: confirmed, source: "同"}
+  pad:             {value: 25, unit: mm, status: confirmed, source: "座の厚さ"}
+
+# 装填手の席(B:Loaders-seat、最初の型。後ろ向き)
+loader_seat:
+  tube_v:          {value: -583, unit: mm, status: confirmed, source: "管の軸"}
+  tube_u:          {value: 352, unit: mm, status: derived, source: "台(Bock)の後ろの縁 380 から"}
+  tube:            {value: 35, unit: mm, status: confirmed, source: "管の外径"}
+  tube_height:     {value: 463, unit: mm, status: confirmed, source: "管の高さ"}
+  pan_top_w:       {value: -257, unit: mm, status: confirmed, source: "座面。砲塔の底から下へ"}
+  reach:           {value: 407, unit: mm, status: confirmed, source: "管の軸から座の端まで"}
+  pan_width:       {value: 386, unit: mm, status: confirmed, source: "座の幅"}
+  bracket:         {value: 170, unit: mm, status: confirmed, source: "取り付け金具の長さ"}
+  back_width:      {value: 207, unit: mm, status: confirmed, source: "背当て"}
+  back_height:     {value: 112, unit: mm, status: confirmed, source: "同"}
+
+# 操縦手と無線手の席(B:Drivers-seat-stand)
+driver_seat:
+  y:               {value: 505, unit: mm, status: confirmed, source: "席の中心(Tiger 131)。無線手は左右対称とした(実物は形が違う)"}
+  x:               {value: -37, unit: mm, status: derived, source: "台の中心。図面 4069 の、最初のトーションバーからの位置(1.83 mm/px)と、後ろへ 22"}
+  bolt_x:          {value: 385, unit: mm, status: confirmed, source: "台の足のボルト。前後(図面 4069)"}
+  bolt_y:          {value: 300, unit: mm, status: confirmed, source: "同 左右"}
+  spacer:          {value: 40, unit: mm, status: confirmed, source: "足の下の板(Tiger 131)"}
+  stand:           {value: 255, unit: mm, status: estimated, source: "台の高さ。縦の補強材(高さ 190)をまたぐ"}
+  pad_width:       {value: 400, unit: mm, status: estimated, source: "座面"}
+  pad_depth:       {value: 420, unit: mm, status: estimated, source: "同"}
+  back_height:     {value: 430, unit: mm, status: estimated, source: "背もたれ"}
+  back_tilt:       {value: 12, unit: deg, status: estimated, source: "同"}
+
+# 主砲の弾 8.8 cm Kw.K. 36(薬莢 88x571R)
+round:
+  case_length:     {value: 571, unit: mm, status: confirmed, source: "H.Dv. 481/60"}
+  rim_diameter:    {value: 111.5, unit: mm, status: estimated, source: "88x571R の一般値"}
+  body_diameter:   {value: 109, unit: mm, status: estimated, source: "同。薬室(turret.yaml の後ろ 113)より細い"}
+  shoulder_diameter: {value: 104, unit: mm, status: estimated, source: "同"}
+  mouth_diameter:  {value: 92, unit: mm, status: estimated, source: "同"}
+  ap_length:       {value: 873, unit: mm, status: estimated, source: "Pzgr. 39 の全長の一般値"}
+  he_length:       {value: 932, unit: mm, status: estimated, source: "Sprgr. の全長の一般値"}
+
+# 弾薬箱(B:Main-ammunition-bins、Ammo-bins、Front-ammunition-bin、Large-floor-boxes)。計 92 発
+ammo:
+  rear_x0:         {value: -2886, unit: mm, status: derived, source: "張り出しの後ろの箱(16 発)の後ろ。英軍の配置図(B:Ammo-bins)の縮尺"}
+  rear_x1:         {value: -1866, unit: mm, status: derived, source: "同 前"}
+  front_x0:        {value: -1826, unit: mm, status: derived, source: "張り出しの前の箱(16 発)の後ろ。同"}
+  front_x1:        {value: -806, unit: mm, status: derived, source: "同 前"}
+  pitch_y:         {value: 128, unit: mm, status: derived, source: "張り出しの幅に 4 発"}
+  pitch_z:         {value: 130, unit: mm, status: derived, source: "木の受けの間隔(B:Front-ammunition-bin)。前の箱は高さが足りないので、入る値に縮める"}
+  nose_length:     {value: 1005, unit: mm, status: confirmed, source: "操縦手の左の箱(6 発)の上の長さ"}
+  nose_depth:      {value: 260, unit: mm, status: confirmed, source: "同 奥行き"}
+  nose_top:        {value: 62, unit: mm, status: confirmed, source: "同 天井からのすきま"}
+  nose_door:       {value: 720, unit: mm, status: confirmed, source: "同 扉の長さ"}
+  sheet:           {value: 2, unit: mm, status: confirmed, source: "板厚(B:Front-ammunition-bin)"}
+  box_low:         {value: 200, unit: mm, status: confirmed, source: "床下の箱の底。車体の底板から"}
+  box_high:        {value: 440, unit: mm, status: confirmed, source: "同 上端"}
+  box_wall:        {value: 183, unit: mm, status: derived, source: "同 車体の側壁から(実測 187。選び棒とのすきまのため 4 外へ)"}
+  left_front:      {value: 472, unit: mm, status: confirmed, source: "左の箱。旋回軸から前"}
+  left_notch:      {value: -283, unit: mm, status: confirmed, source: "同 切り欠き"}
+  left_rear:       {value: -528, unit: mm, status: confirmed, source: "同 後ろ"}
+  left_width:      {value: 320, unit: mm, status: confirmed, source: "同 幅"}
+  right_front:     {value: 675, unit: mm, status: confirmed, source: "右の箱(6 発)"}
+  right_step:      {value: 455, unit: mm, status: confirmed, source: "同 外側の前の段"}
+  right_notch:     {value: -260, unit: mm, status: confirmed, source: "同 内側の後ろの段"}
+  right_rear:      {value: -480, unit: mm, status: confirmed, source: "同 後ろ"}
+  right_width:     {value: 380, unit: mm, status: confirmed, source: "同 幅"}
+  narrow:          {value: 245, unit: mm, status: confirmed, source: "左右の箱の細い所の幅"}
+  floor_y:         {value: 826, unit: mm, status: derived, source: "側壁と床下の箱の間(187)に縦に 4 発。英軍の配置図では両側に 4 発の棚が 2 つずつ"}
+  floor_z:         {value: 780, unit: mm, status: derived, source: "いちばん下の弾の軸。懸架装置の軸受(上端 710)の上"}
+  floor_pitch:     {value: 114, unit: mm, status: estimated, source: "上下の間隔"}
+  floor_rear_x0:   {value: -2890, unit: mm, status: derived, source: "後ろの棚の弾の後端。同図"}
+  floor_front_x0:  {value: -1790, unit: mm, status: derived, source: "前の棚の弾の後端。同図"}
+
+# 砲塔の機銃弾の袋(B:Turret-MG-ammunition。右の壁に 4 つ)
+bags:
+  first_angle:     {value: 87, unit: deg, status: derived, source: "前から右回り。壁の図の縮尺(2.69 mm/px)"}
+  step:            {value: 6.9, unit: deg, status: derived, source: "同"}
+  bottom_w:        {value: 342, unit: mm, status: derived, source: "同。ばねの筒の上"}
+  width:           {value: 110, unit: mm, status: derived, source: "同"}
+  height:          {value: 250, unit: mm, status: derived, source: "同"}
+  depth:           {value: 62, unit: mm, status: estimated, source: "推定"}
+
+# 電装
+electric:
+  board_angle:     {value: 79, unit: deg, status: confirmed, source: "砲塔の配電盤の中心。9 時から前へ 11°(B:Turret-circuit-board)"}
+  board_width:     {value: 288, unit: mm, status: derived, source: "同図"}
+  board_height:    {value: 313, unit: mm, status: confirmed, source: "同"}
+  board_drop:      {value: 57, unit: mm, status: confirmed, source: "天井から(同)"}
+  board_radius:    {value: 1008, unit: mm, status: estimated, source: "壁から離して付く"}
+  strap_span:      {value: 250, unit: mm, status: confirmed, source: "上の帯の間(同)"}
+  strap:           {value: 25, unit: mm, status: confirmed, source: "帯の幅(同)"}
+  frame_length:    {value: 550, unit: mm, status: confirmed, source: "電池の枠(B:Batteries)"}
+  frame_width:     {value: 360, unit: mm, status: confirmed, source: "同"}
+  frame_height:    {value: 40, unit: mm, status: confirmed, source: "同"}
+  frame_low:       {value: 190, unit: mm, status: confirmed, source: "車体の底板から枠まで(同)"}
+  frame_x:         {value: -2580, unit: mm, status: estimated, source: "枠の中心。砲塔の後ろの床下(同)で、推進軸の両側"}
+  frame_y:         {value: 290, unit: mm, status: estimated, source: "同"}
+  battery_length:  {value: 518, unit: mm, status: estimated, source: "12 V 150 Ah 級の大きさ"}
+  battery_width:   {value: 320, unit: mm, status: estimated, source: "同"}
+  battery_height:  {value: 225, unit: mm, status: estimated, source: "同"}
+
+# 誘導輪のアーム Leitradkurbel(B:Track-tension)
+idler_arm:
+  radius:          {value: 90, unit: mm, status: estimated, source: "腕の長さ。写真で軸の太さと比べた"}
+  angle:           {value: 15, unit: deg, status: estimated, source: "真下から後ろへ。車体の印の範囲(上の中央から約 ±30°)の中"}
+  shaft_radius:    {value: 75, unit: mm, status: estimated, source: "車体の中の太い軸。写真の比率"}
+  sleeve_radius:   {value: 90, unit: mm, status: estimated, source: "車体の軸受の筒"}
+  ring_radius:     {value: 130, unit: mm, status: estimated, source: "車体の外の輪。写真で軸受の孔の約 1.7 倍"}
+  axle_radius:     {value: 55, unit: mm, status: estimated, source: "誘導輪の軸"}
+  mark:            {value: 30, unit: deg, status: derived, source: "車体の輪の 2 つの印。上の中央から左右へ(範囲は約 60°)"}
+  height_conflict: {value: 0, unit: mm, status: conflict, source: "写真では車体の軸の高さは地上 約 640〜670 に見える。誘導輪の軸の高さ 670 は推定(layout.yaml)で、そこから腕を下げると車体の軸は約 757 になる。履帯の配置を変えないため誘導輪の軸を優先した"}
+
+materials:
+  steel_density:   {value: 7850, unit: kg/m3, status: confirmed, source: "一般値"}
+  wood_density:    {value: 650, unit: kg/m3, status: estimated, source: "一般値"}
+  alu_density:     {value: 2700, unit: kg/m3, status: confirmed, source: "一般値"}
+  soft_density:    {value: 250, unit: kg/m3, status: estimated, source: "革とばねと詰め物"}
+  rubber_density:  {value: 1400, unit: kg/m3, status: estimated, source: "電線は銅と被覆の平均でもっと重い"}
+  battery_density: {value: 1600, unit: kg/m3, status: estimated, source: "鉛電池。1 個 約 60 kg"}
+  shot_density:    {value: 6200, unit: kg/m3, status: estimated, source: "弾。約 10 kg"}
+  powder_density:  {value: 1300, unit: kg/m3, status: estimated, source: "薬莢と発射薬の平均"}
