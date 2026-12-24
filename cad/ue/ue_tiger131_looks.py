@@ -5,6 +5,7 @@ build() of ue_tiger131.py calls these; they can also be run alone when only the 
     import sys; sys.path.insert(0, r"D:\\TankSim\\cad\\ue")
     import ue_tiger131_looks as k
     k.looks()            # textures, one master material, one instance per look, all meshes
+    k.master()           # only the master material, after a change of its graph or of surface.hlsl
     k.check_looks()      # every part has the materials that Blender gave its faces
 
 Input: cad/looks/surface.hlsl and cad/looks/textures/*.png (in the repository), cad/out/vehicle/looks.json
@@ -96,6 +97,8 @@ def _master(data: dict, tex: dict):
         mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(MASTER, CONTENT, unreal.Material,
                                                                       unreal.MaterialFactoryNew())
     mat.set_editor_property("tangent_space_normal", False)
+    # TigerBatch.cpp draws equal parts as instances: "local" is then not the frame of a part, "instance" always is
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
 
     def node(kind, x, y, **settings):
         e = lib.create_material_expression(mat, kind, x, y)
@@ -136,7 +139,7 @@ def _master(data: dict, tex: dict):
         sources[pin] = (s, out)
     normal = node(unreal.MaterialExpressionTransform, -1450, 3000,
                   transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_WORLD,
-                  transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_LOCAL)
+                  transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_INSTANCE)
     join(node(unreal.MaterialExpressionVertexNormalWS, -1700, 3000), normal)
     sources["NormalL"] = (normal, "")
 
@@ -167,7 +170,7 @@ def _master(data: dict, tex: dict):
         join(source, custom, name, out)
 
     world = node(unreal.MaterialExpressionTransform, -350, 1500,
-                 transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL,
+                 transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_INSTANCE,
                  transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
     join(custom, world, "", "oNormal")
     prop = unreal.MaterialProperty
@@ -181,6 +184,11 @@ def _master(data: dict, tex: dict):
     lib.recompile_material(mat)
     unreal.EditorAssetLibrary.save_asset(path)
     return mat
+
+
+def master() -> None:
+    """Only the master material again, with the textures and looks that are there."""
+    _master(_data(), {k: unreal.load_asset(f"{CONTENT}/{v}") for k, v in TEXTURES.items()})
 
 
 def _instances(data: dict, master) -> dict:
