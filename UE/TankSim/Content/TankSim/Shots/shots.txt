@@ -105,13 +105,15 @@ gun.volume 0.0343
 gun.bore 0.088
 gun.gamma 1.25
 gun.gas_constant 330
-gun.smoke 0.04
+gun.smoke 0.02
 gun.burn 0.15
+gun.blast 0.8
+gun.hot 0.6
 gun.side_share 0.55
 gun.side_angle 0.698131701
 gun.window_back 0.222
 mg.charge 0.00285
-mg.smoke 0.05
+mg.smoke 0.02
 mg.heat 3800000
 mg.rate 15
 mg.belt 150

@@ -87,8 +87,32 @@ def thrown() -> None:
         expect(f"{name}: energy of the pieces over what the soil gets", float(words[3]) / named(hit)["joule"], 0.1, 1.5)     # the finest and the largest are left out
 
 
+def cloud() -> None:
+    gas = ask(["gas"])
+    m = named(gas[0])
+    puffs = [line.split() for line in gas[1:]]
+    # all gas together keeps its momentum, forward 45 % and to the rear 55 % x sin 40 deg
+    forward = sum(float(q[5]) * float(q[11]) for q in puffs)
+    expect("gas of the gun: momentum, N s (sound of the gun: 3090)", m["momentum"], 2800, 3800)
+    expect("  forward after the brake, over what the shares say", forward / (m["momentum"] * (0.45 - 0.55 * 0.6428)), 0.97, 1.03)
+    expect("  heat, MJ (energy of the charge 9.1)", m["heat"] / 1e6, 1.5, 5.5)
+    near, far = (float(x) for x in ask(["dust 3.5e6 2.2 1", "dust 3.5e6 6 1"]))
+    expect("dust under the muzzle, kg/m2", near, 0.002, 0.03)
+    expect("  6 m away, over that", far / near, 0.0, 0.6)
+    lines = [named(x) for x in ask(["cloud 1 2.2 3 0.22 -"]) if x.startswith("time")]
+    expect("cloud: smoke kept after 3 s", lines[-1]["smoke"] / lines[0]["smoke"], 0.97, 1.01)
+    expect("  divergence left over (speed / cube)", max(x["leak"] / (x["fastest"] / x["cell"]) for x in lines), 0, 0.03)
+    expect("  slower at the end, m/s", lines[-1]["fastest"], 2, 15)
+    print("     time of one step, ms", f"{sum(x['ms'] for x in lines) / len(lines):.0f}")
+    for name, kind, angle in (("Pzgr. 39", 0, 2), ("Sprgr.", 1, 5), ("s.S.", 2, 3)):
+        h = named(ask([f"puff {kind} 1 600 {angle} 16 1"])[0])
+        print(f"     {name}: dust {h['dust'] * 1000:.1f} g, smoke {h['smoke'] * 1000:.1f} g, after 1 s {h['top']:.1f} m high")
+        expect(f"{name}: height of the dust after 1 s, m", h["top"], *{0: (1, 8), 1: (3, 14), 2: (0.2, 2)}[kind])
+
+
 flight()
 ground()
 thrown()
+cloud()
 print("all good" if not failed else f"{failed} failed")
 sys.exit(failed > 0)

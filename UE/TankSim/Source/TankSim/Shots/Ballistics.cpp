@@ -93,6 +93,8 @@ namespace Shot
 			One("gun.gas_constant", P.GasR);
 			One("gun.smoke", P.GunSmoke);
 			One("gun.burn", P.GunBurn);
+			One("gun.blast", P.GunBlast);
+			One("gun.hot", P.GunHot);
 			One("gun.side_share", P.SideShare);
 			One("gun.side_angle", P.SideAngle);
 			One("gun.window_back", P.WindowBack);

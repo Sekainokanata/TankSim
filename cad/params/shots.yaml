@@ -134,15 +134,17 @@ gun:
   bore:        {value: 0.088, unit: m, status: confirmed, source: "口径"}
   gamma:       {value: 1.25, unit: "", status: estimated, source: "weapon.yaml jet"}
   gas_constant: {value: 330, unit: J/(kg K), status: estimated, source: "同上"}
-  smoke:       {value: 0.04, unit: "", status: estimated, source: "装薬のうち煙の粒になる分。無煙火薬で数 %"}
+  smoke:       {value: 0.02, unit: "", status: derived, source: "米 EPA AP-42 15.3 の実射の測定(105 mm M490): 粒は装薬の 1.6 %(PM10)〜2.4 %(全部)。https://www.epa.gov/sites/default/files/2020-11/documents/b15_fp5.pdf"}
   burn:        {value: 0.15, unit: "", status: estimated, source: "砲口の外で燃える分(ガスに残る CO と H2 の熱 約 4.5 MJ/kg に対して)。ジグリコール火薬は炎が小さい"}
+  blast:       {value: 0.8, unit: "", status: estimated, source: "weapon.yaml blast.blast_frac_of_rest: 弾を押した残りのうち爆風になる分"}
+  hot:         {value: 0.6, unit: "", status: estimated, source: "出たガスのエネルギーのうち、雲の熱になる分。残りは爆風として遠くへ行く(強い衝撃波は近くの空気も温めるので 1 − 0.8 × 0.5)"}
   side_share:  {value: 0.55, unit: "", status: derived, source: "制退器の左右の窓から出るガス。流体計算(tank_hull_model/cfd)の力が噴流の推力の 0.83 倍で、窓の向きが後ろへ 40° であることから"}
   side_angle:  {value: 40, unit: deg, status: estimated, source: "窓の向き。真横から後ろへ(cad/params/turret.yaml)"}
   window_back: {value: 0.222, unit: m, status: derived, source: "制退器の先端から窓の中央まで(vehicle_frame.yaml)"}
 
 mg_gun:
   charge:      {value: 0.00285, unit: kg, status: estimated, source: "weapon.yaml mg34"}
-  smoke:       {value: 0.05, unit: "", status: estimated, source: "主砲と同じくらい"}
+  smoke:       {value: 0.02, unit: "", status: estimated, source: "主砲と同じ"}
   heat:        {value: 3.8e6, unit: J/kg, status: estimated, source: "weapon.yaml mg34"}
   rate:        {value: 900, unit: 1/min, status: estimated, source: "weapon.yaml mg34(音と同じ)"}
   belt:        {value: 150, unit: "", status: estimated, source: "弾帯袋(Gurtsack)1 つ 150 発"}
