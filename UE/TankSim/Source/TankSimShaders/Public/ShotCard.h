@@ -36,7 +36,7 @@ namespace ShotCard
 	/** False: no shaders here, the processor has to do it. */
 	TANKSIMSHADERS_API bool Works();
 	TANKSIMSHADERS_API FShotCardPtr Begin(FStart&& Start);
-	/** Before the picture of this frame. Picture: a volume of the size of the grid, 16 bit floats. The sums come back with this mark. */
+	/** Before the picture of this frame. Picture: a volume of the size of the grid, 16 bit floats. The sums come back with this mark; 0: the passes made none. */
 	TANKSIMSHADERS_API void Run(const FShotCardPtr& Card, TArray<FPass>&& Passes, int32 Mark, const FTexture* Picture);
 	/** Sums that have come back, the oldest first. Ask in each frame until there are none. */
 	TANKSIMSHADERS_API TArray<FSums> Hear(const FShotCardPtr& Card);

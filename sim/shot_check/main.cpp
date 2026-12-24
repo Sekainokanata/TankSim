@@ -11,6 +11,7 @@
 //   jet <seconds of fire> <seconds> <wind 0/1> <file or ->   -> smoke of a burst of the machine gun after that time, from the side
 //   strike <shell> <soil> <speed> <angle deg> <seconds> <cell> <file or ->   -> the same for the cloud of an impact
 //   card <0 muzzle, 1 impact> <seconds> <cell> <file or -> [same]   -> the same cloud by FCloud (cpu) and by the passes of the graphics card (gpu)
+//   nonsense                                    -> how many sets of impossible sums from the graphics card have an effect
 //   stream <seconds of fire> <seconds> <cell> <file or ->   -> the smoke of the machine gun in the grid of the graphics card, still air
 //   cloud <soil> <height of the bore> <seconds> <cell> <file or ->   -> a line each tenth of a second or so; pictures into <file>_<n>.ppm
 
@@ -267,6 +268,11 @@ static void Compare(const FParams& P, bool bImpact, double Seconds, double Cell,
 	Plan.Begin(C, Start);
 	FFakeCard Card;
 	Card.Begin(Start);
+	// as the game does: a picture first, without a step; then the sums hold nothing yet and must not be read
+	std::vector<FCloudPass> First;
+	Plan.Run(0, 0, Sun, First);
+	Card.Run(First);
+	if (Plan.Mark() != 0 || Plan.Hear(Card.Sums(), 1)) { std::printf("outside\n"); }
 	struct FLate { int Mark; std::vector<float> Numbers; };
 	std::vector<FLate> Mail;
 	int Shot = 0, Missed = 0;
@@ -278,7 +284,7 @@ static void Compare(const FParams& P, bool bImpact, double Seconds, double Cell,
 		std::vector<FCloudPass> Passes;
 		Plan.Run(Go, 100, Sun, Passes);
 		Card.Run(Passes);
-		Mail.push_back({Plan.Mark(), std::vector<float>(Card.Sums(), Card.Sums() + 16)});
+		if (Plan.Mark() > 0) { Mail.push_back({Plan.Mark(), std::vector<float>(Card.Sums(), Card.Sums() + 16)}); }
 		if (Mail.size() > (bSame ? 0u : 3u))
 		{
 			Plan.Hear(Mail.front().Numbers.data(), Mail.front().Mark);
@@ -343,6 +349,11 @@ static void Stream(FParams P, double Fires, double Seconds, double Cell, const s
 	Plan.Give(Gas, MachineParts);
 	FFakeCard Card;
 	Card.Begin(Start);
+	// as the game does: a picture first, without a step; then the sums hold nothing yet and must not be read
+	std::vector<FCloudPass> First;
+	Plan.Run(0, 0, Sun, First);
+	Card.Run(First);
+	if (Plan.Mark() != 0 || Plan.Hear(Card.Sums(), 1)) { std::printf("outside\n"); }
 	struct FLate { int Mark; std::vector<float> Numbers; };
 	std::vector<FLate> Mail;
 	double Next = 1 / P.MgRate, Say = 0.5;
@@ -360,7 +371,7 @@ static void Stream(FParams P, double Fires, double Seconds, double Cell, const s
 		std::vector<FCloudPass> Passes;
 		T += Plan.Run(T < 0.3 ? 0.017 : 0.05, 4, Sun, Passes);
 		Card.Run(Passes);
-		Mail.push_back({Plan.Mark(), std::vector<float>(Card.Sums(), Card.Sums() + 16)});
+		if (Plan.Mark() > 0) { Mail.push_back({Plan.Mark(), std::vector<float>(Card.Sums(), Card.Sums() + 16)}); }
 		if (Mail.size() > 3)
 		{
 			Plan.Hear(Mail.front().Numbers.data(), Mail.front().Mark);
@@ -386,6 +397,41 @@ static void Stream(FParams P, double Fires, double Seconds, double Cell, const s
 		}
 	}
 	std::printf("end\n");
+}
+
+/** Sums that can not be true, for a cloud that has gone on a little: none may change the plan or the box that is drawn. Gives how many did. */
+static int Nonsense(const FParams& P)
+{
+	std::vector<FBox> Tank;
+	const FCloud C = Scene(P, true, 0.16, Tank);
+	const FVec Sun = FVec(-0.35, 0.55, 0.62).Unit();
+	FCloudPlan Plan;
+	FCloudStart Start;
+	Plan.Begin(C, Start);
+	FFakeCard Card;
+	Card.Begin(Start);
+	std::vector<FCloudPass> Passes;
+	Plan.Run(0.05, 2, Sun, Passes);
+	Card.Run(Passes);
+	const std::vector<float> True(Card.Sums(), Card.Sums() + 16);
+	FVec Low, High, Low1, High1;
+	Plan.Reach(Low, High);
+	const double Fast = Plan.Fastest;
+	int Bad = 0;
+	for (const float X : {std::nanf(""), -std::nanf(""), INFINITY, -INFINITY, 1e30f, -1e30f, -5.f})
+	{
+		for (int N = 0; N < 16; ++N)
+		{
+			if ((N == 2 || N == 3) && std::isfinite(X)) { continue; }         // masses before the correction: nobody uses them
+			std::vector<float> Wrong = True;
+			Wrong[static_cast<size_t>(N)] = X;
+			FCloudPlan Other = Plan;
+			const bool bTaken = Other.Hear(Wrong.data(), Plan.Mark());
+			Other.Reach(Low1, High1);
+			Bad += bTaken || Other.Fastest != Fast || !((Low1 - Low).Size() + (High1 - High).Size() == 0);
+		}
+	}
+	return Bad + !Plan.Hear(True.data(), Plan.Mark());
 }
 
 int main(int Count, char** Words)
@@ -606,6 +652,10 @@ int main(int Count, char** Words)
 			std::string Same;
 			In >> Same;
 			Compare(P, Kind != 0, Seconds, Cell, Name, Same == "same");
+		}
+		else if (Word == "nonsense")
+		{
+			std::printf("wrong %d\n", Nonsense(P));
 		}
 		else if (Word == "stream")
 		{

@@ -493,6 +493,23 @@ namespace
 		}, UE::Tasks::ETaskPriority::BackgroundNormal);
 	}
 
+	/** Clean air for a moment, so that the driver builds the shaders now and not at the first shot. */
+	void WarmCard(const Shot::FParams& P, UTextureRenderTargetVolume* const (&Targets)[2])
+	{
+		FCloudWork C;
+		C.Flow.Begin(P, Shot::FGroundPatch(), Shot::FVec(0, 0, 2), 0.2, 1);
+		C.Plan.Begin(C.Flow, C.First);
+		C.Card = ShotCard::Begin(Packed(C.First));
+		Shot::FPuff Nothing;
+		Nothing.Place = Shot::FVec(0, 0, 2);
+		Nothing.Air = 1e-3;
+		Nothing.Radius = 0.1;
+		C.Plan.Give(&Nothing, 1);
+		C.Plan.Wider();
+		RunOnCard(C, 0.02, 1, Shot::FVec(0, 0, 1), Targets);
+		ShotCard::End(C.Card);
+	}
+
 	/** The cloud that the machine gun fires into: the one it has, or another one where that is too far away, too coarse or over. */
 	FCloudWork* JetCloud(FTigerShotsState& S, const Shot::FVec& Tip, const Shot::FVec& Bore, const Shot::FPuff (&Gas)[Shot::MachineParts], const Shot::FVec& Sun)
 	{
@@ -600,6 +617,10 @@ void UTigerShots::Begin(TFunction<int32(const AActor*, double, double)> Kind, Ti
 		}
 		CloudLooks.Add(Look);
 		State->Clouds.Add(MakeUnique<FCloudWork>());
+	}
+	if (bCloudsOnCard && ShotCard::Works())
+	{
+		WarmCard(State->P, {CloudTextures[0], CloudTextures[1]});
 	}
 }
 

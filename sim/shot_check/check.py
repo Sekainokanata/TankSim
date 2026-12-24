@@ -112,11 +112,13 @@ def cloud() -> None:
         expect("  fastest, over that", gpu["fastest"] / cpu["fastest"], 0.995, 1.005)
         lines = ask([f"card {kind} 2 {side} -"])
         cpu, gpu = ([named(x[4:]) for x in lines if x.startswith(w)] for w in ("cpu", "gpu"))
+        expect("  sums read before there are any", lines.count("outside"), 0, 0)
         expect("  after 2 s with its own steps: smoke kept", gpu[-1]["smoke"] / gpu[0]["smoke"], 0.98, 1.02)
         expect("  highest place, over that", gpu[-1]["top"] / cpu[-1]["top"], 0.8, 1.25)
         expect("  width, over that", gpu[-1]["wide"] / cpu[-1]["wide"], 0.8, 1.25)
         expect("  light taken at the border of the grid", max(x["border"] for x in cpu + gpu), 0, 0.004)
         expect("  cubes to be seen outside the box that is drawn", max(float(x.split()[6]) for x in lines if x.startswith("steps")), 0, 0)
+    expect("sums from the card that can not be true and have an effect", named(ask(["nonsense"])[0])["wrong"], 0, 0)
     lines = ask(["stream 2 3 0.1 -"])
     jet = [named(x.replace(" card ", " ")) for x in lines if x.startswith("shots")]
     expect("machine gun in the grid of the card, 2 s: smoke kept", jet[-1]["takes"] / jet[-1]["smoke_given"] / (jet[0]["takes"] / jet[0]["smoke_given"]), 0.97, 1.03)

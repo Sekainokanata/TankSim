@@ -182,7 +182,7 @@ struct FShotCardState
 			AddCopyTexturePass(GraphBuilder, Drawn, RegisterExternalTexture(GraphBuilder, To, TEXT("CloudShown")), Info);
 		}
 		Collect();
-		if (OnTheWay.Num() < MostOnTheWay)
+		if (Mark > 0 && OnTheWay.Num() < MostOnTheWay)
 		{
 			FMail Mail;
 			Mail.Mark = Mark;

@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 
 namespace Shot
 {
@@ -11,6 +13,14 @@ namespace Shot
 		constexpr double PlanKeepsTurn = 0.25;       // as in Cloud.cpp
 		constexpr double PlanAirHeat = 1005;     // J/(kg K), as in Cloud.cpp
 		constexpr int Coarsest = 14;             // rounds on the smallest level
+
+		/** By its bits: compilers may take every number for a finite one. */
+		bool IsNumber(float X)
+		{
+			std::uint32_t Bits = 0;
+			std::memcpy(&Bits, &X, sizeof(Bits));
+			return (Bits & 0x7f800000u) != 0x7f800000u;
+		}
 
 		void Four(FCloudPass& Q, int Slot, double A, double B, double C, double D)
 		{
@@ -233,6 +243,7 @@ namespace Shot
 	double FCloudPlan::Run(double Seconds, int Most, const FVec& Sun, std::vector<FCloudPass>& Out)
 	{
 		SunWay = Sun;
+		bSummed = false;
 		auto Empty = [&](int AtLevel)
 		{
 			FCloudPass Q = Make(CloudZero, (PlanNx >> AtLevel) + 2, (PlanNy >> AtLevel) + 2, (PlanNz >> AtLevel) + 2);
@@ -267,6 +278,7 @@ namespace Shot
 			Add(Out, CloudRegrid);
 			Four(Out.back(), 3, Was.X, Was.Y, Was.Z, Old);
 			AddSums(Out, (Old * Old * Old) / (Wider * Wider * Wider));
+			bSummed = true;
 			Grown = Number + 1;
 		}
 		constexpr size_t Together = (FCloudPass::Slots - 12) / 3;
@@ -302,6 +314,7 @@ namespace Shot
 			Add(Out, CloudForth);
 			Add(Out, CloudCarry);
 			AddSums(Out, 1);
+			bSummed = true;
 			Origin = Origin + Frame * Dt;
 			Solids(Out);
 			Clock += Dt;
@@ -309,7 +322,7 @@ namespace Shot
 			++Stepped;
 		}
 		bOver = bOver || Clock > 60;
-		Marks.push_back({++Number, Clock, H, Origin});
+		if (bSummed) { Marks.push_back({++Number, Clock, H, Origin}); }
 		if (Marks.size() > 16) { Marks.erase(Marks.begin()); }
 		// the picture
 		Add(Out, CloudLook);
@@ -328,11 +341,25 @@ namespace Shot
 		return Done;
 	}
 
-	void FCloudPlan::Hear(const float* Numbers, int Of)
+	bool FCloudPlan::Hear(const float* Numbers, int Of)
 	{
+		bool bGood = true;
+		for (int N = 0; N < 16; ++N) { bGood = bGood && IsNumber(Numbers[N]); }
+		// from and to along x, y, z; 1000 and -1 when there is nothing
+		const float Ends[3][2] = {{Numbers[8], Numbers[9]}, {Numbers[13], Numbers[14]}, {Numbers[10], Numbers[11]}};
+		const int Count[3] = {PlanNx, PlanNy, PlanNz};
+		for (int A = 0; A < 3 && bGood; ++A)
+		{
+			bGood = (Ends[A][0] == 1000.f && Ends[A][1] == -1.f) || (Ends[A][0] >= 0 && Ends[A][0] <= Ends[A][1] && Ends[A][1] < static_cast<float>(Count[A]));
+		}
+		// masses, light taken in all and at the thickest place, speed; the middle; near the border or not
+		for (const int N : {0, 1, 4, 6}) { bGood = bGood && Numbers[N] >= 0 && Numbers[N] < 1e9f; }
+		bGood = bGood && Numbers[7] >= 0 && Numbers[7] < 1e4f && (Numbers[15] == 0.f || Numbers[15] == 1.f);
+		bGood = bGood && Numbers[5] >= 0 && Numbers[5] <= Numbers[4] * PlanNx && Numbers[12] >= 0 && Numbers[12] <= Numbers[4] * PlanNy;
+		if (!bGood) { return false; }
 		size_t K = 0;
 		while (K < Marks.size() && Marks[K].Number != Of) { ++K; }
-		if (K == Marks.size()) { return; }
+		if (K == Marks.size()) { return false; }
 		Heard = Marks[K];
 		News.erase(std::remove_if(News.begin(), News.end(), [Of](const FNews& Q) { return Q.Number <= Of; }), News.end());
 		Marks.erase(Marks.begin(), Marks.begin() + static_cast<std::ptrdiff_t>(K) + 1);
@@ -356,6 +383,7 @@ namespace Shot
 		High[2] = C[3] + 1.0;
 		bNear = Of >= Grown && D[3] > 0;
 		bOver = Clock > 1.0 && (Thick < 0.03 || Clock > 60);
+		return true;
 	}
 
 	void FCloudPlan::Reach(FVec& From, FVec& To) const

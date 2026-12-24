@@ -50,10 +50,13 @@ namespace Shot
 		bool Holds(const FVec& Place, double Cubes) const;
 		/** Passes for so much time, in at most Most steps, and for a picture at the end. Gives the time. */
 		double Run(double Seconds, int Most, const FVec& Sun, std::vector<FCloudPass>& Out);
-		/** The sums that the passes up to this mark left (Mark after Run), four times four numbers. */
-		void Hear(const float* Numbers, int Of);
+		/** The sums that the passes up to this mark left (Mark after Run), four times four numbers. False: they can not be true and change nothing. */
+		bool Hear(const float* Numbers, int Of);
+		/** The next Run begins with a wider grid. */
+		void Wider() { bNear = true; }
 
-		int Mark() const { return Number; }
+		/** Of the sums of the last Run; 0 when it made none, then there is nothing to read back. */
+		int Mark() const { return bSummed ? Number : 0; }
 		bool Over() const { return bOver; }
 		double Time() const { return Clock; }
 		double Cell() const { return H; }
@@ -81,7 +84,7 @@ namespace Shot
 		FVec Origin, Frame, SunWay;
 		double H = 0.2, Clock = 0, Dt = 0;
 		int Number = 0, Grown = 0, Stepped = 0;  // sums asked for; the first ones of the present grid
-		bool bOver = true, bFirst = true;
+		bool bOver = true, bFirst = true, bSummed = false;
 		struct FGift { FPuff Puff; double Sigma; };
 		std::vector<FGift> Given;                // for the next Run
 		struct FNews { int Number; double Clock; FVec Place; double Half; };
