@@ -372,10 +372,10 @@ def step_block(st, p, c0, c1, n, rec, i0, tq_rpm, tq_nm, rng_cyl):
             phi = th[2] / r - th[3] - st[S_DOGPHI0]
             dphi = om[2] / r - om[3]
             b = p[K_DOGB]
-            if phi > b:
-                T_dog = p[K_DOGK] * (phi - b) + p[K_DOGC] * dphi
+            if phi > b:                                     # the claws push, they do not pull
+                T_dog = max(p[K_DOGK] * (phi - b) + p[K_DOGC] * dphi, 0.0)
             elif phi < -b:
-                T_dog = p[K_DOGK] * (phi + b) + p[K_DOGC] * dphi
+                T_dog = min(p[K_DOGK] * (phi + b) + p[K_DOGC] * dphi, 0.0)
             if c1[C_DOGREL] > 0.5 and abs(T_dog) < 400.0:
                 st[S_DOGON] = 0.0
             T[3] += T_dog

@@ -399,3 +399,5 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   - `tanksnd_vehicle_separate_auxiliaries(v, 1)` を呼ぶと `begin` は補機(ファン・旋回・発電機)を計算しない。代わりに `tanksnd_vehicle_auxiliaries(v, frame)` を、同じ枠の `begin` の後、
     `render` の前に呼ぶ(エンジンの段と同時でよい)。結果は同じ標本。呼ばなければ前と同じ。UE は 4 つを同時に回す(`FTankVehicleSound::NumStages`)。
   - `data` も `data/interior` も変わらない。
+- 2026-12-24: 爪と軸のばねと減衰を帯域ごとに合わせ直した(`tools/tank_drivetrain_sound/作業メモ_2026-12-24_変速の打音.md` 4 章)。段差の直後の変速で、床の 146 Hz が続いて大きくなる回が減る。
+  C の窓口は同じ。`data/drivetrain.json` が変わったので、ライブラリと一緒に入れ替える。`data/interior` は焼き直さなくてよい。
