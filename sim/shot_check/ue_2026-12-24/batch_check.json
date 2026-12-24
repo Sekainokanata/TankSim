@@ -1,0 +1,68 @@
+{
+ "check_batch": [
+  "p1 tiger ('batch', 'at the start', [1.741612666142112e-05, 1940.0, 636.0])",
+  "p1 tiger ('batch', 'driving', [0.012818000000890407, 1940.0, 636.0])",
+  "p1 tiger ('batch', 'driven and stopped', [1.744677047901763e-05, 1940.0, 636.0])",
+  "p1 tiger ('batch', 'driving, turret and gun 0', [0.19082831919533666, 1940.0, 636.0])",
+  "p1 tiger ('batch', 'driving, turret and gun 1', [1.7445063752522992e-05, 1940.0, 636.0])",
+  "p1 tiger ('batch', 'driving, turret and gun 2', [1.7449792509244012e-05, 1940.0, 636.0])",
+  "p1 tiger ('batch', 'driving, turret and gun 3', [1.7457734859101852e-05, 1940.0, 636.0])",
+  "p1 tiger ('oil, elevation', [-53.34, 15.0])",
+  "p1 tiger ('batch', 'driving, gun down', [1.7491229619054848e-05, 1940.0, 636.0])",
+  "p1 tiger ('batch', '0.15 s after a shot', [1.7507268207725394e-05, 1940.0, 636.0])",
+  "p1 tiger ('place before Home', [57.4, 0.41])",
+  "p1 tiger ('after Home', [-0.0, 0.0])",
+  "p1 tiger ('batch', 'after Home', [1.741614983745266e-05, 1940.0, 636.0])",
+  "p1 tiger ('off gives', [])",
+  "p1 tiger ('batch', 'off and on again', [1.7416117080589605e-05, 1940.0, 636.0])",
+  "p3 tiger ('batch', 'H no_shell', [1.741603434217157e-05, 1940.0, 636.0])",
+  "p3 tiger ('batch', 'H moving', [1.7416034339496552e-05, 1940.0, 636.0])",
+  "p3 tiger ('batch', 'H all', [1.7416034339496552e-05, 1940.0, 636.0])"
+ ],
+ "speed_runs": [
+  "t_tiger_stand_off tiger ('t_tiger_stand_off', 'together', False, [], 'x', -0.0, -0.0, 'window', 2035.0, 711.0, 'missing', 0)",
+  "t_tiger_stand_on tiger ('t_tiger_stand_on', 'together', True, [1.7421068360564793e-05, 1940.0, 636.0], 'x', -0.0, -0.0, 'window', 2035.0, 711.0, 'missing', 0)",
+  "t_tiger_drive_off tiger ('t_tiger_drive_off', 'together', False, [], 'x', 26.0, 76.5, 'window', 2035.0, 711.0, 'missing', 0)",
+  "t_tiger_drive_on tiger ('t_tiger_drive_on', 'together', True, [0.12073590055615269, 1940.0, 636.0], 'x', 25.9, 76.4, 'window', 2035.0, 711.0, 'missing', 0)",
+  "t_tunisia_stand_off tunisia ('t_tunisia_stand_off', 'together', False, [], 'x', 88.2, 88.2, 'window', 2035.0, 711.0, 'missing', 768)",
+  "t_tunisia_stand_on tunisia ('t_tunisia_stand_on', 'together', True, [1.741601991273504e-05, 1940.0, 636.0], 'x', 88.2, 88.2, 'window', 2035.0, 711.0, 'missing', 0)",
+  "t_tunisia_drive_off tunisia ('t_tunisia_drive_off', 'together', False, [], 'x', 65.9, -15.9, 'window', 2035.0, 711.0, 'missing', 0)",
+  "t_tunisia_drive_on tunisia ('t_tunisia_drive_on', 'together', True, [1.7468897797842308e-05, 1940.0, 636.0], 'x', 65.9, -15.8, 'window', 2035.0, 711.0, 'missing', 256)"
+ ],
+ "editor_checks": {
+  "check": {
+   "s": 0,
+   "result": "{'instances': 1940, 'nodes': 95, 'worst': {'location_cm': (4e-05, 'bay_wall_input_L'), 'axes': (0.0, 'in_round_front_R_16_shot'), 'mesh_size_cm': (2e-05, 'hull_exhaust_pipe_L')}, 'wrong_parent': [], 'no_material': [], 'triangles_lod0': 1094083, 'ok': True}"
+  },
+  "looks": {
+   "s": 0,
+   "result": "{'parts': 1940, 'wrong': [], 'wrong_count': 0, 'pixel_instructions': 462, 'texture_samples': 11, 'ok': True}"
+  },
+  "mechanism": {
+   "s": 11,
+   "result": "{'poses': [{'parts': 1940, 'location_cm': 6e-05, 'part': 'gear_link_L23', 'axes': 5.5e-05, 'axes_part': 'gear_link_L37'}, {'parts': 1940, 'location_cm': 5e-05, 'part': 'engine_rocker_roller_exhaust_12', 'axes': 5.5e-05, 'axes_part': 'gear_link_L14'}, {'parts': 1940, 'location_cm': 0.00012, 'part': 'gear_link_L68', 'axes': 5.5e-05, 'axes_part': 'gear_link_L14'}, {'parts': 1748, 'location_cm': 4e-05, 'part': 'bay_bearing_input_1_L', 'axes': 5e-06, 'axes_part': 'engine_oil_pump_idler'}], 'rate_error': 2.1094237467877974e-14, 'claw_error_deg': 4.324647306930274e-09, 'kmh_at_1700_rpm': {-4: -6.76, -3: -4.53, -2: -3.11, -1: -2.09, 0: 0.0, 1: 1.58, 2: 2.36, 3: 3.44, 4: 5.13, 5: 7.83, 6: 11.68, 7: 17.01, 8: 25.36}, 'ok': True}"
+  },
+  "pose": {
+   "s": 0,
+   "result": "{'up_hand': {'parts': 23, 'location_cm': 1e-05, 'worst': 'turret_recoil_brake', 'axes': 4.2e-05}, 'down_oil': {'parts': 23, 'location_cm': 1e-05, 'worst': 'turret_rod_left', 'axes': 4.4e-05}}"
+  },
+  "drive": {
+   "s": 25,
+   "result": "{'standing_parts': 1616, 'standing_cm': (0.0002, 'gear_link_L50'), 'x_after_8_s': 4.6565, 'ms_per_frame': 4.243, 'course': {'x': 102.32, 'y': 1.037, 'highest': 4.447, 'pitch_deg': [-23.7, 39.1], 'roll_deg': [-1.8, 2.0], 'fastest_kmh': 18.6}, 'field': {'x_after_8_s': 4.8295, 'sunk_mm': 38.6, 'ruts_kN': 6.11, 'tiles': 6}, 'turret': {'deg_per_s_idling': 2.453, 'deg_per_s_lever_off': 0.0, 'lever': 2.0, 'pump_over_shaft': 1.0}, 'home_cm': (0.0001, 'gear_link_L50'), 'felt_the_course': True, 'ok': True}"
+  }
+ },
+ "every_frame_while_driving": {
+  "frames": 1036,
+  "over_0.01_cm": 499,
+  "worst_cm": 0.19156743614945967
+ },
+ "rotator_error_cm_at_100_cm_by_degrees_from_90_pitch": {
+  "0.02": 0.04935,
+  "0.05": 0.12341,
+  "0.07": 0.17235,
+  "0.08": 0.19684,
+  "0.085": 0,
+  "0.1": 0,
+  "1": 0
+ }
+}
