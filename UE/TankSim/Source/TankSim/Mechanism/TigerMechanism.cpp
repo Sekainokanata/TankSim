@@ -2,6 +2,7 @@
 
 #include "TigerSoil.h"
 
+#include "../Shots/TigerShots.h"
 #include "../VehicleSound/DriveSound.h"
 #include "../VehicleSound/TankVehicleSoundComponent.h"
 
@@ -135,6 +136,7 @@ ATigerMechanism::ATigerMechanism()
 	Sound->OutsideFullScalePa = 50.f;           // 11 m away: peaks of 35 Pa at 25 km/h, 52 Pa (115 dB) at 38 km/h
 	Sound->InsideFullScalePa = 200.f;           // driver's seat: 10-20 Pa rolling, up to 170 Pa in gear changes, more over steps
 	Sound->Ground = ETankSoundGround::Soil;
+	Shots = CreateDefaultSubobject<UTigerShots>(TEXT("Shots"));
 }
 
 // ---------------------------------------------------------------- data ----
@@ -860,6 +862,7 @@ void ATigerMechanism::Advance(float Seconds)
 		RecoilClock = Back >= 1.0 && RecoilClock >= ReloadSeconds ? -1.0 : RecoilClock;
 	}
 	Pose(false);
+	Shots->Move(Dt, GunPose(), bCoaxTrigger);
 	if (Soil && bOnGround)
 	{
 		Soil->Update(Drive.Ruts);
@@ -940,6 +943,7 @@ void ATigerMechanism::ResetPose()
 	Antenna = TigerDrive::FAntenna();
 	StandTurret.Shaft = EffectiveRpm() * UE_DOUBLE_PI / 30.0;
 	BilgeSpeed = 0.0;
+	Shots->Clear();
 	if (Soil)
 	{
 		Soil->End();
@@ -964,6 +968,7 @@ void ATigerMechanism::Fire()
 	{
 		RecoilClock = 0.0;
 		bSoundFire = true;
+		Shots->Fire();
 	}
 }
 
@@ -1034,6 +1039,7 @@ void ATigerMechanism::BeginPlay()
 	{
 		Gear = 1;
 	}
+	BeginShots();
 	if (bKeys)
 	{
 		Bindings();
@@ -1041,8 +1047,25 @@ void ATigerMechanism::BeginPlay()
 	}
 }
 
+FTigerGunPose ATigerMechanism::GunPose() const
+{
+	FTigerGunPose Gun;
+	Gun.Vehicle = bOnGround ? VehicleStart * ToTransform(Drive.Origin(), Drive.Rotation()) : VehicleStart;
+	Gun.Traverse = FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand]);
+	Gun.Elevation = FMath::DegreesToRadians(Channels[ChElevation]);
+	Gun.Trunnion = Trunnion;
+	Gun.AxisX = TurretAxisX;
+	return Gun;
+}
+
+void ATigerMechanism::BeginShots()
+{
+	Shots->Begin([this](const AActor* Actor, double X, double Y) { return Soil ? Soil->Kind(Actor, X, Y) : 0; }, bOnGround && Soil ? &Drive.Ruts : nullptr);
+}
+
 void ATigerMechanism::EndPlay(const EEndPlayReason::Type Reason)
 {
+	Shots->Clear();
 	if (Soil)
 	{
 		Soil->End();
@@ -1109,7 +1132,7 @@ void ATigerMechanism::SendSound(float Seconds)
 	M.Input.traverse_pedal = TurretDriveIn() && (!bOnGround || (bIgnition && StartClock < 0.0)) ? TraverseRate / TraverseMax : 0.0;
 	M.Input.turret_azimuth = FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand]);
 	M.bFires = bFires;
-	M.bCoax = bCoaxTrigger;
+	M.bCoax = Shots->CoaxFires();
 	M.Shot.turret_azimuth = M.Input.turret_azimuth;
 	M.Shot.elevation = FMath::DegreesToRadians(Channels[ChElevation]);
 
@@ -1277,6 +1300,7 @@ void ATigerMechanism::Bindings()
 		ResetPose();
 		HandThrottle = 0.f;
 		if (bWasOnGround && BeginDrive() && bAutoShift) { Gear = 1; }
+		BeginShots();
 	});
 	On(EKeys::N, IE_Pressed, [this] { Gear = 0; });
 	On(EKeys::R, IE_Pressed, [this] { Gear = Gear < 0 && Gear > -4 ? Gear - 1 : -1; });
@@ -1306,6 +1330,7 @@ void ATigerMechanism::Bindings()
 	Hold(EKeys::I, ElevationRate, 2.f);
 	Hold(EKeys::K, ElevationRate, -2.f);
 	On(EKeys::F, IE_Pressed, [this] { Fire(); });
+	On(EKeys::Y, IE_Pressed, [this] { Shots->NextShell(); });
 	On(EKeys::SpaceBar, IE_Pressed, [this] { bCoaxTrigger = true; });
 	On(EKeys::SpaceBar, IE_Released, [this] { bCoaxTrigger = false; });
 	On(EKeys::X, IE_Pressed, [this] { SwitchEngine(); });
@@ -1361,4 +1386,5 @@ void ATigerMechanism::ShowStatus() const
 	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID() ^ 0x40000000u), 0.f, FColor::Yellow, FString::Printf(
 		TEXT("turret drive: %s   %.1f deg/s   oil %.0f bar%s%s"), *Coupled, FMath::RadiansToDegrees(T.Rate), FMath::Abs(T.Pressure) / 1e5,
 		T.Relief != 0.0 ? TEXT(" (safety valve open)") : TEXT(""), *Below));
+	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID() ^ 0x20000000u), 0.f, FColor::Yellow, Shots->Status());
 }
