@@ -395,7 +395,7 @@ void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord
         // the crank would carry it meanwhile (over a second in the low gears): the track end gives way instead
         if (follow_ && st[S_DOGON] > 0.5 && std::fabs(v) < 1.0) {
             const double all = std::fabs(st[S_DOGRATIO]) * ibs * ifd;                  // engine over sprockets
-            const double soft = 1 / (p[K_KH] * ifd * ifd) + 1 / (p[K_KT] * rs * rs);   // one side, at the sprocket
+            const double soft = 1 / (p[K_KH] * ifd * ifd) + 1 / (p[K_KT] * rs * rs) + 2 / (p[K_DOGK] * ibs * ibs * ifd * ifd);  // one side, at the sprocket
             const double wind = J[0] / 0.015 * ahead * all * soft / 2;                 // rad at the sprockets
             th[7] -= dt / WIND_TIME * rs * wind * (st[S_DOGRATIO] > 0 ? 1 : -1);
         }
@@ -829,11 +829,13 @@ double LooseGear::tick(double sDrv, double u, double m, double c, double rg, dou
         v = vd;
         x = sPrev - hb - drag / rg / k;
         started = 2;
+        follows = true;
     }
     if (loaded > 0.5) {
         x = sDrv - hb;
         v = vd;
         sPrev = sDrv;
+        follows = true;
         return 0.0;
     }
     // transmission error only matters while rattling (pure function, so
@@ -841,11 +843,15 @@ double LooseGear::tick(double sDrv, double u, double m, double c, double rg, dou
     double c1, s1;
     sincos2pi(u, c1, s1);
     const double teV = te.te(u, c1, s1, 0.0);
+    if (follows) {                    // let go: it lies on the flank as it is, transmission error included
+        x += teV;
+        follows = false;
+    }
     const double dtS = 1.0 / FS / sub;
     const double c_sq = 2.1, drag_visc = 0.015;
     double out = 0;
     for (int s = 0; s < sub; ++s) {
-        double f = (s + 1.0) / sub;
+        double f = double(s) / sub;   // where the driving flank is now, as x is
         double y = x - sPrev - f * (sDrv - sPrev) - teV;
         double yd = v - vd;
         double F = 0.0;
@@ -952,7 +958,7 @@ void DrivetrainSound::init(const DrivetrainParams& P, uint64_t seed) {
     dogR_ = prm.get("gearbox.dog_radius");
     ifd_ = prm.get("ratios.final_drive");
     ibev_ = prm.get("ratios.bevel");
-    aSoft04_ = std::exp(-1.0 / (0.04 * FS));
+    aGlide_ = std::exp(-1.0 / (0.025 * FS));
     aSoft01_ = std::exp(-1.0 / (0.01 * FS));
     const Json& M = J["meshes"];
     const Json& TE = J["te"];
@@ -1094,7 +1100,8 @@ void DrivetrainSound::init(const DrivetrainParams& P, uint64_t seed) {
 }
 
 void DrivetrainSound::reset() {
-    for (int q = 0; q < NPAIR; ++q) soft_[q] = cIn_[q] = cOut_[q] = thRef_[q] = 0;
+    for (int q = 0; q < NPAIR; ++q) soft_[q] = thRef_[q] = 0;
+    std::memset(cIn_, 0, sizeof cIn_); std::memset(cOut_, 0, sizeof cOut_);
     pairsStarted_ = false;
     for (auto& m : mesh_) m.reset();
     for (auto& g : loose_) g.reset();
@@ -1208,7 +1215,8 @@ void DrivetrainSound::processD(const DrivetrainBlock& blk, double* const* out, i
         pairsStarted_ = false;
     }
     if (!pairsStarted_) {
-        for (int q = 0; q < NPAIR; ++q) { cIn_[q] = ps[q].cIn; cOut_[q] = ps[q].cOut; }
+        for (int g = 0; g < GLIDE; ++g)
+            for (int q = 0; q < NPAIR; ++q) { cIn_[g][q] = ps[q].cIn; cOut_[g][q] = ps[q].cOut; }
         pairsStarted_ = true;
     }
     const double TWO_PI = 2 * PI;
@@ -1219,10 +1227,13 @@ void DrivetrainSound::processD(const DrivetrainBlock& blk, double* const* out, i
         // ---- gearbox meshes and loose gears
         double wLower = 0;                                   // wheels 1, 3, 5, 7 run in the oil
         for (int q = 0; q < NPAIR; ++q) {
-            // wheel speeds glide to the new arrangement in 40 ms (render._glide)
-            cIn_[q] = (1 - aSoft04_) * ps[q].cIn + aSoft04_ * cIn_[q];
-            cOut_[q] = (1 - aSoft04_) * ps[q].cOut + aSoft04_ * cOut_[q];
-            const double w = cIn_[q] * w2 + cOut_[q] * w3;
+            // wheel speeds glide to the new arrangement in about 0.1 s, without a jolt (render._glide)
+            double cIn = ps[q].cIn, cOut = ps[q].cOut;
+            for (int g = 0; g < GLIDE; ++g) {
+                cIn = cIn_[g][q] = (1 - aGlide_) * cIn + aGlide_ * cIn_[g][q];
+                cOut = cOut_[g][q] = (1 - aGlide_) * cOut + aGlide_ * cOut_[g][q];
+            }
+            const double w = cIn * w2 + cOut * w3;
             thRef_[q] += w / FS;
             if (q < 4) wLower += std::fabs(w) / 4;
             soft_[q] = (1 - aSoft01_) * loaded[q] + aSoft01_ * soft_[q];

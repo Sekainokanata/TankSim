@@ -272,10 +272,11 @@ struct LooseGear {                  // gears.rattle_dof, streaming (4 sub-steps)
     int sub = 4;
     double x = 0, v = 0, sPrev = 0;
     int started = 0;
+    bool follows = false;          // the pair carried the torque in the last sample
     // sDrv: path of the driving wheel's pitch circle (m), u: mesh position (teeth),
     // m, c, rg: inertia at the pitch circle (kg), contact damping and pitch radius of the loose side
     double tick(double sDrv, double u, double m, double c, double rg, double loaded);
-    void reset() { started = 0; x = v = sPrev = 0; }
+    void reset() { started = 0; follows = false; x = v = sPrev = 0; }
 };
 
 struct FrictionNoise {              // friction.friction_force, streaming
@@ -337,7 +338,8 @@ private:
     PairState pair_[DrivetrainParams::NGEAR][NPAIR];
     double ifd_ = 1, ibev_ = 1, dogR_ = 0.054;
     double steerRing_ = 0.25, fdRing_ = 1;                       // ring gear torque per planet / shaft torque
-    double aSoft04_ = 0, aSoft01_ = 0, soft_[NPAIR] = {}, cIn_[NPAIR] = {}, cOut_[NPAIR] = {}, thRef_[NPAIR] = {};
+    static constexpr int GLIDE = 3;
+    double aGlide_ = 0, aSoft01_ = 0, soft_[NPAIR] = {}, cIn_[GLIDE][NPAIR] = {}, cOut_[GLIDE][NPAIR] = {}, thRef_[NPAIR] = {};
     bool pairsStarted_ = false;
     LoadedMesh mesh_[NPAIR], bevel_, fdSpur_[2];
     PlanetSet planet_[2], fdPlanet_[2];

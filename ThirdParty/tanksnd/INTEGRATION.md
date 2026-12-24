@@ -392,3 +392,4 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   0 のままなら、音は API 11 と同じ。履帯だけを使うときは `tanksnd_track_on_ground` を `process_follow` の前に呼ぶ。
   操縦手の席では、砲塔に載っている音源が `begin` の `turret_azimuth` に合わせて動く。`tanksnd_vehicle_set_interior` が自動で用意する(車内だけを使うときは `tanksnd_interior_set_turning` と `tanksnd_interior_set_turret`)。
   データは `data/turned_turret.json`・`turned_turret.i16`(LFS)。`data/track.json` と `data/vehicle_mix.json` も変わったので、ライブラリと data は同じコミットでそろえる。`data/interior` は焼き直さなくてよい。
+- 2026-12-24: 変速の打音を直した(`tools/tank_drivetrain_sound/作業メモ_2026-12-24_変速の打音.md`)。C の窓口は同じ。`data/drivetrain.json` が変わったので、ライブラリと一緒に入れ替える。`data/interior` は焼き直さなくてよい。

@@ -68,8 +68,8 @@ gearbox:
   dog_teeth:        {value: 12, unit: "", status: estimated, source: "爪の輪の爪の数。CAD も 12(cad/params/olvar.yaml)"}
   dog_radius:       {value: 0.054, unit: m, status: estimated, source: "爪の輪の平均半径(CAD: 外径 128、内径 88 mm)。打音の力 = トルクの速い変化 ÷ この半径。2026-12-22 に render.py の直書き 0.10 から移した"}
   dog_backlash:     {value: 0.035, unit: rad, status: estimated, source: "爪のすき間 約 2°(主軸側)。歯車のバックラッシュもここにまとめる"}
-  dog_stiffness:    {value: 6.0e6, unit: N m/rad, status: estimated, source: "爪と軸のねじり剛性(主軸側)。噛み合いの共振が 300〜600 Hz"}
-  dog_damping:      {value: 300, unit: N m s/rad, status: estimated, source: "爪の接触の減衰"}
+  dog_stiffness:    {value: 4.0e5, unit: N m/rad, status: derived, source: "爪、歯のかみ合い、軸のねじりを直列にしたばね(主軸側)。CAD の軸と輪の寸法では 1.3e5〜5.0e5(段による)。歯車ごとの質量に分けた計算と打つ力の大きさ(A 特性)が全段で 2 dB 以内で合う値(estimate/dog_stiffness.py)。2026-12-24、旧 6.0e6 は軸のねじりを含まず、打つ力が約 5 倍だった"}
+  dog_damping:      {value: 77, unit: N m s/rad, status: estimated, source: "爪の接触と軸の減衰。減衰比はばねを直す前(6.0e6 で 300)と同じ"}
   dog_engage_slip:  {value: 4.0, unit: rad/s, status: estimated, source: "スリーブが入れる相対回転(主軸側)。これを超えると爪の端で弾かれる"}
   synchro_capacity: {value: 220, unit: N m, status: estimated, source: "中央シンクロ(入力軸を制動・加速する円すい)。入力側の慣性 0.31〜0.46 kg m² を前と同じくらいの時間で合わせる量。2026-12-22 に慣性(旧 0.58 と 0.98)に合わせて 450 から変えた"}
   synchro_accel_ratio: {value: 2.34, unit: "", status: estimated, source: "加速器: エンジン側の円すいの歯車 62 枚 → 上軸の 59 枚(= 歯車 2)→ 1-2 の組で下軸へ 69/31。62/59 × 69/31 = 2.34。62・59 は図の径の比からの推定。2026-12-22、旧 1.8"}
