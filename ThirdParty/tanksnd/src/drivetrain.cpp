@@ -313,8 +313,9 @@ void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord
             phi = th[2] / r - th[3] - st[S_DOGPHI0];
             double dphi = om[2] / r - om[3];
             double b = p[K_DOGB];
-            if (phi > b) T_dog = p[K_DOGK] * (phi - b) + p[K_DOGC] * dphi;
-            else if (phi < -b) T_dog = p[K_DOGK] * (phi + b) + p[K_DOGC] * dphi;
+            // the claws push, they do not pull
+            if (phi > b) T_dog = std::max(p[K_DOGK] * (phi - b) + p[K_DOGC] * dphi, 0.0);
+            else if (phi < -b) T_dog = std::min(p[K_DOGK] * (phi + b) + p[K_DOGC] * dphi, 0.0);
             if (c1[C_DOGREL] > 0.5 && std::fabs(T_dog) < 400.0) st[S_DOGON] = 0.0;
             T[3] += T_dog;
             T[2] -= T_dog / r;
