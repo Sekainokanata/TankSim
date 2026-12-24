@@ -881,6 +881,8 @@ def mantlet():
     room = cyl_v(m.cavity_radius, v0 + m.end_wall, v1 - m.end_wall)
     s -= room & side([(-300, -400), (m.cavity_front, -400), (m.cavity_front, 400), (-300, 400)],
                      -1000, 1000)
+    from .interior import pockets               # room for the sight and the machine gun
+    s -= pockets()
     s -= cyl_u(CR.sleeve_outer / 2 + 0.5, -400, 600)
     s -= cyl_u(m.mg_hole / 2, -400, 600, m.mg_v, m.mg_w)
     for d in (-1, 1):
