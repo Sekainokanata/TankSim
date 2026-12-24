@@ -36,7 +36,7 @@ namespace Shot
 	};
 
 	/** Many puffs go on for this time. Where they overlap they mix with each other instead of with fresh air: the shots of a burst become one jet. */
-	void Together(const FParams& P, FPuff* Puffs, const double* Grounds, int Count, double Dt);
+	void Together(const FParams& P, FPuff* Puffs, const double* Grounds, int Count, double Dt, FDice& Dice);
 
 	/** Gas that a shot leaves behind: forward and through the windows, after so much time that it can go on the grid. */
 	struct FMuzzleGas
@@ -50,8 +50,9 @@ namespace Shot
 	/** Slowest: m/s; the fastest puff is as slow as that at the end. */
 	FMuzzleGas Discharge(const FParams& P, const FVec& Tip, const FVec& Bore, const FVec& Left, double Slowest);
 
-	/** Gas of one shot of the machine gun, a metre before it; each one goes a little another way. */
-	FPuff MachinePuff(const FParams& P, const FVec& Tip, const FVec& Bore, FDice& Dice);
+	/** Gas of one shot of the machine gun, a metre before it, in parts that go a little apart. */
+	constexpr int MachineParts = 4;
+	void MachinePuffs(const FParams& P, const FVec& Tip, const FVec& Bore, FDice& Dice, FPuff (&Out)[MachineParts]);
 
 	/** Dust, and the gas of a burst, that an impact throws into the air: Count balls with the speeds that the soil has. Charge: kg TNT. */
 	void Splash(const FParams& P, const FHit& Hit, double Charge, const FVec& Normal, int Soil, int Count, FDice& Dice, std::vector<FPuff>& Out);
@@ -93,7 +94,7 @@ namespace Shot
 		/** Dust in the lowest cubes, by the wave of a blast there. */
 		void AddBlast(const FVec& Place, double Joule);
 		/** Where the tank stands now. */
-		void Boxes(const std::vector<FBox>& Now) { Tank = Now; }
+		void Boxes(const std::vector<FBox>& There) { Tank = There; }
 		/** Goes on by this time, in as many steps as it needs, at most Most of them; gives the time it has done. */
 		double Run(double Seconds, int Most, const FParallel& Parallel);
 		/** Light from the sun; Sun: unit, towards it. Call before reading Look. */
@@ -148,7 +149,8 @@ namespace Shot
 		FParams P;
 		FGroundPatch Land;
 		std::vector<FBox> Tank;
-		std::vector<float> F[Fields], G[Fields], Forth[Fields];
+		std::vector<float> F[Fields], G[Fields];
+		std::vector<float> Whole, Forth;          // the fields of each cube side by side, for Carry
 		struct FSpot { int N = 0; float A = 0, B = 0, C = 0; };     // between eight cubes
 		std::vector<FSpot> Origins;              // where the air of each cube was a step ago
 		std::vector<unsigned char> Solid;

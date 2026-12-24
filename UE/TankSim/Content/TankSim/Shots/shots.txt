@@ -120,7 +120,7 @@ mg.rate 15
 mg.belt 150
 mg.change 8
 mg.tracer_each 5
-mg.unsteady 0.2
+mg.unsteady 0.25
 optics.smoke 4000
 optics.dust 45
 dust.sink 0.03

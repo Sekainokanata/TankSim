@@ -229,7 +229,9 @@ namespace Shot
 		const double Dx = X - Place.X, Dy = Y - Place.Y;
 		const double L = Dx * Along.X + Dy * Along.Y, Side = Dy * Along.X - Dx * Along.Y;
 		const double Past = std::max(std::fabs(L) - Length / 2, 0.0);
-		return Radius > 0 ? std::max(0.0, Depth * (1.0 - (Past * Past + Side * Side) / (Radius * Radius))) : 0.0;
+		// the border has slumped: it runs out flat, and the hole holds as much (a long one 2 % less) as the bowl of this radius and depth
+		const double Wide = Edge(), Inside = std::max(0.0, 1.0 - (Past * Past + Side * Side) / std::max(Wide * Wide, 1e-12));
+		return Depth * Inside * Inside;
 	}
 
 	namespace

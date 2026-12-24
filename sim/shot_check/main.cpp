@@ -8,7 +8,7 @@
 //   gas                                         -> what comes out of the muzzle: time, momentum, heat, the three puffs
 //   dust <joule> <distance> <soil>              -> kg/m2 that the wave raises
 //   puff <shell> <soil> <speed> <angle deg> <count> <seconds>   -> the dust and gas of an impact after that time
-//   jet <seconds of fire> <seconds> <wind 0/1>  -> smoke of a burst of the machine gun after that time
+//   jet <seconds of fire> <seconds> <wind 0/1> <file or ->   -> smoke of a burst of the machine gun after that time, from the side
 //   strike <shell> <soil> <speed> <angle deg> <seconds> <cell> <file or ->   -> the same for the cloud of an impact
 //   cloud <soil> <height of the bore> <seconds> <cell> <file or ->   -> a line each tenth of a second or so; pictures into <file>_<n>.ppm
 
@@ -43,12 +43,12 @@ static void Print(const FHit& H)
 		H.ThrownJoule, H.Drift.Size(), H.Crater.Length, H.Crater.Radius, H.Crater.Depth, H.Crater.Volume);
 }
 
-static void AllCores(int Number, const std::function<void(int)>& Body)
+static void TwoCores(int Number, const std::function<void(int)>& Body)
 {
 	std::atomic<int> Next{0};
 	auto Work = [&] { for (int K; (K = Next++) < Number;) { Body(K); } };
 	std::vector<std::thread> Q;
-	for (unsigned K = 1; K < std::min(std::max(std::thread::hardware_concurrency(), 1u), 4u); ++K) { Q.emplace_back(Work); }
+	for (unsigned K = 1; K < std::min(std::max(std::thread::hardware_concurrency(), 1u), 2u); ++K) { Q.emplace_back(Work); }
 	Work();
 	for (std::thread& T : Q) { T.join(); }
 }
@@ -72,7 +72,7 @@ static void Draw(const FCloud& C, const std::vector<FBox>& Tank, const std::stri
 	const FVec Ahead = (To - Eye).Unit(), Side = Ahead.Cross(FVec(0, 0, 1)).Unit(), Up = Side.Cross(Ahead);
 	std::vector<unsigned char> Image(W * H * 3);
 	const auto& Look = C.Look();
-	AllCores(H, [&](int Row)
+	TwoCores(H, [&](int Row)
 	{
 		for (int Col = 0; Col < W; ++Col)
 		{
@@ -137,7 +137,7 @@ static void Watch(FCloud& C, const std::vector<FBox>& Tank, double Seconds, cons
 		const auto T0 = std::chrono::steady_clock::now();
 		const double Was = C.Time();
 		int Steps = 0;
-		while (C.Time() < Was + Go - 1e-6 && !C.Over()) { C.Run(Was + Go - C.Time(), 1, AllCores); ++Steps; }
+		while (C.Time() < Was + Go - 1e-6 && !C.Over()) { C.Run(Was + Go - C.Time(), 1, TwoCores); ++Steps; }
 		const auto T1 = std::chrono::steady_clock::now();
 		C.Shine(FVec(-0.35, 0.55, 0.62).Unit());
 		const auto T2 = std::chrono::steady_clock::now();
@@ -279,7 +279,8 @@ int main(int Count, char** Words)
 		{
 			// a burst of the machine gun in still or moving air: the air that all shots together push, and how much light the smoke takes from the side
 			double Fires = 0, Seconds = 0, Windy = 0;
-			In >> Fires >> Seconds >> Windy;
+			std::string Name = "-";
+			In >> Fires >> Seconds >> Windy >> Name;
 			FParams Air = P;
 			if (Windy == 0) { Air.Wind[0] = Air.Wind[1] = 0; }
 			FDice Dice(3);
@@ -290,11 +291,36 @@ int main(int Count, char** Words)
 			{
 				for (; Next <= T && Next < Fires; Next += 1 / P.MgRate)
 				{
-					Q.push_back(MachinePuff(Air, {0, 0, 2.27}, {1, 0, 0}, Dice));
-					Grounds.push_back(0);
-					Given += Q.back().Speed.X * Q.back().Air;
+					FPuff Gas[MachineParts];
+					MachinePuffs(Air, {0, 0, 2.27}, {1, 0, 0}, Dice, Gas);
+					for (const FPuff& A : Gas)
+					{
+						Q.push_back(A);
+						Grounds.push_back(0);
+						Given += A.Speed.X * A.Air;
+					}
 				}
-				Together(Air, Q.data(), Grounds.data(), static_cast<int>(Q.size()), 1.0 / 60);
+				Together(Air, Q.data(), Grounds.data(), static_cast<int>(Q.size()), 1.0 / 60, Dice);
+			}
+			if (Name != "-")
+			{
+				// from the side, 2 cm to a point
+				std::ofstream Picture(Name, std::ios::binary);
+				Picture << "P5\n800 300\n255\n";
+				for (int Row = 0; Row < 300; ++Row)
+				{
+					for (int Col = 0; Col < 800; ++Col)
+					{
+						const double X = Col * 0.02 - 0.5, Z = 5.5 - Row * 0.02;
+						double Sum = 0;
+						for (const FPuff& A : Q)
+						{
+							const double G = 0.5 * A.Radius, D2 = (A.Place.X - X) * (A.Place.X - X) + (A.Place.Z - Z) * (A.Place.Z - Z);
+							Sum += P.SmokeOptics * A.Smoke / (2 * Pi * G * G) * std::exp(-D2 / (2 * G * G));
+						}
+						Picture.put(static_cast<char>(60 + 195 * (1 - std::exp(-Sum))));
+					}
+				}
 			}
 			double Has = 0, Fast = 0, Weight = 0, Thick = 0, Far = 0;
 			for (const FPuff& A : Q)
@@ -317,7 +343,7 @@ int main(int Count, char** Words)
 					Thick = std::max(Thick, Sum);
 				}
 			}
-			std::printf("shots %d given %.4g has %.4g smoke %.4g at_5m %.3g far %.3g thick %.4g\n", static_cast<int>(Q.size()), Given, Has, Smoke, Weight > 0 ? Fast / Weight : 0, Far, Thick);
+			std::printf("puffs %d given %.4g has %.4g smoke %.4g at_5m %.3g far %.3g thick %.4g\n", static_cast<int>(Q.size()), Given, Has, Smoke, Weight > 0 ? Fast / Weight : 0, Far, Thick);
 		}
 		else if (Word == "strike")
 		{
@@ -337,7 +363,7 @@ int main(int Count, char** Words)
 			Land.Kind.assign(41 * 41, static_cast<unsigned char>(Soil));
 			FDice Dice(3);
 			std::vector<FPuff> Q;
-			Splash(P, H, H.bBursts ? P.Shell[F.Kind].Charge : 0, {0, 0, 1}, Soil, 24, Dice, Q);
+			Splash(P, H, H.bBursts ? P.Shell[F.Kind].Charge : 0, {0, 0, 1}, Soil, 144, Dice, Q);
 			const double Start = Settle(P, Q, 40, 0);
 			std::printf("start %.4f\n", Start);
 			FCloud C;

@@ -45,18 +45,25 @@ namespace Shot
 		}
 	}
 
-	void Together(const FParams& P, FPuff* Puffs, const double* Grounds, int Count, double Dt)
+	void Together(const FParams& P, FPuff* Puffs, const double* Grounds, int Count, double Dt, FDice& Dice)
 	{
 		struct FPair { int A, B; double Of, Into; };        // part of the surface of A that lies in B, and of B in A
 		std::vector<FPair> Pairs;
 		std::vector<double> Free(static_cast<size_t>(Count), 1.0), Sum(static_cast<size_t>(Count), 0.0);
 		std::vector<FVec> Around(static_cast<size_t>(Count));
 		auto Inside = [](double Ra, double Rb, double Way) { return Within((Rb * Rb - (Way - Ra) * (Way - Ra)) / (4 * Way * Ra), 0, 1); };
-		for (int A = 0; A < Count; ++A)
+		// in the order of their western borders each one only has to look at those that begin before it ends
+		std::vector<int> Order(static_cast<size_t>(Count));
+		for (int K = 0; K < Count; ++K) { Order[static_cast<size_t>(K)] = K; }
+		auto West = [Puffs](int K) { return Puffs[K].Place.X - Puffs[K].Radius; };
+		std::sort(Order.begin(), Order.end(), [&West](int A, int B) { return West(A) < West(B); });
+		for (size_t First = 0; First < Order.size(); ++First)
 		{
+			const int A = Order[First];
 			const FPuff& Q = Puffs[A];
-			for (int B = A + 1; B < Count; ++B)
+			for (size_t Second = First + 1; Second < Order.size() && West(Order[Second]) < Q.Place.X + Q.Radius; ++Second)
 			{
+				const int B = Order[Second];
 				const FPuff& O = Puffs[B];
 				const double Reach = Q.Radius + O.Radius, Dx = Q.Place.X - O.Place.X, Dy = Q.Place.Y - O.Place.Y, Dz = Q.Place.Z - O.Place.Z;
 				if (Dx * Dx + Dy * Dy + Dz * Dz >= Reach * Reach) { continue; }
@@ -101,10 +108,26 @@ namespace Shot
 			A.Speed = A.Speed - Push * (1 / A.Air);
 			B.Speed = B.Speed + Push * (1 / B.Air);
 		}
+		// eddies as large as the puff push it about, a quarter as fast as it goes; what one gets the others of its jet lose
+		std::vector<FVec> Kick(static_cast<size_t>(Count));
+		for (int K = 0; K < Count; ++K)
+		{
+			const FPuff& Q = Puffs[K];
+			const double V = P.MgUnsteady * Q.Speed.Size();
+			if (V > 0.02) { Kick[static_cast<size_t>(K)] = FVec(Dice.Normal(), Dice.Normal(), Dice.Normal()) * (V * std::sqrt(std::min(2 * Dt * V / std::max(Q.Radius, 0.05), 1.0))); }
+		}
+		for (const FPair& Q : Pairs)
+		{
+			const size_t A = static_cast<size_t>(Q.A), B = static_cast<size_t>(Q.B);
+			const double Ma = Puffs[Q.A].Air, Mb = Puffs[Q.B].Air;
+			const FVec Push = (Kick[A] * (Q.Of / Sum[A]) - Kick[B] * (Q.Into / Sum[B])) * (Ma * Mb / (Ma + Mb));
+			Puffs[Q.A].Speed = Puffs[Q.A].Speed + Push * (1 / Ma);
+			Puffs[Q.B].Speed = Puffs[Q.B].Speed - Push * (1 / Mb);
+		}
 		for (int K = 0; K < Count; ++K) { Puffs[K].Step(P, Dt, Grounds[K], Free[static_cast<size_t>(K)], Around[static_cast<size_t>(K)]); }
 	}
 
-	FPuff MachinePuff(const FParams& P, const FVec& Tip, const FVec& Bore, FDice& Dice)
+	void MachinePuffs(const FParams& P, const FVec& Tip, const FVec& Bore, FDice& Dice, FPuff (&Out)[MachineParts])
 	{
 		const FShell& S = P.Shell[Machine];
 		FPuff Q;
@@ -116,9 +139,30 @@ namespace Shot
 		Q.Speed = Bore * std::sqrt(2 * Energy / P.MgCharge);
 		// the first metre at once
 		for (int K = 0; K < 400 && Q.Speed.Size() > 15; ++K) { Q.Step(P, 0.02 / Q.Speed.Size()); }
+		// by then its eddies have torn it apart: unlike parts, each with a way of its own; together they have the mass and the momentum of the whole
 		const double Off = P.MgUnsteady * Q.Speed.Size();
-		Q.Speed = Q.Speed + FVec(Dice.Normal(), Dice.Normal(), Dice.Normal()) * Off;
-		return Q;
+		double Shares[MachineParts], All = 0;
+		for (double& Share : Shares) { All += Share = std::exp(0.6 * Dice.Normal()); }
+		FVec Drift, Aside;
+		for (int K = 0; K < MachineParts; ++K)
+		{
+			const double Share = Shares[K] / All;
+			FPuff& Part = Out[K];
+			Part = Q;
+			Part.Air *= Share;
+			Part.Heat *= Share;
+			Part.Smoke *= Share;
+			Part.Radius *= std::cbrt(Share);
+			Part.Speed = FVec(Dice.Normal(), Dice.Normal(), Dice.Normal()) * Off;
+			Part.Place = FVec(Dice.Normal(), Dice.Normal(), Dice.Normal()) * (0.45 * Q.Radius);
+			Drift = Drift + Part.Speed * Share;
+			Aside = Aside + Part.Place * Share;
+		}
+		for (FPuff& Part : Out)
+		{
+			Part.Speed = Part.Speed - Drift + Q.Speed;
+			Part.Place = Part.Place - Aside + Q.Place;
+		}
 	}
 
 	void Splash(const FParams& P, const FHit& Hit, double Charge, const FVec& Normal, int Soil, int Count, FDice& Dice, std::vector<FPuff>& Out)
@@ -135,7 +179,7 @@ namespace Shot
 		double All = 0;
 		for (size_t K = 0; K < Pieces.size(); ++K)
 		{
-			Shares.push_back(std::exp(1.2 * Dice.Normal()));
+			Shares.push_back(std::exp(Dice.Normal()));
 			All += Shares.back();
 		}
 		for (size_t K = 0; K < Pieces.size(); ++K)
@@ -150,7 +194,7 @@ namespace Shot
 			{
 				// away from the ground, as wide as a half ball: the gas keeps a twentieth of the energy as motion
 				const FVec Way = (Piece.Speed.Unit() + Normal * 0.6).Unit();
-				Q.Speed = Q.Speed + Way * (std::sqrt(2 * 0.05 * Gas * 4.184e6 / (First + Dust + Gas)) * std::exp(0.5 * Dice.Normal()));
+				Q.Speed = Q.Speed + Way * (std::sqrt(2 * 0.05 * Gas * 4.184e6 / (First + Dust + Gas)) * std::exp(0.8 * Dice.Normal()));
 			}
 			Q.Dust = Share * Dust;
 			Q.Smoke = Share * Gas * P.BurstSmoke;
@@ -275,8 +319,9 @@ namespace Shot
 		{
 			F[K].assign(Size, 0.f);
 			G[K].assign(Size, 0.f);
-			Forth[K].assign(Size, 0.f);
 		}
+		Whole.assign(static_cast<size_t>(Size) * 8, 0.f);
+		Forth.assign(static_cast<size_t>(Size) * 8, 0.f);
 		Solid.assign(Size, 0);
 		Origins.assign(Size, FSpot());
 		Floor.assign(Nx * Ny, 0);
@@ -523,6 +568,10 @@ namespace Shot
 	void FCloud::Carry(double Dt, const FParallel& Parallel)
 	{
 		const float Step = static_cast<float>(Dt / H);
+		// all numbers of a cube side by side: they are read together, and the processor can work on four or eight at once
+		constexpr int Lanes = 8;
+		static_assert(Fields <= Lanes);
+		using FLanes = float[Lanes];
 		auto Spot = [](float X, float Y, float Z)
 		{
 			X = std::min(std::max(X, 0.f), Nx - 1.001f);
@@ -531,22 +580,35 @@ namespace Shot
 			const int I = static_cast<int>(X), J = static_cast<int>(Y), K = static_cast<int>(Z);
 			return FSpot{At(I, J, K), X - static_cast<float>(I), Y - static_cast<float>(J), Z - static_cast<float>(K)};
 		};
-		constexpr int Y = Nx, Z = Nx * Ny;
-		auto Read = [](const float* V, const FSpot& S)
+		constexpr int Y = Nx * Lanes, Z = Nx * Ny * Lanes;
+		auto Read = [](const std::vector<float>& From, const FSpot& S, FLanes& Out)
 		{
-			const float* Q = V + S.N;
-			const float P0 = Q[0] + S.A * (Q[1] - Q[0]), P1 = Q[Y] + S.A * (Q[Y + 1] - Q[Y]);
-			const float P2 = Q[Z] + S.A * (Q[Z + 1] - Q[Z]), P3 = Q[Z + Y] + S.A * (Q[Z + Y + 1] - Q[Z + Y]);
-			const float A = P0 + S.B * (P1 - P0), B = P2 + S.B * (P3 - P2);
-			return A + S.C * (B - A);
+			const float* Q = From.data() + static_cast<size_t>(S.N) * Lanes;
+			const float A1 = S.A, A0 = 1 - A1, B1 = S.B, B0 = 1 - B1, C1 = S.C, C0 = 1 - C1;
+			const float W0 = A0 * B0 * C0, W1 = A1 * B0 * C0, W2 = A0 * B1 * C0, W3 = A1 * B1 * C0;
+			const float W4 = A0 * B0 * C1, W5 = A1 * B0 * C1, W6 = A0 * B1 * C1, W7 = A1 * B1 * C1;
+			for (int L = 0; L < Lanes; ++L)
+			{
+				Out[L] = W0 * Q[L] + W1 * Q[Lanes + L] + W2 * Q[Y + L] + W3 * Q[Y + Lanes + L]
+					+ W4 * Q[Z + L] + W5 * Q[Z + Lanes + L] + W6 * Q[Z + Y + L] + W7 * Q[Z + Y + Lanes + L];
+			}
 		};
+		Parallel(Nz, [&](int K)
+		{
+			for (int N = At(0, 0, K); N < At(0, 0, K + 1); ++N)
+			{
+				float* To = Whole.data() + static_cast<size_t>(N) * Lanes;
+				for (int A = 0; A < Fields; ++A) { To[A] = F[A][N]; }
+			}
+		});
 		// half a step back first, for paths that bend
 		auto From = [&](int I, int J, int K, float Way)
 		{
-			const int N = At(I, J, K);
+			const float* V = Whole.data() + static_cast<size_t>(At(I, J, K)) * Lanes;
 			const float X = static_cast<float>(I), Yf = static_cast<float>(J), Zf = static_cast<float>(K);
-			const FSpot M = Spot(X - 0.5f * Way * F[VelX][N], Yf - 0.5f * Way * F[VelY][N], Zf - 0.5f * Way * F[VelZ][N]);
-			return Spot(X - Way * Read(F[VelX].data(), M), Yf - Way * Read(F[VelY].data(), M), Zf - Way * Read(F[VelZ].data(), M));
+			FLanes M;
+			Read(Whole, Spot(X - 0.5f * Way * V[VelX], Yf - 0.5f * Way * V[VelY], Zf - 0.5f * Way * V[VelZ]), M);
+			return Spot(X - Way * M[VelX], Yf - Way * M[VelY], Zf - Way * M[VelZ]);
 		};
 		Parallel(Nz, [&](int K)
 		{
@@ -555,10 +617,16 @@ namespace Shot
 				for (int I = 0; I < Nx; ++I)
 				{
 					const int N = At(I, J, K);
-					if (Solid[N]) { for (int A = 0; A < Fields; ++A) { Forth[A][N] = F[A][N]; } continue; }
-					const FSpot S = From(I, J, K, Step);
-					Origins[static_cast<size_t>(N)] = S;
-					for (int A = 0; A < Fields; ++A) { Forth[A][N] = Read(F[A].data(), S); }
+					float* To = Forth.data() + static_cast<size_t>(N) * Lanes;
+					FLanes Out;
+					if (Solid[N]) { std::copy_n(Whole.data() + static_cast<size_t>(N) * Lanes, Lanes, Out); }
+					else
+					{
+						const FSpot S = From(I, J, K, Step);
+						Origins[static_cast<size_t>(N)] = S;
+						Read(Whole, S, Out);
+					}
+					std::copy_n(Out, Lanes, To);
 				}
 			}
 		});
@@ -569,22 +637,27 @@ namespace Shot
 				for (int I = 0; I < Nx; ++I)
 				{
 					const int N = At(I, J, K);
-					if (Solid[N]) { for (int A = 0; A < Fields; ++A) { G[A][N] = F[A][N]; } continue; }
-					// clean air far from the cloud needs no more than that
-					if (Forth[Smoke][N] + Forth[Dust][N] + F[Smoke][N] + F[Dust][N] < 1e-9f && std::fabs(Forth[Light][N]) < 1e-5f)
+					const float* Was = Whole.data() + static_cast<size_t>(N) * Lanes;
+					const float* Went = Forth.data() + static_cast<size_t>(N) * Lanes;
+					// clean air far from the cloud needs no more than the first way
+					if (Solid[N] || (Went[Smoke] + Went[Dust] + Was[Smoke] + Was[Dust] < 1e-9f && std::fabs(Went[Light]) < 1e-5f))
 					{
-						for (int A = 0; A < Fields; ++A) { G[A][N] = Forth[A][N]; }
+						for (int A = 0; A < Fields; ++A) { G[A][N] = Went[A]; }
 						continue;
 					}
-					const FSpot S = Origins[static_cast<size_t>(N)], R = From(I, J, K, -Step);
-					for (int A = 0; A < Fields; ++A)
+					FLanes Back, Out;
+					Read(Forth, From(I, J, K, -Step), Back);
+					const float* Q = Whole.data() + static_cast<size_t>(Origins[static_cast<size_t>(N)].N) * Lanes;
+					for (int L = 0; L < Lanes; ++L)
 					{
-						const float* Q = F[A].data() + S.N;
-						const float Low = std::min({Q[0], Q[1], Q[Y], Q[Y + 1], Q[Z], Q[Z + 1], Q[Z + Y], Q[Z + Y + 1]});
-						const float High = std::max({Q[0], Q[1], Q[Y], Q[Y + 1], Q[Z], Q[Z + 1], Q[Z + Y], Q[Z + Y + 1]});
-						const float Better = Forth[A][N] + 0.5f * (F[A][N] - Read(Forth[A].data(), R));
-						G[A][N] = std::min(std::max(Better, Low), High);
+						const float L0 = std::min(Q[L], Q[Lanes + L]), L1 = std::min(Q[Y + L], Q[Y + Lanes + L]);
+						const float L2 = std::min(Q[Z + L], Q[Z + Lanes + L]), L3 = std::min(Q[Z + Y + L], Q[Z + Y + Lanes + L]);
+						const float H0 = std::max(Q[L], Q[Lanes + L]), H1 = std::max(Q[Y + L], Q[Y + Lanes + L]);
+						const float H2 = std::max(Q[Z + L], Q[Z + Lanes + L]), H3 = std::max(Q[Z + Y + L], Q[Z + Y + Lanes + L]);
+						const float Low = std::min(std::min(L0, L1), std::min(L2, L3)), High = std::max(std::max(H0, H1), std::max(H2, H3));
+						Out[L] = std::min(std::max(Went[L] + 0.5f * (Was[L] - Back[L]), Low), High);
 					}
+					for (int A = 0; A < Fields; ++A) { G[A][N] = Out[A]; }
 				}
 			}
 		});
@@ -674,6 +747,25 @@ namespace Shot
 		});
 	}
 
+	namespace
+	{
+		/** A small job is done sooner than others can be called to help. */
+		void Alone(int Count, const std::function<void(int)>& Body)
+		{
+			for (int K = 0; K < Count; ++K) { Body(K); }
+		}
+
+		/** One row of Smooth: the pressures around with a share for each, six rows of P and of Open. No row lies over another, so eight cubes go at once. */
+		void SmoothRow(int Count, int Y, int Z, const float* __restrict Q, const float* __restrict O, const float* __restrict S, const float* __restrict B, float* __restrict To)
+		{
+			for (int I = 0; I < Count; ++I)
+			{
+				const float Sum = O[I - 1] * Q[I - 1] + O[I + 1] * Q[I + 1] + O[I - Y] * Q[I - Y] + O[I + Y] * Q[I + Y] + O[I - Z] * Q[I - Z] + O[I + Z] * Q[I + Z];
+				To[I] = Q[I] + 0.857f * ((Sum - B[I]) * S[I] - Q[I] * (S[I] > 0.f ? 1.f : 0.f));
+			}
+		}
+	}
+
 	void FCloud::Smooth(FLevel& L, int Times, const FParallel& Parallel)
 	{
 		const int Y = L.Nx, Z = L.Nx * L.Ny;
@@ -684,16 +776,7 @@ namespace Shot
 				for (int J = 1; J < L.Ny - 1; ++J)
 				{
 					const size_t N = static_cast<size_t>(L.At(1, J, Slab + 1));
-					const float* Q = &L.P[N];
-					const float* O = &L.Open[N];
-					const float* S = &L.Share[N];
-					const float* B = &L.B[N];
-					float* To = &L.Next[N];
-					for (int I = 0; I < L.Nx - 2; ++I)
-					{
-						const float Sum = O[I - 1] * Q[I - 1] + O[I + 1] * Q[I + 1] + O[I - Y] * Q[I - Y] + O[I + Y] * Q[I + Y] + O[I - Z] * Q[I - Z] + O[I + Z] * Q[I + Z];
-						To[I] = Q[I] + 0.857f * ((Sum - B[I]) * S[I] - Q[I] * (S[I] > 0.f ? 1.f : 0.f));
-					}
+					SmoothRow(L.Nx - 2, Y, Z, &L.P[N], &L.Open[N], &L.Share[N], &L.B[N], &L.Next[N]);
 				}
 			});
 			L.P.swap(L.Next);
@@ -734,7 +817,7 @@ namespace Shot
 		});
 		std::fill(C.P.begin(), C.P.end(), 0.f);
 		std::fill(C.Next.begin(), C.Next.end(), 0.f);
-		Cycle(Level + 1, Parallel);
+		Cycle(Level + 1, Alone);
 		Parallel(L.Nz - 2, [&](int Slab)
 		{
 			for (int J = 1; J < L.Ny - 1; ++J)
@@ -746,13 +829,21 @@ namespace Shot
 					// between the cubes of the coarse level, those in solid left out
 					const int Ci = (I + 1) / 2, Cj = (J + 1) / 2, Ck = (Slab + 2) / 2, Di = I % 2 ? -1 : 1, Dj = J % 2 ? -1 : 1, Dk = Slab % 2 ? 1 : -1;
 					float Sum = 0, All = 0;
-					for (int A = 0; A < 8; ++A)
+					const int M0 = C.At(Ci, Cj, Ck), Yc = Dj * C.Nx, Zc = Dk * C.Nx * C.Ny;
+					auto Take = [&](int M, float Part)
 					{
-						const size_t M = static_cast<size_t>(C.At(Ci + (A & 1 ? Di : 0), Cj + (A >> 1 & 1 ? Dj : 0), Ck + (A >> 2 ? Dk : 0)));
-						const float W = (A & 1 ? 0.25f : 0.75f) * (A >> 1 & 1 ? 0.25f : 0.75f) * (A >> 2 ? 0.25f : 0.75f) * C.Open[M];
-						Sum += W * C.P[M];
+						const float W = Part * C.Open[static_cast<size_t>(M)];
+						Sum += W * C.P[static_cast<size_t>(M)];
 						All += W;
-					}
+					};
+					Take(M0, 27.f / 64);
+					Take(M0 + Di, 9.f / 64);
+					Take(M0 + Yc, 9.f / 64);
+					Take(M0 + Di + Yc, 3.f / 64);
+					Take(M0 + Zc, 9.f / 64);
+					Take(M0 + Di + Zc, 3.f / 64);
+					Take(M0 + Yc + Zc, 3.f / 64);
+					Take(M0 + Di + Yc + Zc, 1.f / 64);
 					L.P[N] += All > 0 ? Sum / All : 0.f;
 				}
 			}

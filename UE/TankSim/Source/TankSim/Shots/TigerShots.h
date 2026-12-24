@@ -87,6 +87,9 @@ public:
 	/** For tests: without them the air is solved all the same. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
 	bool bDrawClouds = true;
+	/** For each cloud that is being solved. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "1", ClampMax = "64"))
+	int32 CloudCores = 2;
 
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 

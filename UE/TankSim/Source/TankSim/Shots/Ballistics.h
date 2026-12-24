@@ -125,6 +125,8 @@ namespace Shot
 		double Length = 0, Radius = 0, Depth = 0, Volume = 0;    // Length: of the straight middle part
 		/** Depth at a point (m, seen from above). */
 		double At(double X, double Y) const;
+		/** From the middle line to where the ground is untouched. */
+		double Edge() const { return 1.2247 * Radius; }
 	};
 
 	struct FHit

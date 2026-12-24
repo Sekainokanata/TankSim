@@ -138,11 +138,12 @@ NAMES = ("in_the_air", "impacts", "clouds", "clods_flying", "shell", "distance",
 AIM = {"Tiger131": (10.0, 0.0), "Tunisia": (0.0, -7.2)}
 
 
-def check(right: float | None = None, up: float | None = None, seconds: float = 26.0, draw: bool = True) -> None:
+def check(right: float | None = None, up: float | None = None, seconds: float = 26.0, draw: bool = True, cores: int = 2) -> None:
     """Turns the gun (AIM, unless told), fires Pzgr. 39, then Sprgr., then the machine gun for 2 s. Ends by itself; see RESULT.
 
     RESULT["each_second"] tells what the frames cost while clods fly, clouds are drawn or nothing happens (the seconds before 0: aiming).
     draw=False: the clouds are solved but not drawn; the difference is what the graphics card needs for them.
+    cores: for each cloud that is being solved (2 in the game).
     """
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
     if not world:
@@ -150,12 +151,13 @@ def check(right: float | None = None, up: float | None = None, seconds: float = 
     tiger = unreal.GameplayStatics.get_actor_of_class(world, unreal.TigerMechanism)
     shots = tiger.get_editor_property("shots")
     shots.set_editor_property("draw_clouds", draw)
+    shots.set_editor_property("cloud_cores", cores)
     aim = AIM.get(unreal.GameplayStatics.get_current_level_name(world), (0.0, 0.0))
     goal = {"hand": -(aim[0] if right is None else right), "elevation": aim[1] if up is None else up}
     rate = {"hand": "hand_traverse_rate", "elevation": "elevation_rate"}
     names = [str(n) for n in tiger.get_channel_names()]
     RESULT.clear()
-    RESULT.update(done=False, aim=goal, draw=draw, impacts=[], each_second=[], frames=0, longest_frame_ms=0.0)
+    RESULT.update(done=False, aim=goal, draw=draw, cores=cores, impacts=[], each_second=[], frames=0, longest_frame_ms=0.0)
     todo = [(0.5, lambda: shots.next_shell()), (0.6, tiger.fire), (8.0, tiger.fire), (16.0, lambda: tiger.set_coax_trigger(True)),
             (18.0, lambda: tiger.set_coax_trigger(False))]
     state = {"t": 0.0, "seen": int(dict(zip(NAMES, shots.get_shot_state()))["impacts"]), "aimed": False, "waited": 0.0}
@@ -199,6 +201,7 @@ def check(right: float | None = None, up: float | None = None, seconds: float = 
             RESULT.update(done=True, mean_fps=round(RESULT["frames"] / state["t"], 1), slowest_cloud_state_ms=now["slowest_ms"], cloud_step_ms=now["step_ms"],
                           cloud_steps=now["steps"], cloud_pictures_ms=now["pictures_ms"])
             shots.set_editor_property("draw_clouds", True)
+            shots.set_editor_property("cloud_cores", 2)
             unreal.log(f"[shots] {RESULT}")
         except Exception as error:                       # the game has ended
             RESULT.update(done=True, error=str(error))

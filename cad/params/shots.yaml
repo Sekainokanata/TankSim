@@ -151,7 +151,7 @@ mg_gun:
   belt:        {value: 150, unit: "", status: estimated, source: "弾帯袋(Gurtsack)1 つ 150 発"}
   change:      {value: 8, unit: s, status: estimated, source: "弾帯の交換。資料なし"}
   tracer_each: {value: 5, unit: "", status: estimated, source: "何発に1発が曳光弾か。資料なし"}
-  unsteady:    {value: 0.2, unit: "", status: estimated, source: "1発ごとのガスの速さと向きの乱れ。乱れた噴流の中心で、速さの乱れは平均の 0.2〜0.28"}
+  unsteady:    {value: 0.25, unit: "", status: estimated, source: "1発ごとのガスの速さと向きの乱れ。乱れた噴流の中心で、速さの乱れは平均の 0.2〜0.28"}
 
 optics:
   smoke:       {value: 4000, unit: m2/kg, status: estimated, source: "1 µm 以下の煙の粒の減光 3〜6 m2/g"}

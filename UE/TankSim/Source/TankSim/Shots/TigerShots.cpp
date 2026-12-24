@@ -23,13 +23,15 @@
 #include "Tasks/Task.h"
 #include "TextureResource.h"
 
+#include <atomic>
 #include <vector>
 
 namespace
 {
 	constexpr int32 CloudCount = 6;               // that can be drawn
 	constexpr int32 CloudsAtWork = 4;             // the oldest of more than these fades away
-	constexpr int32 BallCount = 400, ClodCount = 3000, TracerCount = 64;
+	constexpr int32 BallCount = 1000, ClodCount = 3000, TracerCount = 64;
+	constexpr double CubeSeen = 0.0004;           // the first cubes of a cloud, over its distance: about half a pixel
 	constexpr double CloudRange = 1500.0;         // m from the eye; hits beyond it are small round clouds
 	constexpr double SunLux = 100000.0 / 8.0;     // the level's sun has 8 where the real one has 100,000 lx
 	constexpr double Longest = 60.0;              // s of flight
@@ -91,10 +93,20 @@ namespace
 		double Spent[3] = {};                     // ms for steps, ms for pictures, number of steps
 	};
 
-	/** On all cores, behind everything else. */
-	void InParallel(int Count, const std::function<void(int)>& Body)
+	/** On so many cores, behind everything else. The parts are short: more cores mostly wait for each other, and the game waits for them. */
+	Shot::FCloud::FParallel InParallel(int32 Cores)
 	{
-		ParallelFor(Count, [&Body](int32 K) { Body(K); }, EParallelForFlags::BackgroundPriority);
+		return [Cores](int Count, const std::function<void(int)>& Body)
+		{
+			std::atomic<int> Next{0};
+			ParallelFor(FMath::Clamp(Cores, 1, Count), [&Next, &Body, Count](int32)
+			{
+				for (int K = Next++; K < Count; K = Next++)
+				{
+					Body(K);
+				}
+			}, EParallelForFlags::BackgroundPriority);
+		};
 	}
 
 	void Pack(Shot::FCloud& Flow, const Shot::FVec& Sun, FCloudFrame& Out)
@@ -335,13 +347,13 @@ namespace
 	void Dig(TigerDrive::FRuts& Ruts, const Shot::FCrater& C)
 	{
 		constexpr double Cell = TigerDrive::FRuts::Grid;
-		const double Reach = C.Length / 2 + C.Radius;
+		const double Reach = C.Length / 2 + C.Edge();
 		for (int32 I = FMath::CeilToInt32((C.Place.X - Reach) / Cell); I * Cell <= C.Place.X + Reach; ++I)
 		{
 			for (int32 J = FMath::CeilToInt32((C.Place.Y - Reach) / Cell); J * Cell <= C.Place.Y + Reach; ++J)
 			{
 				const double Depth = C.At(I * Cell, J * Cell);
-				if (Depth > 0.01)
+				if (Depth > 0.003)
 				{
 					Ruts.Press(I * Cell, J * Cell, 1.0, 0.0, 0.02, Depth);
 				}
@@ -692,10 +704,15 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		{
 			const bool bTracer = ++S.Count % FMath::Max(FMath::RoundToInt32(P.MgTracerEach), 1) == 0;
 			Shoot(bTracer ? Shot::MachineTracer : Shot::Machine, From, S.NextRound);
-			S.Puffs.Add(Shot::MachinePuff(P, From, Bore, S.Dice));
-			S.PuffGround.Add(S.Land.At(From.X, From.Y));
-			S.PuffAge.Add(0.0);
-			S.PuffWhite.Add(P.GunWhite);
+			Shot::FPuff Gas[Shot::MachineParts];
+			Shot::MachinePuffs(P, From, Bore, S.Dice, Gas);
+			for (const Shot::FPuff& Q : Gas)
+			{
+				S.Puffs.Add(Q);
+				S.PuffGround.Add(S.Land.At(From.X, From.Y));
+				S.PuffAge.Add(0.0);
+				S.PuffWhite.Add(P.GunWhite);
+			}
 			if (--S.Belt == 0)
 			{
 				S.Change = P.MgChange;
@@ -744,7 +761,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			From.Thrown = 1e-3;
 			From.ThrownJoule = 1.0;
 		}
-		Shot::Splash(P, From, Charge, Normal, Soil, C ? 24 : bLarge ? 12 : 3, S.Dice, Puffs);
+		Shot::Splash(P, From, Charge, Normal, Soil, C ? 144 : bLarge ? 12 : 3, S.Dice, Puffs);
 		if (C)
 		{
 			C->White = P.BurstWhite;
@@ -755,7 +772,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			{
 				FeelPoint(S, *World, Patch, N, Middle.Z);
 			}
-			BeginCloud(*C, P, Patch, Middle + Normal * 1.5, Charge > 0.0 ? 0.16 : 0.12, std::move(Puffs), Start, Middle, Charge * 4.184e6, {}, SunOf(*World), S.Dice.State);
+			BeginCloud(*C, P, Patch, Middle + Normal * 1.5, FMath::Max(Charge > 0.0 ? 0.16 : 0.12, CubeSeen * Away), std::move(Puffs), Start, Middle, Charge * 4.184e6, {}, SunOf(*World), S.Dice.State);
 		}
 		else
 		{
@@ -958,7 +975,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 	// ---- small round clouds
 	for (double Rest = Seconds; Rest > 1e-9 && S.Puffs.Num() > 0; Rest -= 0.02)
 	{
-		Shot::Together(P, S.Puffs.GetData(), S.PuffGround.GetData(), S.Puffs.Num(), FMath::Min(Rest, 0.02));
+		Shot::Together(P, S.Puffs.GetData(), S.PuffGround.GetData(), S.Puffs.Num(), FMath::Min(Rest, 0.02), S.Dice);
 	}
 	for (int32 K = S.Puffs.Num() - 1; K >= 0; --K)
 	{
@@ -1056,11 +1073,11 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		{
 			C.Flow.Boxes(BoxesOf(Gun));
 			C.bJob = true;
-			C.Job = UE::Tasks::Launch(TEXT("TigerCloud"), [&C, Sun]
+			C.Job = UE::Tasks::Launch(TEXT("TigerCloud"), [&C, Sun, Cores = CloudCores]
 			{
 				const double Now = C.Flow.Time(), From = FPlatformTime::Seconds();
 				const int32 Before = C.Flow.Steps();
-				C.Flow.Run(Now < 0.3 ? 0.03 : Now < 5.0 ? 0.05 : 0.1, 6, InParallel);
+				C.Flow.Run(Now < 0.3 ? 0.03 : Now < 5.0 ? 0.05 : 0.1, 6, InParallel(Cores));
 				const double Solved = FPlatformTime::Seconds();
 				Pack(C.Flow, Sun, C.Next);
 				const double End = FPlatformTime::Seconds();
