@@ -57,10 +57,10 @@ class _Graph:
         return self.after("VertexInterpolator", self.node(kind, data_index=first))
 
     def view(self) -> dict:
-        """What both clouds want to know of the ray and the light."""
+        """What both clouds want to know of the ray and the light (the sun as on the ground: lower faces of a box lie in the ground, where it is dark)."""
         return {"Eye": self.after("TruncateLWC", self.node("CameraPositionWS")), "World": self.after("TruncateLWC", self.node("WorldPosition")),
                 "Depth": self.node("SceneDepth"), "Pixel": self.node("PixelDepth"), "Facing": self.node("TwoSidedSign"),
-                "Sun": self.node("SkyAtmosphereLightIlluminance"), "SunWay": self.node("SkyAtmosphereLightDirection"),
+                "Sun": self.node("SkyAtmosphereLightIlluminanceOnGround"), "SunWay": self.node("SkyAtmosphereLightDirection"),
                 "Sky": self.node("SkyAtmosphereDistantLightScatteredLuminance")}
 
     def cloud(self, file: str, sources: dict):
