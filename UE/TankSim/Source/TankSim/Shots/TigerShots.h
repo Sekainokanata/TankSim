@@ -89,7 +89,10 @@ public:
 	bool bDrawClouds = true;
 	/** For each cloud that is being solved. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "1", ClampMax = "64"))
-	int32 CloudCores = 2;
+	int32 CloudCores = 64;
+	/** For tests: without it a cloud stays as it was in its first moment and goes after 10 s. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
+	bool bSolveClouds = true;
 
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 

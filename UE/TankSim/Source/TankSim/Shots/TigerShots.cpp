@@ -1069,7 +1069,11 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			Box->SetVisibility(false);
 			continue;
 		}
-		if (C.Frames > 0 && !C.bJob && !C.bOver)
+		if (!bSolveClouds && C.Clock > 10.0 && C.FadeRate == 0.0)
+		{
+			C.FadeRate = 0.5;
+		}
+		if (C.Frames > 0 && !C.bJob && !C.bOver && bSolveClouds)
 		{
 			C.Flow.Boxes(BoxesOf(Gun));
 			C.bJob = true;
