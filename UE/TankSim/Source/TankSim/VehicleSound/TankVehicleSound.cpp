@@ -53,6 +53,7 @@ namespace TankVehicleSound
 		{
 			return false;
 		}
+		tanksnd_vehicle_separate_auxiliaries(Vehicle, 1);
 		if (S.InteriorDir)
 		{
 			const char* States[3] = {S.HatchState, nullptr, nullptr};
@@ -155,6 +156,7 @@ namespace TankVehicleSound
 	{
 		Begin(0, In);
 		Engine(0);
+		Auxiliaries(0);
 		Hear(0, Listener, Left, Right);
 		Heard = Frames[0].State;
 	}
@@ -175,7 +177,8 @@ namespace TankVehicleSound
 	void FTankVehicleSound::RunStage(void* Context, int Index)
 	{
 		const FStages& S = *static_cast<const FStages*>(Context);
-		const int Frame = static_cast<int>((S.Block + TANKSND_VEHICLE_FRAMES - Index) % TANKSND_VEHICLE_FRAMES);
+		const int Behind = Index == 3 ? 1 : Index;   // blocks; the auxiliaries need what Begin left, as the engine
+		const int Frame = static_cast<int>((S.Block + TANKSND_VEHICLE_FRAMES - Behind) % TANKSND_VEHICLE_FRAMES);
 		if (Index == 0)
 		{
 			S.Sound->Begin(Frame, *S.In);
@@ -188,10 +191,14 @@ namespace TankVehicleSound
 		{
 			S.Sound->Hear(Frame, *S.Listener, S.Left, S.Right);
 		}
+		else if (Index == 3 && S.Block >= 1)
+		{
+			S.Sound->Auxiliaries(Frame);
+		}
 	}
 
 	void FTankVehicleSound::ProcessBlockParallel(const tanksnd_vehicle_input& In, const tanksnd_vehicle_listener& Listener, float* Left,
-		float* Right, void (*RunThree)(void* RunContext, FJob Job, void* Context), void* RunContext)
+		float* Right, void (*RunStages)(void* RunContext, FJob Job, void* Context), void* RunContext)
 	{
 		FStages Stages{this, &In, &Listener, Left, Right, BlockIndex};
 		if (BlockIndex < ParallelLatencyBlocks)
@@ -201,7 +208,7 @@ namespace TankVehicleSound
 				Left[I] = Right[I] = 0.f;
 			}
 		}
-		RunThree(RunContext, &FTankVehicleSound::RunStage, &Stages);
+		RunStages(RunContext, &FTankVehicleSound::RunStage, &Stages);
 		if (BlockIndex >= ParallelLatencyBlocks)
 		{
 			Heard = Frames[(BlockIndex + 1) % TANKSND_VEHICLE_FRAMES].State;

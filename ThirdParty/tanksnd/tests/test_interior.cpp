@@ -91,7 +91,7 @@ int main() {
     InteriorBank bank;
     bank.load(dir, "driver", {}, false);
     CHECK(bank.repCount() == 5 && bank.stateCount() == 2, "bank: %d reps %d states", bank.repCount(), bank.stateCount());
-    CHECK(bank.stage2Partitions() == 14, "14 stage-2 partitions");
+    CHECK(bank.latePartitions() == 14, "14 late partitions");
     CHECK(bank.repForSource("engine_block") == 3, "source -> rep");
     const int closed = bank.stateIndex("closed"), open = bank.stateIndex("open");
     std::vector<std::vector<float>> sig(5, std::vector<float>(n));

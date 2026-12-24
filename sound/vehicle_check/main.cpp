@@ -4,7 +4,7 @@
 //   vehicle_check <scene.txt> <data dir> <interior dir or -> <out.f32> [option value]...
 //
 // scene.txt: see VehicleScene.h. out: float32 stereo ear pressure (Pa) of the clip.
-// options: --groups mask  --hull 0  --reflection 0  --crew name  --threads 3 (as UE runs it; the
+// options: --groups mask  --hull 0  --reflection 0  --crew name  --threads 4 (as UE runs it; the
 //          output is two blocks later)  --dry file (signals of the interior points named in file.txt,
 //          f32, one block per point and block; not with --threads)
 
@@ -23,18 +23,19 @@
 #include <thread>
 #include <vector>
 
-/** Two helper threads and the caller, spinning. */
-struct FThree
+/** Helper threads and the caller, spinning. */
+struct FStages
 {
 	using FJob = TankVehicleSound::FTankVehicleSound::FJob;
-	std::atomic<int> Go[2] = {{0}, {0}}, Done[2] = {{0}, {0}};
+	static constexpr int Helpers = TankVehicleSound::FTankVehicleSound::NumStages - 1;
+	std::atomic<int> Go[Helpers] = {}, Done[Helpers] = {};
 	std::atomic<bool> bQuit{false};
 	FJob Job = nullptr;
 	void* Context = nullptr;
-	std::thread T[2];
+	std::thread T[Helpers];
 	void Start()
 	{
-		for (int I = 0; I < 2; ++I)
+		for (int I = 0; I < Helpers; ++I)
 		{
 			T[I] = std::thread([this, I]()
 			{
@@ -47,10 +48,10 @@ struct FThree
 			});
 		}
 	}
-	~FThree() { bQuit = true; for (auto& X : T) { if (X.joinable()) { X.join(); } } }
+	~FStages() { bQuit = true; for (auto& X : T) { if (X.joinable()) { X.join(); } } }
 	static void Run(void* Self, FJob Job, void* Context)
 	{
-		FThree& F = *static_cast<FThree*>(Self);
+		FStages& F = *static_cast<FStages*>(Self);
 		F.Job = Job; F.Context = Context;
 		const int N = F.Go[0].load() + 1;
 		for (auto& G : F.Go) { G.store(N, std::memory_order_release); }
@@ -119,8 +120,8 @@ int main(int argc, char** argv)
 		std::fprintf(stderr, "cannot write\n");
 		return 1;
 	}
-	FThree Three;
-	if (Threads > 1) { Three.Start(); }
+	FStages Stages;
+	if (Threads > 1) { Stages.Start(); }
 	const double BlockMs = 1000.0 * BlockSize / TANKSND_SAMPLE_RATE;
 	float L[BlockSize], R[BlockSize], LR[2 * BlockSize];
 	const float Zero[BlockSize] = {};
@@ -132,7 +133,7 @@ int main(int argc, char** argv)
 	while (Scene.Next(Sound, In, Listener))
 	{
 		const auto T0 = std::chrono::steady_clock::now();
-		if (Threads > 1) { Sound.ProcessBlockParallel(In, Listener, L, R, &FThree::Run, &Three); }
+		if (Threads > 1) { Sound.ProcessBlockParallel(In, Listener, L, R, &FStages::Run, &Stages); }
 		else { Sound.ProcessBlock(In, Listener, L, R); }
 		const double Ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - T0).count();
 		if (!Scene.InClip()) { continue; }

@@ -173,6 +173,8 @@ struct Frame {
     std::vector<Buf> sig;                   // drivetrain, aux, track L, track R, engine (4), forces
     std::vector<float*> drv, aux, trk[2];   // the parts' output arrays, into sig
     std::array<double, BLOCK> omega{}, load{};
+    std::array<double, BLOCK> pedal{}, smoke{};                  // for the auxiliaries
+    int fanStage = 1;
     double pose[3] = {0, 0, 0}, turretDeg = 0;
     double accel[3] = {0, 0, 0};            // of the hull at the end of the block
     bool jump = false;
@@ -330,7 +332,8 @@ struct tanksnd_vehicle {
     Sos stopHp[2][8], noseHp[2];
     // state
     double pose[3] = {0, 0, 0}, trackY = 1.411, pedal = 0;
-    std::array<double, BLOCK> pedalBuf{}, smokeBuf{}, v[2]{};
+    std::array<double, BLOCK> v[2]{};
+    bool apart = false;                     // tanksnd_vehicle_separate_auxiliaries
     int mask = TANKSND_GROUP_ALL, hullOn = 1, reflection = 1, ground = TANKSND_PROP_GROUND_SOIL;
     const tanksnd_data* data = nullptr;
     tanksnd_interior* interior = nullptr;
@@ -643,8 +646,8 @@ struct tanksnd_vehicle {
                 pose[2] += yr[k] / FS;
             }
             pedal += (std::clamp(in.traverse_pedal, -1.0, 1.0) - pedal) / (0.05 * FS);
-            pedalBuf[size_t(k)] = pedal;
-            smokeBuf[size_t(k)] = in.smoke_fan ? 1.0 : 0.0;
+            f.pedal[size_t(k)] = pedal;
+            f.smoke[size_t(k)] = in.smoke_fan ? 1.0 : 0.0;
         }
         if (follow) std::copy_n(motion.pose, 3, pose);
         for (int s = 0; s < 2; ++s) {
@@ -653,25 +656,31 @@ struct tanksnd_vehicle {
                                                      motion.wheel_load[s], motion.stop_force[s], motion.drive.jump, N, f.trk[s].data());
             else tanksnd_track_process(track[s].get(), v[s].data(), nullptr, N, f.trk[s].data());
         }
-        tanksnd_aux_input ai{};
         std::copy_n(tanksnd_drivetrain_engine_omega(drive.get()), N, f.omega.begin());
         std::copy_n(tanksnd_drivetrain_v1_load(drive.get()), N, f.load.begin());
-        ai.engine_rad_per_sec = f.omega.data();
-        ai.pedal = pedalBuf.data();
-        ai.smoke_fan = smokeBuf.data();
-        ai.turret_azimuth = in.turret_azimuth;
-        tanksnd_aux_process(aux.get(), &ai, f.aux.data());
+        f.fanStage = tanksnd_drivetrain_fan_stage(drive.get());
+        f.turretDeg = in.turret_azimuth * 180 / PI;
+        if (!apart) auxiliaries(f);
         block.process(f.omega.data(), f.load.data(), f.sig[size_t(atEng) + 3].data());
         forces(f);
         ignition(f);
         std::copy(pose, pose + 3, f.pose);
-        f.turretDeg = in.turret_azimuth * 180 / PI;
         for (int q = 0; q < 3; ++q) f.accel[q] = follow ? motion.accel[q] : 0;
         f.jump = jump;
         jump = false;
         f.shot = pending;
         pending.on = false;
         f.coax = coaxNow;
+    }
+
+    void auxiliaries(Frame& f) {
+        tanksnd_aux_input ai{};
+        ai.engine_rad_per_sec = f.omega.data();
+        ai.pedal = f.pedal.data();
+        ai.smoke_fan = f.smoke.data();
+        ai.turret_azimuth = f.turretDeg * PI / 180;
+        if (tanksnd_aux_fan_stage(aux.get()) != f.fanStage) tanksnd_aux_set_fan_stage(aux.get(), f.fanStage);
+        tanksnd_aux_process(aux.get(), &ai, f.aux.data());
     }
 
     void ignition(Frame& f) {
@@ -1024,13 +1033,9 @@ int tanksnd_vehicle_set_interior(tanksnd_vehicle* v, tanksnd_interior* L, const 
 }
 void tanksnd_vehicle_request_gear(tanksnd_vehicle* v, int gear) { tanksnd_drivetrain_request_gear(v->drive.get(), gear); }
 void tanksnd_vehicle_set_fan_stage(tanksnd_vehicle* v, int stage) {
-    tanksnd_drivetrain_set_fan_stage(v->drive.get(), stage);
-    tanksnd_aux_set_fan_stage(v->aux.get(), stage);
+    tanksnd_drivetrain_set_fan_stage(v->drive.get(), stage);     // the fans take it from the frame
 }
-int tanksnd_vehicle_fan_stage(const tanksnd_vehicle* v) {
-    const int a = tanksnd_drivetrain_fan_stage(v->drive.get()), b = tanksnd_aux_fan_stage(v->aux.get());
-    return a == b ? a : 0;
-}
+int tanksnd_vehicle_fan_stage(const tanksnd_vehicle* v) { return tanksnd_drivetrain_fan_stage(v->drive.get()); }
 void tanksnd_vehicle_set_ground(tanksnd_vehicle* v, int ground) {
     v->ground = std::clamp(ground, 0, 5);
     for (auto& t : v->track) tanksnd_track_set_ground(t.get(), v->ground > 3 ? 2 : v->ground);
@@ -1075,6 +1080,8 @@ int tanksnd_vehicle_coax(tanksnd_vehicle* v, int trigger, double elevation) {
     return 0;
 }
 void tanksnd_vehicle_begin(tanksnd_vehicle* v, int frame, const tanksnd_vehicle_input* in) { v->begin(v->frames[frame], *in); }
+void tanksnd_vehicle_separate_auxiliaries(tanksnd_vehicle* v, int on) { v->apart = on != 0; }
+void tanksnd_vehicle_auxiliaries(tanksnd_vehicle* v, int frame) { if (v->apart) v->auxiliaries(v->frames[frame]); }
 const double* tanksnd_vehicle_engine_omega(const tanksnd_vehicle* v, int frame) { return v->frames[frame].omega.data(); }
 const double* tanksnd_vehicle_v1_load(const tanksnd_vehicle* v, int frame) { return v->frames[frame].load.data(); }
 void tanksnd_vehicle_render(tanksnd_vehicle* v, int frame, const float* exL, const float* exR, const float* intake,
