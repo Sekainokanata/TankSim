@@ -54,6 +54,21 @@ later:                                     # what was built after 1943 and is ta
     - {box: [-15900, -8500, 31300, 37000], from: [-6000, -7500]}
     - {box: [-12800, -7800, 20000, 23800], from: [-6000, 3500]}
 
+materials:                                 # Poly Haven, https://polyhaven.com/a/<asset>, licence CC0; the download was agreed on 2026-12-24
+  # side: m, the true size of the photograph; the colours are brought to the mean of make_ground.py, which follows the satellite
+  ground:
+    crop: {asset: dry_mud_field_001, side: 3.0, by: [Rob Tuytel, Rico Cilliers]}
+    rough: {asset: grass_path_2, side: 1.0, by: [Rob Tuytel]}
+    bare: {asset: rocks_ground_06, side: 3.0, by: [Rob Tuytel]}
+    track: {asset: gravel_ground_01, side: 3.0, by: [Rob Tuytel]}
+  models:
+    grass_a: {asset: grass_medium_01, by: [Rob Tuytel, Rico Cilliers]}
+    grass_b: {asset: grass_medium_02, by: [Rico Cilliers]}
+    bush: {asset: wild_rooibos_bush, by: [James Ray Cock, Jenelle van Heerden]}
+    boulder: {asset: namaqualand_boulder_05, by: [Jenelle van Heerden, Dario Barresi]}
+    stones: {asset: namaqualand_stones_01, by: [Greg Zaal, Jenelle van Heerden]}
+    rocks: {asset: rock_moss_set_01, by: [Kless Gyzen]}
+
 curvature_radius: 7430000                  # m; earth with refraction, so that far hills sink behind the horizon as they do
 
 rings:                                     # the land outside: half size and step (m); the innermost one meets the square

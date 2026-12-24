@@ -18,7 +18,8 @@ Tiger 131 が走る風景を、実際の標高データから作りました。U
 | 土の色、石灰岩の出る所 | Sentinel-2 の衛星画像(2026-04-19、同じ季節) | 色は今のもの |
 | 30 m より細かい起伏 | 計算(波長 5〜48 m) | 推定 |
 | 畑の区画、麦と大麦、草、花、石 | 計算 | 推定。1943 年の記録に麦畑とあるが、区画の資料はない |
-| 地面、草、石の絵と形 | 計算で作った自作 | 外部の素材は使っていない |
+| 地面、石、近くの草、低木の絵と形 | Poly Haven の撮影素材 10 点(CC0) | チュニジアで撮ったものではない。色の平均は衛星画像に合わせ、石は石灰岩の色に寄せた |
+| 麦、花、遠くの草の形 | 計算で作った自作 | 推定 |
 | 四角の外の遠景(約 80 km 四方) | 同じ標高と衛星画像 | 1943 年になかった高速道路(4 km 以内)と貯水池3つは、周りの畑の絵で消した。4 km より先の道路と、今の建物は残る |
 | 空と太陽 | 4月24日の太陽時 15.5 時の向き | 位置は計算。時刻と天気は推定 |
 
@@ -42,7 +43,7 @@ Tiger 131 が走る風景を、実際の標高データから作りました。U
 
 `terrain/` で次の順に実行します。値と出典は `terrain/tunisia.yaml` にあります。
 1. `pip install -r requirements.txt`
-2. `python fetch.py`(標高と衛星画像を取る)→ `python build_terrain.py` → `python make_ground.py` → `python make_plants.py`。出力は `terrain/out/`(git に入れない)。
+2. `python fetch.py`(標高と衛星画像を取る)→ `python build_terrain.py` → `python make_ground.py` → `python make_plants.py`。撮影素材を使うときは続けて `python fetch_materials.py`(約 76 MB)→ `python use_materials.py`。出力は `terrain/out/`(git に入れない)。
 3. UE の Python で `terrain/ue/ue_tunisia.py` の `land()`(地面、遠景、空)、`vehicle()`(`Tiger131` を写して重ねる)、`check()`、`check_drive()`。
 
 車両を取り込み直したときは `vehicle()` だけで足ります。別の場所にするときは yaml を写して中心と道を変えます。
@@ -60,3 +61,5 @@ Tiger 131 が走る風景を、実際の標高データから作りました。U
 ゲームや動画として公開するときは、次の文を付けます。
 
 > Contains Copernicus DEM data (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. Contains modified Copernicus Sentinel data 2026.
+
+地面、石、草の撮影素材は [Poly Haven](https://polyhaven.com) のもので、ライセンスは CC0(表記なしで商用にも使える)です。素材の名前と作者は `terrain/tunisia.yaml` の `materials` にあります。

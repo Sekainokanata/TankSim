@@ -57,7 +57,7 @@ def _tool():
 
 # ---- pictures and meshes ----------------------------------------------------
 
-def _texture(file: Path, name: str, srgb: bool, clamp: bool):
+def _texture(file: Path, name: str, srgb: bool, clamp: bool, leaf: bool = False, normal: bool = False):
     task = unreal.AssetImportTask()
     for key, value in {"filename": str(file), "destination_path": f"{CONTENT}/Textures", "destination_name": name,
                        "replace_existing": True, "automated": True, "save": False}.items():
@@ -71,6 +71,11 @@ def _texture(file: Path, name: str, srgb: bool, clamp: bool):
     for key, value in {"srgb": srgb, "compression_settings": unreal.TextureCompressionSettings.TC_BC7, "virtual_texture_streaming": False,
                        "lod_group": unreal.TextureGroup.TEXTUREGROUP_WORLD, "address_x": side, "address_y": side}.items():
         tex.set_editor_property(key, value)
+    if leaf:                                                  # or the leaves would vanish in the smaller pictures for far away
+        tex.set_editor_property("do_scale_mips_for_alpha_coverage", True)
+        tex.set_editor_property("alpha_coverage_thresholds", unreal.Vector4(0, 0, 0, 0.35))
+    if normal:
+        tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
     _assets.save_asset(path)
     return tex
 
@@ -192,6 +197,11 @@ class _Graph:
         return self.mat
 
 
+def _sides() -> list[float]:
+    """Metres that the picture of each kind of ground is wide."""
+    return [float(json.loads((OUT / "ground" / f"{kind}.json").read_text(encoding="utf-8"))["side"]) for kind in GROUND]
+
+
 def _ground(name: str, tex: dict, half: float, tile: bool, tiles=None, grass=None):
     """The landscape (with holes where a fine tile lies, and the plants that grow on it) or the fine tiles themselves."""
     g = _Graph(name, tangent_space_normal=False,
@@ -207,6 +217,7 @@ def _ground(name: str, tex: dict, half: float, tile: bool, tiles=None, grass=Non
     else:
         sources |= {"Trod": g.number(0), "Wet": g.number(0)}
     sources |= {"Ground": g.picture(tex["ground"], True), "Fields": g.picture(tex["fields"], True)}
+    sources["Sides"] = g.node(unreal.MaterialExpressionConstant4Vector, constant=unreal.LinearColor(*_sides()))
     for kind in GROUND:
         sources[f"{kind.capitalize()}C"] = g.picture(tex[f"{kind}_color"], False)
         sources[f"{kind.capitalize()}S"] = g.picture(tex[f"{kind}_shape"], True)
@@ -239,13 +250,20 @@ def _ground(name: str, tex: dict, half: float, tile: bool, tiles=None, grass=Non
     return g.done()
 
 
-def _plant(name: str, kind: int, tex: dict, half: float, pressed, beyond: float = 0.0):
-    """beyond: m; the coarse plants for far away begin where the fine ones end."""
-    g = _Graph(name, two_sided=True, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE, used_with_instanced_static_meshes=True)
+def _plant(name: str, kind: int, tex: dict, half: float, pressed, beyond: float = 0.0, photo=None, dry: float = 0.0):
+    """beyond: m; the coarse plants for far away begin where the fine ones end. photo: colour and, as alpha, the outline of the leaves."""
+    more = {"blend_mode": unreal.BlendMode.BLEND_MASKED, "opacity_mask_clip_value": 0.35} if photo else {}
+    g = _Graph(name, two_sided=True, **more, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE, used_with_instanced_static_meshes=True)
     vertex = g.node(unreal.MaterialExpressionVertexColor)
     size, fields, what = g.number(half), g.picture(tex["fields"], True), g.number(kind)
-    e = g.custom("plants.hlsl", {"Pos": g.metres(), "Half": size, "Kind": what, "V": (vertex, ""), "Fields": fields}, 3,
-                 {"oThrough": 3, "oRough": 1}, "float3 oColour;\n", "\nreturn oColour;\n")
+    if photo:
+        look = g.node(unreal.MaterialExpressionTextureSample, texture=photo, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        e = g.custom("leaf.hlsl", {"C": (look, "RGB"), "V": (vertex, ""), "Dry": g.number(dry)}, 3,
+                     {"oThrough": 3, "oRough": 1}, "float3 oColour;\n", "\nreturn oColour;\n")
+        g.out(look, _prop.MP_OPACITY_MASK, "A")
+    else:
+        e = g.custom("plants.hlsl", {"Pos": g.metres(), "Half": size, "Kind": what, "V": (vertex, ""), "Fields": fields}, 3,
+                     {"oThrough": 3, "oRough": 1}, "float3 oColour;\n", "\nreturn oColour;\n")
     g.out(e, _prop.MP_BASE_COLOR)
     g.out(e, _prop.MP_SUBSURFACE_COLOR, "oThrough")
     g.out(e, _prop.MP_ROUGHNESS, "oRough")
@@ -264,10 +282,16 @@ def _plant(name: str, kind: int, tex: dict, half: float, pressed, beyond: float 
     return g.done()
 
 
-def _stone(tex: dict, half: float, pressed):
-    """Limestone: the picture of the track, which is of the same rock, from three sides."""
-    g = _Graph("M_Stone", used_with_instanced_static_meshes=True)
-    e = g.custom("stone.hlsl", {"Pos": g.metres(), "Up": g.node(unreal.MaterialExpressionVertexNormalWS),
+def _stone(tex: dict, half: float, pressed, photo: str = ""):
+    """Limestone: the picture of the track, which is of the same rock, from three sides; photo: a scanned stone with its own picture."""
+    g = _Graph(f"M_Stone{photo.capitalize()}", used_with_instanced_static_meshes=True)
+    if photo:
+        look = g.node(unreal.MaterialExpressionTextureSample, texture=tex[f"{photo}_color"], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+        lean = g.node(unreal.MaterialExpressionTextureSample, texture=tex[f"{photo}_normal"], sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+        g.out(lean, _prop.MP_NORMAL, "RGB")
+        e = g.custom("scan.hlsl", {"C": (look, "RGB"), "Pos": g.metres(False)}, 3, {})
+    else:
+        e = g.custom("stone.hlsl", {"Pos": g.metres(), "Up": g.node(unreal.MaterialExpressionVertexNormalWS),
                                 "TrackC": g.picture(tex["track_color"], False), "BareC": g.picture(tex["bare_color"], False)}, 3, {})
     g.out(e, _prop.MP_BASE_COLOR)
     g.out(g.number(0.9), _prop.MP_ROUGHNESS)
@@ -293,7 +317,7 @@ def _outside(name: str, picture, tex: dict):
 # The stones are half a metre across at size 1. They have no collision, so none is larger than a track presses into the soil.
 GROW = {
     "Crop": [("crop_near", 2, 400, 45, (1.0, 1.0), False, False, True), ("crop_far", 2, 110, 260, (0.95, 1.05), True, False, False)],
-    "Grass": [("grass_near", 2, 420, 40, (0.7, 1.15), True, True, True), ("grass_far", 2, 90, 170, (0.8, 1.2), True, True, False)],
+    "Grass": [("grass_near", 2, 300, 40, (0.7, 1.15), True, True, True), ("grass_photo", 2, 150, 35, (0.8, 1.4), True, True, True), ("grass_far", 2, 90, 170, (0.8, 1.2), True, True, False)],
     "Flowers": [("flowers", 2, 55, 60, (0.8, 1.2), True, True, True), ("bush", 2, 2.2, 260, (0.6, 1.5), True, False, True)],
     "Stones": [("stone_small", 3, 60, 70, (0.12, 0.55), True, True, True), ("stone_large", 2, 1.6, 400, (0.5, 1.1), True, True, True)],
 }
@@ -307,6 +331,8 @@ def _grass(meshes: dict) -> dict:
             f"Grass_{name}", CONTENT, unreal.LandscapeGrassType, unreal.LandscapeGrassTypeFactory())
         varieties = []
         for family, count, density, far, (small, large), turned, sloped, shadow in rows:
+            if f"{family}_0" not in meshes:                    # grass_photo without use_materials.py
+                continue
             for k in range(count):
                 v = unreal.GrassVariety()
                 share = unreal.PerPlatformFloat()
@@ -346,6 +372,19 @@ def assets() -> dict:
     plants = {n: _plant(f"M_{n.capitalize()}", k, tex, half, pressed) for k, n in enumerate(("crop", "grass", "flowers", "bush"))}
     ends = {family: far for rows in GROW.values() for family, _, _, far, *_ in rows}
     plants |= {f"{n}_far": _plant(f"M_{n.capitalize()}Far", k, tex, half, pressed, ends[f"{n}_near"]) for k, n in enumerate(("crop", "grass"))}
+    # the photographed plants and stones of use_materials.py, if they are there
+    listed = OUT / "photo/models.json"
+    photos = json.loads(listed.read_text(encoding="utf-8")) if listed.exists() else {}
+    for file in sorted((OUT / "photo").glob("*.png")):
+        is_normal = file.stem.endswith("_normal")
+        tex[file.stem] = _texture(file, f"T_{file.stem}", not is_normal, False, leaf=file.stem in ("grass_a_color", "grass_b_color", "bush_color"), normal=is_normal)
+    looks = {}
+    for picture in sorted(set(photos.values())):
+        if f"{picture}_normal" in tex:
+            looks[picture] = _stone(tex, half, pressed, picture)
+        else:
+            looks[picture] = _plant(f"M_{picture.title().replace('_', '')}Photo", 3 if picture == "bush" else 1, tex, half, pressed,
+                                    photo=tex[f"{picture}_color"], dry=0.3 if picture == "bush" else 0.9)
     stone = _stone(tex, half, pressed)
     meshes = {}
     for file in sorted((OUT / "plants").glob("*.glb")):
@@ -354,7 +393,7 @@ def assets() -> dict:
         if family == "stone":
             k = int(file.stem.split("_")[1])
             key = f"stone_small_{k}" if k < 3 else f"stone_large_{k - 3}"
-        meshes[key] = _mesh(file, plants.get(family, stone))
+        meshes[key] = _mesh(file, looks[photos[file.stem]] if file.stem in photos else plants.get(family, stone))
     out = {"land": _ground("M_Land", tex, half, False, tiles, _grass(meshes)), "tile": _ground("M_LandTile", tex, half, True),
            "near": _outside("M_OutsideNear", tex["outside_near"], tex), "far": _outside("M_OutsideFar", tex["outside_far"], tex)}
     unreal.log(f"[tunisia] {len(tex)} pictures, {len(meshes)} plants and stones")
@@ -518,7 +557,8 @@ def check(points: int = 400) -> dict:
         between = max(between, abs(height - (z(c, r) + z(c + 1, r + 1)) / 2))
     edge = max(abs(_hit(world, half + d, y)[0] - _hit(world, half - d, y)[0]) for y in range(-1000, 1001, 100) for d in (0.05,))
     pixel = {}
-    for name in ("M_Land", "M_LandTile", "M_Crop", "M_CropFar", "M_Grass", "M_GrassFar", "M_Flowers", "M_Bush", "M_Stone", "M_OutsideNear", "M_OutsideFar"):
+    photo = [p.split(".")[0].rsplit("/", 1)[1] for p in _assets.list_assets(CONTENT, recursive=False)]
+    for name in (*(n for n in photo if n.startswith("M_") and (n.endswith("Photo") or n.startswith("M_Stone") and n != "M_Stone")), "M_Land", "M_LandTile", "M_Crop", "M_CropFar", "M_Grass", "M_GrassFar", "M_Flowers", "M_Bush", "M_Stone", "M_OutsideNear", "M_OutsideFar"):
         pixel[name] = _lib.get_statistics(unreal.load_asset(f"{CONTENT}/{name}")).get_editor_property("num_pixel_shader_instructions")
     out = {"on_points_cm": round(100 * on, 2), "between_cm": round(100 * between, 2), "missed": missed, "step_at_the_border_cm": round(100 * edge, 1),
            "pixel_instructions": pixel}

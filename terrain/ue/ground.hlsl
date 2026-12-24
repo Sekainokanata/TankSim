@@ -1,6 +1,6 @@
 // The ground of Point 174, for the landscape and for the fine tiles in the ruts (TigerSoil.cpp).
 // Pos: m, x east, y south, z up. Half: m. Near: m to the camera. Up: normal of the surface. Trod: 0..1, soil pressed by a track.
-// Wet: 0..1. Out: oColour, oRough, oNormal (world), oGrow: crop, grass, flowers and bushes, stones (0..1).
+// Wet: 0..1. Sides: m, the size of the pictures of crop, rough, bare, track. Out: oColour, oRough, oNormal (world), oGrow: crop, grass, flowers and bushes, stones (0..1).
 
 float2 P = Pos.xy;
 float2 square = P / (2.0 * Half) + 0.5;
@@ -19,15 +19,21 @@ w = max(w + fray * 0.7 * float4(-1, -0.3, 1, 0.3) * saturate(4.0 * w * (1.0 - w)
 w = w * w;
 w /= dot(w, 1.0) + 1e-5;
 
-float2 at = P / 2.5, atBare = P / 4.0;
+float2 at0 = P / Sides.r, at1 = P / Sides.g, atBare = P / Sides.b, at3 = P / Sides.a;
 // the same picture again, turned and larger, so that the eye finds no repeat
 float2 far2 = float2(0.8 * P.x - 0.6 * P.y, 0.6 * P.x + 0.8 * P.y);
-float3 c0 = Texture2DSample(CropC, CropCSampler, at).rgb * (0.35 + 0.65 * Texture2DSample(CropC, CropCSampler, far2 / 11.0).g / 0.105);
-float3 c1 = Texture2DSample(RoughC, RoughCSampler, at).rgb * (0.35 + 0.65 * Texture2DSample(RoughC, RoughCSampler, far2 / 11.0).g / 0.168);
+float3 c0 = Texture2DSample(CropC, CropCSampler, at0).rgb * (0.35 + 0.65 * Texture2DSample(CropC, CropCSampler, far2 / 11.0).g / 0.105);
+// the rough ground has the smallest picture: a second one, turned, takes turns with it
+float2 at2 = float2(0.6 * P.x + 0.8 * P.y, 0.6 * P.y - 0.8 * P.x) / (1.27 * Sides.g) + 0.37;
+float turns = smoothstep(0.42, 0.58, saturate(0.5 + 1.2 * (Texture2DSample(BareC, BareCSampler, P.yx / 9.7).g - 0.30)));
+float3 c1 = lerp(Texture2DSample(RoughC, RoughCSampler, at1).rgb, Texture2DSample(RoughC, RoughCSampler, at2).rgb, turns) * (0.35 + 0.65 * Texture2DSample(RoughC, RoughCSampler, far2 / 11.0).g / 0.168);
 float3 c2 = Texture2DSample(BareC, BareCSampler, atBare).rgb * (0.35 + 0.65 * Texture2DSample(BareC, BareCSampler, far2 / 17.0).g / 0.302);
-float3 c3 = Texture2DSample(TrackC, TrackCSampler, at).rgb * (0.35 + 0.65 * Texture2DSample(TrackC, TrackCSampler, far2 / 11.0).g / 0.304);
-float3 s0 = Texture2DSample(CropS, CropSSampler, at).rgb, s1 = Texture2DSample(RoughS, RoughSSampler, at).rgb;
-float3 s2 = Texture2DSample(BareS, BareSSampler, atBare).rgb, s3 = Texture2DSample(TrackS, TrackSSampler, at).rgb;
+float3 c3 = Texture2DSample(TrackC, TrackCSampler, at3).rgb * (0.35 + 0.65 * Texture2DSample(TrackC, TrackCSampler, far2 / 11.0).g / 0.304);
+float3 s0 = Texture2DSample(CropS, CropSSampler, at0).rgb;
+float3 s1 = Texture2DSample(RoughS, RoughSSampler, at1).rgb, turned = Texture2DSample(RoughS, RoughSSampler, at2).rgb;
+turned.rg = float2(0.6 * (turned.r - 0.5) - 0.8 * (turned.g - 0.5), 0.8 * (turned.r - 0.5) + 0.6 * (turned.g - 0.5)) + 0.5;
+s1 = lerp(s1, turned, turns);
+float3 s2 = Texture2DSample(BareS, BareSSampler, atBare).rgb, s3 = Texture2DSample(TrackS, TrackSSampler, at3).rgb;
 
 float3 colour = c0 * w.r + c1 * w.g + c2 * w.b + c3 * w.a;
 float3 shape = s0 * w.r + s1 * w.g + s2 * w.b + s3 * w.a;

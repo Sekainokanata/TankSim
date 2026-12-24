@@ -3,10 +3,11 @@
     python make_ground.py        -> out/ground/<name>_color.png and _shape.png (about a minute)
 
 Each repeats without a seam. color: sRGB, shaded only in the gaps; shape: normal x, normal y (UE: green down), roughness.
-To use pictures from elsewhere give them the same names and layout and note where they come from in ground_sources.yaml.
+use_materials.py puts photographs in their place, in the same layout and with the same mean colour.
 """
 from __future__ import annotations
 
+import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -125,6 +126,7 @@ def make(name: str) -> str:
     OUT.mkdir(parents=True, exist_ok=True)
     Image.fromarray(to_srgb(color)).save(OUT / f"{name}_color.png")
     Image.fromarray(np.round(255 * shape).astype("u1")).save(OUT / f"{name}_shape.png")
+    (OUT / f"{name}.json").write_text(json.dumps({"side": k["side"], "mean": color.mean(axis=(0, 1)).round(4).tolist(), "from": "make_ground.py"}))
     return f"{name}: mean colour {color.mean(axis=(0, 1)).round(3)}, height {np.ptp(height):.3f} m, side {k['side']} m"
 
 

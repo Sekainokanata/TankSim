@@ -56,12 +56,12 @@ class Mesh:
                 tri[-1] = [a, a + 1, a + 2]
         self.add(pts, nor, col, tri)
 
-    def write(self, name: str) -> dict:
+    def write(self, name: str, uv=None) -> dict:
         p, n, c, t = (np.concatenate(v) for v in (self.p, self.n, self.c, self.t))
         up = lambda v: np.stack([v[:, 0], v[:, 2], -v[:, 1]], axis=1).astype("<f4")
         q = up(p)
         rgba = np.concatenate([c, np.ones((len(c), 1))], axis=1).astype("<f4")
-        uv = np.stack([p[:, 0], p[:, 1]], axis=1).astype("<f4")
+        uv = np.asarray(np.stack([p[:, 0], p[:, 1]], axis=1) if uv is None else uv).astype("<f4")
         blobs = [q.tobytes(), up(n).tobytes(), uv.tobytes(), rgba.tobytes(), t.astype("<u4").tobytes()]
         views, at = [], 0
         for k, b in enumerate(blobs):
