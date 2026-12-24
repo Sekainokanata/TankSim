@@ -2,6 +2,7 @@
 // tools/make_refs_core.py). These are deterministic, so the tolerance is
 // close to rounding.
 #include "check.hpp"
+#include "tanksnd/drivetrain.hpp"
 #include "tanksnd/json.hpp"
 #include "tanksnd/pulse.hpp"
 #include "tanksnd/track.hpp"
@@ -107,6 +108,26 @@ int main() {
         for (size_t i = 0; i < std::min(t.size(), rt.size()); ++i) e = std::fmax(e, std::fabs(t[i] - rt[i]));
         REPORT("event_times: %zu events (Python %zu), max time error %.2e samples", t.size(), rt.size(), e);
         CHECK(t.size() == rt.size() && e < 1e-6, "event times");
+    }
+    {   // a gear pair that is let go turns on as it was: no blow (128,000 N before), whatever the speed and the place in the mesh
+        Json D = Json::load(std::string(TANKSND_ROOT) + "/data/drivetrain.json");
+        double worst = 0;
+        for (int q = 0; q < 6; ++q)
+            for (int n = 0; n < 40; ++n) {
+                dt::LooseGear g;
+                g.te.load(D["te"][std::to_string(210 + q)]);
+                g.k = D["gear_noise"]["rattle_k"].num();
+                g.bl = D["gear_noise"]["rattle_backlash"].num();
+                g.drag = D["gear_noise"]["loose_gear_drag"].num();
+                const double r = 0.09, m = 5, w = 60 + 5 * n;
+                double th = 0.37 * n;
+                for (int k = 0; k < 148; ++k, th += w / FS) {
+                    const double F = g.tick(th * r, th * 40 / (2 * PI), m, 2 * 0.05 * std::sqrt(g.k * m), r, k < 100 ? 1 : 0);
+                    worst = std::fmax(worst, std::fabs(F));
+                }
+            }
+        REPORT("gear pair let go: %.0f N in the first ms", worst);
+        CHECK(worst < 5000, "a gear pair that is let go gives a blow");
     }
     return finish("test_core");
 }

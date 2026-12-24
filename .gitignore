@@ -68,3 +68,7 @@ blender/export/tiger131.glb
 
 # Stand-alone check of the driving model
 sim/out/
+
+# Elevation and satellite data, and what is built from them
+terrain/data/
+terrain/out/

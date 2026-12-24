@@ -77,12 +77,14 @@ int main() {
     CHECK(al == 0, "no allocation while running (%ld)", al);
     CHECK(tanksnd_vehicle_fan_stage(V) == 2 && tanksnd_drivetrain_fan_stage(tanksnd_vehicle_drivetrain(V)) == 2,
           "the fan stage reaches the drivetrain and the fans");
-    // three frames in flight: render is two blocks behind begin
+    // three frames in flight, the auxiliaries apart: render is two blocks behind begin
+    tanksnd_vehicle_separate_auxiliaries(W, 1);
     double ph = 0;
     for (int b = 0; b < NB + 2; ++b) {
         if (b == 200) tanksnd_vehicle_set_fan_stage(W, 2);
         if (b < NB) tanksnd_vehicle_begin(W, b % 3, &in);
         if (b >= 1 && b <= NB) {
+            tanksnd_vehicle_auxiliaries(W, (b - 1) % 3);
             Host& q = h3[(b - 1) % 3];
             q.ph = ph; q.run(tanksnd_vehicle_engine_omega(W, (b - 1) % 3)); ph = q.ph;
         }

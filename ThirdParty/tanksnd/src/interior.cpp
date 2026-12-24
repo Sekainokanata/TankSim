@@ -6,68 +6,89 @@
 #include <fstream>
 #include <stdexcept>
 
+#if defined(__SSE2__) || defined(_M_X64)
+#include <emmintrin.h>
+#define TANKSND_SSE2
+#endif
+
 namespace tanksnd {
 
 using cf = std::complex<float>;
 using namespace pconv;
 
 namespace pconv {
-void partition(const float* h, int taps, int p2, PartIr& out, const RealFft& f1, const RealFft& f2) {
-    out.p1.assign(size_t(P1) * K1, cf());
-    out.p2.assign(size_t(p2) * K2, cf());
+constexpr int FRAME[2] = {FM, F2};
+
+Ffts::Ffts() { head.init(N1); for (int t = 0; t < 2; ++t) tail[t].init(2 * FRAME[t]); }
+
+void partition(const float* h, int taps, int p2, PartIr& out, const Ffts& f, int lateHigh, int lowBins) {
+    const int P[2] = {PM, p2};
+    out.head.assign(size_t(P1) * K1, cf());
+    for (int t = 0; t < 2; ++t) out.tail[t].assign(size_t(P[t]) * size_t(FRAME[t] + 1), cf());
+    out.bins.assign(size_t(p2), F2 + 1);
+    for (int p = lateHigh; p < p2; ++p) out.bins[size_t(p)] = lowBins;
     out.zero = true;
     for (int i = 0; i < taps; ++i) if (h[i] != 0.f) { out.zero = false; break; }
     if (out.zero) return;
-    std::vector<double> t(N2);
-    std::vector<std::complex<double>> X(K2);
-    for (int p = 0; p < P1; ++p) {
-        std::fill(t.begin(), t.begin() + N1, 0.0);
-        for (int j = 0; j < B; ++j) { int k = p * B + j; t[j] = k < taps ? h[k] : 0.f; }
-        f1.forward(t.data(), X.data());
-        for (int k = 0; k < K1; ++k) out.p1[size_t(p) * K1 + k] = cf(X[k]);
-    }
-    for (int p = 0; p < p2; ++p) {
-        std::fill(t.begin(), t.end(), 0.0);
-        for (int j = 0; j < F2; ++j) { int k = L1 + p * F2 + j; t[j] = k < taps ? h[k] : 0.f; }
-        f2.forward(t.data(), X.data());
-        for (int k = 0; k < K2; ++k) out.p2[size_t(p) * K2 + k] = cf(X[k]);
-    }
+    std::vector<double> t(2 * F2);
+    std::vector<std::complex<double>> X(F2 + 1);
+    auto part = [&](const RealFft& fft, int from, int F, int bins, cf* to) {
+        std::fill(t.begin(), t.begin() + 2 * F, 0.0);
+        for (int j = 0; j < F; ++j) t[size_t(j)] = from + j < taps ? h[from + j] : 0.f;
+        fft.forward(t.data(), X.data());
+        for (int k = 0; k < bins; ++k) to[k] = cf(X[size_t(k)]);
+    };
+    for (int p = 0; p < P1; ++p) part(f.head, p * B, B, K1, &out.head[size_t(p) * K1]);
+    for (int p = 0; p < PM; ++p) part(f.tail[0], (2 + p) * FM, FM, FM + 1, &out.tail[0][size_t(p) * (FM + 1)]);
+    for (int p = 0; p < p2; ++p) part(f.tail[1], (2 + p) * F2, F2, out.bins[size_t(p)], &out.tail[1][size_t(p) * (F2 + 1)]);
 }
 }  // namespace pconv
 
 // ------------------------------------------------------------------ PartConv
 void PartConv::init(int nIn, int nOut, int p2) {
     nIn_ = nIn; nOut_ = nOut; p2_ = p2;
-    idleBlocks_ = SL * (p2 + 3) + P1 + 2;
-    f1_.init(N1); f2_.init(N2);
-    t1_.assign(N2, 0.0); t2_.assign(N2, 0.0);
-    c1_.assign(K2, {}); c2_.assign(K2, {});
+    idleBlocks_ = SL * (p2 + 3) + 34;
+    fft_.init(N1);
+    t_.assign(2 * F2, 0.0);
+    c_.assign(F2 + 1, {});
+    for (int t = 0; t < 2; ++t) {
+        Tail& T = tail_[t];
+        T.F = FRAME[t]; T.K = T.F + 1; T.slices = T.F / B; T.P = t ? p2 : PM;
+        T.inSlices = t ? 14 : 3;                 // the last blocks of a frame are for the outputs
+        T.fft.init(2 * T.F);
+        T.acc.assign(size_t(nOut) * size_t(T.K), cf());
+        T.out.assign(size_t(nOut) * 2 * size_t(T.F), 0.0);
+    }
     in_.assign(size_t(nIn), In());
     for (auto& x : in_) {
-        x.fdl1.assign(size_t(P1) * K1, cf());
-        x.fdl2.assign(size_t(std::max(p2, 1)) * K2, cf());
-        x.ring.assign(3 * F2, 0.0);
+        x.head.assign(size_t(P1) * K1, cf());
+        for (int t = 0; t < 2; ++t) {
+            x.tail[t].assign(size_t(std::max(tail_[t].P, 1)) * size_t(tail_[t].K), cf());
+            x.ring[t].assign(3 * size_t(tail_[t].F), 0.0);
+        }
         x.cur.assign(B, 0.0); x.prev.assign(B, 0.0);
     }
-    acc1_.assign(size_t(nOut) * K1, cf());
-    acc2_.assign(size_t(nOut) * K2, cf());
-    out2_.assign(size_t(nOut) * 2 * F2, 0.0);
+    acc_.assign(size_t(nOut) * K1, cf());
     reset();
 }
 
 void PartConv::reset() {
     blk_ = 0;
     for (auto& x : in_) {
-        std::fill(x.fdl1.begin(), x.fdl1.end(), cf());
-        std::fill(x.fdl2.begin(), x.fdl2.end(), cf());
-        std::fill(x.ring.begin(), x.ring.end(), 0.0);
+        std::fill(x.head.begin(), x.head.end(), cf());
+        for (int t = 0; t < 2; ++t) {
+            std::fill(x.tail[t].begin(), x.tail[t].end(), cf());
+            std::fill(x.ring[t].begin(), x.ring[t].end(), 0.0);
+        }
         std::fill(x.cur.begin(), x.cur.end(), 0.0);
         std::fill(x.prev.begin(), x.prev.end(), 0.0);
         x.lastBlk = -1; x.got = false;
     }
-    std::fill(acc1_.begin(), acc1_.end(), cf());
-    std::fill(acc2_.begin(), acc2_.end(), cf());
-    std::fill(out2_.begin(), out2_.end(), 0.0);
+    std::fill(acc_.begin(), acc_.end(), cf());
+    for (Tail& T : tail_) {
+        std::fill(T.acc.begin(), T.acc.end(), cf());
+        std::fill(T.out.begin(), T.out.end(), 0.0);
+    }
 }
 
 void PartConv::setInput(int i, const float* x, float gain) {
@@ -84,80 +105,98 @@ static inline void mac(cf* acc, const cf* a, const cf* b, int n) {
     float* __restrict o = reinterpret_cast<float*>(acc);
     const float* __restrict x = reinterpret_cast<const float*>(a);
     const float* __restrict y = reinterpret_cast<const float*>(b);
-    for (int k = 0; k < n; ++k) {
+    int k = 0;
+#ifdef TANKSND_SSE2                              // not every compiler makes this of the loop below
+    const __m128 minus = _mm_castsi128_ps(_mm_set_epi32(0, int(0x80000000u), 0, int(0x80000000u)));
+    for (; k + 2 <= n; k += 2) {
+        const __m128 u = _mm_loadu_ps(x + 2 * k), v = _mm_loadu_ps(y + 2 * k);
+        const __m128 re = _mm_mul_ps(_mm_shuffle_ps(u, u, _MM_SHUFFLE(2, 2, 0, 0)), v);
+        const __m128 im = _mm_mul_ps(_mm_shuffle_ps(u, u, _MM_SHUFFLE(3, 3, 1, 1)), _mm_shuffle_ps(v, v, _MM_SHUFFLE(2, 3, 0, 1)));
+        _mm_storeu_ps(o + 2 * k, _mm_add_ps(_mm_loadu_ps(o + 2 * k), _mm_add_ps(re, _mm_xor_ps(im, minus))));
+    }
+#endif
+    for (; k < n; ++k) {
         const float xr = x[2 * k], xi = x[2 * k + 1], yr = y[2 * k], yi = y[2 * k + 1];
         o[2 * k] += xr * yr - xi * yi;
         o[2 * k + 1] += xr * yi + xi * yr;
     }
 }
 
+// one slice of a frame's work: the inputs one after the other, then the outputs
+void PartConv::late(int t, const Route& r) {
+    Tail& T = tail_[t];
+    if (T.P < 1) return;
+    const size_t F = size_t(T.F), K = size_t(T.K);
+    const int s = int(blk_ % T.slices);
+    const int64_t w = blk_ / T.slices;           // frame being filled; window for output frame w + 1
+    if (s == 0) std::fill(T.acc.begin(), T.acc.end(), cf());
+    if (s < T.inSlices) {
+        const int64_t rr = w - 1;                // newest complete frame
+        const size_t ra = size_t((rr + 2) % 3) * F, rb = size_t((rr + 3) % 3) * F;
+        for (int i = s; i < nIn_; i += T.inSlices) {
+            In& x = in_[size_t(i)];
+            if (!active(i)) continue;
+            const double* ring = x.ring[t].data();
+            std::copy(ring + ra, ring + ra + F, t_.begin());
+            std::copy(ring + rb, ring + rb + F, t_.begin() + int64_t(F));
+            T.fft.forward(t_.data(), c_.data());
+            cf* slot = &x.tail[t][size_t((rr % T.P + T.P) % T.P) * K];
+            for (size_t q = 0; q < K; ++q) slot[q] = cf(c_[q]);
+            for (int o = 0; o < nOut_; ++o) {
+                const PartIr* H = r.fn(r.ctx, i, o);
+                if (!H || H->zero) continue;
+                for (int p = 0; p < T.P; ++p) {
+                    const int64_t j = ((rr - p) % T.P + T.P) % T.P;
+                    mac(&T.acc[size_t(o) * K], &x.tail[t][size_t(j) * K], &H->tail[t][size_t(p) * K], t ? H->bins[size_t(p)] : T.K);
+                }
+            }
+        }
+    } else {
+        const int last = T.slices - T.inSlices;
+        for (int o = s - T.inSlices; o < nOut_; o += last) {
+            const cf* a = &T.acc[size_t(o) * K];
+            for (size_t q = 0; q < K; ++q) c_[q] = std::complex<double>(a[q]);
+            T.fft.inverse(c_.data(), t_.data());
+            std::copy(t_.begin() + int64_t(F), t_.begin() + int64_t(2 * F), T.out.begin() + int64_t((size_t(o) * 2 + size_t((w + 1) & 1)) * F));
+        }
+    }
+}
+
 void PartConv::process(const Route& r, float* const* out) {
     const int64_t k = blk_;
-    const int s = int(k % SL);
-    const int64_t w = k / SL;                    // frame being filled; window for output frame w + 1
-    // ---- stage 1 (every block)
+    // ---- head (every block)
     for (int i = 0; i < nIn_; ++i) {
-        In& x = in_[i];
+        In& x = in_[size_t(i)];
         if (!x.got) {
             if (!active(i)) continue;
             std::fill(x.cur.begin(), x.cur.end(), 0.0);
         }
-        for (int n = 0; n < B; ++n) { t1_[n] = x.prev[n]; t1_[B + n] = x.cur[n]; }
-        f1_.forward(t1_.data(), c1_.data());
-        cf* slot = &x.fdl1[size_t(k % P1) * K1];
-        for (int q = 0; q < K1; ++q) slot[q] = cf(c1_[q]);
-        std::copy(x.cur.begin(), x.cur.end(), x.ring.begin() + (w % 3) * F2 + s * B);
+        for (size_t n = 0; n < B; ++n) { t_[n] = x.prev[n]; t_[B + n] = x.cur[n]; }
+        fft_.forward(t_.data(), c_.data());
+        cf* slot = &x.head[size_t(k % P1) * K1];
+        for (size_t q = 0; q < K1; ++q) slot[q] = cf(c_[q]);
+        for (int t = 0; t < 2; ++t) std::copy(x.cur.begin(), x.cur.end(), x.ring[t].begin() + (k % (3 * tail_[t].slices)) * B);
         std::copy(x.cur.begin(), x.cur.end(), x.prev.begin());
         for (int o = 0; o < nOut_; ++o) {
             const PartIr* H = r.fn(r.ctx, i, o);
             if (!H || H->zero) continue;
-            cf* acc = &acc1_[size_t(o) * K1];
             for (int p = 0; p < P1; ++p)
-                mac(acc, &x.fdl1[size_t((k - p + P1 * 64) % P1) * K1], &H->p1[size_t(p) * K1], K1);
+                mac(&acc_[size_t(o) * K1], &x.head[size_t((k - p + P1) % P1) * K1], &H->head[size_t(p) * K1], K1);
         }
     }
-    // ---- stage 2 (one slice of the window per block)
-    if (p2_ > 0) {
-        if (s == 0) std::fill(acc2_.begin(), acc2_.end(), cf());
-        if (s < 14) {
-            const int64_t rr = w - 1;            // newest complete frame
-            for (int i = s; i < nIn_; i += 14) {
-                In& x = in_[i];
-                if (!active(i)) continue;
-                const int64_t ra = (rr - 1 + 3 * 1024) % 3, rb = (rr + 3 * 1024) % 3;
-                for (int n = 0; n < F2; ++n) { t2_[n] = x.ring[ra * F2 + n]; t2_[F2 + n] = x.ring[rb * F2 + n]; }
-                f2_.forward(t2_.data(), c2_.data());
-                cf* slot = &x.fdl2[size_t((rr % p2_ + p2_) % p2_) * K2];
-                for (int q = 0; q < K2; ++q) slot[q] = cf(c2_[q]);
-                for (int o = 0; o < nOut_; ++o) {
-                    const PartIr* H = r.fn(r.ctx, i, o);
-                    if (!H || H->zero) continue;
-                    cf* acc = &acc2_[size_t(o) * K2];
-                    for (int p = 0; p < p2_; ++p) {
-                        const int64_t j = ((rr - p) % p2_ + p2_) % p2_;
-                        mac(acc, &x.fdl2[size_t(j) * K2], &H->p2[size_t(p) * K2], K2);
-                    }
-                }
-            }
-        } else {
-            const int nb = int((w + 1) & 1);
-            for (int o = s - 14; o < nOut_; o += 2) {
-                const cf* a = &acc2_[size_t(o) * K2];
-                for (int q = 0; q < K2; ++q) c2_[q] = std::complex<double>(a[q]);
-                f2_.inverse(c2_.data(), t2_.data());
-                std::copy(t2_.begin() + F2, t2_.begin() + N2, out2_.begin() + (size_t(o) * 2 + nb) * F2);
-            }
-        }
-    }
+    for (int t = 0; t < 2; ++t) late(t, r);
     // ---- outputs
-    const int cb = int(w & 1);
     for (int o = 0; o < nOut_; ++o) {
-        cf* a = &acc1_[size_t(o) * K1];
-        for (int q = 0; q < K1; ++q) c1_[q] = std::complex<double>(a[q]);
+        cf* a = &acc_[size_t(o) * K1];
+        for (size_t q = 0; q < K1; ++q) c_[q] = std::complex<double>(a[q]);
         std::fill(a, a + K1, cf());
-        f1_.inverse(c1_.data(), t1_.data());
-        const double* y2 = &out2_[(size_t(o) * 2 + cb) * F2 + size_t(s) * B];
-        for (int n = 0; n < B; ++n) out[o][n] = float(t1_[B + n] + (p2_ > 0 ? y2[n] : 0.0));
+        fft_.inverse(c_.data(), t_.data());
+        const double* y[2];
+        for (int t = 0; t < 2; ++t) {
+            const Tail& T = tail_[t];
+            y[t] = &T.out[(size_t(o) * 2 + size_t(k / T.slices & 1)) * size_t(T.F) + size_t(k % T.slices) * B];
+        }
+        for (size_t n = 0; n < B; ++n) out[o][n] = float(t_[B + n] + y[0][n] + y[1][n]);
     }
     for (auto& x : in_) x.got = false;
     ++blk_;
@@ -195,25 +234,49 @@ void InteriorBank::load(const std::string& dir, const std::string& crew, const s
         states_.push_back(kv.first);
     }
     if (states_.empty()) throw std::runtime_error("interior: no state files for " + crew);
-    RealFft f1(N1), f2(N2);
+    const Ffts ffts;
+    // From LOW on only the part below 1 kHz stays. Above 500 Hz the responses have decayed by 0.35 s; what
+    // follows is level (-53 dB at 500 Hz to 1 kHz, -65 dB above 4 kHz) and comes from the same band gains.
+    // Below 250 Hz they do ring on to the end.
+    const int LATE_HIGH = 4, LOW = (2 + LATE_HIGH) * F2, LOW_BINS = 512;            // 0.51 s; up to 3 kHz
+    int n = 2; while (n < taps) n *= 2;
+    const RealFft whole(n);
+    std::vector<double> low(size_t(n), 0.0);
+    std::vector<std::complex<double>> spec(size_t(n) / 2 + 1);
+    const double pi = 3.14159265358979;
     irs_.resize(states_.size() * reps_.size() * 2);
     for (size_t st = 0; st < states_.size(); ++st) {
         auto v = readF32(dir + "/" + idx["files"][crew + "/" + states_[st]].str(), reps_.size() * 2 * size_t(taps));
         // The responses come from spectra with zero-phase band gains: what would be heard before the sound
         // stands at the end, 1.3 s late, 40 dB down. After a gun that is louder than the idling engine.
         const int gone = taps - 5500, fade = 7200;
-        for (size_t r = 0; cutEnd && r < 2 * reps_.size(); ++r)
+        for (size_t r = 0; cutEnd && r < 2 * reps_.size(); ++r) {
+            float* h = &v[r * size_t(taps)];
             for (int i = std::max(gone - fade, 0); i < taps; ++i)
-                v[r * size_t(taps) + size_t(i)] *= i < gone ? float(0.5 + 0.5 * std::cos(3.14159265358979 * (i - gone + fade) / fade)) : 0.f;
+                h[i] *= i < gone ? float(0.5 + 0.5 * std::cos(pi * (i - gone + fade) / fade)) : 0.f;
+            if (gone <= LOW) continue;
+            std::copy(h, h + taps, low.begin());
+            whole.forward(low.data(), spec.data());
+            for (size_t k = 0; k < spec.size(); ++k) {
+                const double x = std::min(std::max((double(k) * 48000.0 / n - 600.0) / 400.0, 0.0), 1.0);
+                spec[k] *= 0.5 + 0.5 * std::cos(pi * x);
+            }
+            whole.inverse(spec.data(), low.data());
+            for (int i = LOW - F2; i < gone; ++i) {
+                const double g = i < LOW ? 0.5 + 0.5 * std::cos(pi * (i - LOW + F2) / F2) : 0.0;
+                h[i] = float(low[size_t(i)] + g * (h[i] - low[size_t(i)]));
+            }
+        }
         for (size_t r = 0; r < reps_.size(); ++r)
             for (int e = 0; e < 2; ++e)
-                pconv::partition(&v[(r * 2 + e) * size_t(taps)], taps, p2_, irs_[(st * reps_.size() + r) * 2 + e], f1, f2);
+                pconv::partition(&v[(r * 2 + e) * size_t(taps)], taps, p2_, irs_[(st * reps_.size() + r) * 2 + e], ffts,
+                                 cutEnd ? LATE_HIGH : p2_, LOW_BINS);
     }
     headset_ = PartIr();
     sos_.clear();
     if (idx.has("headset") && idx["headset"].has("file")) {
         auto h = readF32(dir + "/" + idx["headset"]["file"].str(), size_t(taps));
-        pconv::partition(h.data(), taps, p2_, headset_, f1, f2);
+        pconv::partition(h.data(), taps, p2_, headset_, ffts, p2_, 0);
         const Json& s = idx["headset"]["hiss_sos"];
         for (size_t i = 0; i < s.size(); ++i) for (int j = 0; j < 6; ++j) sos_.push_back(s[i][j].num());
         hissDb_ = idx["headset"]["intercom_hiss_db"].num();
@@ -257,7 +320,7 @@ void InteriorListener::init(const InteriorBank* const* banks, int nBanks, int cr
     for (int c = 1; c < nBanks; ++c) {
         const InteriorBank& b = *banks[c];
         bool same = b.repCount() == b0.repCount() && b.stateCount() == b0.stateCount() &&
-                    b.stage2Partitions() == b0.stage2Partitions();
+                    b.latePartitions() == b0.latePartitions();
         for (int i = 0; same && i < b0.repCount(); ++i) same = b.repId(i) == b0.repId(i);
         for (int i = 0; same && i < b0.stateCount(); ++i) same = b.stateName(i) == b0.stateName(i);
         if (!same) throw std::runtime_error("interior: crew banks differ in points, states or taps");
@@ -265,8 +328,8 @@ void InteriorListener::init(const InteriorBank* const* banks, int nBanks, int cr
     banks_.fill(nullptr);
     for (int c = 0; c < nBanks; ++c) banks_[size_t(c)] = banks[c];
     nCrew_ = nBanks;
-    conv_.init(b0.repCount(), 4, b0.stage2Partitions());
-    hs_.init(2, 2, b0.stage2Partitions());
+    conv_.init(b0.repCount(), 4, b0.latePartitions());
+    hs_.init(2, 2, b0.latePartitions());
     for (auto& v : o_) v.assign(pconv::B, 0.f);
     for (auto& v : hsIn_) v.assign(pconv::B, 0.f);
     for (auto& v : hsOut_) v.assign(pconv::B, 0.f);

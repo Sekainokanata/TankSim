@@ -380,7 +380,7 @@ public:
 				Input = Now.Input;
 				Smooth(Listener, Now.Listener);
 			}
-			Sound->ProcessBlockParallel(Input, Listener, Left, Right, &RunThree, nullptr);
+			Sound->ProcessBlockParallel(Input, Listener, Left, Right, &RunStages, nullptr);
 			if (bFollows)
 			{
 				constexpr float Step = 1.f / (0.1f * TANKSND_SAMPLE_RATE);
@@ -420,9 +420,9 @@ private:
 		int32 Gear = MIN_int32, FanStage = 0, Ground = -1, Hatches = -1, Headset = -1, Hold = -1, Engine = TANKSND_ENGINE_RUN;
 	};
 
-	static void RunThree(void*, TankVehicleSound::FTankVehicleSound::FJob Job, void* Context)
+	static void RunStages(void*, TankVehicleSound::FTankVehicleSound::FJob Job, void* Context)
 	{
-		ParallelFor(TEXT("TankVehicleSound"), 3, 1, [Job, Context](int32 Index) { Job(Context, Index); }, EParallelForFlags::Unbalanced);
+		ParallelFor(TEXT("TankVehicleSound"), TankVehicleSound::FTankVehicleSound::NumStages, 1, [Job, Context](int32 Index) { Job(Context, Index); }, EParallelForFlags::Unbalanced);
 	}
 
 	static const char* HatchName(int32 Index)
