@@ -83,6 +83,11 @@ namespace TigerDrive
 			One("worm_friction", P.WormFriction); One("worm_viscous", P.WormViscous);
 			One("turret_clutch_time", P.TurretClutchTime); One("turret_run_down", P.TurretRunDown);
 			Many("gun_floor", P.GunFloor, FloorPoints); One("gun_stop", P.GunStop);
+			Many("antenna_foot", P.AntennaFoot, 3); One("antenna_length", P.AntennaLength); One("antenna_radius", P.AntennaRadius);
+			One("antenna_rate", P.AntennaRate); One("antenna_damping", P.AntennaDamping); One("antenna_arm", P.AntennaArm);
+			Many("gun_trunnion", P.GunTrunnion, 2);
+			One("barrel_from", P.BarrelFrom, true); One("barrel_step", P.BarrelStep); Many("barrel", P.Barrel, BarrelPoints);
+			Many("body_normals", P.BodyNormals, 3 * BodyPlanes); Many("body_reach", P.BodyReach, Bodies * BodyPlanes);
 			Many("main_per_side", P.MainPerSide, 2); One("out_per_sprocket", P.OutPerSprocket); Many("support_per_side", P.SupportPerSide, 2);
 			Many("gear_ratio", P.GearRatio, 13); Many("steer_ratio", P.SteerRatio, 5);
 			return N;
@@ -91,7 +96,7 @@ namespace TigerDrive
 
 	bool FParams::Set(const char* Name, const double* Values, int Count)
 	{
-		FField F[128];
+		FField F[160];
 		const int N = Fields(*this, F);
 		for (int K = 0; K < N; ++K)
 		{
@@ -153,7 +158,7 @@ namespace TigerDrive
 	const char* FParams::Missing() const
 	{
 		FParams Copy = *this;
-		FField F[128];
+		FField F[160];
 		const int N = Fields(Copy, F);
 		for (int K = 0; K < N; ++K)
 		{
@@ -293,7 +298,7 @@ namespace TigerDrive
 		Turn = {Cy * Cp * Cr + Sy * Sp * Sr, Cy * Cp * Sr - Sy * Sp * Cr, Cy * Sp * Cr + Sy * Cp * Sr, Sy * Cp * Cr - Cy * Sp * Sr};
 		const double Level = (FL + FR) / 2 - SlopeX * Front;
 		Position = FVec(X, Y, Level) + Turn.Rotate(Centre);
-		Velocity = Spin = Acceleration = SpinRate = Shake = FVec();
+		Velocity = Spin = Acceleration = SpinRate = Shake = MeanAcceleration = MeanSpinRate = FVec();
 		Crank = P.IdleRpm / ToRpm;
 		Side[0] = Side[1] = Clutch = EngineTorque = 0;
 		Turret = FTurret();
@@ -578,13 +583,22 @@ namespace TigerDrive
 		const int N = static_cast<int>(std::ceil(Clamp(Seconds, 0.0, 0.25) / 0.0005 - 1e-9));
 		const double Dt = Clamp(Seconds, 0.0, 0.25) / N;
 		FInput Now = In;
+		MeanAcceleration = MeanSpinRate = FVec();
 		for (auto& Row : Hits) { for (FHit& H : Row) { H = FHit(); } }
 		for (int K = 0; K < N; ++K)
 		{
 			for (auto& Row : Hits) { for (FHit& H : Row) { H.Age += Dt; } }
 			SubStep(Dt, Now, Ground);
+			MeanAcceleration = MeanAcceleration + Acceleration * (1.0 / N);
+			MeanSpinRate = MeanSpinRate + SpinRate * (1.0 / N);
 			Now.StartTime += Now.StartTime < 0 ? 0 : Dt;
 		}
+	}
+
+	FVec FDrive::PullAt(const FVec& Point) const
+	{
+		const FVec R = Point - Centre;
+		return Turn.Unrotate({0, 0, -G}) - MeanAcceleration - Cross(MeanSpinRate, R) - Cross(Spin, Cross(Spin, R));
 	}
 
 	void FDrive::SubStep(double Dt, const FInput& In, IGround& Ground)

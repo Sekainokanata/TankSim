@@ -31,7 +31,7 @@ from tiger_cad import turret as tu
 
 TOUCH = 25.0            # mm3: less is the error of the meshes
 GRAZE = 3.5             # mm of height: the mantlet over the studs on the roof at full depression, less than the CAD is sure of
-ANTENNA = ("fit_antenna", "fit_antenna_base")            # stands in the way at every elevation, reported apart
+ANTENNA = ("fit_antenna", "fit_antenna_post", "fit_antenna_base")     # bends out of the way (Antenna.cpp), reported apart
 EXTERNAL = ("turret_gun_tube", "turret_gun_jacket", "turret_sleeve_tube", "turret_mantlet", "turret_muzzle_brake")
 MESHES = [(0.4, 0.25), (0.15, 0.12), (0.05, 0.12), (0.2, 0.3), (1.0, 0.4)]      # tolerances tried in turn
 FLOOR = Path(__file__).resolve().parent / "params/gun_floor.json"

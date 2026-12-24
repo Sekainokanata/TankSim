@@ -32,6 +32,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Antenna.h"
 #include "TigerDrive.h"
 #include "TigerMechanism.generated.h"
 
@@ -308,7 +309,7 @@ private:
 	double FanStages[2] = {1.0, 1.5};
 	double MmPerSprocketDeg = 0;
 	double ElevationMin = 0, ElevationMax = 0, RecoilMax = 0, TraverseMax = 0;
-	int32 ChCrank = 0, ChFan = 0, ChOil = 0, ChHand = 0, ChElevation = 0, ChRecoil = 0, ChShaft = 0, ChBilge = 0, ChSelector = 0;
+	int32 ChCrank = 0, ChFan = 0, ChOil = 0, ChHand = 0, ChElevation = 0, ChRecoil = 0, ChShaft = 0, ChBilge = 0, ChSelector = 0, ChAntennaRoll = 0, ChAntennaTilt = 0;
 
 	double ConeOpen[2] = {}, ClawsEnter = 0;          // of the lever: the cone is wide open from .. to; the claws of the pump begin
 	double PumpPitch = 0, PumpRate = 0;               // of its claws, deg of the crank; pump over crank
@@ -333,6 +334,7 @@ private:
 	TigerDrive::FParams Values;
 	TigerDrive::FDrive Drive;
 	TigerDrive::FTurret StandTurret;              // on the stand the turret drive runs without the vehicle
+	TigerDrive::FAntenna Antenna;
 	double BilgeSpeed = 0;                        // deg of the crank per s, behind the claws
 	TUniquePtr<FTigerGround> Ground;
 	TUniquePtr<FTigerSoil> Soil;

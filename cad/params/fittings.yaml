@@ -157,6 +157,8 @@ roof:
   block_height:     {value: 90, unit: mm, status: estimated, source: "台木の厚さ"}
   antenna_x:        {value: -2760, unit: mm, status: derived, source: "P3 を側面の上の縁に当てた計算で約 -3000、天板の後ろの縁より前。±150"}
   antenna_y:        {value: -1395, unit: mm, status: estimated, source: "2本のロープの間。回る収納箱(半径 1560)の外"}
+  antenna_foot_z:   {value: 40, unit: mm, status: estimated, source: "天板からゴムの根元の曲がる所まで。ゴムの上の金属の柱と棒がここから倒れる(ゴムの根元と金属の柱: B:AH-antenna-post)"}
+  antenna_base_height: {value: 150, unit: mm, status: estimated, source: "天板から棒の下の端まで(同じ頁の写真の比率)"}
   antenna_length:   {value: 2000, unit: mm, status: confirmed, source: "無線機 Fu 5 の 2 m の棒(B:AH-antenna-post)"}
   tube_x0:          {value: -4470, unit: mm, status: derived, source: "予備アンテナの筒の後ろの端。P3 の計算 -4499"}
   tube_x1:          {value: -2590, unit: mm, status: derived, source: "同、前の端 -2589"}

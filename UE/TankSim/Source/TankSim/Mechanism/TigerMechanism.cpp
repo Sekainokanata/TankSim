@@ -187,6 +187,8 @@ bool ATigerMechanism::Load()
 	ChShaft = Index.FindChecked(TEXT("shaft"));
 	ChBilge = Index.FindChecked(TEXT("bilge"));
 	ChSelector = Index.FindChecked(TEXT("selector"));
+	ChAntennaRoll = Index.FindChecked(TEXT("antenna_roll"));
+	ChAntennaTilt = Index.FindChecked(TEXT("antenna_tilt"));
 	{
 		const TSharedPtr<FJsonObject> Lever = Root->GetObjectField(TEXT("turret_lever"));
 		ConeOpen[0] = Lever->GetArrayField(TEXT("open"))[0]->AsNumber();
@@ -843,6 +845,12 @@ void ATigerMechanism::Advance(float Seconds)
 	const double Floor = FMath::RadiansToDegrees(Values.FloorAt(FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand])));
 	const double Lowest = FMath::Max(ElevationMin, FMath::Min(Floor, Channels[ChElevation]));       // where it lies already, it stays
 	Channels[ChElevation] = FMath::Clamp(Channels[ChElevation] + ElevationRate * Dt, Lowest, ElevationMax);
+	// the antenna swings with the hull; the gun and the turret push it over
+	const TigerDrive::FVec Foot(Values.AntennaFoot[0], Values.AntennaFoot[1], Values.AntennaFoot[2]);
+	Antenna.Step(Values, Dt, FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand]), FMath::DegreesToRadians(Channels[ChElevation]),
+		bOnGround ? Drive.PullAt(Foot) : TigerDrive::FVec(0, 0, -9.81));
+	Channels[ChAntennaRoll] = FMath::RadiansToDegrees(Antenna.Roll());
+	Channels[ChAntennaTilt] = FMath::RadiansToDegrees(Antenna.Tilt());
 	if (RecoilClock >= 0.0)
 	{
 		RecoilClock += Dt;
@@ -929,6 +937,7 @@ void ATigerMechanism::ResetPose()
 	StartClock = -1.0;
 	TurretLever = 0;
 	StandTurret = TigerDrive::FTurret();
+	Antenna = TigerDrive::FAntenna();
 	StandTurret.Shaft = EffectiveRpm() * UE_DOUBLE_PI / 30.0;
 	BilgeSpeed = 0.0;
 	if (Soil)
