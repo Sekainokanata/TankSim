@@ -1,4 +1,4 @@
-"""Torsional spring of the claws and shafts of the OLVAR (gearbox.dog_stiffness), from the CAD.
+"""Torsional spring and damping of the claws and shafts of the OLVAR (gearbox.dog_stiffness, dog_damping), from the CAD.
 
     python3 estimate/dog_stiffness.py [gears, default 1..8]          (about 10 s per gear)
 
@@ -6,9 +6,10 @@ The sound's chain has one spring with play between the input side of the gearbox
 Here every wheel is a mass of its own: the bodies of cad/tiger_cad/olvar.py (diameters and lengths
 between the claws and the wheels) are the springs in torsion, with the claw rings, the meshes and
 their play in between. The input side runs into the output side with 8 rad/s, once in this model
-and once in the chain's. Printed per gear: all springs on the way in series, and how much louder
-(dB(A)) and higher the blow of the one spring is than the blow at the ring on the output shaft.
-Everything is seen from the output shaft."""
+and once in the chain's. Printed per gear: all springs on the way in series, and by how many dB the blow
+of the one spring is above the blow at the ring on the output shaft, per band, A-weighted and at the
+peak. The one spring needs much damping: in the gearbox a blow runs out into the wheels and shafts,
+in the chain it would only throw the two sides apart again. Everything is seen from the output shaft."""
 import math
 import sys
 from pathlib import Path
@@ -24,7 +25,9 @@ from tiger_cad import olvar as o  # noqa: E402
 G, E, HERTZ = 79300.0, 206000.0, 14000.0     # N/mm2; contact of two flanks N/mm per mm
 FS = 48000 * 40
 SPEED = 8.0                                  # rad/s
-ZETA = P("gearbox", "dog_damping") / 2 / math.sqrt(P("gearbox", "dog_stiffness") * 0.31)     # 0.31: gear 6
+ZETA = 0.107                                 # of every spring here; 0.05 or 0.2 change the bands by 1 to 5 dB
+BANDS = (60, 90, 130, 165, 250, 500, 1000, 4000)                     # Hz
+CHAIN = ((P("gearbox", "dog_stiffness"), P("gearbox", "dog_damping")), (4.0e5, 77), (6.0e6, 300))      # now, before
 PLAY = P("gearbox", "dog_backlash")
 HUB = P("main_clutch", "driven_inertia")
 OUT_SIDE = P("steering", "main_inertia")
@@ -81,28 +84,32 @@ def network(arr):
     return J, springs, carries
 
 
-def blow(J, springs, first, seconds=0.05):
-    """Torque in every spring after the masses `first` start with SPEED."""
+def blow(J, springs, first, seconds=0.05, damping=None):
+    """Torque in every spring after the masses `first` start with SPEED. What is in contact pushes, it does not pull."""
     a, b = (np.array([s[i] for s in springs]) for i in (0, 1))
     k, play = (np.array([s[i] for s in springs]) for i in (2, 3))
-    c = 2 * ZETA * np.sqrt(k * J[a] * J[b] / (J[a] + J[b]))
+    c = 2 * ZETA * np.sqrt(k * J[a] * J[b] / (J[a] + J[b])) if damping is None else damping
+    free = play > 0
     th, w = np.zeros(len(J)), np.where(first, SPEED, 0.0)
     out = np.zeros((int(seconds * FS), len(k)))
     for t in range(len(out)):
         d, v = th[a] - th[b], w[a] - w[b]
-        T = np.where(d > play, k * (d - play) + c * v, np.where(d < -play, k * (d + play) + c * v, 0.0))
+        over, under = k * (d - play) + c * v, k * (d + play) + c * v
+        T = np.where(free, np.where(d > play, np.maximum(over, 0), np.where(d < -play, np.minimum(under, 0), 0.0)), over)
         w += (np.bincount(b, T, len(J)) - np.bincount(a, T, len(J))) / J / FS
         th += w / FS
         out[t] = T
     return out
 
 
-def level(T):
+def levels(T):
+    """dB per band, dB(A) from 60 Hz to 8 kHz, and of the peak."""
     f = np.fft.rfftfreq(len(T), 1 / FS)
     m = (f > 60) & (f < 8000)
     f, S = f[m], np.abs(np.fft.rfft(T)[m] / FS) ** 2
     A = 1.2589 * 12194 ** 2 * f ** 4 / ((f ** 2 + 20.6 ** 2) * np.sqrt((f ** 2 + 107.7 ** 2) * (f ** 2 + 737.9 ** 2)) * (f ** 2 + 12194 ** 2))
-    return 10 * np.log10((S * A ** 2).sum())
+    parts = [S[(f >= lo) & (f < hi)].sum() for lo, hi in zip(BANDS, BANDS[1:])]
+    return 10 * np.log10(np.array(parts + [(S * A ** 2).sum(), np.abs(T).max() ** 2]))
 
 
 if __name__ == "__main__":
@@ -111,9 +118,9 @@ if __name__ == "__main__":
         idx = {n: i for i, n in enumerate(NAMES)}
         T = blow(J, [(idx[a], idx[b], k, h) for a, b, k, h in springs], np.array([n not in ("OUT", "PIN") for n in NAMES]))
         ring = T[:, [i for i, s in enumerate(springs) if s[1] == "OUT"][0]]
-        line = f"gear {arr}: in series {1 / sum(1 / s[2] for s, c in zip(springs, carries) if c):.1e} N m/rad; one spring of"
+        print(f"gear {arr}: in series {1 / sum(1 / s[2] for s, c in zip(springs, carries) if c):.1e} N m/rad")
         J2 = np.array([(gs.input_group_inertia(arr) + HUB) * gs.RATIO[arr] ** 2, OUT_SIDE])
-        for k in (P("gearbox", "dog_stiffness"), 6.0e6):
-            one = blow(J2, [(0, 1, k, PLAY)], np.array([True, False]))[:, 0]
-            line += f"  {k:.1e}: {level(one) - level(ring):+5.1f} dB(A), peak x {np.abs(one).max() / np.abs(ring).max():.1f}"
-        print(line, flush=True)
+        for k, c in CHAIN:
+            one = blow(J2, [(0, 1, k, PLAY)], np.array([True, False]), damping=c)[:, 0]
+            d = levels(one) - levels(ring)
+            print(f"   {k:.1e} / {c:3.0f}:  bands {' '.join(f'{x:+5.1f}' for x in d[:-2])}   dB(A) {d[-2]:+5.1f}   peak {d[-1]:+5.1f}", flush=True)

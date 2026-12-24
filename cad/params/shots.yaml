@@ -1,0 +1,165 @@
+# 撃った弾: 弾道、着弾、砲口の煙と土ぼこり。cad/build_shots.py が UE/TankSim/Content/TankSim/Shots/shots.txt に書き出す。
+# 計算は UE/TankSim/Source/TankSim/Shots/(UE に依存しない)、検査は sim/shot_check/check.py。
+# 弾の質量・初速・装薬は tools/tank_weapon_sound/params/weapon.yaml(音)と同じ値にする(build_shots.py が食い違いを知らせる)。
+# status: confirmed = 一次資料 / derived = 資料から計算 / estimated = 推定
+#
+# 主な資料
+#   TM E9-369A  German 88-mm Antiaircraft Gun Materiel(米陸軍省 1943-06-29)。ドイツの射表の写しを含む。写しは sim/shot_check/firing_table.csv
+#   H.Dv. 470/20 Panzerschiessvorschrift(1944)pp.133-134 の散布。https://panzerworld.com/german-gun-dispersion-and-accuracy
+#   ADA293257   米陸軍の跳弾の実測(.50 M33、砂、レーダー)。https://apps.dtic.mil/sti/pdfs/ADA293257.pdf
+#   ADA135412   実弾と静爆の弾孔の体積(105 mm、パナマ)。https://apps.dtic.mil/sti/pdfs/ADA135412.pdf
+
+ap:                      # 8.8 cm Pzgr. 39
+  mass:        {value: 10.20, unit: kg, status: confirmed, source: "H.Dv. 481/60(weapon.yaml ammo.Pzgr39)"}
+  calibre:     {value: 0.088, unit: m, status: confirmed, source: "史実調査報告書 8.1"}
+  length:      {value: 0.343, unit: m, status: confirmed, source: "13.5 in(米軍の弾薬資料 OP 1666、ww2data)"}
+  nose:        {value: 0.15, unit: m, status: estimated, source: "風帽と被帽の長さ。図の比例"}
+  speed:       {value: 773, unit: m/s, status: estimated, source: "二次資料(weapon.yaml と同じ)"}
+  mach:        {value: [0, 0.8, 0.9, 1.0, 1.1, 1.2, 1.4, 1.7, 2.0, 2.4], unit: "", status: derived, source: "下の drag の横軸"}
+  drag:        {value: [0.09, 0.20, 0.21, 0.29, 0.33, 0.33, 0.278, 0.299, 0.312, 0.299], unit: "", status: derived, source: "マッハ 1.4 以上は TM E9-369A 表 II(徹甲弾 9.65 kg、810 m/s、4,000 m まで)に最小二乗で合わせた。Pzgr. 39 自体の射表は未入手で、同じ口径・同じ形の系列の弾として使う。1.4 より下は榴弾の形から推定"}
+  drift:       {value: 0.0175, unit: g, status: derived, source: "右への偏り。榴弾の射表の偏流(14,800 m で 27 mil)に合わせた"}
+  spread_wide: {value: 1.7e-4, unit: rad, status: derived, source: "H.Dv. 470/20 の 50 % 幅(1,000 m 0.2 m、2,000 m 0.5 m)÷ 1.349"}
+  spread_high: {value: 3.2e-4, unit: rad, status: derived, source: "同 50 % 高さ(1,000 m 0.4 m、2,000 m 0.9 m)"}
+  tracer:      {value: 3.0, unit: s, status: estimated, source: "曳光剤あり(OP 1666)。燃える時間の資料なし。約 2,000 m まで見えるとした"}
+  tracer_power: {value: 4000, unit: cd, status: estimated, source: "曳光剤の大きさから。資料なし"}
+  filling:     {value: 0.09, unit: kg TNT, status: derived, source: "シクロナイト 2.12 oz(60 g)、TNT 換算 1.5 倍"}
+  fuze_delay:  {value: 0.012, unit: s, status: estimated, source: "弾底信管 Bd.Z. 5103 は装甲を抜けてから働く遅延。時間の資料なし"}
+  fuze_force:  {value: 2000, unit: g, status: estimated, source: "土に浅く当たっても働くかは資料なし。慣性で働く信管の一般的な値"}
+
+he:                      # 8.8 cm Sprgr. L/4.5, A.Z. 23/28 瞬発
+  mass:        {value: 9.00, unit: kg, status: confirmed, source: "H.Dv. 481/60、TM E9-369A 表 I"}
+  calibre:     {value: 0.088, unit: m, status: confirmed, source: "同上"}
+  length:      {value: 0.394, unit: m, status: confirmed, source: "15.51 in(OP 1666、ww2data)"}
+  nose:        {value: 0.19, unit: m, status: estimated, source: "図の比例"}
+  speed:       {value: 820, unit: m/s, status: derived, source: "TM E9-369A の射表は 820 m/s。KwK 36 の最大射程 10,500 m(Waffen-Revue、仰角 15°)が、この射表の 15°(10,500 m)と一致するので、戦車砲も同じ初速とした"}
+  mach:        {value: [0, 0.8, 0.9, 1.0, 1.1, 1.2, 1.5, 2.0, 2.45], unit: "", status: derived, source: "下の drag の横軸"}
+  drag:        {value: [0.0911, 0.2173, 0.222, 0.316, 0.3968, 0.427, 0.3714, 0.3325, 0.3101], unit: "", status: derived, source: "TM E9-369A 表 I(1,000〜14,800 m)の飛行時間・存速・仰角に最小二乗で合わせた"}
+  drift:       {value: 0.0175, unit: g, status: derived, source: "同じ表の偏流"}
+  spread_wide: {value: 2.6e-4, unit: rad, status: derived, source: "H.Dv. 470/20(1,000 m 0.3 m、2,000 m 0.8 m)"}
+  spread_high: {value: 4.2e-4, unit: rad, status: derived, source: "同(1,000 m 0.5 m、2,000 m 1.3 m)"}
+  tracer:      {value: 0, unit: s, status: confirmed, source: "曳光剤なし(OP 1666)"}
+  tracer_power: {value: 0, unit: cd, status: confirmed, source: "同上"}
+  filling:     {value: 0.86, unit: kg TNT, status: derived, source: "アマトール 40/60 1.9 lb(OP 1666)、TNT 換算 約 1"}
+  fuze_delay:  {value: 0.0002, unit: s, status: estimated, source: "瞬発の設定(o.V.)。遅延(m.V.)は 0.11 秒(TM E9-369A)で、まだ選べない"}
+  fuze_force:  {value: 300, unit: g, status: estimated, source: "頭部の衝撃信管は軽い土でも働く"}
+
+mg:                      # 7.92 mm s.S.
+  mass:        {value: 0.0128, unit: kg, status: confirmed, source: "weapon.yaml mg34"}
+  calibre:     {value: 0.0082, unit: m, status: confirmed, source: "弾の直径 8.2 mm(7.92 は銃腔の山の間)"}
+  length:      {value: 0.0353, unit: m, status: confirmed, source: "35.3 mm(Wikipedia 7.92x57mm)"}
+  nose:        {value: 0.018, unit: m, status: estimated, source: "図の比例"}
+  speed:       {value: 755, unit: m/s, status: estimated, source: "weapon.yaml mg34"}
+  mach:        {value: [0, 0.8, 0.9, 0.95, 1.0, 1.05, 1.1, 1.2, 1.5, 2.0, 2.5], unit: "", status: derived, source: "下の drag の横軸"}
+  drag:        {value: [0.1179, 0.1222, 0.1441, 0.2021, 0.3742, 0.3978, 0.3950, 0.3822, 0.3385, 0.2932, 0.2654], unit: "", status: derived, source: "G7 の標準弾の曲線 × 0.984(弾道係数 G7 0.295 から。Wikipedia 7.92x57mm)"}
+  drift:       {value: 0.006, unit: g, status: estimated, source: "小銃弾の偏流は 1,000 m で約 0.2 m"}
+  spread_wide: {value: 7.0e-4, unit: rad, status: estimated, source: "銃架で固定した MG 34 の連射。資料なし"}
+  spread_high: {value: 9.0e-4, unit: rad, status: estimated, source: "同上"}
+  tracer:      {value: 0, unit: s, status: confirmed, source: "s.S. は曳光なし"}
+  tracer_power: {value: 0, unit: cd, status: confirmed, source: "同上"}
+  filling:     {value: 0, unit: kg TNT, status: confirmed, source: "なし"}
+  fuze_delay:  {value: 0, unit: s, status: confirmed, source: "なし"}
+  fuze_force:  {value: 0, unit: g, status: confirmed, source: "なし"}
+
+mg_tracer:               # 7.92 mm S.m.K. L'spur
+  mass:        {value: 0.0100, unit: kg, status: confirmed, source: "10.0 g(Wikipedia 7.92x57mm)"}
+  calibre:     {value: 0.0082, unit: m, status: confirmed, source: "同上"}
+  length:      {value: 0.0373, unit: m, status: estimated, source: "S.m.K. と同じ長さとした"}
+  nose:        {value: 0.018, unit: m, status: estimated, source: "図の比例"}
+  speed:       {value: 805, unit: m/s, status: derived, source: "600 mm の銃身で 810 m/s。s.S. と同じ比で MG 34 に直した"}
+  mach:        {value: [0, 0.8, 0.9, 0.95, 1.0, 1.05, 1.1, 1.2, 1.5, 2.0, 2.5], unit: "", status: derived, source: "下の drag の横軸"}
+  drag:        {value: [0.1179, 0.1222, 0.1441, 0.2021, 0.3742, 0.3978, 0.3950, 0.3822, 0.3385, 0.2932, 0.2654], unit: "", status: estimated, source: "s.S. と同じとした"}
+  drift:       {value: 0.006, unit: g, status: estimated, source: "s.S. と同じ"}
+  spread_wide: {value: 7.0e-4, unit: rad, status: estimated, source: "s.S. と同じ"}
+  spread_high: {value: 9.0e-4, unit: rad, status: estimated, source: "同上"}
+  tracer:      {value: 1.7, unit: s, status: derived, source: "800〜1,000 m まで光る(Wikipedia)。900 m の飛行時間"}
+  tracer_power: {value: 400, unit: cd, status: estimated, source: "資料なし"}
+  filling:     {value: 0, unit: kg TNT, status: confirmed, source: "なし"}
+  fuze_delay:  {value: 0, unit: s, status: confirmed, source: "なし"}
+  fuze_force:  {value: 0, unit: g, status: confirmed, source: "なし"}
+
+# 地面。種類は走行の土(drive.yaml ground)と同じ 固い(道、岩)・乾いた畑・軟らかい土
+hard:
+  density:     {value: 2300, unit: kg/m3, status: estimated, source: "風化した石灰岩と踏み固めた道"}
+  strength:    {value: 6.0e7, unit: Pa, status: estimated, source: "弱い石灰岩の圧縮強さ 約 20 MPa の約 3 倍"}
+  inertia:     {value: 1.0, unit: "", status: estimated, source: "畑と同じ"}
+  friction:    {value: 0.1, unit: "", status: estimated, source: "高速ですべる鋼と岩"}
+  open:        {value: 1.0, unit: calibre, status: estimated, source: "岩は浅い所から硬い"}
+  per_volume:  {value: 5.0e7, unit: J/m3, status: estimated, source: "岩を砕くエネルギーは圧縮強さの 2〜3 倍"}
+  per_charge:  {value: 0.012, unit: m3/kg, status: estimated, source: "岩の表面での爆発。土の 1/5〜1/10"}
+  dust:        {value: 0.06, unit: "", status: estimated, source: "細かく砕けた分"}
+  clod:        {value: 0.08, unit: m, status: estimated, source: "割れた石"}
+  rise:        {value: 0.004, unit: "", status: estimated, source: "道の土ぼこり。畑より少ない"}
+  loose:       {value: 0.10, unit: kg/m2, status: estimated, source: "同上"}
+field:
+  density:     {value: 1500, unit: kg/m3, status: estimated, source: "乾いた壌土"}
+  strength:    {value: 2.0e6, unit: Pa, status: estimated, source: "乾いた固めの土の高速貫入の抵抗 1〜5 MPa"}
+  inertia:     {value: 1.0, unit: "", status: estimated, source: "ADA293257 の跳弾に合わせる(check.py)"}
+  friction:    {value: 0.1, unit: "", status: estimated, source: "同上"}
+  open:        {value: 3.0, unit: calibre, status: estimated, source: "同上"}
+  per_volume:  {value: 8.0e6, unit: J/m3, status: estimated, source: "土の空洞を広げる圧力。機銃弾の穴が直径 約 10 cm になる値"}
+  per_charge:  {value: 0.08, unit: m3/kg, status: derived, source: "ADA135412: 105 mm 榴弾(TNT 約 2.3 kg)の弾孔が乾季に 0.10(静爆)〜0.20 m3(実射)"}
+  dust:        {value: 0.05, unit: "", status: estimated, source: "乾いた壌土のうち 0.05 mm より細かく、ほぐれて舞う分"}
+  clod:        {value: 0.16, unit: m, status: estimated, source: "乾いた畑の土の塊"}
+  rise:        {value: 0.015, unit: "", status: estimated, source: "爆風が表面の土を巻き上げる割合 1〜3 %"}
+  loose:       {value: 0.30, unit: kg/m2, status: estimated, source: "表面 0.2 mm の乾いた土"}
+soft:
+  density:     {value: 1800, unit: kg/m3, status: estimated, source: "湿った壌土"}
+  strength:    {value: 8.0e5, unit: Pa, status: estimated, source: "湿った土"}
+  inertia:     {value: 1.0, unit: "", status: estimated, source: "畑と同じ"}
+  friction:    {value: 0.05, unit: "", status: estimated, source: "濡れた土"}
+  open:        {value: 3.0, unit: calibre, status: estimated, source: "畑と同じ"}
+  per_volume:  {value: 5.0e6, unit: J/m3, status: estimated, source: "畑より弱い"}
+  per_charge:  {value: 0.15, unit: m3/kg, status: derived, source: "ADA135412: 105 mm の雨季 0.21(静爆)〜0.37 m3(実射)"}
+  dust:        {value: 0.006, unit: "", status: estimated, source: "湿っているのでほとんど舞わない"}
+  clod:        {value: 0.20, unit: m, status: estimated, source: "湿った土の塊"}
+  rise:        {value: 0.001, unit: "", status: estimated, source: "同上"}
+  loose:       {value: 0.02, unit: kg/m2, status: estimated, source: "同上"}
+
+air:
+  density:     {value: 1.225, unit: kg/m3, status: estimated, source: "15 °C、海面"}
+  temperature: {value: 288.15, unit: K, status: estimated, source: "同上(チュニジアの 4 月の昼は約 20 °C)"}
+  wind:        {value: [2.4, -1.8], unit: m/s, status: estimated, source: "北西から 3 m/s。草の揺れ(terrain/ue)と同じ。当日の天気の資料はない。x 東、y 北"}
+  rough:       {value: 0.03, unit: m, status: estimated, source: "草と低い麦"}
+
+thrown:
+  energy:      {value: 0.05, unit: "", status: estimated, source: "使ったエネルギーのうち、弾孔から飛ぶ土の運動エネルギーになる分。土で数 %"}
+  slope:       {value: 2.0, unit: "", status: estimated, source: "Housen & Holsapple 2011: 速さは中心からの距離の -1/μ 乗、乾いた砂で μ 0.41(-2.4)。土の塊の分だけゆるく"}
+  carried:     {value: 0.4, unit: "", status: estimated, source: "弾が地面に沿って失った運動量のうち、飛ぶ土が受け取る分。残りは地面へ"}
+
+gun:
+  charge:      {value: 2.52, unit: kg, status: confirmed, source: "H.Dv. 481/60: 2.5 kg + 補助 20 g(Pzgr. 39)"}
+  heat:        {value: 3.6e6, unit: J/kg, status: estimated, source: "weapon.yaml blast.propellant_energy"}
+  loss:        {value: 0.18, unit: "", status: estimated, source: "weapon.yaml blast.barrel_heat_frac"}
+  volume:      {value: 0.0343, unit: m3, status: estimated, source: "weapon.yaml jet.chamber_volume 4.3 L + 砲身 30.0 L"}
+  bore:        {value: 0.088, unit: m, status: confirmed, source: "口径"}
+  gamma:       {value: 1.25, unit: "", status: estimated, source: "weapon.yaml jet"}
+  gas_constant: {value: 330, unit: J/(kg K), status: estimated, source: "同上"}
+  smoke:       {value: 0.02, unit: "", status: derived, source: "米 EPA AP-42 15.3 の実射の測定(105 mm M490): 粒は装薬の 1.6 %(PM10)〜2.4 %(全部)。https://www.epa.gov/sites/default/files/2020-11/documents/b15_fp5.pdf"}
+  white:       {value: 0.97, unit: "", status: estimated, source: "煙の粒が当たった光のうち散らす分。発射薬の煙は塩の粒が多く白い"}
+  burn:        {value: 0.15, unit: "", status: estimated, source: "砲口の外で燃える分(ガスに残る CO と H2 の熱 約 4.5 MJ/kg に対して)。ジグリコール火薬は炎が小さい"}
+  blast:       {value: 0.8, unit: "", status: estimated, source: "weapon.yaml blast.blast_frac_of_rest: 弾を押した残りのうち爆風になる分"}
+  hot:         {value: 0.6, unit: "", status: estimated, source: "出たガスのエネルギーのうち、雲の熱になる分。残りは爆風として遠くへ行く(強い衝撃波は近くの空気も温めるので 1 − 0.8 × 0.5)"}
+  side_share:  {value: 0.55, unit: "", status: derived, source: "制退器の左右の窓から出るガス。流体計算(tank_hull_model/cfd)の力が噴流の推力の 0.83 倍で、窓の向きが後ろへ 40° であることから"}
+  side_angle:  {value: 40, unit: deg, status: estimated, source: "窓の向き。真横から後ろへ(cad/params/turret.yaml)"}
+  window_back: {value: 0.222, unit: m, status: derived, source: "制退器の先端から窓の中央まで(vehicle_frame.yaml)"}
+
+mg_gun:
+  charge:      {value: 0.00285, unit: kg, status: estimated, source: "weapon.yaml mg34"}
+  smoke:       {value: 0.008, unit: "", status: derived, source: "米 EPA AP-42 15.1 の 7.62 mm 弾の実測: 光をさえぎる細かい粒(PM2.5)は装薬の 0.74〜0.84 %(M118 と M62)。全部では 1.1〜1.4 %。https://www.epa.gov/sites/default/files/2020-11/documents/d15s01_feb08.pdf"}
+  heat:        {value: 3.8e6, unit: J/kg, status: estimated, source: "weapon.yaml mg34"}
+  rate:        {value: 900, unit: 1/min, status: estimated, source: "weapon.yaml mg34(音と同じ)"}
+  belt:        {value: 150, unit: "", status: estimated, source: "弾帯袋(Gurtsack)1 つ 150 発"}
+  change:      {value: 8, unit: s, status: estimated, source: "弾帯の交換。資料なし"}
+  tracer_each: {value: 5, unit: "", status: estimated, source: "何発に1発が曳光弾か。資料なし"}
+  unsteady:    {value: 0.2, unit: "", status: estimated, source: "1発ごとのガスの速さと向きの乱れ。乱れた噴流の中心で、速さの乱れは平均の 0.2〜0.28"}
+
+optics:
+  smoke:       {value: 4000, unit: m2/kg, status: estimated, source: "1 µm 以下の煙の粒の減光 3〜6 m2/g"}
+  dust:        {value: 45, unit: m2/kg, status: estimated, source: "3/(2 ρ d)、舞う土の粒の平均の直径 約 13 µm"}
+dust:
+  sink:        {value: 0.03, unit: m/s, status: estimated, source: "約 15〜20 µm の粒の沈む速さ"}
+  threshold:   {value: 7.0, unit: m/s, status: estimated, source: "地面のすぐ上で乾いた土が舞い始める風"}
+burst:
+  smoke:       {value: 0.10, unit: "", status: estimated, source: "アマトール 40/60 の爆発の煙。TNT より少ない"}
+  white:       {value: 0.8, unit: "", status: estimated, source: "煙の粒が当たった光のうち散らす分。酸素が約 18 % 足りず、煤が混じるので灰色(煤だけなら 0.2〜0.3、TNT は黒)"}
+  heat:        {value: 0.5, unit: "", status: estimated, source: "爆風になった残りが熱い雲になる"}

@@ -22,8 +22,8 @@ selector:
   mass:            {value: 6.0, unit: kg, status: confirmed, source: "Schaltung 一式 K 604 750 021 B 2742 U11(H60 S.207)"}
   rail_offset:     {value: 60, unit: mm, status: estimated, source: "フォークの軸と歯車の軸の間。箱の右の外側"}
   short_arm:       {value: 25, unit: mm, status: estimated, source: "Tafel 67 の 5 の比率"}
-  cone_arm:        {value: 60, unit: mm, status: estimated, source: "同"}
-  claw_arm:        {value: 80, unit: mm, status: estimated, source: "同"}
+  cone_arm:        {value: 24, unit: mm, status: estimated, source: "写真の比率では 60。棒が床下の右の弾薬箱(内側の面が y -336、B:Large-floor-boxes)の内側を通る長さまで縮めた。2本の棒は高さが違う"}
+  claw_arm:        {value: 24, unit: mm, status: estimated, source: "同(写真の比率では 80)"}
   rod_radius:      {value: 4, unit: mm, status: estimated, source: "棒 2 本。長さは Tafel 67 の 6・7 で約 980"}
   column_x:        {value: -850, unit: mm, status: estimated, source: "柱の位置。棒の長さ約 980 から、変速機のすぐ後ろ"}
   wall_x:          {value: -678, unit: mm, status: derived, source: "柱の腕を止める、変速機の箱の後ろの面(olvar.yaml)"}
@@ -46,6 +46,9 @@ pipe:
   radius:          {value: 19, unit: mm, status: estimated, source: "送水管の外径 38。Tafel 64 の比率"}
   wall:            {value: 1.5, unit: mm, status: estimated, source: "推定"}
   outlet_z:        {value: 706, unit: mm, status: estimated, source: "縦の補強材(上端 685)を越える高さ"}
+  run_y:           {value: -310, unit: mm, status: estimated, source: "ポンプから後ろへ。床下の右の弾薬箱(y -336 から外)の内側"}
+  centre_y:        {value: -84, unit: mm, status: estimated, source: "電池 2 個の間(推進軸の下)を通る所"}
+  cross_x:         {value: -2290, unit: mm, status: estimated, source: "中央へ寄り終える位置。電池の前"}
   riser_x:         {value: -2888, unit: mm, status: estimated, source: "隔壁の前。Tafel 64 の 6 の横の部分は約 730"}
   riser_y:         {value: -560, unit: mm, status: estimated, source: "燃料の弁箱(右、y -592 から外)の内側。右の床の切り欠きを通す。砲塔の床と一緒に回る脚(半径 1,047 まで)の外"}
   hole_y:          {value: -640, unit: mm, status: estimated, source: "機関室の仕切り(y -566)の外側。縦の管は途中で曲がって寄る(Tafel 64 の 6 の写真にも曲がりがある)"}

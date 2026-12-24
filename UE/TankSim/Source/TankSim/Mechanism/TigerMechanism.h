@@ -23,7 +23,7 @@
 //   U / O           steer left / right and keep it: large radius, again: small radius, other side: straight
 //   J / L           turret by the oil motor (faster with the engine)      , / .  by the hand wheel
 //   P               lever of the turret drive: turret / off / bilge pump
-//   I / K           gun up / down     F  fire (recoil)     B  fan stage
+//   I / K           gun up / down     F  fire     Y  Pzgr. 39 / Sprgr. for the next loading     Space  machine gun     B  fan stage
 //   T               time 1, 1/10, 1/100               H  show all, without shell, moving parts only
 //   M               sound: outside at the camera / at the driver's seat / off
 //   Home            back to the start
@@ -32,6 +32,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Antenna.h"
 #include "TigerDrive.h"
 #include "TigerMechanism.generated.h"
 
@@ -52,6 +53,9 @@ UENUM(BlueprintType)
 enum class ETigerHearing : uint8 { Outside, Driver, Off };
 
 class UTankVehicleSoundComponent;
+class UTigerShots;
+struct FTigerGunPose;
+struct FTigerImpacts;
 
 UCLASS()
 class TANKSIM_API ATigerMechanism : public AActor
@@ -143,6 +147,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tiger")
 	TObjectPtr<UTankVehicleSoundComponent> Sound;
 
+	/** What the guns fire, and the smoke and dust; only while playing. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Tiger")
+	TObjectPtr<UTigerShots> Shots;
+
 	/** Run in the editor viewport without playing. Switching it off puts every part back to the CAD position. */
 	UPROPERTY(EditAnywhere, Transient, BlueprintReadWrite, Category = "Tiger")
 	bool bPreviewInEditor = false;
@@ -195,6 +203,10 @@ public:
 
 	UFUNCTION(BlueprintCallable, CallInEditor, Category = "Tiger")
 	void Fire();
+
+	/** Trigger of the coaxial machine gun, as Space. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void SetCoaxTrigger(bool bPulled) { bCoaxTrigger = bPulled; }
 
 	/** On the ground: stops the engine, or starts it with the electric starter (4 s, EngineStart.h). Neutral until it runs. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
@@ -285,6 +297,8 @@ private:
 	void Bindings();
 	void ShowStatus() const;
 	void SendSound(float Seconds);
+	FTigerGunPose GunPose() const;
+	void BeginShots();
 	void StepTurret(double Dt, double WasShaft);
 	const TigerDrive::FTurret& Turret() const { return bOnGround ? Drive.Turret : StandTurret; }
 	/** The cone clutch between gearbox and turret drive closes. */
@@ -308,7 +322,7 @@ private:
 	double FanStages[2] = {1.0, 1.5};
 	double MmPerSprocketDeg = 0;
 	double ElevationMin = 0, ElevationMax = 0, RecoilMax = 0, TraverseMax = 0;
-	int32 ChCrank = 0, ChFan = 0, ChOil = 0, ChHand = 0, ChElevation = 0, ChRecoil = 0, ChShaft = 0, ChBilge = 0, ChSelector = 0;
+	int32 ChCrank = 0, ChFan = 0, ChOil = 0, ChHand = 0, ChElevation = 0, ChRecoil = 0, ChShaft = 0, ChBilge = 0, ChSelector = 0, ChAntennaRoll = 0, ChAntennaTilt = 0;
 
 	double ConeOpen[2] = {}, ClawsEnter = 0;          // of the lever: the cone is wide open from .. to; the claws of the pump begin
 	double PumpPitch = 0, PumpRate = 0;               // of its claws, deg of the crank; pump over crank
@@ -324,8 +338,9 @@ private:
 	double RecoilClock = -1.0;                        // since the shot, until the gun is loaded again
 	bool bIgnition = true;                            // on the ground
 	double StartClock = -1.0;                         // since the button of the starter, while the engine starts
-	bool bCoaxTrigger = false;                        // only heard so far: no bullets, no belt
+	bool bCoaxTrigger = false;                        // what comes of it: UTigerShots
 	bool bSoundFire = false;                          // a shot the sound does not know of yet
+	TUniquePtr<FTigerImpacts> SoundImpacts;           // the same for what the projectiles hit
 	ETigerCover CoverNow = ETigerCover::All;
 	bool bGearChange = false;                     // the running change is one of the gear, not only of the steering
 
@@ -333,6 +348,7 @@ private:
 	TigerDrive::FParams Values;
 	TigerDrive::FDrive Drive;
 	TigerDrive::FTurret StandTurret;              // on the stand the turret drive runs without the vehicle
+	TigerDrive::FAntenna Antenna;
 	double BilgeSpeed = 0;                        // deg of the crank per s, behind the claws
 	TUniquePtr<FTigerGround> Ground;
 	TUniquePtr<FTigerSoil> Soil;

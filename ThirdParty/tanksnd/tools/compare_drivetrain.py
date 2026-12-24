@@ -60,7 +60,10 @@ FORCE_TOL_DB, FORCE_LOOSE_TOL_DB = 1.0, 4.0
 # 2026-12-18 (MSVC): in 04_brake the 1st-gear main mesh only rattles at standstill, so its level
 # is set by a few strikes. With chain parameters scaled by (1 +- 1e-13) it moves -0.03 .. +3.01 dB
 # (C++ g++ build vs Python +0.48 dB). Checked with the loose tolerance there.
-FORCE_RATTLE = {"04_brake": ("gearbox/mesh_1_2",)}
+# 2026-12-24: the same for wheels 5 and 6 at idle in neutral, where every pair only rattles. The same source
+# gives -0.35 dB (g++ -O2), +0.77 (with FMA), +1.57 (-O3 -ffast-math) and +1.05 (MSVC); no other point there
+# leaves +-0.2 dB.
+FORCE_RATTLE = {"04_brake": ("gearbox/mesh_1_2",), "05_idle_neutral": ("gearbox/mesh_5_6",)}
 WINDOW_MIN_DB = 0.0       # below 20 uPa the sample-window check is meaningless
 # The Kv limiter (gears.kv_limit) is non-causal in Python (centred running max,
 # zero-phase smoothing); the C++ one is causal, so its slowly varying gain lags

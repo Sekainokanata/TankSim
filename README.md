@@ -46,8 +46,12 @@ python build.py out
 外装品(1943年4月の Tiger 131): `python build_fittings.py out`(出力 `out/fittings/`、検査と画像こみで約2分。`--no-check`、`--no-render` で省ける)。
 - 収納箱、ファイフェルのエアフィルターと管、発煙筒、牽引ロープ、予備履板、工具箱、ジャッキ、アンテナなど 51 種。車両座標。先に `build.py` と `build_hull.py` を同じ出力先へ実行する。寸法と出典は `params/fittings.yaml`、まとめは `docs/fittings_2026-12-23.md`。
 
+## 車内の部品
+車内の部品と誘導輪のアーム: `python build_interior.py out`(出力 `out/interior/`、検査と画像こみで約1分。`--no-check`、`--no-render` で省ける。`--only=部品,部品` でその部品の当たりだけ調べる)。
+- 照準器 TZF 9b、同軸の MG 34、座席、砲の釣合ばね、弾薬箱と弾 92 発、電池と配線など 72 種。車両座標。先に `build.py`、`build_turret.py`、`build_hull.py`、`build_propshaft.py` を同じ出力先へ実行する。寸法と出典は `params/interior.yaml`、まとめは `docs/interior_cad_2026-12-24.md`。
+
 ## 1両の組み立て(Blender → UE)
-上の10個(`build.py`、`build_engine.py`、`build_drivetrain.py`、`build_engine_body.py`、`build_engine_aux.py`、`build_turret.py`、`build_engine_bay.py`、`build_propshaft.py`、`build_hull.py`、`build_fittings.py`)を同じ `out` へ実行したあとで、
+上の11個(`build.py`、`build_engine.py`、`build_drivetrain.py`、`build_engine_body.py`、`build_engine_aux.py`、`build_turret.py`、`build_engine_bay.py`、`build_propshaft.py`、`build_hull.py`、`build_fittings.py`、`build_interior.py`)を同じ `out` へ実行したあとで、
 1. `cad/` で `python build_vehicle.py out` … 全部の組立を車両座標の1つの表 `out/vehicle/assembly_vehicle.json` にまとめる(部品、材質、回る物の軸)。
 2. Blender で `blender/assemble_tiger131.py` … `blender/tiger131.blend` と `blender/export/tiger131.glb` を作る(glb は git に入れない)。
 3. UE エディタの Python で `cad/ue/ue_tiger131.py` … `build()` でレベル `/Game/TankSim/Maps/Tiger131` に取り込み、`check()` と `check_pose()` で全部品の位置を CAD と比べる。
@@ -71,10 +75,12 @@ CAD を変えたら同じ順にやり直せばよい。UE の Outliner では `T
 走行の計算 `TigerDrive.cpp` は UE なしでも検査できる(加速、最高速度、段ごとの旋回半径、坂、段差、履帯の形):
 `cmake -S sim/drive_check -B sim/out`、`cmake --build sim/out --config Release`、`python sim/drive_check/check.py <drive_check の実行ファイル> cad/out/vehicle/drive.txt`
 
+弾の飛び方・着弾・煙と土ぼこり(2026-12-24): `docs/shots_2026-12-24.md`。値は `cad/params/shots.yaml` → `cad/build_shots.py`、検査は `sim/shot_check/check.py`、材質は `cad/ue/ue_shots.py`。
+
 再生中のキー(詳しくは [docs/controls.md](docs/controls.md)):
 - 走る: `W` アクセル、`S` ブレーキ、`A`/`D` 操向(`Shift` と一緒で小半径、`N` ではその場で旋回)、`G` 自動変速の入切、`1`〜`8`・`N`・`R` 段、`Page Up/Down` 手アクセル、`U`/`O` 操向を保つ(もう一度で小半径)、`Home` 出発点へ戻る。
 - 見る: マウスで回す、ホイールで距離、`V` 車両のカメラと自由なカメラ(`W A S D E Q`)の切替、`H` 外板を隠す・動く部品だけ、`T` 時間 1・1/10・1/100、`M` 音(カメラの位置 → 操縦手の席 → なし)。
-- 砲塔: `J`/`L` 油圧旋回、`,`/`.` 手回し旋回、`I`/`K` 俯仰、`F` 発砲、`Space` 同軸機銃(押している間)。後ろ向きで砲を下げると空気清浄機や排気管に当たって止まるので、上げてから回す。`B` はファンの段。
+- 砲塔: `J`/`L` 油圧旋回、`,`/`.` 手回し旋回、`I`/`K` 俯仰、`F` 発砲、`Y` 次の弾種(徹甲弾 / 榴弾)、`Space` 同軸機銃(押している間)。後ろ向きで砲を下げると空気清浄機や排気管に当たって止まるので、上げてから回す。`B` はファンの段。
 - `Mechanism` の `Drive` を切ると、前と同じく台の上でその場で回る。エディタのまま動かすときは `Preview In Editor` を入れる。
 
 推定の値: 変速にかかる時間、後座と復座の時間、摩擦係数、緩衝器とゴムのばね、スイングアームの厚さ 80 mm。地面は固いものとして計算し、土の沈みこみはまだない。地面は 10 cm 間隔で読むので、段差の角では履板が 7〜8 cm、30° の坂を全開で下りきった瞬間には約 12 cm 食い込む。ほかにまだ計算しないもの: 駆動力で張った履帯が転輪を押す力、砲塔の向きによる重心の移動。
@@ -93,7 +99,8 @@ Tiger 131 が 1943年4月に乗り捨てられた Point 174 の周り 2 km 四�
 - 席では床の 25 Hz と 40 Hz の鳴りが変速の音のほとんどを占めていたが、床を補強材入りの板にするなどして直した(25 Hz 帯 112 → 74 dB、40 Hz 帯 119 → 81 dB。`tools/tank_interior_sound/作業メモ_2026-12-23_床とエンジンの経路.md`)。席のエンジンの音は駆動系よりまだ約 20 dB(A) 小さい。
 - 段差の所で 356 Pa まで跳ねていたのは、自動変速の間に 0.12 秒だけ全力でかかるブレーキの摩擦音だった(2026-12-23)。摩擦音を約 25 dB 下げ(`tools/tank_drivetrain_sound/作業メモ_2026-12-23_ブレーキの音.md`)、回りすぎを抑えるブレーキは変速中には踏まず、踏み込みに 0.4 秒かけるようにした(`TigerDrive.cpp`)。
 - `F` の発砲も車外と操縦手の席の両方で鳴る(2026-12-23)。車外は爆風・弾の衝撃波・砲口のガス、席は砲の機構・薬莢・装填・装甲の響き。11 m 後ろで約 3,800 Pa(166 dB)、席で約 120 Pa。車外は走行の音より 40 dB 以上大きいので、撃った後だけ、強弱の順は残したまま音量を下げる(`VehicleSound/Playback.h`)。周囲からの反響は Point 174 の本物の標高(Copernicus DEM、`tanksnd/data/surroundings.json`)から計算する(2026-12-24、`tools/tank_weapon_sound/作業メモ_2026-12-24_反響と音量.md`)。後座と復座の時間は音の計算に合わせ、次の弾まで 5 秒(推定)。`tools/tank_weapon_sound/作業メモ_2026-12-23_走行中の発砲音.md`
-- `Space` で同軸機銃 MG 34(2026-12-24)。車外は 1 発ごとの爆風・弾の衝撃波・反響、席は遊底・排莢・弾帯の音。11 m 後ろで約 108 dB、席で約 121 dB。弾の姿と弾帯の終わりはまだない。`tools/tank_weapon_sound/作業メモ_2026-12-24_同軸機銃.md`
+- `Space` で同軸機銃 MG 34(2026-12-24)。車外は 1 発ごとの爆風・弾の衝撃波・反響、席は遊底・排莢・弾帯の音。11 m 後ろで約 108 dB、席で約 121 dB。150 発で弾帯が終わる。`tools/tank_weapon_sound/作業メモ_2026-12-24_同軸機銃.md`
+- 着弾の音と、同軸機銃の弾帯の交換の音(2026-12-24)。榴弾の破裂、徹甲弾と機銃弾が土に当たる音、跳弾のうなりが、距離の分だけ遅れて届く(600 m の榴弾は着弾の約 1.8 秒後に 118 dB)。150 発を撃ち終わると席で弾帯を替える音がする。`tools/tank_weapon_sound/作業メモ_2026-12-24_着弾と弾帯.md`
 - `X` でエンジンの停止と始動(2026-12-23)。始動は電動の始動機(Bosch BPD 6/24)で、クランクの回転は気筒の圧力・圧縮・着火・摩擦の計算(`tanksnd` の `engine_start.hpp`)から出し、画面と音が同じ値を使う(`Mechanism/EngineStart.h`。`tanksnd_start_trace` で作り直す)。始動機は小さく(11 m 後ろで約 50 dB)、掛かった瞬間の排気は約 95 dB、アイドルは約 75 dB
 - 段差で履帯と車体が打つ音、履帯が滑って地面をこする音、砲塔を回したときの席の聞こえ方(2026-12-24)。0.5 m の段差では席の 20〜60 Hz が約 110 dB になる。土の上のこすれは小さく、走行音に隠れる。`tools/tank_track_sound/作業メモ_2026-12-24_段差と空転.md`
 - まだないもの: 坂での反射(音の側の地面は平ら)、履帯のきしみ。

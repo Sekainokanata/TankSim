@@ -7,7 +7,8 @@
 // ground: flat | course (the lane ahead of cad/build_course.py) | slope:<deg> (from X = 10 m)
 // options (before the events): fps=<mean> (55)  jitter=<0..1> (0.4)  view=chase|side|driver (chase)
 //         lift=1 (the played file with the quiet parts turned up)  groups=<mask>  azimuth=<deg> elevation=<deg> (turret and gun when it fires, 0)
-// events: t=<s> with any of throttle= brake= gear= steer= hold= auto= home=1 fire=1 coax=0|1 (trigger of the machine gun) engine=0|1 (off, starter) end=1, as
+// events: t=<s> with any of throttle= brake= gear= steer= hold= auto= home=1 fire=1 coax=0|1 (trigger of the machine gun) belt=<s> (until a new
+// belt lies in it) hit=<Sprgr|Pzgr39|sS>:<x>:<y> (a shell bursts there, a bullet flies on) engine=0|1 (off, starter) end=1, as
 // sim/drive_check
 //
 // Checked by check.py.
@@ -135,7 +136,8 @@ int main(int Argc, char** Argv)
 	constexpr int N = TANKSND_BLOCK;
 	const double Block = static_cast<double>(N) / TANKSND_SAMPLE_RATE;
 	DriveSound::FTimeline Timeline(0);
-	DriveSound::FMoment Now;
+	DriveSound::FMoment Now, Arrived;
+	double Belt = 0;
 	std::mt19937 Random(1);
 	std::uniform_real_distribution<double> Uniform(-1, 1);
 	std::vector<float> Wav, Played;
@@ -170,6 +172,19 @@ int main(int Argc, char** Argv)
 			else if (Key == "engine") { Input.bIgnition = X != 0; Input.StartTime = X != 0 ? 0 : -1; Input.Gear = 0; }
 			else if (Key == "fire") { bFires = X != 0; }
 			else if (Key == "coax") { bCoax = X != 0; }
+			else if (Key == "belt") { Belt = X; }
+			else if (Key == "hit")
+			{
+				char Ammo[8] = "";
+				tanksnd_hit H = {};
+				if (std::sscanf(V + 1, "%7[^:]:%lf:%lf", Ammo, &H.place[0], &H.place[1]) != 3) { std::fprintf(stderr, "bad event %s\n", E); return 2; }
+				const std::string A = Ammo;
+				H.soil = 1;
+				if (A == "Sprgr") { H.ammo = "Sprgr"; H.speed = 600; H.bursts = 1; H.depth = 0.1; H.in_ground_s = 2e-4; H.thrown = 0.07; H.thrown_energy = 2e5; }
+				else if (A == "Pzgr39") { H.ammo = "Pzgr39"; H.speed = 600; H.bursts = 1; H.depth = 2; H.in_ground_s = 0.012; H.thrown = 0.05; H.thrown_energy = 2.5e5; }
+				else { H.ammo = "sS"; H.speed = 500; H.in_ground_s = 0.002; H.thrown = 1e-4; H.thrown_energy = 60; H.leaves[0] = 250; H.leaves[2] = 40; }
+				Arrived.AddImpact(H, 0);
+			}
 			else if (Key == "end") { bOpen = false; }
 			else { std::fprintf(stderr, "bad event %s\n", E); return 2; }
 		}
@@ -198,6 +213,9 @@ int main(int Argc, char** Argv)
 		M.bFires = bFires;
 		M.Shot = Shot;
 		M.bCoax = bCoax;
+		M.BeltChange = Belt = std::fmax(Belt - Dt, 0);
+		for (int K = 0; K < Arrived.NumImpacts; ++K) { M.AddImpact(Arrived.Impacts[K], 0); }
+		Arrived.NumImpacts = 0;
 		bFires = false;
 		M.Input.turret_azimuth = Shot.turret_azimuth;
 		const double Yaw = M.Motion.pose[2], Look = View == "side" ? -Pi / 2 : Yaw - 30 * Pi / 180, Down = 14 * Pi / 180;
@@ -220,6 +238,11 @@ int main(int Argc, char** Argv)
 			if (Engine != Now.Engine) { Sound->SetEngine(Now.Engine); Engine = Now.Engine; }
 			if (Now.bFires && !Sound->Fire(Now.Shot)) { std::fprintf(stderr, "no data of the gun\n"); return 1; }
 			Sound->SetCoax(Now.bCoax, Now.Shot.elevation);
+			Sound->SetCoaxBelt(Now.BeltChange);
+			for (int K = 0; K < Now.NumImpacts; ++K)
+			{
+				if (!Sound->Impact(Now.Impacts[K])) { std::fprintf(stderr, "impact not taken\n"); return 1; }
+			}
 			Sound->ProcessBlock(Now.Input, Now.Listener, L, R);
 			const double Ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - T0).count();
 			Heard += Block;

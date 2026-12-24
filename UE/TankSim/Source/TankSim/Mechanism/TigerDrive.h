@@ -36,6 +36,7 @@ namespace TigerDrive
 	constexpr int MaxPoints = 3200;          // polygon of one track
 	constexpr int CurvePoints = 16;
 	constexpr int FloorPoints = 360;         // of the traverse, one per degree
+	constexpr int BarrelPoints = 48, Bodies = 5, BodyPlanes = 50;    // shapes that can push the antenna
 	constexpr int Soils = 3;                 // hard, firm field, soft
 
 	struct FVec
@@ -144,6 +145,14 @@ namespace TigerDrive
 		double TurretClutchTime = 0, TurretRunDown = 0;                // s
 		double GunFloor[FloorPoints] = {};   // rad: the gun can not go lower there, + = up; from 0 deg to the left
 		double GunStop = 0;                  // N m/rad, of the barrel against what is in its way
+		// antenna (Antenna.cpp): the middle of the rubber foot, vehicle frame; rod from there
+		double AntennaFoot[3] = {}, AntennaLength = 0, AntennaRadius = 0;
+		double AntennaRate = 0, AntennaDamping = 0;                    // rad/s and share of the critical damping, small swings
+		double AntennaArm = 0;               // 1/m: mass times centre of gravity over moment of inertia, about the foot
+		double GunTrunnion[2] = {};          // from the axis of the turret forward, and height
+		double BarrelFrom = 0, BarrelStep = 0, Barrel[BarrelPoints] = {};      // radius along the bore from the trunnions
+		// planes round the mantlet (from the trunnions), the turret and what it carries (from its axis; Z from the ground)
+		double BodyNormals[3 * BodyPlanes] = {}, BodyReach[Bodies * BodyPlanes] = {};
 		// ratios per engine or per sprocket, all angles about axes that make forward positive
 		double MainPerSide[2] = {};          // gearbox output over the left and the right sprocket
 		double OutPerSprocket = 0;           // steering output over sprocket
@@ -255,6 +264,8 @@ namespace TigerDrive
 		double EndLoad(int Sd, bool bFront) const;
 		/** Acceleration of the hull, vehicle frame (m/s2, over 3 ms; 0 when it stands), for the sound. */
 		const FVec& Shaken() const { return Shake; }
+		/** Gravity less the mean acceleration over the last Step at a point of the vehicle (vehicle frame, m/s2). */
+		FVec PullAt(const FVec& Point) const;
 		/** The part of the full torque curve that keeps the engine at this speed without load. */
 		double FuelToTurn(double Rpm, int FanStage) const;
 		double YawRate() const { return Spin.Z; }
@@ -298,6 +309,7 @@ namespace TigerDrive
 		FVec Shake;
 		FVec Force, Moment;                  // of the step, world and vehicle frame
 		FVec Acceleration, SpinRate;         // of the last step, vehicle frame (without gravity)
+		FVec MeanAcceleration, MeanSpinRate; // the same over the last Step
 		double Slope = 0;                    // sine, + = uphill, smoothed
 		double SoilDrag = 0;                 // N, smoothed
 		double SteerGrip = 1;

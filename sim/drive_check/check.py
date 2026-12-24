@@ -183,6 +183,31 @@ def gun_stop():
         f"stops at {out[0]:.1f} and {out[1]:.1f} deg (CAD {want[0]} and {want[1]}), level it is at {out[2]:.0f} deg"
 
 
+def antenna():
+    """The gun turns past the antenna both ways: pushed down, never inside the gun, upright again afterwards."""
+    low, deep, end, ms = [], [], [], 0
+    for sweep in ("8 0 285 140", "8 0 140 400", "2 15 285 140", "8 -2 140 400"):
+        p = subprocess.run([PROGRAM, VALUES, "antenna", *sweep.split()], capture_output=True, text=True, check=True)
+        r = np.array([line.split() for line in p.stdout.splitlines()], float)
+        low.append(r[:, 4].min())
+        deep.append(r[:, 5].max())
+        end.append(r[-1, 4])
+        ms = max(ms, float(p.stderr.split()[2]))
+    lean = np.degrees(np.arcsin(low))
+    return "antenna under the gun", max(low) < 0.5 and max(deep) < 1e-3 and min(end) > 0.999, \
+        f"down to {min(lean):.0f}-{max(lean):.0f} deg over the roof, at most {1000 * max(deep):.1f} mm in the gun, upright after 3 s, {ms:.2f} ms per frame"
+
+
+def antenna_sway():
+    out = []
+    for ground, events in (("flat", "t=0 t=5 end=1"), ("flat", "t=0 auto=1 gear=1 throttle=1 t=30 throttle=0 brake=1 t=36 end=1"),
+                           ("waves:6:0.6", "t=0 auto=1 gear=1 throttle=1 t=25 end=1"), ("step:14:-1.5", "t=0 auto=1 gear=1 throttle=1 t=20 end=1")):
+        r = run(ground, events)
+        out.append(np.degrees(np.arcsin(np.hypot(r["antenna_x"], r["antenna_y"]).max())))
+    return "antenna on the move", out[0] < 0.01 and all(0.2 < x < 60 for x in out[1:]), \
+        "leans at most {:.1f} deg on flat ground with full braking, {:.1f} on waves, {:.1f} after a drop of 1.5 m".format(*out[1:])
+
+
 def wheel_limit():
     """The track over a lifted wheel must not go through the floor of the sponson."""
     r = run("step:6:0.79", "t=0 gear=1 throttle=1 t=25 end=1")
@@ -240,7 +265,7 @@ def turret_weight():
 
 
 if __name__ == "__main__":
-    jobs = [belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, part_throttle, downhill, traverse, traverse_clutch, gun_stop, wheel_limit, traverse_slope, turret_weight, lambda: soil(1), lambda: soil(2), second_pass, pull, deep_ruts, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
+    jobs = [belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, part_throttle, downhill, traverse, traverse_clutch, gun_stop, antenna, antenna_sway, wheel_limit, traverse_slope, turret_weight, lambda: soil(1), lambda: soil(2), second_pass, pull, deep_ruts, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
     turns = [(g, s) for g in range(1, 9) for s in (1, 2)]
     with ThreadPoolExecutor(3) as pool:
         for r in pool.map(lambda f: f(), jobs):

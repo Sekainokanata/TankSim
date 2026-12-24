@@ -1,0 +1,1116 @@
+#include "TigerShots.h"
+
+#include "../Mechanism/TigerDrive.h"
+#include "Async/ParallelFor.h"
+#include "Ballistics.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Cloud.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/TextureRenderTargetVolume.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
+#include "RHICommandList.h"
+#include "RenderingThread.h"
+#include "Tasks/Task.h"
+#include "TextureResource.h"
+
+#include <vector>
+
+namespace
+{
+	constexpr int32 CloudCount = 6;               // that can be drawn
+	constexpr int32 CloudsAtWork = 4;             // the oldest of more than these fades away
+	constexpr int32 BallCount = 400, ClodCount = 3000, TracerCount = 64;
+	constexpr double CloudRange = 1500.0;         // m from the eye; hits beyond it are small round clouds
+	constexpr double SunLux = 100000.0 / 8.0;     // the level's sun has 8 where the real one has 100,000 lx
+	constexpr double Longest = 60.0;              // s of flight
+	const FVector Muzzle(3.368, 0.0, 2.195);      // m, vehicle frame: end of the brake (cad/params/vehicle_frame.yaml)
+	const FVector CoaxMuzzle(-0.447, -0.455, 2.265);       // cad: in_mg34, D 656/22 Bild 31
+	const TCHAR* const ShellNames[Shot::ShellKinds] = {TEXT("Pzgr. 39"), TEXT("Sprgr."), TEXT("s.S."), TEXT("L'spur")};
+
+	Shot::FVec ToShot(const FVector& V) { return {V.X / 100.0, -V.Y / 100.0, V.Z / 100.0}; }
+	FVector ToWorld(const Shot::FVec& V) { return FVector(V.X, -V.Y, V.Z) * 100.0; }
+	Shot::FVec Direction(const FVector& V) { return {V.X, -V.Y, V.Z}; }
+
+	/** Bodies for the clouds, in the vehicle frame: x from, to, half width, z from, to (m). Turret: turns with it; gun: also up. */
+	struct FBody { double X0, X1, Half, Z0, Z1; int32 With; };
+	constexpr FBody Bodies[] = {{-4.96, 1.167, 1.57, 0.90, 1.80, 0}, {-4.96, 1.167, 0.96, 0.47, 0.90, 0}, {-4.6, 0.9, 1.70, 0.0, 0.95, 0},
+		{-3.1, -0.75, 1.10, 1.80, 2.625, 1}, {-0.75, 3.3, 0.10, 2.10, 2.29, 2}};
+
+	struct FShellFlight
+	{
+		Shot::FFlight F;
+		Shot::FVec Start;
+		double BurstIn = -1.0;
+		double Flown = 0.0;                       // s since the gun
+	};
+
+	struct FClod
+	{
+		Shot::FPiece Piece;
+		FQuat Turn = FQuat::Identity;
+		FVector Axis = FVector::UpVector;
+		FVector Shape = FVector::OneVector;       // no two are alike
+		Shot::FVec Plane, Normal;                 // of the ground where it came from
+		int32 Slot = 0;
+	};
+
+	/** One state of a cloud, ready for the graphics card. */
+	struct FCloudFrame
+	{
+		double Time = 0, Side = 1;
+		Shot::FVec Corner;
+		Shot::FVec Low, High;                     // where there is anything to see, in cubes from the corner
+		TArray<FFloat16Color> Texels;
+	};
+
+	struct FCloudWork
+	{
+		Shot::FCloud Flow;
+		FCloudFrame Next;
+		UE::Tasks::FTask Job;
+		bool bJob = false, bUsed = false, bOver = false;
+		int32 Frames = 0;                         // received; the last one is in texture Frames % 2
+		FCloudFrame Shown[2];                     // without the texels
+		double Clock = 0;                         // since its beginning
+		double ShownTime = 0;
+		double Start = 0;                         // s, of the first state; before it the cloud grows like a jet out of Origin
+		Shot::FVec Origin;
+		double White = 1;                         // of its smoke
+		double Fade = 1, FadeRate = 0;
+		double Slowest = 0;                       // ms of one state, that may take several steps
+		double Spent[3] = {};                     // ms for steps, ms for pictures, number of steps
+	};
+
+	/** On all cores, behind everything else. */
+	void InParallel(int Count, const std::function<void(int)>& Body)
+	{
+		ParallelFor(Count, [&Body](int32 K) { Body(K); }, EParallelForFlags::BackgroundPriority);
+	}
+
+	void Pack(Shot::FCloud& Flow, const Shot::FVec& Sun, FCloudFrame& Out)
+	{
+		Flow.Shine(Sun);
+		Out.Time = Flow.Time();
+		Out.Side = Flow.Cell();
+		Out.Corner = Flow.Corner();
+		Out.Low = {static_cast<double>(Flow.Filled[0][0]), static_cast<double>(Flow.Filled[0][1]), static_cast<double>(Flow.Filled[0][2])};
+		Out.High = {static_cast<double>(Flow.Filled[1][0]), static_cast<double>(Flow.Filled[1][1]), static_cast<double>(Flow.Filled[1][2])};
+		Out.Texels.SetNumUninitialized(Shot::FCloud::Size);
+		const std::vector<Shot::FCloud::FLook>& Look = Flow.Look();
+		for (int32 K = 0; K < Shot::FCloud::Size; ++K)
+		{
+			const Shot::FCloud::FLook& L = Look[static_cast<size_t>(K)];
+			Out.Texels[K] = FFloat16Color(FLinearColor(L.Smoke, L.Dust, L.Sun, L.Hot));
+		}
+	}
+
+	void Send(UTextureRenderTargetVolume* Target, TArray<FFloat16Color> Texels)
+	{
+		FTextureRenderTargetResource* Resource = Target ? Target->GameThread_GetRenderTargetResource() : nullptr;
+		if (!Resource)
+		{
+			return;
+		}
+		ENQUEUE_RENDER_COMMAND(TigerCloudPut)([Resource, Texels = MoveTemp(Texels)](FRHICommandListImmediate& RHICmdList)
+		{
+			FRHITexture* Texture = Resource->TextureRHI;
+			if (!Texture)
+			{
+				return;
+			}
+			constexpr uint32 Row = Shot::FCloud::Nx * sizeof(FFloat16Color);
+			RHICmdList.Transition(FRHITransitionInfo(Texture, ERHIAccess::Unknown, ERHIAccess::CopyDest));
+			RHICmdList.UpdateTexture3D(Texture, 0, FUpdateTextureRegion3D(0, 0, 0, 0, 0, 0, Shot::FCloud::Nx, Shot::FCloud::Ny, Shot::FCloud::Nz),
+				Row, Row * Shot::FCloud::Ny, reinterpret_cast<const uint8*>(Texels.GetData()));
+			RHICmdList.Transition(FRHITransitionInfo(Texture, ERHIAccess::CopyDest, ERHIAccess::SRVMask));
+		});
+	}
+}
+
+struct FTigerShotsState
+{
+	Shot::FParams P;
+	TFunction<int32(const AActor*, double, double)> Kind;
+	TigerDrive::FRuts* Ruts = nullptr;
+	Shot::FDice Dice;
+
+	TArray<FShellFlight> Shells;
+	TArray<FClod> Flying;
+	int32 NextClod = 0;
+	int32 Drawn[2] = {};                          // streaks and small clouds of the last frame
+	TArray<Shot::FPuff> Puffs;
+	TArray<double> PuffGround, PuffAge, PuffWhite;
+	double Cost = 0;                              // ms of the game thread for a frame, the mean of the last ones
+	double Spent[3] = {};                         // of all clouds: ms for steps, ms for pictures, steps
+	TArray<TUniquePtr<FCloudWork>> Clouds;
+
+	int32 Loaded = Shot::ArmourPiercing, Wanted = Shot::ArmourPiercing, Fired = Shot::ArmourPiercing;
+	bool bFire = false;
+	int32 Belt = 0, Count = 0;                    // rounds in the belt; fired
+	double Change = 0;                            // s until the new belt lies in the gun
+	double NextRound = 0;                         // s
+	bool bCoax = false;
+
+	int32 Impacts = 0;
+	FTigerImpact Last;
+	bool bPose = false;
+	Shot::FVec Tip;                               // of the last frame, for the speed of the vehicle
+
+	Shot::FGroundPatch Land, Coming;              // around the vehicle; the one that is being felt
+	int32 Felt = -1;
+	Shot::FVec LandMiddle;
+};
+
+UTigerShots::UTigerShots()
+{
+	PrimaryComponentTick.bCanEverTick = false;
+}
+
+bool UTigerShots::Load()
+{
+	if (State)
+	{
+		return true;
+	}
+	TSharedPtr<FTigerShotsState> S = MakeShared<FTigerShotsState>();
+	TArray<FString> Lines;
+	const FString Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("TankSim/Shots/shots.txt"));
+	if (!FFileHelper::LoadFileToStringArray(Lines, *Path))
+	{
+		UE_LOG(LogTemp, Error, TEXT("TigerShots: cannot read %s (cad/build_shots.py)"), *Path);
+		return false;
+	}
+	for (const FString& Line : Lines)
+	{
+		TArray<FString> Words;
+		Line.ParseIntoArrayWS(Words);
+		if (Words.Num() < 2)
+		{
+			continue;
+		}
+		TArray<double> Numbers;
+		for (int32 K = 1; K < Words.Num(); ++K)
+		{
+			Numbers.Add(FCString::Atod(*Words[K]));
+		}
+		if (!S->P.Set(TCHAR_TO_ANSI(*Words[0]), Numbers.GetData(), Numbers.Num()))
+		{
+			UE_LOG(LogTemp, Error, TEXT("TigerShots: %s: not understood: %s"), *Path, *Line);
+			return false;
+		}
+	}
+	if (const char* Name = S->P.Missing())
+	{
+		UE_LOG(LogTemp, Error, TEXT("TigerShots: %s has no %s"), *Path, ANSI_TO_TCHAR(Name));
+		return false;
+	}
+	S->Belt = FMath::RoundToInt32(S->P.MgBelt);
+	State = S;
+	return true;
+}
+
+// ------------------------------------------------------------- helpers ----
+
+namespace
+{
+	bool Trace(const UWorld& World, const FVector& From, const FVector& To, FHitResult& Hit)
+	{
+		return World.LineTraceSingleByObjectType(Hit, From, To, FCollisionObjectQueryParams(ECC_WorldStatic),
+			FCollisionQueryParams(SCENE_QUERY_STAT(TigerShots), true));
+	}
+
+	int32 KindOf(const FTigerShotsState& S, const FHitResult& Hit)
+	{
+		const AActor* Actor = Hit.GetActor();
+		const Shot::FVec At = ToShot(Hit.ImpactPoint);
+		const int32 Kind = S.Kind ? S.Kind(Actor, At.X, At.Y) : 0;
+		if (Kind == 0 && Actor && !Actor->ActorHasTag(TEXT("SoilLand")) && !Actor->ActorHasTag(TEXT("SoilFirm")) && !Actor->ActorHasTag(TEXT("SoilHard")))
+		{
+			// the hills around the land are one mesh of kilometres: fields as well
+			const UPrimitiveComponent* Part = Hit.GetComponent();
+			return Part && Part->Bounds.SphereRadius > 50000.0 ? static_cast<int32>(Shot::Field) : 0;
+		}
+		return FMath::Clamp(Kind, 0, Shot::SoilKinds - 1);
+	}
+
+	bool IsGround(const AActor* Actor)
+	{
+		return Actor && (Actor->ActorHasTag(TEXT("SoilLand")) || Actor->ActorHasTag(TEXT("SoilFirm")));
+	}
+
+	void FeelPoint(const FTigerShotsState& S, const UWorld& World, Shot::FGroundPatch& Patch, int32 N, double Middle)
+	{
+		const double X = Patch.X0 + (N % Patch.Nx) * Patch.Grid, Y = Patch.Y0 + (N / Patch.Nx) * Patch.Grid;
+		FHitResult Hit;
+		const bool bHit = Trace(World, ToWorld({X, Y, Middle + 200.0}), ToWorld({X, Y, Middle - 200.0}), Hit);
+		Patch.Height[static_cast<size_t>(N)] = static_cast<float>(bHit ? Hit.ImpactPoint.Z / 100.0 : Middle);
+		Patch.Kind[static_cast<size_t>(N)] = static_cast<unsigned char>(bHit ? KindOf(S, Hit) : 0);
+	}
+
+	Shot::FGroundPatch Empty(const Shot::FVec& Middle, int32 Points, double Grid)
+	{
+		Shot::FGroundPatch Patch;
+		Patch.Nx = Patch.Ny = Points;
+		Patch.Grid = Grid;
+		Patch.X0 = Middle.X - (Points - 1) * Grid / 2;
+		Patch.Y0 = Middle.Y - (Points - 1) * Grid / 2;
+		Patch.Height.assign(static_cast<size_t>(Points * Points), 0.f);
+		Patch.Kind.assign(static_cast<size_t>(Points * Points), 0);
+		return Patch;
+	}
+
+	/** A point or a direction of the vehicle frame, which turns with the turret (1) or the gun (2). */
+	FVector Turned(const FTigerGunPose& Gun, FVector V, int32 With, bool bPoint)
+	{
+		if (With == 2)
+		{
+			const FVector O = bPoint ? Gun.Trunnion : FVector::ZeroVector;
+			const double C = FMath::Cos(Gun.Elevation), S = FMath::Sin(Gun.Elevation);
+			const FVector R = V - O;
+			V = O + FVector(C * R.X - S * R.Z, R.Y, S * R.X + C * R.Z);
+		}
+		if (With >= 1)
+		{
+			const double C = FMath::Cos(Gun.Traverse), S = FMath::Sin(Gun.Traverse), X = V.X - (bPoint ? Gun.AxisX : 0.0);
+			V = FVector((bPoint ? Gun.AxisX : 0.0) + C * X - S * V.Y, S * X + C * V.Y, V.Z);
+		}
+		return V;
+	}
+
+	Shot::FVec PointOf(const FTigerGunPose& Gun, const FVector& V, int32 With)
+	{
+		const FVector T = Turned(Gun, V, With, true);
+		return ToShot(Gun.Vehicle.TransformPosition(FVector(T.X, -T.Y, T.Z) * 100.0));
+	}
+
+	Shot::FVec WayOf(const FTigerGunPose& Gun, const FVector& V, int32 With)
+	{
+		const FVector T = Turned(Gun, V, With, false);
+		return Direction(Gun.Vehicle.TransformVectorNoScale(FVector(T.X, -T.Y, T.Z)));
+	}
+
+	std::vector<Shot::FBox> BoxesOf(const FTigerGunPose& Gun)
+	{
+		std::vector<Shot::FBox> Out;
+		for (const FBody& B : Bodies)
+		{
+			Shot::FBox Q;
+			Q.Middle = PointOf(Gun, FVector((B.X0 + B.X1) / 2, 0, (B.Z0 + B.Z1) / 2), B.With);
+			Q.X = WayOf(Gun, FVector(1, 0, 0), B.With);
+			Q.Y = WayOf(Gun, FVector(0, 1, 0), B.With);
+			Q.Z = WayOf(Gun, FVector(0, 0, 1), B.With);
+			Q.Half = {(B.X1 - B.X0) / 2, B.Half, (B.Z1 - B.Z0) / 2};
+			Out.push_back(Q);
+		}
+		return Out;
+	}
+
+	/** Towards the sun. */
+	Shot::FVec SunOf(const UWorld& World)
+	{
+		for (TActorIterator<ADirectionalLight> It(&World); It; ++It)
+		{
+			return Direction(-It->GetActorForwardVector());
+		}
+		return Shot::FVec(0.3, 0.3, 0.9).Unit();
+	}
+
+	FVector EyeOf(const UWorld& World)
+	{
+		const APlayerController* Player = World.GetFirstPlayerController();
+		return Player && Player->PlayerCameraManager ? Player->PlayerCameraManager->GetCameraLocation() : FVector::ZeroVector;
+	}
+
+	/** The crater goes into the ground that the tracks press as well: the same points, only ever deeper. */
+	void Dig(TigerDrive::FRuts& Ruts, const Shot::FCrater& C)
+	{
+		constexpr double Cell = TigerDrive::FRuts::Grid;
+		const double Reach = C.Length / 2 + C.Radius;
+		for (int32 I = FMath::CeilToInt32((C.Place.X - Reach) / Cell); I * Cell <= C.Place.X + Reach; ++I)
+		{
+			for (int32 J = FMath::CeilToInt32((C.Place.Y - Reach) / Cell); J * Cell <= C.Place.Y + Reach; ++J)
+			{
+				const double Depth = C.At(I * Cell, J * Cell);
+				if (Depth > 0.01)
+				{
+					Ruts.Press(I * Cell, J * Cell, 1.0, 0.0, 0.02, Depth);
+				}
+			}
+		}
+	}
+
+	FCloudWork* FreeCloud(FTigerShotsState& S)
+	{
+		int32 Working = 0;
+		FCloudWork* Free = nullptr;
+		FCloudWork* Oldest = nullptr;
+		for (const TUniquePtr<FCloudWork>& C : S.Clouds)
+		{
+			if (!C->bUsed)
+			{
+				Free = Free ? Free : C.Get();
+				continue;
+			}
+			if (C->FadeRate == 0.0)
+			{
+				++Working;
+				Oldest = !Oldest || C->Clock > Oldest->Clock ? C.Get() : Oldest;
+			}
+		}
+		if (Oldest && Working >= CloudsAtWork)
+		{
+			Oldest->FadeRate = 0.5;
+		}
+		if (Free)
+		{
+			Free->bUsed = true;
+			Free->bOver = false;
+			Free->Frames = 0;
+			Free->Clock = Free->ShownTime = Free->Slowest = 0.0;
+			Free->Fade = 1.0;
+			Free->FadeRate = 0.0;
+		}
+		return Free;
+	}
+
+	/** The first state: puffs in still air. Blast: J, 0: none. Beside the game. */
+	void BeginCloud(FCloudWork& C, const Shot::FParams& P, const Shot::FGroundPatch& Land, const Shot::FVec& Middle, double Side,
+		std::vector<Shot::FPuff> Puffs, double Start, const Shot::FVec& Origin, double Blast, std::vector<Shot::FBox> Tank, const Shot::FVec& Sun, unsigned Seed)
+	{
+		C.Start = Start;
+		C.Origin = Origin;
+		C.bJob = true;
+		C.Job = UE::Tasks::Launch(TEXT("TigerCloudBegin"), [&C, P, Land, Middle, Side, Puffs = std::move(Puffs), Origin, Blast, Tank = std::move(Tank), Sun, Seed]
+		{
+			C.Flow.Boxes(Tank);
+			C.Flow.Begin(P, Land, Middle, Side, Seed);
+			if (Blast > 0)
+			{
+				C.Flow.AddBlast(Origin, Blast);
+			}
+			for (const Shot::FPuff& Q : Puffs)
+			{
+				C.Flow.Add(Q);
+			}
+			Pack(C.Flow, Sun, C.Next);
+		}, UE::Tasks::ETaskPriority::BackgroundNormal);
+	}
+}
+
+// ----------------------------------------------------------- from outside ----
+
+void UTigerShots::Begin(TFunction<int32(const AActor*, double, double)> Kind, TigerDrive::FRuts* Ruts)
+{
+	Clear();
+	UWorld* World = GetWorld();
+	AActor* Owner = GetOwner();
+	if (!World || !World->IsGameWorld() || !Owner || !Load())
+	{
+		return;
+	}
+	State->Kind = MoveTemp(Kind);
+	State->Ruts = Ruts;
+	if (Balls)
+	{
+		return;
+	}
+	auto Material = [](const TCHAR* Name)
+	{
+		const FString Path = FString::Printf(TEXT("/Game/TankSim/Shots/%s.%s"), Name, Name);
+		UMaterialInterface* Found = LoadObject<UMaterialInterface>(nullptr, *Path);
+		UE_CLOG(!Found, LogTemp, Error, TEXT("TigerShots: %s is missing (cad/ue/ue_shots.py)"), *Path);
+		return Found;
+	};
+	UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UStaticMesh* Stone = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/TankSim/Terrain/Meshes/stone_1/stone_1/StaticMeshes/stone_1.stone_1"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	auto Set = [Owner](UStaticMesh* Mesh, UMaterialInterface* Look, int32 Count, int32 Floats)
+	{
+		UInstancedStaticMeshComponent* Part = NewObject<UInstancedStaticMeshComponent>(Owner, NAME_None, RF_Transient);
+		Part->SetStaticMesh(Mesh);
+		if (Look)
+		{
+			Part->SetMaterial(0, Look);
+		}
+		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Part->SetCastShadow(false);
+		Part->SetMobility(EComponentMobility::Movable);
+		Part->SetNumCustomDataFloats(Floats);
+		Part->RegisterComponent();
+		TArray<FTransform> None;
+		None.Init(FTransform(FQuat::Identity, FVector(0, 0, -100000.0), FVector::ZeroVector), Count);
+		Part->AddInstances(None, false, true);
+		return Part;
+	};
+	Balls = Set(Sphere, Material(TEXT("M_ShotBall")), BallCount, 7);
+	UE_CLOG(!Stone, LogTemp, Warning, TEXT("TigerShots: no stone_1 (terrain/ue/ue_tunisia.py): clods are round"));
+	Clods = Set(Stone ? Stone : Sphere, Material(TEXT("M_ShotClod")), ClodCount, 1);
+	Clods->SetCastShadow(true);
+	Tracers = Set(Sphere, Material(TEXT("M_ShotTracer")), TracerCount, 3);
+
+	UMaterialInterface* CloudLook = Material(TEXT("M_ShotCloud"));
+	for (int32 K = 0; K < CloudCount; ++K)
+	{
+		for (int32 N = 0; N < 2; ++N)
+		{
+			UTextureRenderTargetVolume* Target = NewObject<UTextureRenderTargetVolume>(this, NAME_None, RF_Transient);
+			Target->ClearColor = FLinearColor::Transparent;
+			Target->Filter = TF_Bilinear;
+			Target->SRGB = false;
+			Target->Init(Shot::FCloud::Nx, Shot::FCloud::Ny, Shot::FCloud::Nz, PF_FloatRGBA);
+			Target->UpdateResourceImmediate(true);
+			CloudTextures.Add(Target);
+		}
+		UStaticMeshComponent* Box = NewObject<UStaticMeshComponent>(Owner, NAME_None, RF_Transient);
+		Box->SetStaticMesh(Cube);
+		Box->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Box->SetCastShadow(false);
+		Box->SetMobility(EComponentMobility::Movable);
+		Box->SetVisibility(false);
+		Box->RegisterComponent();
+		CloudBoxes.Add(Box);
+		UMaterialInstanceDynamic* Look = CloudLook ? UMaterialInstanceDynamic::Create(CloudLook, this) : nullptr;
+		if (Look)
+		{
+			Look->SetTextureParameterValue(TEXT("VolA"), CloudTextures[2 * K]);
+			Look->SetTextureParameterValue(TEXT("VolB"), CloudTextures[2 * K + 1]);
+			Box->SetMaterial(0, Look);
+		}
+		CloudLooks.Add(Look);
+		State->Clouds.Add(MakeUnique<FCloudWork>());
+	}
+}
+
+void UTigerShots::Clear()
+{
+	if (!State)
+	{
+		return;
+	}
+	for (const TUniquePtr<FCloudWork>& C : State->Clouds)
+	{
+		if (C->bJob)
+		{
+			C->Job.Wait();
+		}
+		C->bJob = C->bUsed = false;
+	}
+	for (UStaticMeshComponent* Box : CloudBoxes)
+	{
+		Box->SetVisibility(false);
+	}
+	State->Shells.Reset();
+	State->Flying.Reset();
+	State->Puffs.Reset();
+	State->PuffGround.Reset();
+	State->PuffAge.Reset();
+	State->PuffWhite.Reset();
+	TArray<FTransform> None;
+	for (UInstancedStaticMeshComponent* Part : {Balls.Get(), Clods.Get(), Tracers.Get()})
+	{
+		if (Part)
+		{
+			None.Init(FTransform(FQuat::Identity, FVector(0, 0, -100000.0), FVector::ZeroVector), Part->GetInstanceCount());
+			Part->BatchUpdateInstancesTransforms(0, None, true, true, true);
+		}
+	}
+	State->Loaded = State->Wanted = Shot::ArmourPiercing;
+	State->Belt = FMath::RoundToInt32(State->P.MgBelt);
+	State->Change = State->NextRound = 0.0;
+	State->bFire = State->bCoax = State->bPose = false;
+	State->Impacts = 0;
+	State->Land = Shot::FGroundPatch();
+	State->Felt = -1;
+	State->Ruts = nullptr;
+}
+
+void UTigerShots::EndPlay(const EEndPlayReason::Type Reason)
+{
+	Clear();
+	State.Reset();
+	Super::EndPlay(Reason);
+}
+
+void UTigerShots::Fire()
+{
+	if (State && Balls)
+	{
+		State->bFire = true;
+		State->Fired = State->Loaded;
+	}
+}
+
+const char* UTigerShots::FiredAmmo() const
+{
+	return State && State->Fired == Shot::HighExplosive ? "Sprgr" : "Pzgr39";      // stay where they are: another thread reads them
+}
+
+bool UTigerShots::CoaxFires() const
+{
+	return State && State->bCoax;
+}
+
+double UTigerShots::CoaxChange() const
+{
+	return State ? FMath::Max(State->Change, 0.0) : 0.0;
+}
+
+void UTigerShots::NextShell()
+{
+	if (State)
+	{
+		State->Wanted = State->Wanted == Shot::ArmourPiercing ? Shot::HighExplosive : Shot::ArmourPiercing;
+	}
+}
+
+FString UTigerShots::Status() const
+{
+	if (!State)
+	{
+		return FString();
+	}
+	const FTigerShotsState& S = *State;
+	FString Out = FString::Printf(TEXT("gun: %s"), ShellNames[S.Loaded]);
+	if (S.Wanted != S.Loaded)
+	{
+		Out += FString::Printf(TEXT(", then %s"), ShellNames[S.Wanted]);
+	}
+	Out += S.Change > 0.0 ? FString::Printf(TEXT("   machine gun: new belt in %.0f s"), S.Change) : FString::Printf(TEXT("   machine gun: %d rounds"), S.Belt);
+	if (S.Impacts > 0)
+	{
+		Out += FString::Printf(TEXT("   last hit: %s %.0f m, %.2f s, %.0f m/s%s"), ShellNames[S.Last.Shell], S.Last.Distance, S.Last.Flight, S.Last.Speed,
+			S.Last.bBurst ? TEXT(", burst") : S.Last.bBounced ? TEXT(", bounced off") : TEXT(""));
+	}
+	return Out;
+}
+
+TArray<double> UTigerShots::GetShotState() const
+{
+	if (!State)
+	{
+		return {};
+	}
+	const FTigerShotsState& S = *State;
+	double Working = 0, Slowest = 0;
+	for (const TUniquePtr<FCloudWork>& C : S.Clouds)
+	{
+		Working += C->bUsed ? 1 : 0;
+		Slowest = FMath::Max(Slowest, C->Slowest);
+	}
+	const Shot::FVec At = ToShot(S.Last.Place);
+	return {static_cast<double>(S.Shells.Num()), static_cast<double>(S.Impacts), Working, static_cast<double>(S.Flying.Num()), static_cast<double>(S.Last.Shell),
+		S.Last.Distance, S.Last.Flight, S.Last.Speed, S.Last.bBounced ? 1.0 : 0.0, S.Last.bBurst ? 1.0 : 0.0, At.X, At.Y, At.Z, Slowest,
+		S.Cost, S.Spent[2] > 0.0 ? S.Spent[0] / S.Spent[2] : 0.0, S.Spent[1], S.Spent[2], static_cast<double>(S.Puffs.Num())};
+}
+
+// ------------------------------------------------------ run of the time ----
+
+void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigger)
+{
+	UWorld* World = GetWorld();
+	if (!State || !Balls || !World || Seconds <= 0.0)
+	{
+		return;
+	}
+	FTigerShotsState& S = *State;
+	const double Began = FPlatformTime::Seconds();
+	ON_SCOPE_EXIT { S.Cost += 0.05 * (1000.0 * (FPlatformTime::Seconds() - Began) - S.Cost); };
+	const Shot::FParams& P = S.P;
+	const FVector Eye = EyeOf(*World);
+	const Shot::FVec Tip = PointOf(Gun, Muzzle, 2), Bore = WayOf(Gun, FVector(1, 0, 0), 2), Left = WayOf(Gun, FVector(0, 1, 0), 2);
+	const Shot::FVec Along = S.bPose ? (Tip - S.Tip) * (1.0 / Seconds) : Shot::FVec();
+	S.Tip = Tip;
+	S.bPose = true;
+
+	// ---- the ground around, a few points in each frame
+	constexpr int32 Points = 57;
+	if (S.Felt < 0 && (S.Land.Nx == 0 || (Tip - S.LandMiddle).Size() > 20.0))
+	{
+		S.Coming = Empty(Tip, Points, 2.5);
+		S.LandMiddle = Tip;
+		S.Felt = 0;
+	}
+	if (S.Felt >= 0)
+	{
+		// the first time at once, so that the first shot finds it
+		const int32 To = S.Land.Nx == 0 ? Points * Points : FMath::Min(S.Felt + 200, Points * Points);
+		for (; S.Felt < To; ++S.Felt)
+		{
+			FeelPoint(S, *World, S.Coming, S.Felt, S.LandMiddle.Z);
+		}
+		if (S.Felt >= Points * Points)
+		{
+			S.Land = S.Coming;
+			S.Felt = -1;
+		}
+	}
+
+	// ---- the guns
+	auto Shoot = [&](int32 Kind, const Shot::FVec& From, double Late)
+	{
+		const Shot::FShell& Shell = P.Shell[Kind];
+		FShellFlight Q;
+		Q.F.Kind = Kind;
+		Q.F.Place = From;
+		Q.F.Muzzle = Shell.Speed;
+		Q.F.Speed = Shot::Aim(Shell, Bore, S.Dice) * Shell.Speed + Along;
+		Q.Start = From;
+		Q.Flown = -Late;                              // leaves so much later within this frame
+		S.Shells.Add(Q);
+	};
+	if (S.bFire)
+	{
+		S.bFire = false;
+		Shoot(S.Loaded, Tip, 0.0);
+		S.Loaded = S.Wanted;
+		if (FCloudWork* C = FreeCloud(S))
+		{
+			C->White = P.GunWhite;
+			const Shot::FMuzzleGas Gas = Shot::Discharge(P, Tip, Bore, Left, 40.0);
+			BeginCloud(*C, P, S.Land, Tip + Bore, 0.22, {Gas.Puff[0], Gas.Puff[1], Gas.Puff[2]}, Gas.Time, Tip, Gas.Blast, BoxesOf(Gun), SunOf(*World), S.Dice.State);
+		}
+	}
+	if (S.Change > 0.0 && (S.Change -= Seconds) <= 0.0)
+	{
+		S.Belt = FMath::RoundToInt32(P.MgBelt);
+	}
+	S.bCoax = bCoaxTrigger && S.Change <= 0.0 && S.Belt > 0;
+	if (S.bCoax)
+	{
+		const Shot::FVec From = PointOf(Gun, CoaxMuzzle, 2);
+		for (; S.NextRound < Seconds && S.Belt > 0; S.NextRound += 1.0 / P.MgRate)
+		{
+			const bool bTracer = ++S.Count % FMath::Max(FMath::RoundToInt32(P.MgTracerEach), 1) == 0;
+			Shoot(bTracer ? Shot::MachineTracer : Shot::Machine, From, S.NextRound);
+			S.Puffs.Add(Shot::MachinePuff(P, From, Bore, S.Dice));
+			S.PuffGround.Add(S.Land.At(From.X, From.Y));
+			S.PuffAge.Add(0.0);
+			S.PuffWhite.Add(P.GunWhite);
+			if (--S.Belt == 0)
+			{
+				S.Change = P.MgChange;
+			}
+		}
+	}
+	S.NextRound = FMath::Max(S.NextRound - Seconds, 0.0);
+
+	// ---- shells
+	TArray<FClod> New;
+	auto Throw = [&](const Shot::FHit& Hit, const Shot::FVec& Normal, int32 Soil, double Charge, bool bLarge)
+	{
+		if (Hit.Thrown <= 0.0 && Charge <= 0.0)
+		{
+			return;
+		}
+		const double Away = (ToWorld(Hit.Crater.Place) - Eye).Size() / 100.0;
+		// a piece counts when it can be seen: half a thousandth of the distance
+		const double Smallest = FMath::Max(bLarge ? 0.015 : 0.004, 0.0005 * Away);
+		std::vector<Shot::FPiece> Pieces;
+		Shot::Throw(P, Hit, Normal, Soil, bLarge ? 260 : 5, Smallest, 1.0, S.Dice, Pieces);
+		for (const Shot::FPiece& Piece : Pieces)
+		{
+			FClod Q;
+			Q.Piece = Piece;
+			Q.Axis = FVector(S.Dice.Normal(), S.Dice.Normal(), S.Dice.Normal()).GetSafeNormal(1e-6, FVector::UpVector);
+			Q.Turn = FQuat(Q.Axis, 6.0 * S.Dice.Flat());
+			Q.Shape = FVector(0.75 + 0.5 * S.Dice.Flat(), 0.75 + 0.5 * S.Dice.Flat(), 0.75 + 0.5 * S.Dice.Flat());
+			Q.Plane = Hit.Crater.Place;
+			Q.Normal = Normal;
+			Q.Slot = S.NextClod;
+			S.NextClod = (S.NextClod + 1) % ClodCount;
+			Clods->SetCustomDataValue(Q.Slot, 0, static_cast<float>(Soil), false);
+			New.Add(Q);
+		}
+		std::vector<Shot::FPuff> Puffs;
+		const Shot::FVec Middle = Hit.Thrown > 0.0 ? Hit.Crater.Place : Hit.Place;
+		FCloudWork* C = bLarge && Away < CloudRange ? FreeCloud(S) : nullptr;
+		Shot::FHit From = Hit;
+		if (Hit.Thrown <= 0.0)
+		{
+			// a burst high above the ground: only its gas, all round
+			From.Crater.Place = Hit.Place;
+			From.Crater.Radius = 0.3;
+			From.Crater.Depth = 0.05;
+			From.Thrown = 1e-3;
+			From.ThrownJoule = 1.0;
+		}
+		Shot::Splash(P, From, Charge, Normal, Soil, C ? 24 : bLarge ? 12 : 3, S.Dice, Puffs);
+		if (C)
+		{
+			C->White = P.BurstWhite;
+			const double Ground = Hit.Crater.Place.Z;
+			const double Start = Shot::Settle(P, Puffs, 40.0, Hit.Thrown > 0.0 ? Ground : -1e9);
+			Shot::FGroundPatch Patch = Empty(Middle, 25, 2.5);
+			for (int32 N = 0; N < Patch.Nx * Patch.Ny; ++N)
+			{
+				FeelPoint(S, *World, Patch, N, Middle.Z);
+			}
+			BeginCloud(*C, P, Patch, Middle + Normal * 1.5, Charge > 0.0 ? 0.16 : 0.12, std::move(Puffs), Start, Middle, Charge * 4.184e6, {}, SunOf(*World), S.Dice.State);
+		}
+		else
+		{
+			for (const Shot::FPuff& Q : Puffs)
+			{
+				S.Puffs.Add(Q);
+				S.PuffGround.Add(Middle.Z);
+				S.PuffAge.Add(0.0);
+				S.PuffWhite.Add(P.BurstWhite);
+			}
+		}
+	};
+	auto Impact = [&](FShellFlight& Q, const FHitResult& Hit, double Late)
+	{
+		const int32 Soil = KindOf(S, Hit);
+		const Shot::FVec Normal = Direction(Hit.ImpactNormal);
+		const double Speed = Q.F.Speed.Size();
+		Q.F.Place = ToShot(Hit.ImpactPoint);
+		const Shot::FHit H = Shot::Enter(P, Q.F, Normal, Soil);
+		const bool bLarge = Q.F.Kind == Shot::ArmourPiercing || Q.F.Kind == Shot::HighExplosive;
+		Throw(H, Normal, Soil, H.bBursts ? P.Shell[Q.F.Kind].Charge : 0.0, bLarge);
+		if (bLarge && S.Ruts && Soil != Shot::Hard && IsGround(Hit.GetActor()) && H.Crater.Volume > 0.0)
+		{
+			Dig(*S.Ruts, H.Crater);
+		}
+		S.Last = FTigerImpact();
+		S.Last.Shell = Q.F.Kind;
+		S.Last.Soil = Soil;
+		S.Last.Place = Hit.ImpactPoint;
+		S.Last.Distance = (Q.F.Place - Q.Start).Size();
+		S.Last.Flight = Q.Flown;
+		S.Last.Speed = Speed;
+		S.Last.bBounced = H.bLeaves;
+		S.Last.bBurst = H.bBursts;
+		S.Last.Late = FMath::Max(Late, 0.0);
+		S.Last.Normal = Hit.ImpactNormal;
+		S.Last.Leaves = H.bLeaves ? ToWorld(H.Speed) / 100.0 : FVector::ZeroVector;
+		S.Last.Depth = H.bBursts ? (Q.F.Place - H.Place).Dot(Normal) : 0.0;
+		S.Last.InGround = H.Time;
+		S.Last.Thrown = H.ThrownPart;
+		S.Last.ThrownJoule = H.ThrownJoule;
+		++S.Impacts;
+		OnImpact.Broadcast(S.Last);
+		if (H.bLeaves)
+		{
+			Q.F.Place = H.Place + Normal * 0.05;
+			Q.F.Speed = H.Speed;
+			Q.F.bTumbles = true;
+			Q.BurstIn = H.BurstIn;
+		}
+		return H.bLeaves;
+	};
+	TArray<FTransform> Streaks;
+	TArray<FVector> Lights;
+	for (int32 K = S.Shells.Num() - 1; K >= 0; --K)
+	{
+		FShellFlight& Q = S.Shells[K];
+		double Rest = Seconds;
+		if (Q.Flown < 0.0)
+		{
+			Rest += Q.Flown;
+			Q.Flown = 0.0;
+		}
+		const Shot::FVec Before = Q.F.Place;
+		bool bFlies = true;
+		for (int32 Steps = 0; Rest > 1e-6 && bFlies && Steps < 64; ++Steps)
+		{
+			double Dt = FMath::Min(Rest, 1.0 / 60.0);
+			if (Q.BurstIn >= 0.0)
+			{
+				Dt = FMath::Min(Dt, FMath::Max(Q.BurstIn, 1e-4));
+			}
+			const Shot::FFlight Was = Q.F;
+			Q.F.Step(P, Dt, S.Last.Place.Z / 100.0);
+			FHitResult Hit;
+			if (Trace(*World, ToWorld(Was.Place), ToWorld(Q.F.Place), Hit))
+			{
+				Q.Flown += Dt * Hit.Time;
+				Rest -= Dt * FMath::Max(static_cast<double>(Hit.Time), 0.01);
+				Q.F.Speed = Was.Speed + (Q.F.Speed - Was.Speed) * Hit.Time;
+				bFlies = Impact(Q, Hit, Rest);
+				continue;
+			}
+			Q.Flown += Dt;
+			Rest -= Dt;
+			if (Q.BurstIn >= 0.0 && (Q.BurstIn -= Dt) <= 0.0)
+			{
+				// after a bounce, in the air
+				FHitResult Below;
+				const bool bBelow = Trace(*World, ToWorld(Q.F.Place), ToWorld(Q.F.Place - Shot::FVec(0, 0, 10)), Below);
+				const Shot::FVec Up = bBelow ? Direction(Below.ImpactNormal) : Shot::FVec(0, 0, 1);
+				const int32 Soil = bBelow ? KindOf(S, Below) : 0;
+				const double Charge = P.Shell[Q.F.Kind].Charge;
+				const double Depth = bBelow ? -10.0 * Below.Time : -100.0;
+				const Shot::FHit H = Shot::Burst(P, Charge, Q.F.Place, Up, Depth, Soil);
+				Throw(H, Up, Soil, Charge, true);
+				S.Last.bBurst = true;
+				FTigerImpact Burst;
+				Burst.Shell = Q.F.Kind;
+				Burst.Soil = Soil;
+				Burst.Place = ToWorld(Q.F.Place);
+				Burst.Distance = (Q.F.Place - Q.Start).Size();
+				Burst.Flight = Q.Flown;
+				Burst.bBurst = true;
+				Burst.Late = FMath::Max(Rest, 0.0);
+				Burst.Normal = bBelow ? Below.ImpactNormal : FVector::UpVector;
+				Burst.Depth = Depth;
+				Burst.Thrown = H.ThrownPart;
+				Burst.ThrownJoule = H.ThrownJoule;
+				OnImpact.Broadcast(Burst);
+				bFlies = false;
+			}
+		}
+		// the light of the tracer on its way in this frame
+		const Shot::FShell& Shell = P.Shell[Q.F.Kind];
+		const FVector A = ToWorld(Before), B = ToWorld(Q.F.Place);
+		if (Shell.TracerPower > 0.0 && Q.Flown < Shell.Tracer && Streaks.Num() < TracerCount && !(B - A).IsNearlyZero())
+		{
+			const FVector Middle = (A + B) / 2, Look = Middle - Eye, Way = (B - A).GetSafeNormal();
+			const double Away = FMath::Max(Look.Size() / 100.0, 1.0), Long = (B - A).Size() / 100.0;
+			const double Wide = FMath::Max(0.08, 0.0008 * Away);                         // m; never thinner than a pixel or so
+			const double Seen = UE_DOUBLE_PI / 4 * Wide * (Long * FVector::CrossProduct(Way, Look.GetSafeNormal()).Size() + Wide);
+			Streaks.Add(FTransform(FRotationMatrix::MakeFromX(Way).ToQuat(), Middle, FVector(FMath::Max(Long, Wide), Wide, Wide)));
+			Lights.Add(FVector(1.0, 0.33, 0.08) * (2.2 * Shell.TracerPower / Seen / SunLux));       // red-yellow, as strontium salts burn
+		}
+		if (!bFlies || Q.Flown > Longest || Q.F.Place.Z < -500.0)
+		{
+			S.Shells.RemoveAtSwap(K);
+		}
+	}
+	for (int32 K = 0; K < Lights.Num(); ++K)
+	{
+		for (int32 N = 0; N < 3; ++N)
+		{
+			Tracers->SetCustomDataValue(K, N, static_cast<float>(Lights[K][N]), false);
+		}
+	}
+	const int32 Streaked = Streaks.Num();
+	while (Streaks.Num() < FMath::Max(Streaked, S.Drawn[0]))
+	{
+		Streaks.Add(FTransform(FQuat::Identity, FVector(0, 0, -100000.0), FVector::ZeroVector));
+	}
+	if (Streaks.Num() > 0)
+	{
+		Tracers->BatchUpdateInstancesTransforms(0, Streaks, true, true, true);
+	}
+	S.Drawn[0] = Streaked;
+
+	// ---- clods
+	S.Flying.Append(New);
+	const bool bMoved = S.Flying.Num() > 0;
+	const FBoxSphereBounds Stone = Clods->GetStaticMesh() ? Clods->GetStaticMesh()->GetBounds() : FBoxSphereBounds(FVector::ZeroVector, FVector(50.0), 50.0);
+	const double Size0 = 2.0 * FMath::Pow(FMath::Max(Stone.BoxExtent.X * Stone.BoxExtent.Y * Stone.BoxExtent.Z, 1e-3), 1.0 / 3.0);       // cm, as wide on the average
+	for (int32 K = S.Flying.Num() - 1; K >= 0; --K)
+	{
+		FClod& Q = S.Flying[K];
+		for (double Rest = Seconds; Rest > 1e-9; Rest -= 1.0 / 60.0)
+		{
+			Shot::Fly(P, Q.Piece, P.WindAt(FMath::Max(Q.Piece.Place.Z - Q.Plane.Z, 0.1)), FMath::Min(Rest, 1.0 / 60.0));
+		}
+		Q.Turn = FQuat(Q.Axis, Q.Piece.Spin * Seconds) * Q.Turn;
+		bool bLies = false;
+		if (Q.Piece.Speed.Z < 0.0 && (Q.Piece.Place - Q.Plane).Dot(Q.Normal) < 0.5)
+		{
+			// near the plane of the ground where it came from: now look where the ground really is
+			FHitResult Hit;
+			const Shot::FVec Over = Q.Piece.Place + Shot::FVec(0, 0, 3);
+			if (Trace(*World, ToWorld(Over), ToWorld(Over - Shot::FVec(0, 0, 60)), Hit))
+			{
+				// the traces do not know the craters and the ruts
+				const double Ground = Hit.ImpactPoint.Z / 100.0 - (S.Ruts && IsGround(Hit.GetActor()) ? S.Ruts->Depth(Q.Piece.Place.X, Q.Piece.Place.Y) : 0.0);
+				bLies = Q.Piece.Place.Z <= Ground + 0.2 * Q.Piece.Size;
+				if (bLies)
+				{
+					Q.Piece.Place.Z = Ground + 0.2 * Q.Piece.Size;
+				}
+				else
+				{
+					Q.Plane = Shot::FVec(Q.Piece.Place.X, Q.Piece.Place.Y, Ground);
+					Q.Normal = Shot::FVec(0, 0, 1);
+				}
+			}
+			else
+			{
+				bLies = true;
+			}
+		}
+		const FVector Scale = Q.Shape * (100.0 * Q.Piece.Size / Size0);
+		Clods->UpdateInstanceTransform(Q.Slot, FTransform(Q.Turn, ToWorld(Q.Piece.Place) - Q.Turn.RotateVector(Scale * Stone.Origin), Scale), true, false, true);
+		if (bLies)
+		{
+			S.Flying.RemoveAtSwap(K);
+		}
+	}
+	if (bMoved)
+	{
+		Clods->MarkRenderStateDirty();
+	}
+
+	// ---- small round clouds
+	for (double Rest = Seconds; Rest > 1e-9 && S.Puffs.Num() > 0; Rest -= 0.02)
+	{
+		Shot::Together(P, S.Puffs.GetData(), S.PuffGround.GetData(), S.Puffs.Num(), FMath::Min(Rest, 0.02));
+	}
+	for (int32 K = S.Puffs.Num() - 1; K >= 0; --K)
+	{
+		const Shot::FPuff& Q = S.Puffs[K];
+		S.PuffAge[K] += Seconds;
+		// light that it takes away in its middle
+		const double Thick = (P.SmokeOptics * Q.Smoke + P.DustOptics * Q.Dust) / (UE_DOUBLE_PI * Q.Radius * Q.Radius / 2);
+		if ((Thick < 0.012 && S.PuffAge[K] > 0.2) || S.PuffAge[K] > 30.0)
+		{
+			S.Puffs.RemoveAtSwap(K);
+			S.PuffGround.RemoveAtSwap(K);
+			S.PuffAge.RemoveAtSwap(K);
+			S.PuffWhite.RemoveAtSwap(K);
+		}
+	}
+	if (S.Puffs.Num() > BallCount)
+	{
+		const int32 Over = S.Puffs.Num() - BallCount;
+		S.Puffs.RemoveAt(0, Over);
+		S.PuffGround.RemoveAt(0, Over);
+		S.PuffAge.RemoveAt(0, Over);
+		S.PuffWhite.RemoveAt(0, Over);
+	}
+	TArray<FTransform> Places;
+	for (int32 K = 0; K < FMath::Max(S.Puffs.Num(), S.Drawn[1]); ++K)
+	{
+		if (K >= S.Puffs.Num())
+		{
+			Places.Add(FTransform(FQuat::Identity, FVector(0, 0, -100000.0), FVector::ZeroVector));
+			continue;
+		}
+		const Shot::FPuff& Q = S.Puffs[K];
+		const double Sigma = 0.5 * Q.Radius, Room = FMath::Pow(2 * UE_DOUBLE_PI, 1.5) * Sigma * Sigma * Sigma;
+		Places.Add(FTransform(FQuat::Identity, ToWorld(Q.Place), FVector(6.0 * Sigma)));             // three sigma to each side
+		const float Values[7] = {static_cast<float>(Q.Place.X), static_cast<float>(-Q.Place.Y), static_cast<float>(Q.Place.Z), static_cast<float>(Sigma),
+			static_cast<float>(P.SmokeOptics * Q.Smoke / Room), static_cast<float>(P.DustOptics * Q.Dust / Room), static_cast<float>(S.PuffWhite[K])};
+		Balls->SetCustomData(K, MakeArrayView(Values, 7), false);
+	}
+	if (Places.Num() > 0)
+	{
+		Balls->BatchUpdateInstancesTransforms(0, Places, true, true, true);
+	}
+	S.Drawn[1] = S.Puffs.Num();
+
+	// ---- clouds
+	const Shot::FVec Sun = SunOf(*World);
+	for (int32 K = 0; K < S.Clouds.Num(); ++K)
+	{
+		FCloudWork& C = *S.Clouds[K];
+		UStaticMeshComponent* Box = CloudBoxes[K];
+		if (!C.bUsed)
+		{
+			continue;
+		}
+		if (C.Frames > 0)
+		{
+			C.Clock += Seconds;
+			// late states are caught up slowly; without the next one it has to wait
+			const double Latest = C.Shown[C.Frames % 2].Time + C.Start;
+			C.ShownTime = FMath::Min(C.ShownTime + Seconds * (C.ShownTime < C.Clock - 0.02 ? 1.15 : 1.0), FMath::Max(Latest, C.ShownTime));
+		}
+		C.Fade -= C.FadeRate * Seconds;
+		const bool bReady = C.bJob && C.Job.IsCompleted();
+		const double Until = C.Frames > 0 ? C.Shown[C.Frames % 2].Time + C.Start : 0.0;
+		if (bReady && (C.Frames == 0 || C.ShownTime >= Until - 1e-6))
+		{
+			C.bJob = false;
+			++C.Frames;
+			FCloudFrame& To = C.Shown[C.Frames % 2];
+			To.Time = C.Next.Time;
+			To.Side = C.Next.Side;
+			To.Corner = C.Next.Corner;
+			To.Low = C.Next.Low;
+			To.High = C.Next.High;
+			for (int32 N = 0; N < 3; ++N)
+			{
+				S.Spent[N] += C.Spent[N];
+				C.Spent[N] = 0.0;
+			}
+			Send(CloudTextures[2 * K + C.Frames % 2], MoveTemp(C.Next.Texels));
+			C.Next.Texels = TArray<FFloat16Color>();
+			if (C.Frames == 1)
+			{
+				C.Shown[0] = C.Shown[1];
+			}
+			C.bOver = C.Flow.Over();
+		}
+		if (C.Frames > 0 && !C.bJob && ((C.bOver && C.ShownTime >= C.Shown[C.Frames % 2].Time + C.Start - 1e-6) || C.Fade <= 0.0))
+		{
+			C.bUsed = false;
+			Box->SetVisibility(false);
+			continue;
+		}
+		if (C.Frames > 0 && !C.bJob && !C.bOver)
+		{
+			C.Flow.Boxes(BoxesOf(Gun));
+			C.bJob = true;
+			C.Job = UE::Tasks::Launch(TEXT("TigerCloud"), [&C, Sun]
+			{
+				const double Now = C.Flow.Time(), From = FPlatformTime::Seconds();
+				const int32 Before = C.Flow.Steps();
+				C.Flow.Run(Now < 0.3 ? 0.03 : Now < 5.0 ? 0.05 : 0.1, 6, InParallel);
+				const double Solved = FPlatformTime::Seconds();
+				Pack(C.Flow, Sun, C.Next);
+				const double End = FPlatformTime::Seconds();
+				C.Spent[0] = 1000.0 * (Solved - From);
+				C.Spent[1] = 1000.0 * (End - Solved);
+				C.Spent[2] = C.Flow.Steps() - Before;
+				C.Slowest = FMath::Max(C.Slowest, 1000.0 * (End - From));
+			}, UE::Tasks::ETaskPriority::BackgroundNormal);
+		}
+		UMaterialInstanceDynamic* Look = CloudLooks[K];
+		if (C.Frames == 0 || !Look)
+		{
+			continue;
+		}
+		const int32 New1 = C.Frames % 2, Old = 1 - New1;
+		const FCloudFrame& From = C.Shown[Old];
+		const FCloudFrame& To = C.Shown[New1];
+		double Mix = 1.0, Grown = 1.0;
+		if (C.ShownTime < C.Start)
+		{
+			// a jet that begins looks the same at every moment, only larger with the root of the time
+			Grown = FMath::Clamp(FMath::Sqrt(C.ShownTime / C.Start), 0.15, 1.0);
+		}
+		else if (To.Time > From.Time)
+		{
+			Mix = FMath::Clamp((C.ShownTime - C.Start - From.Time) / (To.Time - From.Time), 0.0, 1.0);
+		}
+		FBox Bounds(ForceInit);
+		auto Tell = [&](const FCloudFrame& Q, const TCHAR* Place, const TCHAR* SideName, bool bUse)
+		{
+			const Shot::FVec Corner = C.Origin * (1.0 - Grown) + Q.Corner * Grown;
+			const double Side = Q.Side * Grown;
+			Look->SetVectorParameterValue(Place, FLinearColor(static_cast<float>(Corner.X), static_cast<float>(Corner.Y), static_cast<float>(Corner.Z), 0.f));
+			Look->SetScalarParameterValue(SideName, static_cast<float>(Side));
+			if (bUse)
+			{
+				Bounds += ToWorld(Corner + Q.Low * Side);
+				Bounds += ToWorld(Corner + Q.High * Side);
+			}
+		};
+		Tell(C.Shown[0], TEXT("CornerA"), TEXT("SideA"), New1 == 0 || Mix < 1.0);
+		Tell(C.Shown[1], TEXT("CornerB"), TEXT("SideB"), New1 == 1 || Mix < 1.0);
+		Look->SetVectorParameterValue(TEXT("BoxLow"), FLinearColor(FVector(Bounds.Min.X, -Bounds.Max.Y, Bounds.Min.Z) / 100.0));
+		Look->SetVectorParameterValue(TEXT("BoxHigh"), FLinearColor(FVector(Bounds.Max.X, -Bounds.Min.Y, Bounds.Max.Z) / 100.0));
+		Look->SetScalarParameterValue(TEXT("Blend"), static_cast<float>(New1 == 1 ? Mix : 1.0 - Mix));
+		Look->SetScalarParameterValue(TEXT("White"), static_cast<float>(C.White));
+		Look->SetScalarParameterValue(TEXT("Fade"), static_cast<float>(FMath::Clamp(C.Fade, 0.0, 1.0)));
+		Look->SetScalarParameterValue(TEXT("Dense"), static_cast<float>(1.0 / (Grown * Grown * Grown)));
+		Box->SetWorldLocationAndRotation(Bounds.GetCenter(), FQuat::Identity);
+		Box->SetWorldScale3D(Bounds.GetSize() / 100.0);
+		Box->SetVisibility(bDrawClouds && Bounds.GetVolume() > 0.0);
+	}
+}
