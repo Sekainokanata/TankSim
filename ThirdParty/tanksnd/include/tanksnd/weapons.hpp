@@ -106,7 +106,8 @@ public:
     double arrivalTime(double r, double Edir) const;
 
     // shock.py: trajectory into the internal buffer (no allocation after load)
-    void fly(const Vec3& muzzle, const Vec3& dir, int ammo);
+    // heard: only as far as shockAt needs it for this place
+    void fly(const Vec3& muzzle, const Vec3& dir, int ammo, const Vec3* heard = nullptr);
     int trajectorySize() const { return nTraj_; }
     const Vec3& trajX(int i) const { return tx_[size_t(i)]; }
     ShockInfo shockAt(const Vec3& L) const;          // arrival + whitham on the last fly()
@@ -115,7 +116,7 @@ public:
     RecoilSummary recoil(int ammo, double tEnd = 2.0) const;
 
     // the main gun shot heard at listener L (vehicle frame, m): blast, precursor, shock.
-    // bore: unit gun axis. Times are seconds after tShot. Runs fly() (about 12 k RK4 steps).
+    // bore: unit gun axis. Times are seconds after tShot. Runs fly() as far as it matters for L.
     Shot mainGunShot(int ammo, const Vec3& muzzle, const Vec3& bore, const Vec3& L, double tShot);
 
     // dsp.bl_event: draw one event into out[0..n) (added), sample 0 = time 0 s.
