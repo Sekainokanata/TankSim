@@ -196,9 +196,9 @@ def previews(out_dir: Path, cache: Path, prev: Path) -> None:
     sc.render(pick(*up), prev / "turret_parts.png", view=(-0.8, 0.7, 0.5), size=size)
     sc.render(pick("hull"), prev / "hull_parts.png", view=(-0.8, 0.7, 0.8), size=size)
     lower = [i for i in plates if i[0].split("/")[1] not in ("roof", "upper_side_L", "lower_side_L", "sponson_floor_L")]
-    sc.render(pick("hull") + near + lower, prev / "hull_open.png", view=(-0.35, 0.8, 0.75), size=size)
+    sc.render(pick("hull", "idler") + near + lower, prev / "hull_open.png", view=(-0.35, 0.8, 0.75), size=size)
     sc.render(pick("idler") + [i for i in near if i[0].startswith("running/idler")], prev / "idler_arm.png", view=(0.7, 0.7, 0.35), size=size)
-    sc.render(pick(*up, "hull") + open_turret + near + lower, prev / "all.png", view=(-0.45, 0.8, 0.6), size=size)
+    sc.render(pick(*up, "hull", "idler") + open_turret + near + lower, prev / "all.png", view=(-0.45, 0.8, 0.6), size=size)
 
 
 # -------------------------------------------------------------------- main --
