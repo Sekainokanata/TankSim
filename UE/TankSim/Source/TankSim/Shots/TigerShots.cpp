@@ -33,7 +33,7 @@ namespace
 	constexpr double SunLux = 100000.0 / 8.0;     // the level's sun has 8 where the real one has 100,000 lx
 	constexpr double Longest = 60.0;              // s of flight
 	const FVector Muzzle(3.368, 0.0, 2.195);      // m, vehicle frame: end of the brake (cad/params/vehicle_frame.yaml)
-	const FVector CoaxMuzzle(-0.426, -0.455, 2.265);
+	const FVector CoaxMuzzle(-0.447, -0.455, 2.265);       // cad: in_mg34, D 656/22 Bild 31
 	const TCHAR* const ShellNames[Shot::ShellKinds] = {TEXT("Pzgr. 39"), TEXT("Sprgr."), TEXT("s.S."), TEXT("L'spur")};
 
 	Shot::FVec ToShot(const FVector& V) { return {V.X / 100.0, -V.Y / 100.0, V.Z / 100.0}; }
