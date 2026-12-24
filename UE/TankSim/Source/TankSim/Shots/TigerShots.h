@@ -37,7 +37,13 @@ struct FTigerImpact
 	int32 Soil = 0;                               // 0 hard, 1 field, 2 soft
 	FVector Place = FVector::ZeroVector;          // cm, world
 	double Distance = 0, Flight = 0, Speed = 0;   // m from the muzzle, s, m/s
-	bool bBounced = false, bBurst = false;
+	bool bBounced = false, bBurst = false;        // a burst in the air after a bounce comes as an impact of its own, with Speed 0
+	double Late = 0;                              // s from the hit to the end of this frame
+	FVector Normal = FVector::UpVector;           // of the surface
+	FVector Leaves = FVector::ZeroVector;         // m/s, world (UE axes), after the bounce
+	double Depth = 0;                             // m, of the burst below the surface; above it < 0, -100 when more than 10 m
+	double InGround = 0;                          // s from the hit until it bursts, lies still or leaves
+	double Thrown = 0, ThrownJoule = 0;           // soil that flies: m3, J
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FTigerImpactEvent, const FTigerImpact&);
@@ -60,6 +66,8 @@ public:
 	void Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigger);
 	/** The machine gun really fires, with the trigger as it was at the last Move. */
 	bool CoaxFires() const;
+	/** Seconds until the new belt lies in the machine gun; 0 when none is being put in. */
+	double CoaxChange() const;
 	/** The round of the last shot of the gun, as the sound calls it. */
 	const char* FiredAmmo() const;
 	/** Pzgr. 39 or Sprgr. for the next loading. */

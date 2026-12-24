@@ -549,6 +549,11 @@ bool UTigerShots::CoaxFires() const
 	return State && State->bCoax;
 }
 
+double UTigerShots::CoaxChange() const
+{
+	return State ? FMath::Max(State->Change, 0.0) : 0.0;
+}
+
 void UTigerShots::NextShell()
 {
 	if (State)
@@ -744,7 +749,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			}
 		}
 	};
-	auto Impact = [&](FShellFlight& Q, const FHitResult& Hit)
+	auto Impact = [&](FShellFlight& Q, const FHitResult& Hit, double Late)
 	{
 		const int32 Soil = KindOf(S, Hit);
 		const Shot::FVec Normal = Direction(Hit.ImpactNormal);
@@ -766,6 +771,13 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		S.Last.Speed = Speed;
 		S.Last.bBounced = H.bLeaves;
 		S.Last.bBurst = H.bBursts;
+		S.Last.Late = FMath::Max(Late, 0.0);
+		S.Last.Normal = Hit.ImpactNormal;
+		S.Last.Leaves = H.bLeaves ? ToWorld(H.Speed) / 100.0 : FVector::ZeroVector;
+		S.Last.Depth = H.bBursts ? (Q.F.Place - H.Place).Dot(Normal) : 0.0;
+		S.Last.InGround = H.Time;
+		S.Last.Thrown = H.ThrownPart;
+		S.Last.ThrownJoule = H.ThrownJoule;
 		++S.Impacts;
 		OnImpact.Broadcast(S.Last);
 		if (H.bLeaves)
@@ -805,7 +817,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 				Q.Flown += Dt * Hit.Time;
 				Rest -= Dt * FMath::Max(static_cast<double>(Hit.Time), 0.01);
 				Q.F.Speed = Was.Speed + (Q.F.Speed - Was.Speed) * Hit.Time;
-				bFlies = Impact(Q, Hit);
+				bFlies = Impact(Q, Hit, Rest);
 				continue;
 			}
 			Q.Flown += Dt;
@@ -818,8 +830,23 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 				const Shot::FVec Up = bBelow ? Direction(Below.ImpactNormal) : Shot::FVec(0, 0, 1);
 				const int32 Soil = bBelow ? KindOf(S, Below) : 0;
 				const double Charge = P.Shell[Q.F.Kind].Charge;
-				Throw(Shot::Burst(P, Charge, Q.F.Place, Up, bBelow ? -10.0 * Below.Time : -100.0, Soil), Up, Soil, Charge, true);
+				const double Depth = bBelow ? -10.0 * Below.Time : -100.0;
+				const Shot::FHit H = Shot::Burst(P, Charge, Q.F.Place, Up, Depth, Soil);
+				Throw(H, Up, Soil, Charge, true);
 				S.Last.bBurst = true;
+				FTigerImpact Burst;
+				Burst.Shell = Q.F.Kind;
+				Burst.Soil = Soil;
+				Burst.Place = ToWorld(Q.F.Place);
+				Burst.Distance = (Q.F.Place - Q.Start).Size();
+				Burst.Flight = Q.Flown;
+				Burst.bBurst = true;
+				Burst.Late = FMath::Max(Rest, 0.0);
+				Burst.Normal = bBelow ? Below.ImpactNormal : FVector::UpVector;
+				Burst.Depth = Depth;
+				Burst.Thrown = H.ThrownPart;
+				Burst.ThrownJoule = H.ThrownJoule;
+				OnImpact.Broadcast(Burst);
 				bFlies = false;
 			}
 		}
