@@ -255,6 +255,7 @@ def _plant(name: str, kind: int, tex: dict, half: float, pressed, beyond: float 
     """beyond: m; the coarse plants for far away begin where the fine ones end. photo: colour and, as alpha, the outline of the leaves."""
     more = {"blend_mode": unreal.BlendMode.BLEND_MASKED, "opacity_mask_clip_value": 0.35} if photo else {}
     g = _Graph(name, two_sided=True, **more, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE, used_with_instanced_static_meshes=True)
+    broad = beyond > 0 and kind == 0
     vertex = g.node(unreal.MaterialExpressionVertexColor)
     size, fields, what = g.number(half), g.picture(tex["fields"], True), g.number(kind)
     if photo:
@@ -263,12 +264,21 @@ def _plant(name: str, kind: int, tex: dict, half: float, pressed, beyond: float 
                      {"oThrough": 3, "oRough": 1}, "float3 oColour;\n", "\nreturn oColour;\n")
         g.out(look, _prop.MP_OPACITY_MASK, "A")
     else:
+        # the broad sheets of the crop have no shadow side (below): as dark together as the fine stalks with theirs
+        shade = "\noColour *= float3(0.72, 0.71, 0.64); oThrough *= float3(0.72, 0.71, 0.64);" if broad else ""
         e = g.custom("plants.hlsl", {"Pos": g.metres(), "Half": size, "Kind": what, "V": (vertex, ""), "Fields": fields}, 3,
-                     {"oThrough": 3, "oRough": 1}, "float3 oColour;\n", "\nreturn oColour;\n")
+                     {"oThrough": 3, "oRough": 1}, "float3 oColour;\n", shade + "\nreturn oColour;\n")
     g.out(e, _prop.MP_BASE_COLOR)
     g.out(e, _prop.MP_SUBSURFACE_COLOR, "oThrough")
     g.out(e, _prop.MP_ROUGHNESS, "oRough")
     g.out(g.number(0.25), _prop.MP_SPECULAR)
+    if broad:                                                 # light from above on both sides of the broad sheets: Unreal turns the back downwards, and half of them were dark
+        side = g.node(unreal.MaterialExpressionTwoSidedSign)
+        up = g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(0, 0, 1))
+        turned = g.node(unreal.MaterialExpressionMultiply)
+        g.join(up, turned, "A")
+        g.join(side, turned, "B")
+        g.out(turned, _prop.MP_NORMAL)
     local = g.node(unreal.MaterialExpressionLocalPosition)
     metres = g.node(unreal.MaterialExpressionMultiply, const_b=0.01)
     g.join(local, metres, "A")

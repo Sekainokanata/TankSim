@@ -116,11 +116,11 @@ def crop(near: bool, seed: int) -> Mesh:
                     base = stalk[0] + (stalk[-1] - stalk[0]) * at
                     m.ribbon(bent(base, rng.uniform(0.18, 0.30), 0.5, b, 4, rng.uniform(1.0, 2.2)), [0.010, 0.013, 0.009, 0.0], across(b), 0, own)
     else:
-        for x, y in rng.uniform(-0.55, 0.55, (18, 2)):      # tops of one height and broad, or each tuft looks like a small tree
+        for x, y in rng.uniform(-0.55, 0.55, (30, 2)):      # tops of one height and broad, or each tuft looks like a small tree
             own, a = rng.random(), rng.uniform(0, 2 * np.pi)
             stalk = bent([x, y, -0.03], rng.uniform(0.86, 0.94), 0.12, a, 2)
-            m.ribbon(stalk, [0.17, 0.19], across(a), 0, own)
-            for shift in (-0.06, 0.0, 0.06):
+            m.ribbon(stalk, [0.09, 0.11], across(a), 0, own)
+            for shift in (-0.03, 0.03):
                 m.ribbon(bent(stalk[-1] + shift * across(a), rng.uniform(0.06, 0.11), 0.3, a, 2), [0.055, 0.0], across(a), 1, own)
     return m
 
