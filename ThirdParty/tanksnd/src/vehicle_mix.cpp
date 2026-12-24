@@ -241,8 +241,9 @@ struct Coax {
     size_t at = 0;                          // the present block in the rings
     std::array<float, DRAWN> drawn{};
     Echo::Bands energy{};
-    Echo::Answer answer{};
-    int answered = 0;                       // rounds that may still use it
+    int answered = 0;                       // rounds that may still use what the hills answer
+    double due = 0;                         // of the round whose echo is not on its way yet, samples from the present block
+    bool waits = false;
 
     void speak(int part, long long t) {
         const int of = data->variants[part];
@@ -303,6 +304,27 @@ struct Coax {
         Path& p = path[which];
         for (size_t k = 0; k < size_t(DRAWN); ++k) p.ring[(at + size_t(from) + k) & (RING - 1)] += drawn[k];
         p.quiet = -(from + DRAWN) / N;
+    }
+};
+
+// Asks the hills what they send back, a part in each block: all of it takes 0.5 ms, and the nearest of them answers
+// after 90 ms.
+struct Look {
+    static constexpr int PARTS = 8;
+    int part = PARTS;                       // the next one
+    double from[3] = {}, to[3] = {}, bore[3] = {};
+    int table = -1;                         // weap::Weapons::Table, -1: the same all round
+    Echo::Answer answer{};
+    Echo::Bands energy{};
+    double delay = 0;                       // samples from the present block
+    bool done() const { return part >= PARTS; }
+    void go(const Echo& echo, const weap::Weapons& weapons) {
+        echo.look(from, to, [&](const double* d) {
+            if (table < 0) return 1.0;
+            const double ct = std::clamp(d[0] * bore[0] + d[1] * bore[1] + d[2] * bore[2], -1.0, 1.0);
+            return std::pow(10.0, weapons.directivityDb(ct, d[2], table) / 10);
+        }, answer, part, PARTS);
+        ++part;
     }
 };
 
@@ -381,7 +403,8 @@ struct tanksnd_vehicle {
     int muzzleHull = -1;
     Buf gunDry{}, gunWet{};
     Echo echo;
-    Echo::Answer answer{};
+    std::array<Look, 3> looks;              // for shots and bursts
+    Look coaxLook;
     std::vector<Echo::Bands> shotEnergy;    // of each ammunition, blast and jet, mean over the directions
     std::array<Buf, Echo::SECTORS> echoes{};
     std::array<Head::State, Echo::SECTORS> echoHead;
@@ -834,20 +857,37 @@ struct tanksnd_vehicle {
         s.jet = float(std::pow(10.0, weapons.directivityDb(ct, el, weap::Weapons::BLAST) / 20));
         for (auto& p : s.path) { tanksnd_prop_set_position(p.prop.get(), p.pos.data()); p.running = false; }
     }
-    void lookAround(const double* pose3, const std::array<double, 3>& muzzle, const std::array<double, 3>& bore3, weap::Weapons::Table table,
-                    const tanksnd_vehicle_listener& L, Echo::Answer& a) const {
+    Look& freeLook() {                      // or the one that has done least
+        Look* l = &looks[0];
+        for (Look& q : looks) if (q.done() || (!l->done() && q.part < l->part)) l = &q;
+        l->part = 0;
+        return *l;
+    }
+    static void place(Look& l, const double* pose3, const std::array<double, 3>& muzzle, const std::array<double, 3>& bore3, weap::Weapons::Table table,
+                      const tanksnd_vehicle_listener& L) {
         const double c = std::cos(pose3[2]), q = std::sin(pose3[2]);
-        const double from[3] = {pose3[0] + c * muzzle[0] - q * muzzle[1], pose3[1] + q * muzzle[0] + c * muzzle[1], muzzle[2]};
-        const double bore[3] = {c * bore3[0] - q * bore3[1], q * bore3[0] + c * bore3[1], bore3[2]};
-        echo.look(from, L.pos, [&](const double* d) {
-            const double ct = std::clamp(d[0] * bore[0] + d[1] * bore[1] + d[2] * bore[2], -1.0, 1.0);
-            return std::pow(10.0, weapons.directivityDb(ct, d[2], table) / 10);
-        }, a);
+        l.from[0] = pose3[0] + c * muzzle[0] - q * muzzle[1]; l.from[1] = pose3[1] + q * muzzle[0] + c * muzzle[1]; l.from[2] = muzzle[2];
+        l.bore[0] = c * bore3[0] - q * bore3[1]; l.bore[1] = q * bore3[0] + c * bore3[1]; l.bore[2] = bore3[2];
+        std::copy_n(L.pos, 3, l.to);
+        l.table = table; l.part = 0;
     }
     void sendBack(Shot& s, const tanksnd_vehicle_listener& L) {
         s.echoed = true;
-        lookAround(s.pose, s.muzzle, s.bore, weap::Weapons::BLAST, L, answer);
-        echo.add(answer, shotEnergy[size_t(s.ammo)], gun->leaves * FS + s.late + tanksnd_prop_latency() - double(s.t));
+        Look& l = freeLook();
+        place(l, s.pose, s.muzzle, s.bore, weap::Weapons::BLAST, L);
+        l.energy = shotEnergy[size_t(s.ammo)];
+        l.delay = gun->leaves * FS + s.late + tanksnd_prop_latency() - double(s.t);
+    }
+    void askTheHills() {
+        for (Look& l : looks) {
+            if (l.done()) continue;
+            l.go(echo, weapons);
+            if (l.done()) echo.add(l.answer, l.energy, l.delay);
+            l.delay -= N;
+        }
+        if (!coaxLook.done()) coaxLook.go(echo, weapons);
+        if (coax.waits && coaxLook.done()) { echo.add(coaxLook.answer, coax.energy, coax.due); coax.waits = false; }
+        coax.due -= N;
     }
     void echoOutside(const tanksnd_vehicle_listener& L, float* const* ear) {
         if (!echo.sounding()) return;
@@ -916,10 +956,11 @@ struct tanksnd_vehicle {
         for (auto& p : coax.path) tanksnd_prop_set_position(p.prop.get(), p.pos.data());
         if (!echo.loaded()) return;
         if (coax.answered-- <= 0) {
-            lookAround(f.pose, muzzle, bore, weap::Weapons::MG34, L, coax.answer);
+            place(coaxLook, f.pose, muzzle, bore, weap::Weapons::MG34, L);
             coax.answered = 8;
         }
-        echo.add(coax.answer, coax.energy, shot + Coax::LATE + tanksnd_prop_latency());
+        coax.due = shot + Coax::LATE + tanksnd_prop_latency();
+        coax.waits = true;
     }
     void coaxOutside(const Frame& f, const tanksnd_vehicle_listener& L, float* const* ear) {
         const double c = std::cos(f.pose[2]), q = std::sin(f.pose[2]);
@@ -963,14 +1004,15 @@ struct tanksnd_vehicle {
         for (int i = 0; i < f.hits; ++i) {
             const Hit& h = f.hit[size_t(i)];
             impacts.add(h, at);
-            if (!out || !h.bursts || !echo.loaded() || h.shell >= int(burstEnergy.size())) continue;
-            const double weak = std::pow(10.0, -impacts.coverDb(h.shell, h.depth) / 10);
-            if (weak < 1e-3) continue;                                       // too deep to be sent back by the hills
-            const double from[3] = {h.place[0], h.place[1], 0.3 + std::max(-h.depth, 0.0)};
-            echo.look(from, at, [](const double*) { return 1.0; }, answer);
-            Echo::Bands e = burstEnergy[size_t(h.shell)];
-            for (double& x : e) x *= weak;
-            echo.add(answer, e, (h.delay + h.inGround) * FS + tanksnd_prop_latency());
+            const double hidden = impacts.coverDb(h.shell, h.depth);
+            if (!out || !h.bursts || !echo.loaded() || h.shell >= int(burstEnergy.size()) || hidden > 30) continue;    // deeper: the hills send nothing back
+            Look& l = freeLook();
+            l.table = -1;
+            l.from[0] = h.place[0]; l.from[1] = h.place[1]; l.from[2] = 0.3 + std::max(-h.depth, 0.0);
+            std::copy_n(at, 3, l.to);
+            l.energy = burstEnergy[size_t(h.shell)];
+            for (double& x : l.energy) x *= std::pow(10.0, -hidden / 10);
+            l.delay = (h.delay + h.inGround) * FS + tanksnd_prop_latency() - N;       // its first part comes with the next block
         }
         hatchDry.fill(0.f);
         float* ear[2] = {outE[0].data(), outE[1].data()};
@@ -1013,10 +1055,12 @@ struct tanksnd_vehicle {
             if (restart) {                              // another place: what is on its way to the old one is lost, not the shots
                 echo.clear();
                 for (Shot& s : shots) s.echoed = false;
-                coax.answered = 0;
+                for (Look& l : looks) l.part = Look::PARTS;
+                coax.answered = 0; coax.waits = false; coaxLook.part = Look::PARTS;
             }
             gunOutside(L, ear);
             if (coax.data) coaxOutside(f, L, ear);
+            askTheHills();
             echoOutside(L, ear);
         }
         restart = false;

@@ -32,10 +32,11 @@ public:
     bool loaded() const { return !h_.empty(); }
     void clear();
     // src and listener: world, m, z over the ground at the source; gain(unit vector) = energy the source sends that way
-    template <class Gain> void look(const double src[3], const double listener[3], Gain&& gain, Answer& a) const {
-        for (auto& r : a.share) for (auto& s : r) s.fill(0.f);
+    // The work can be divided: part 0 to parts - 1, in this order (parts divides WAYS)
+    template <class Gain> void look(const double src[3], const double listener[3], Gain&& gain, Answer& a, int part = 0, int parts = 1) const {
+        if (part == 0) for (auto& r : a.share) for (auto& s : r) s.fill(0.f);
         const double foot = height(src[0], src[1]);
-        for (int w = 0; w < WAYS; ++w) {
+        for (int w = part * WAYS / parts; w < (part + 1) * WAYS / parts; ++w) {
             double horizon = -1e9;
             for (int q = 0; q < Answer::RINGS; ++q) {
                 Piece p;
