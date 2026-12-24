@@ -44,6 +44,7 @@ UENUM(BlueprintType)
 enum class ETigerCover : uint8 { All, NoShell, MovingOnly };
 
 class UCameraComponent;
+class FTigerBatch;
 class FTigerGround;
 class FTigerSoil;
 class UMaterialInterface;
@@ -161,6 +162,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
 	bool bKeys = true;
 
+	/** While playing: equal parts are drawn together (TigerBatch.h) instead of one by one, which takes much less time. The part actors
+	 *  then keep only their places against their parents. For the running game: SetBatched. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tiger")
+	bool bBatch = true;
+
 	/** The part actors by their names in the CAD. */
 	UPROPERTY(VisibleInstanceOnly, Category = "Tiger")
 	TMap<FName, TObjectPtr<AActor>> Parts;
@@ -214,6 +220,15 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetCover(ETigerCover Cover);
+
+	/** While playing: see bBatch. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void SetBatched(bool bTogether);
+
+	/** Brings the places of the part actors in the world up to date. Gives how far the parts drawn together are from them (cm), their number
+	 *  and the number of components that draw them; nothing when each part draws itself. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	TArray<double> CheckBatch();
 
 	/** Speed of the vehicle, on the stand that of the tracks (km/h). */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
@@ -284,7 +299,9 @@ private:
 	void Resolve();
 	void Pose(bool bAll);
 	void PoseTrack(FTrack& Track, int32 Side, bool bAll);
-	void Place(USceneComponent& Component, const FQuat& Rotation, const FVector& Location, const FVector& Scale) const;
+	void Place(USceneComponent& Component, const FQuat& Rotation, const FVector& Location, const FVector& Scale);
+	/** Where the actor on top of the parts is now. */
+	FTransform VehiclePlace() const;
 	void SetRow(int32 InGear, ETigerSteer InSteer, TArray<double>& OutMotion, FVector2D& OutSides, TArray<double>& OutRings) const;
 	void StartShift(int32 InGear);
 	void StepDrive(double Seconds);
@@ -356,6 +373,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<AActor> Vehicle;                   // the actor on top of the parts
 	FTransform VehicleStart, VehicleHome;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USceneComponent>> BatchComponents;
+	TUniquePtr<FTigerBatch> Batch;                // after the components it uses
 	FVector Trunnion = FVector::ZeroVector;       // m, right-handed
 	double TurretAxisX = 0;
 	double SinceShift = 0;

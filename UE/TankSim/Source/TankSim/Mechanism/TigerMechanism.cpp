@@ -1,5 +1,6 @@
 #include "TigerMechanism.h"
 
+#include "TigerBatch.h"
 #include "TigerSoil.h"
 
 #include "../Shots/TigerShots.h"
@@ -558,19 +559,35 @@ void ATigerMechanism::Pose(bool bAll)
 	}
 	if (bOnGround && Vehicle)
 	{
-		// moves everything below as well, once
-		const FTransform Now = VehicleStart * ToTransform(Drive.Origin(), Drive.Rotation());
+		const FTransform Now = VehiclePlace();
 		USceneComponent* Top = Vehicle->GetRootComponent();
 		Top->SetRelativeLocation_Direct(Now.GetLocation());
 		Top->SetRelativeRotation_Direct(Now.Rotator());
-		Top->UpdateComponentToWorld();
+		if (!Batch)
+		{
+			// moves everything below as well, once
+			Top->UpdateComponentToWorld();
+		}
+	}
+	if (Batch)
+	{
+		Batch->Draw(VehiclePlace());
 	}
 }
 
-/** On the ground the whole vehicle moves afterwards, so the parts do not need to be brought up to date one by one. */
-void ATigerMechanism::Place(USceneComponent& Component, const FQuat& Rotation, const FVector& Location, const FVector& Scale) const
+FTransform ATigerMechanism::VehiclePlace() const
 {
-	if (bOnGround)
+	return bOnGround ? VehicleStart * ToTransform(Drive.Origin(), Drive.Rotation()) : Vehicle ? Vehicle->GetActorTransform() : FTransform::Identity;
+}
+
+/** On the ground the whole vehicle moves afterwards, so the parts do not need to be brought up to date one by one; drawn together, not at all. */
+void ATigerMechanism::Place(USceneComponent& Component, const FQuat& Rotation, const FVector& Location, const FVector& Scale)
+{
+	if (Batch)
+	{
+		Batch->Move(Component, FTransform(Rotation, Location, Scale));
+	}
+	if (bOnGround || Batch)
 	{
 		Component.SetRelativeLocation_Direct(Location);
 		Component.SetRelativeRotation_Direct(Rotation.Rotator());
@@ -961,6 +978,7 @@ void ATigerMechanism::ResetPose()
 		VehicleStart = VehicleHome;
 		if (Vehicle)
 		{
+			Vehicle->GetRootComponent()->UpdateComponentToWorld();         // or it seems to stand there already
 			Vehicle->SetActorTransform(VehicleStart);
 		}
 	}
@@ -1003,6 +1021,11 @@ void ATigerMechanism::SetCover(ETigerCover Cover)
 		return;
 	}
 	CoverNow = Cover;
+	if (Batch)
+	{
+		Batch->Cover(Cover == ETigerCover::All ? 0 : Cover == ETigerCover::NoShell ? 1 : 2);
+		return;
+	}
 	TSet<FName> Hidden;
 	if (Cover != ETigerCover::All)
 	{
@@ -1019,6 +1042,59 @@ void ATigerMechanism::SetCover(ETigerCover Cover)
 			}
 		}
 	}
+}
+
+void ATigerMechanism::SetBatched(bool bTogether)
+{
+	if (bTogether == Batch.IsValid() || !GetWorld()->IsGameWorld() || !Load() || !Vehicle)
+	{
+		return;
+	}
+	const ETigerCover Cover = CoverNow;
+	SetCover(ETigerCover::All);
+	if (bTogether)
+	{
+		TSet<const USceneComponent*> Moving;
+		for (const FMover& M : Movers)
+		{
+			Moving.Add(M.Component.Get());
+		}
+		for (const FTrack& T : Tracks)
+		{
+			for (const TWeakObjectPtr<USceneComponent>& Link : T.Links)
+			{
+				Moving.Add(Link.Get());
+			}
+		}
+		TMap<const AActor*, int32> Bits;
+		for (int32 K = 0; K < 2; ++K)
+		{
+			for (const FName Name : Covers[K])
+			{
+				if (const TObjectPtr<AActor>* Actor = Parts.Find(Name))
+				{
+					Bits.FindOrAdd(Actor->Get()) |= 1 << K;
+				}
+			}
+		}
+		Batch = MakeUnique<FTigerBatch>(*this, *Vehicle->GetRootComponent(), Moving, [&Bits](const AActor* Actor) { return Bits.FindRef(Actor); }, BatchComponents);
+	}
+	else
+	{
+		Batch.Reset();
+		Vehicle->GetRootComponent()->UpdateComponentToWorld();
+	}
+	SetCover(Cover);
+}
+
+TArray<double> ATigerMechanism::CheckBatch()
+{
+	if (!Batch || !Vehicle)
+	{
+		return {};
+	}
+	Vehicle->GetRootComponent()->UpdateComponentToWorld();
+	return {Batch->Error(), static_cast<double>(Batch->Num()), static_cast<double>(Batch->NumComponents())};
 }
 
 float ATigerMechanism::GetSpeedKmh() const
@@ -1047,6 +1123,7 @@ void ATigerMechanism::BeginPlay()
 	SoundImpacts = MakeUnique<FTigerImpacts>();
 	Shots->OnImpact.AddWeakLambda(this, [this](const FTigerImpact& Impact) { SoundImpacts->List.Add(Impact); });
 	BeginShots();
+	SetBatched(bBatch);
 	if (bKeys)
 	{
 		Bindings();
@@ -1073,6 +1150,7 @@ void ATigerMechanism::BeginShots()
 void ATigerMechanism::EndPlay(const EEndPlayReason::Type Reason)
 {
 	Shots->Clear();
+	Batch.Reset();
 	if (Soil)
 	{
 		Soil->End();
