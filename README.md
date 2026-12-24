@@ -75,6 +75,8 @@ CAD を変えたら同じ順にやり直せばよい。UE の Outliner では `T
 走行の計算 `TigerDrive.cpp` は UE なしでも検査できる(加速、最高速度、段ごとの旋回半径、坂、段差、履帯の形):
 `cmake -S sim/drive_check -B sim/out`、`cmake --build sim/out --config Release`、`python sim/drive_check/check.py <drive_check の実行ファイル> cad/out/vehicle/drive.txt`
 
+fps を決めているものと測り方、部品をまとめて描く仕組み(2026-12-24): `docs/performance_2026-12-24.md`。
+
 弾の飛び方・着弾・煙と土ぼこり(2026-12-24): `docs/shots_2026-12-24.md`。値は `cad/params/shots.yaml` → `cad/build_shots.py`、検査は `sim/shot_check/check.py`、材質は `cad/ue/ue_shots.py`。
 
 再生中のキー(詳しくは [docs/controls.md](docs/controls.md)):
