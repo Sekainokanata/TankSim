@@ -26,7 +26,8 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 12  /* 12 (2026-12-24): the track on the ground (tanksnd_track_on_ground, three more
+#define TANKSND_API_VERSION 13  /* 13 (2026-12-24): the auxiliaries as a step of their own (tanksnd_vehicle_auxiliaries);
+                                   12 (2026-12-24): the track on the ground (tanksnd_track_on_ground, three more
                                       values in tanksnd_vehicle_motion) and the turned turret inside
                                       (tanksnd_interior_set_turret);
                                    11 (2026-12-24): the coaxial machine gun (tanksnd_vehicle_coax);
@@ -392,7 +393,10 @@ void tanksnd_weapons_recoil(const tanksnd_weapons* w, int ammo, tanksnd_recoil_i
  * begin to render in a frame (0 .. TANKSND_VEHICLE_FRAMES - 1). With one frame everything runs in
  * turn on one thread; with three, begin of block b, the host's engine of block b - 1 and render of
  * block b - 2 may run at the same time (each function on one thread at a time, each on its own
- * frame, joined before the frames move on). The set functions go between the blocks. */
+ * frame, joined before the frames move on). The set functions go between the blocks.
+ * API 13: after tanksnd_vehicle_separate_auxiliaries(v, 1) begin leaves the auxiliaries out, and
+ * tanksnd_vehicle_auxiliaries(v, frame) makes them, between begin and render of the block: at the
+ * same time as its engine models. */
 #define TANKSND_VEHICLE_FRAMES 3
 typedef struct tanksnd_vehicle tanksnd_vehicle;
 typedef struct tanksnd_vehicle_input {
@@ -418,7 +422,9 @@ int tanksnd_vehicle_set_interior(tanksnd_vehicle* v, tanksnd_interior* L, const 
 void tanksnd_vehicle_request_gear(tanksnd_vehicle* v, int gear);
 /* cooling fan stage 1 / 2: the crank load (drivetrain) and the fan sound (auxiliaries) together */
 void tanksnd_vehicle_set_fan_stage(tanksnd_vehicle* v, int stage);
-int tanksnd_vehicle_fan_stage(const tanksnd_vehicle* v);         /* 0 if the two parts differ */
+int tanksnd_vehicle_fan_stage(const tanksnd_vehicle* v);         /* since the last begin */
+void tanksnd_vehicle_separate_auxiliaries(tanksnd_vehicle* v, int on);        /* default 0 */
+void tanksnd_vehicle_auxiliaries(tanksnd_vehicle* v, int frame);
 /* TANKSND_PROP_GROUND_*: tracks (grass and snow sound as soil there) and outdoor reflection */
 void tanksnd_vehicle_set_ground(tanksnd_vehicle* v, int ground);
 /* hull: use the BEM directivity below 250..500 Hz (default 1). reflection: ground (default 1) */

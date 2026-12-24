@@ -4,16 +4,17 @@
 // (tools/bake_interior.py: isound.render._H, 65536 taps) for the left and right ear and
 // the sums are the ear signals, exactly as isound.render.render_positions does it.
 //
-// Convolution: two-stage uniform partitioned overlap-save, no added latency.
-//   stage 1  taps [0, 8192)        blocks of 256, FFT 512, 32 partitions, every block
-//   stage 2  taps [8192, 65536)    frames of 4096, FFT 8192, 14 partitions; the work of one
-//                                  frame is spread over the 16 blocks of the next frame
+// Convolution: partitioned overlap-save in three stages, no added latency.
+//   head     taps [0, 2048)        blocks of 256, FFT 512, 8 partitions, every block
+//   middle   taps [2048, 8192)     frames of 1024, FFT 2048, 6 partitions \ the work of one frame is spread
+//   late     taps [8192, 65536)    frames of 4096, FFT 8192, 14 partitions / over the blocks of the next frame
+// From 0.5 s on only what is below 1 kHz is computed (InteriorBank::load says why).
 // Spectra are float; FFTs double. init() and load() allocate; reset() and the per-block
 // calls do not.
 //
 // Hatch states: two slots. setState() puts the new state in the free slot and fades it in
 // over fadeSeconds (INTERFACE: 0.3 s). The fade starts at the first 4096-sample frame whose
-// stage-2 work was done with the new state, 16 to 32 blocks (85 to 171 ms) after the call.
+// late work was done with the new state, 16 to 32 blocks (85 to 171 ms) after the call.
 //
 // Crew positions (2026-12-18, 本拠レビュー v3 "計算する乗員をプレイヤー 1 人だけに"): a listener can
 // hold the banks of several crew positions (same points, states and taps). Only the current
@@ -45,15 +46,23 @@
 
 namespace tanksnd {
 
+namespace pconv {
+constexpr int B = 256, N1 = 512, K1 = 257, P1 = 8;
+constexpr int FM = 1024, PM = 6;                  // middle: starts at 2 FM = P1 B
+constexpr int F2 = 4096, SL = F2 / B, L1 = 2 * F2;       // late: starts at 2 F2 = 2 FM + PM FM
+}
+
 struct PartIr {                                   // one impulse response, partitioned
-    std::vector<std::complex<float>> p1, p2;      // P1 x 257, P2 x 4097
+    std::vector<std::complex<float>> head;        // P1 x 257
+    std::vector<std::complex<float>> tail[2];     // middle PM x 1025, late P2 x 4097
+    std::vector<int> bins;                        // of the late partitions: how many are not zero
     bool zero = true;
 };
 
 namespace pconv {
-constexpr int B = 256, N1 = 512, K1 = 257, P1 = 32, L1 = P1 * B;
-constexpr int F2 = 4096, N2 = 8192, K2 = 4097, SL = F2 / B;
-void partition(const float* h, int taps, int p2, PartIr& out, const RealFft& f1, const RealFft& f2);
+struct Ffts { RealFft head, tail[2]; Ffts(); };
+// lateHigh: late partitions that keep all frequencies; the ones after them only lowBins (h holds nothing above)
+void partition(const float* h, int taps, int p2, PartIr& out, const Ffts& f, int lateHigh, int lowBins);
 }
 
 // Generic engine: nIn inputs, nOut outputs, out[o] = sum_i conv(x_i, ir(i, o)).
@@ -67,28 +76,36 @@ public:
     int64_t block() const { return blk_; }
     bool active(int i) const { return in_[i].lastBlk >= 0 && blk_ - in_[i].lastBlk <= idleBlocks_; }
 private:
+    struct Tail {                                 // a stage whose frames of F take the blocks of the next frame to compute
+        int F = 0, K = 0, slices = 0, P = 0, inSlices = 0;      // bins, blocks per frame, partitions, blocks for the inputs
+        std::vector<std::complex<float>> acc;     // nOut x K
+        std::vector<double> out;                  // nOut x 2 x F (double buffer)
+        RealFft fft;
+    };
     struct In {
-        std::vector<std::complex<float>> fdl1, fdl2;
-        std::vector<double> ring;                 // 3 frames of 4096
+        std::vector<std::complex<float>> head, tail[2];         // spectra of the last blocks / frames
+        std::vector<double> ring[2];              // 3 frames
         std::vector<double> cur, prev;            // this block / last block (256)
         int64_t lastBlk = -1;                     // last block with input
         bool got = false;
     };
     int nIn_ = 0, nOut_ = 0, p2_ = 0, idleBlocks_ = 0;
+    void late(int t, const Route& r);
     int64_t blk_ = 0;
     std::vector<In> in_;
-    std::vector<std::complex<float>> acc1_, acc2_;      // nOut x K1, nOut x K2
-    std::vector<double> out2_;                           // nOut x 2 x F2 (double buffer)
-    RealFft f1_, f2_;
-    std::vector<double> t1_, t2_;
-    std::vector<std::complex<double>> c1_, c2_;
+    std::vector<std::complex<float>> acc_;               // nOut x K1
+    Tail tail_[2];
+    RealFft fft_;
+    std::vector<double> t_;
+    std::vector<std::complex<double>> c_;
 };
 
 class InteriorBank {
 public:
     // dir: the folder of index.json (data/interior). crew: one name of index.json "crew".
     // states: names to load (empty = all in the files for that crew).
-    // cutEnd: without the last 0.2 s of the responses, where their acausal part stands (interior.cpp).
+    // cutEnd: without the last 0.2 s of the responses, where their acausal part stands, and without what is
+    // above 1 kHz after 0.5 s (interior.cpp).
     void load(const std::string& dir, const std::string& crew, const std::vector<std::string>& states = {}, bool cutEnd = true);
     const std::string& crew() const { return crew_; }
     int repCount() const { return int(reps_.size()); }
@@ -99,7 +116,7 @@ public:
     int stateIndex(const std::string& name) const;        // -1 if not loaded
     const std::string& stateName(int i) const { return states_[i]; }
     const PartIr& ir(int state, int rep, int ear) const { return irs_[(size_t(state) * reps_.size() + rep) * 2 + ear]; }
-    int stage2Partitions() const { return p2_; }
+    int latePartitions() const { return p2_; }
     bool hasHeadset() const { return !headset_.zero; }
     const PartIr& headset() const { return headset_; }
     const std::vector<double>& hissSos() const { return sos_; }     // n x 6 (b0 b1 b2 a0 a1 a2)

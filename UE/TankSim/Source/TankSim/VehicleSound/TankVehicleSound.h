@@ -55,14 +55,15 @@ namespace TankVehicleSound
 		void ProcessBlock(const tanksnd_vehicle_input& In, const tanksnd_vehicle_listener& Listener, float* Left, float* Right);
 
 		/**
-		 * The same, two blocks later, with the three stages of three consecutive blocks at the same
-		 * time (vehicle parts / engine / hearing). RunThree must call Job(Context, 0..2), in any order
-		 * or at once, and return when all three are done. Do not mix with ProcessBlock.
+		 * The same, two blocks later, with the stages of three consecutive blocks at the same time:
+		 * drivetrain and tracks / engine, auxiliaries / hearing. RunStages must call
+		 * Job(Context, 0..NumStages - 1), in any order or at once, and return when all are done. Do not mix with ProcessBlock.
 		 */
 		using FJob = void (*)(void* Context, int Index);
 		void ProcessBlockParallel(const tanksnd_vehicle_input& In, const tanksnd_vehicle_listener& Listener, float* Left, float* Right,
-			void (*RunThree)(void* RunContext, FJob Job, void* Context), void* RunContext);
+			void (*RunStages)(void* RunContext, FJob Job, void* Context), void* RunContext);
 		static constexpr int ParallelLatencyBlocks = 2;
+		static constexpr int NumStages = 4;
 
 		/** Between blocks, on the thread that calls ProcessBlock. */
 		bool Fire(const tanksnd_vehicle_shot& Shot) { return tanksnd_vehicle_fire(Vehicle, &Shot) == 0; }
@@ -97,6 +98,7 @@ namespace TankVehicleSound
 		};
 		void Begin(int Frame, const tanksnd_vehicle_input& In);
 		void Engine(int Frame);
+		void Auxiliaries(int Frame) { tanksnd_vehicle_auxiliaries(Vehicle, Frame); }
 		void Hear(int Frame, const tanksnd_vehicle_listener& Listener, float* Left, float* Right);
 		static void RunStage(void* Context, int Index);
 		static bool Burns(void* Context);

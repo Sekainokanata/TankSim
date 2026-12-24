@@ -253,7 +253,7 @@ Python の試聴と同じ式で、差は 0.0004 dB 以内。
    - `--points grouped`(64 点、約 40 % の見込み。ただしハッチを閉じたときの履帯・車外の音で全体 3.8 dB、
      帯域で最大 8.9 dB ずれる、作業メモ §10)、
    - 鳴っていない音源は自動で飛ばす(add_input を呼ばなくなった音源は約 300 ブロック = 1.6 s で計算から外れる)、
-   のどれかで下げる。次の一手は前の区切りを細かくした不均一な分割(作っていない)。
+   のどれかで下げる。(上の値は 2026-12-24 に 3 段の不均一な分割へ直す前。畳み込みの時間は約半分になった、§13 の終わり)
 7. 武装の車内の音は `interior_sources.json` の音源名で同じように入れる。
 8. 2026-12-18(本拠レビュー v3)計算量を下げる仕組み:
    - **乗員を一人だけ計算**: `tanksnd_interior_create_crews(banks, n, crew, state, flags)` で乗員 5 人分のバンクを持たせ、計算するのは今の乗員だけ。
@@ -325,7 +325,7 @@ tank_weapon_sound の blast.py・shock.py・dsp.bl_event・gunmech.recoil_sim �
 
 §3〜§10 の部品をつないだもの。UE はこれを使う(`UE/TankSim/Source/TankSim/VehicleSound/`)。
 
-- 1 ブロックは 3 段: `tanksnd_vehicle_begin`(駆動系・履帯・補機)→ 呼ぶ側で HL230 の排気と吸気 →
+- 1 ブロックは 3 段: `tanksnd_vehicle_begin`(駆動系・履帯・補機)→ 呼ぶ側で HL230 の排気と吸気(API 13 では補機も同時に回せる)→
   `tanksnd_vehicle_render`(両耳の音圧 Pa)。3 つの枠(frame)を使うと、続く 3 ブロックの 3 段を同時に回せる
   (出力は 2 ブロック遅れるだけで、1 本で順に回したときと同じ標本になる)。
 - 車外: 音源を 19 個の点にまとめ、それぞれ §8 の伝搬と §9 の指向性を通し、簡単な頭(左右の時間差と頭の影、
@@ -393,3 +393,9 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   操縦手の席では、砲塔に載っている音源が `begin` の `turret_azimuth` に合わせて動く。`tanksnd_vehicle_set_interior` が自動で用意する(車内だけを使うときは `tanksnd_interior_set_turning` と `tanksnd_interior_set_turret`)。
   データは `data/turned_turret.json`・`turned_turret.i16`(LFS)。`data/track.json` と `data/vehicle_mix.json` も変わったので、ライブラリと data は同じコミットでそろえる。`data/interior` は焼き直さなくてよい。
 - 2026-12-24: 変速の打音を直した(`tools/tank_drivetrain_sound/作業メモ_2026-12-24_変速の打音.md`)。C の窓口は同じ。`data/drivetrain.json` が変わったので、ライブラリと一緒に入れ替える。`data/interior` は焼き直さなくてよい。
+- 2026-12-24(API 13): 席の計算を軽くした。操縦手の席で、いちばん長い段は 5.9〜6.2 → 3.1 ms、全部の段の合計は約 13 → 9 ms(2.1 GHz の Xeon、1 ブロックは 5.3 ms)。
+  - 車内の畳み込みを 3 段の分割(256・1024・4096 標本)にした。0.51 秒より後は 1 kHz より下だけを計算する(500 Hz より上の響きは 0.35 秒までに消えていて、残りは焼くときの計算の
+    回り込み)。前との差は、走行中の席の音で全体の −80 dB、どの帯域でも −73 dB 以下で、帯域の大きさは変わらない。車外の音は 1 標本も違わない。
+  - `tanksnd_vehicle_separate_auxiliaries(v, 1)` を呼ぶと `begin` は補機(ファン・旋回・発電機)を計算しない。代わりに `tanksnd_vehicle_auxiliaries(v, frame)` を、同じ枠の `begin` の後、
+    `render` の前に呼ぶ(エンジンの段と同時でよい)。結果は同じ標本。呼ばなければ前と同じ。UE は 4 つを同時に回す(`FTankVehicleSound::NumStages`)。
+  - `data` も `data/interior` も変わらない。
