@@ -41,6 +41,7 @@ from pathlib import Path
 
 import numpy as np
 import yaml
+from build123d import import_step
 
 from tiger_cad import bilge as bi
 from tiger_cad import drivetrain as dt
@@ -48,6 +49,7 @@ from tiger_cad import engine as en
 from tiger_cad import engine_aux as ea
 from tiger_cad import engine_bay as bay
 from tiger_cad import engine_body as eb
+from tiger_cad import fittings as fi
 from tiger_cad import layout as lo
 from tiger_cad import olvar as ol
 from tiger_cad import propshaft as ps
@@ -270,7 +272,74 @@ def gun_floor() -> list[float]:
     return np.radians(v).tolist()
 
 
-def drive_values(cases: list[dict]) -> dict:
+def antenna(rig: Rig) -> None:
+    """Post and rod bend over at the rubber foot (Antenna.cpp): first about Y, then about X."""
+    c, foot = [rig.channel(n) for n in ("antenna_roll", "antenna_tilt")], fi.antenna_foot()
+    for n in ("fit_antenna_post", "fit_antenna"):
+        rig.move(n, rig.joint("rotate", {c[0]: 1.0}, foot, (1, 0, 0)), rig.joint("rotate", {c[1]: 1.0}, foot, (0, 1, 0)))
+
+
+# what can push the antenna over, for Antenna.cpp: the barrel as a row of radii, the others as bodies between planes
+BARREL = ("turret_sleeve_tube", "turret_gun_jacket", "turret_gun_tube", "turret_muzzle_brake")
+BODIES = (("turret_mantlet",),
+          ("turret_turret_wall", "turret_front_plate", "turret_cheek_left", "turret_cheek_right", "turret_roof", "turret_cupola"),
+          ("fit_smoke_launcher_L", "fit_smoke_bracket_L"), ("fit_smoke_launcher_R", "fit_smoke_bracket_R"),
+          ("fit_bin_body", "fit_bin_lid_L", "fit_bin_lid_R"))
+FRONT_EDGE = 1915.0      # mm, lower edge of the front of the turret; the lower one behind it does not come over the antenna
+BARREL_POINTS = 48
+
+
+def antenna_values(vehicle: dict, out: Path) -> dict:
+    inst, nodes = {i["name"]: i for i in vehicle["instances"]}, vehicle["nodes"]
+    axis, trunnion = np.array(nodes["Turret"]["matrix"])[:3, 3], np.array(nodes["Gun_elevating"]["matrix"])[:3, 3]
+
+    def mesh(name):
+        step = out / vehicle["meshes"][inst[name]["mesh"]]["glb"].replace(".glb", ".step")
+        v, t = import_step(str(step)).tessellate(1.0, 0.2)
+        m = np.array(inst[name]["matrix"])
+        return np.array([(p.X, p.Y, p.Z) for p in v]) @ m[:3, :3].T + m[:3, 3], np.array(t)
+
+    parts = [(v - trunnion, t) for v, t in map(mesh, BARREL)]
+    end = max(v[:, 0].max() for v, _ in parts)
+    at = np.linspace(0, end - 0.5, BARREL_POINTS)
+    fine = np.linspace(0, end - 0.5, 16 * (BARREL_POINTS - 1) + 1)
+    radius = np.zeros(len(fine))
+    for v, t in parts:
+        a, b = np.vstack([v[t[:, [0, 1]]], v[t[:, [1, 2]]], v[t[:, [2, 0]]]]).transpose(1, 0, 2)
+        for i, x in enumerate(fine):                    # where the edges of the mesh pass this place
+            on = (a[:, 0] <= x) & (b[:, 0] > x)
+            if on.any():
+                k = ((x - a[on, 0]) / (b[on, 0] - a[on, 0]))[:, None]
+                p = a[on] + (b[on] - a[on]) * k
+                radius[i] = max(radius[i], np.hypot(p[:, 1], p[:, 2]).max())
+    # straight from place to place, and nowhere thinner than the gun (its flanges are narrow)
+    radius = [radius[max(0, 16 * i - 15):16 * i + 16].max() for i in range(BARREL_POINTS)]
+    turns = np.arange(16) * np.pi / 8
+    normals = [(np.cos(s) * np.cos(u), np.cos(s) * np.sin(u), np.sin(s)) for s in (0, np.pi / 4, -np.pi / 4) for u in turns]
+    normals = np.array(normals + [(0, 0, 1), (0, 0, -1)])
+    reach = []
+    for k, names in enumerate(BODIES):
+        v = np.vstack([mesh(n)[0] for n in names])
+        if k == 0:
+            v = v - trunnion
+        else:
+            v = np.column_stack([v[:, 0] - axis[0], v[:, 1], np.maximum(v[:, 2], FRONT_EDGE)])
+        reach += (v @ normals.T).max(0).tolist()
+
+    A, foot, R = load("drive")["antenna"], fi.antenna_foot(), fi.RO
+    # solid steel: the post and the cone of the rod, by height over the foot
+    base = R.antenna_base_height - R.antenna_foot_z
+    s = np.linspace(0, base + R.antenna_length, 4000)
+    area = np.where(s < base, 8.0 ** 2, (6 - 4.5 * np.clip((s - base) / R.antenna_length, 0, 1)) ** 2)
+    return {"antenna_foot": (foot / 1000).tolist(), "antenna_length": s[-1] / 1000, "antenna_radius": 0.008,
+            "antenna_rate": 2 * np.pi * A.frequency, "antenna_damping": A.damping,
+            "antenna_arm": 1000 * (area * s).sum() / (area * s ** 2).sum(),
+            "gun_trunnion": [(trunnion[0] - axis[0]) / 1000, trunnion[2] / 1000],
+            "barrel_from": 0.0, "barrel_step": (at[1] - at[0]) / 1000, "barrel": (np.array(radius) / 1000).tolist(),
+            "body_normals": normals.reshape(-1).tolist(), "body_reach": (np.array(reach) / 1000).tolist()}
+
+
+def drive_values(cases: list[dict], more: dict) -> dict:
     """Numbers for TigerDrive.cpp (SI units, rad). Engine, clutches, brakes and inertias of the drive
     are the ones of the drivetrain sound."""
     P, N = load("drive"), yaml.safe_load(SOUND.read_text(encoding="utf-8"))
@@ -333,7 +402,7 @@ def drive_values(cases: list[dict]) -> dict:
         "brake_capacity": b["mu_kinetic"] * b["normal_force_max"] * b["mean_radius"] * b["faces"] *
         b["self_energizing"] * abs(neutral["st_out_L"][1]),
         "gun_impulse": P["gun"].impulse,
-        **turret_values(P["turret"]),
+        **turret_values(P["turret"]), **more,
         "main_per_side": neutral["ol_OUT"][1:].tolist(), "out_per_sprocket": float(neutral["st_out_L"][1]),
         "support_per_side": neutral["st_support"][1:].tolist(),
         "gear_ratio": [0.0 if g == 0 else float(m["ol_L1"][1] / m["ol_OUT"][1]) for g, m in zip(GEARS, ratio)],
@@ -739,6 +808,7 @@ def covers(rig: Rig) -> dict:
     fixed = [n for n in rig.inst if still(n)]
     shell = [n for n in fixed if n.startswith(tuple(f"hull_{s}" for s in skin)) or
              rig.inst[n]["node"] in ("Turret", "Turret_carried", "Hull_carried", "Drivetrain_cases")]
+    shell += [n for n in rig.inst if n not in fixed and rig.inst[n]["node"] == "Hull_carried"]      # the antenna, which moves
     return {"shell": shell, "fixed": fixed}
 
 
@@ -778,7 +848,7 @@ def samples(rig: Rig, vehicle: dict, cases: list[dict]) -> list[dict]:
     arms = {f"arm_{s}{k + 1}": round(9 * float(np.sin(k + (s == "R"))), 3) for s in "LR" for k in range(8)}
     for crank, gear, steer, extra in (
             (37.3, 1, "straight", {}),
-            (123456.7, 4, "left_small", {"oil": 23.4, "elevation": 11.0, "recoil": 310.0, "selector": 0.4}),
+            (123456.7, 4, "left_small", {"oil": 23.4, "elevation": 11.0, "recoil": 310.0, "selector": 0.4, "antenna_roll": 12.0, "antenna_tilt": -31.0}),
             (3512.9, -1, "right_large", {"oil": -60.2, "hand": 1.7, "elevation": -6.5, "recoil": 580.0, "selector": 1.3, "bilge": 77.7}),
             (1e6, 8, "right_large", {"oil": 71.0, "hand": -20.3, "elevation": 3.0, "recoil": 0.0, "selector": 2.0, "bilge": -1234.5} | arms)):
         q = run(q, vehicle, cases, gear, steer, crank) | extra
@@ -800,6 +870,7 @@ def main(out: Path) -> None:
     cases = drivetrain(rig, vehicle)
     running_gear(rig)
     turret(rig, vehicle)
+    antenna(rig)
     worst = check(rig, where, cases)
     for k, v in worst.items():
         print(f"  largest difference, {k}: {v[0]} mm at {v[1]}")
@@ -830,7 +901,7 @@ def main(out: Path) -> None:
         # selector where the cone clutch is wide open and where the claws of the bilge pump enter; their pitch on the crank
         "turret_lever": {"open": bi.OPEN, "claws": bi.CLAWS, "claw_pitch": 360 / bi.DR.claws / abs(ps.RATE["aux"]),
                          "pump_rate": abs(ps.RATE["aux"]), "pump_flow": bi.PU.flow, "pump_speed": bi.PU.speed},
-        "drive": drive_values(cases),
+        "drive": drive_values(cases, antenna_values(vehicle, out)),
         "covers": covers(rig),
     }
     path = folder / "rig.json"

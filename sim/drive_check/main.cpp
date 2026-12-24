@@ -2,6 +2,9 @@
 //
 //   drive_check <drive.txt> <ground> [events...]
 //   drive_check <drive.txt> belt <pitches...>     pins of the left track after this travel, wheels at rest
+//   drive_check <drive.txt> antenna <deg/s> <elevation> <from> <to>
+//                                                 the turret sweeps past the antenna on a standing vehicle, then 3 s of rest:
+//                                                 t, traverse (deg), rod as a unit vector, depth of the rod in the gun or turret (m)
 //
 // ground: flat | slope:<deg> (up along X from 10 m) | step:<x>:<height> | side:<deg> (left side higher) |
 //         waves:<length>:<height> | one:<x>:<length>:<height> (bumps under the left track only)
@@ -13,6 +16,7 @@
 //         t, side (0 left), 8 arm angles (rad against the CAD, + about Y), then X and Z of the pins (m, vehicle)
 // Output: CSV, 50 lines per second.
 
+#include "Antenna.h"
 #include "TigerDrive.h"
 
 #include <chrono>
@@ -87,14 +91,39 @@ int main(int Argc, char** Argv)
 		return 0;
 	}
 
+	if (Ground.Kind == "antenna")
+	{
+		if (Argc < 7) { std::fprintf(stderr, "antenna needs 4 numbers\n"); return 2; }
+		const double Deg = 3.14159265358979323846 / 180, Up = std::atof(Argv[4]) * Deg, To = std::atof(Argv[6]) * Deg;
+		double Az = std::atof(Argv[5]) * Deg, Rest = 0;
+		const double Rate = std::fabs(std::atof(Argv[3])) * Deg * (To > Az ? 1 : -1), Dt = 1.0 / 60;
+		FAntenna Antenna;
+		Antenna.Place(P, Az, Up);
+		double Busy = 0;
+		int Frames = 0;
+		for (double T = 0; Rest < 3; T += Dt, ++Frames)
+		{
+			std::printf("%.4f %.4f %.5f %.5f %.5f %.5f\n", T, Az / Deg, Antenna.Rod.X, Antenna.Rod.Y, Antenna.Rod.Z, Antenna.Depth(P, Az, Up));
+			const bool bThere = (To - Az) * Rate <= 0;
+			Az += bThere ? 0 : Rate * Dt;
+			Rest += bThere ? Dt : 0;
+			const auto A = std::chrono::steady_clock::now();
+			Antenna.Step(P, Dt, Az, Up, {0, 0, -9.81});
+			Busy += std::chrono::duration<double>(std::chrono::steady_clock::now() - A).count();
+		}
+		std::fprintf(stderr, "%d frames, %.3f ms each\n", Frames, 1000 * Busy / Frames);
+		return 0;
+	}
+
 	FProfile Under[2];
 	FInput Input;
+	FAntenna Antenna;
 	double Shift = 0, End = Argc > 3 ? 1e9 : 10, FireTime = -1, Next = 0, Busy = 0, BusyTrack = 0;
 	int Event = 3, Frames = 0;
 	bool bOpen = true, bAuto = false;
 	std::ofstream Shape;
 	double Since = 0;
-	std::printf("t,x,y,z,roll,pitch,yaw,speed,yaw_rate,rpm,torque,clutch,side_l,side_r,traction_l,traction_r,track_ok,pitch_l,sag_l,low_l,gear,turret,turret_rate,oil,relief,turret_shaft,compaction");
+	std::printf("t,x,y,z,roll,pitch,yaw,speed,yaw_rate,rpm,torque,clutch,side_l,side_r,traction_l,traction_r,track_ok,pitch_l,sag_l,low_l,gear,turret,turret_rate,oil,relief,turret_shaft,compaction,antenna_x,antenna_y");
 	for (int Sd = 0; Sd < 2; ++Sd) { for (int I = 1; I <= Stations; ++I) { std::printf(",rise_%c%d,load_%c%d,sink_%c%d,slip_%c%d", "lr"[Sd], I, "lr"[Sd], I, "lr"[Sd], I, "lr"[Sd], I); } }
 	std::printf("\n");
 	const double Dt = 1.0 / 60;
@@ -150,6 +179,7 @@ int main(int Argc, char** Argv)
 		}
 		const auto A = std::chrono::steady_clock::now();
 		Drive->Step(Dt, Input, Ground);
+		Antenna.Step(P, Dt, Drive->Turret.Angle, Input.Elevation, Drive->PullAt({P.AntennaFoot[0], P.AntennaFoot[1], P.AntennaFoot[2]}));
 		const auto B = std::chrono::steady_clock::now();
 		Drive->GroundUnder(0, Ground, Under[0]);
 		Drive->GroundUnder(1, Ground, Under[1]);
@@ -166,10 +196,10 @@ int main(int Argc, char** Argv)
 			const FVec X = Q.Rotate({1, 0, 0}), Y = Q.Rotate({0, 1, 0});
 			double Low = 1e9;
 			for (const auto& Pin : Left->Pins) { Low = Pin[1] < Low ? Pin[1] : Low; }
-			std::printf("%.3f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.2f,%.1f,%.3f,%.4f,%.4f,%.0f,%.0f,%d,%.6f,%.4f,%.4f,%d,%.6f,%.6f,%.0f,%.7f,%.3f,%.0f", T, O.X, O.Y, O.Z,
+			std::printf("%.3f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.2f,%.1f,%.3f,%.4f,%.4f,%.0f,%.0f,%d,%.6f,%.4f,%.4f,%d,%.6f,%.6f,%.0f,%.7f,%.3f,%.0f,%.5f,%.5f", T, O.X, O.Y, O.Z,
 				std::asin(Y.Z), std::asin(-X.Z), std::atan2(X.Y, X.X), Drive->ForwardSpeed(), Drive->YawRate(), Drive->Crank * 30 / 3.14159265358979,
 				Drive->EngineTorque, Drive->Clutch, Drive->Side[0], Drive->Side[1], Drive->Traction[0], Drive->Traction[1], bOk, Left->PitchUsed, Left->SagNow, Low, Input.Gear,
-				Drive->Turret.Angle, Drive->Turret.Rate, Drive->Turret.Pressure, Drive->Turret.Relief, Drive->Turret.Shaft, Drive->Compaction);
+				Drive->Turret.Angle, Drive->Turret.Rate, Drive->Turret.Pressure, Drive->Turret.Relief, Drive->Turret.Shaft, Drive->Compaction, Antenna.Rod.X, Antenna.Rod.Y);
 			for (int Sd = 0; Sd < 2; ++Sd) { for (const FWheel& W : Drive->Wheels[Sd]) { std::printf(",%.5f,%.0f,%.4f,%.4f", W.Rise, W.Load, W.Sink, W.Slip[0]); } }
 			std::printf("\n");
 			for (int Sd = 0; Shape.is_open() && Sd < 2; ++Sd)

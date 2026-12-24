@@ -577,10 +577,20 @@ def jack_block_stops():
     return Part(items)
 
 
+def antenna_foot() -> np.ndarray:
+    """Middle of the rubber foot, about which the post and the rod bend over."""
+    return np.array([RO.antenna_x, RO.antenna_y, DECK + RO.antenna_foot_z])
+
+
 def antenna_base():
     x, y = RO.antenna_x, RO.antenna_y
-    return solid(put(hu.spin([(0, 0.3), (44, 0.3), (44, 8), (30, 14), (26, 50), (17, 58), (15, 96), (8, 102), (8, 150), (0, 150)]),
-                     frame((x, y, DECK), (0, 0, 1), (1, 0, 0))))
+    return solid(put(hu.spin([(0, 0.3), (44, 0.3), (44, 8), (30, 14), (26, 50), (17, 58), (0, 58)]), frame((x, y, DECK), (0, 0, 1), (1, 0, 0))))
+
+
+def antenna_post():
+    """Bare metal, so that it touches the rod."""
+    x, y = RO.antenna_x, RO.antenna_y
+    return solid(put(hu.spin([(0, 58.1), (16.9, 58.1), (15, 96), (8, 102), (8, 150), (0, 150)]), frame((x, y, DECK), (0, 0, 1), (1, 0, 0))))
 
 
 def antenna():
@@ -777,7 +787,8 @@ def build_parts() -> dict[str, tuple]:
         "smine_side_L": (smine_side, "bracket", "steel"),
         "smine_rear_L": (smine_rear, "bracket", "steel"), "smine_rear_R": (_right(smine_rear), "bracket", "steel"),
         "jack_block": (jack_block, "tool", "wood"), "jack_block_stops": (jack_block_stops, "bracket", "steel"),
-        "antenna_base": (antenna_base, "antenna", "rubber"), "antenna": (antenna, "antenna", "bare"),
+        "antenna_base": (antenna_base, "antenna", "rubber"), "antenna_post": (antenna_post, "antenna", "bare"),
+        "antenna": (antenna, "antenna", "bare"),
         "antenna_tube": (antenna_tube, "antenna", "steel"),
         "track_cable": (track_cable, "cable", "rope"), "track_cable_clips": (track_cable_clips, "bracket", "steel"),
         "track_bar": (track_bar, "bracket", "steel"), "nose_step": (nose_step, "bracket", "steel"),

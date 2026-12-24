@@ -29,6 +29,11 @@ contact:
   track_damping:    {value: 15000, unit: N s/m, status: estimated, source: "推定"}
   shear_damping:    {value: 60000, unit: N s/m, status: estimated, source: "推定(減衰比 約 0.3)。まだ滑っていない分にだけ効く"}
 
+# 2 m のアンテナ。ゴムの根元で水平まで曲がり、離れると自分で起き上がる(panther1944.de、Funkausstattung: 同じ 2 m の棒とゴムの根元)
+antenna:
+  frequency:        {value: 2.0, unit: Hz, status: estimated, source: "根元のゴムで揺れる速さ。資料なし"}
+  damping:          {value: 0.08, unit: "", status: estimated, source: "臨界減衰に対する比。資料なし。約 5 回揺れて収まる"}
+
 # 地面。3つの値は順に、固い地面(試験場の障害物)、締まった畑(平らな床)、軟らかい土。
 # 沈みこみは Bekker の式 p = (kc / 履帯の幅 + kphi) z^n、すべりは Janosi-Hanamoto の式 (1 - exp(-すべり / shear_length))。
 # 畑は Wong の教科書の Grenville loam(水分 24 %)、軟らかい土は Rubicon sandy loam(43 %)として知られる値。
