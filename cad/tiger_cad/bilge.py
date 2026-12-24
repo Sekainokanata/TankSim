@@ -205,8 +205,8 @@ def link(k: int):
     n = rod_length(k)
     s = rod((22, 0, 0), (n - 22, 0, 0), SE.rod_radius)
     for x, d in ((0, 1), (n, -1)):
-        fork = block(tuple(sorted((x - 9 * d, x + 26 * d))), (-9, 9), (-9, 9)) - block(tuple(sorted((x - 10 * d, x + 13 * d))), (-10, 10), (-4.4, 4.4))
-        s += fork + rod((x, 0, -11), (x, 0, 11), PIN)
+        fork = block(tuple(sorted((x - 9 * d, x + 26 * d))), (-8, 8), (-9, 9)) - block(tuple(sorted((x - 10 * d, x + 13 * d))), (-10, 10), (-4.4, 4.4))
+        s += fork + rod((x, 0, -9.8), (x, 0, 9.8), PIN)
     return solid(s)
 
 
@@ -302,11 +302,12 @@ def sieve():
 
 P0 = np.array([APEX[0], YA - PU.plate / 2 - 8.2, PI.outlet_z])
 BEND = 40.0
-Q1 = np.array([APEX[0], -398.0, PI.outlet_z])
-Q2 = np.array([-2285.0, -402.0, PI.outlet_z + 2])
+Q1 = np.array([APEX[0], PI.run_y, PI.outlet_z])
+Q2 = np.array([-2110.0, PI.run_y, PI.outlet_z])
 Q3 = Q2 + 40 * (Q2 - Q1) / np.linalg.norm(Q2 - Q1)
-Q34 = Q2 + 100 * (Q2 - Q1) / np.linalg.norm(Q2 - Q1)
-Q4 = np.array([-2500.0, -430.0, PI.outlet_z + 12])
+Q34 = np.array([PI.cross_x + 60, PI.run_y, Q3[2]])
+Q4 = np.array([PI.cross_x, PI.centre_y, PI.outlet_z + 4])                # between the two batteries, below the shaft
+Q45 = np.array([PI.riser_x, PI.centre_y, PI.outlet_z + 10])
 Q5 = np.array([PI.riser_x, PI.riser_y, PI.outlet_z + 14])
 Q55 = np.array([PI.riser_x, PI.riser_y, 1210.0])          # beside the valves of the fuel tanks, then out to the hole
 Q56 = np.array([PI.riser_x, PI.hole_y, 1350.0])
@@ -347,7 +348,7 @@ def hose():
 def pipe_rear():
     """Pipe along the floor and up in front of the bulkhead; flange at the hole above the tank."""
     end = np.array([WALL + 0.2, PI.hole_y, PI.hole_z])
-    pts = [Q3, Q34, Q4, Q5, Q55, Q56, Q6]
+    pts = [Q3, Q34, Q4, Q45, Q5, Q55, Q56, Q6]
     f = _oval(end, X, Y, 6, 22, 33, 0, 4.2)
     n0 = np.array([PI.riser_x, PI.hole_y, FUNNEL_Z])
     r = PI.radius - PI.wall

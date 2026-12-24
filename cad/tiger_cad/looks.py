@@ -86,6 +86,11 @@ ENGINE_PART = {"air_filter": "engine_black", "oil_tank": "primer", "oil_filler":
 # The big stowage bin has its place in the camouflage, the small fittings have one colour.
 FITTING_PART = {"bin_body": "camo", "bin_lid_L": "camo", "bin_lid_R": "camo", "antenna": "enamel_black"}
 FITTING_MATERIAL = {"steel": "fitting", "wood": "wood", "rope": "rope", "tool": "tool_steel", "rubber": "rubber", "bare": "tool_steel"}
+# What is inside: sheet below the floor is primed like the hull there. The arms of the idlers are outside.
+INTERIOR_PART = {"tool_bin": "primer", "round_bin": "primer"}
+INTERIOR_MATERIAL = {"black": "enamel_black", "gun": "gunmetal", "ivory": "ivory", "grey": "seat_grey", "leather": "leather", "canvas": "canvas",
+                     "steel": "machined", "rubber": "rubber", "wood": "wood", "case": "shell_case", "shot_ap": "shot_black", "shot_he": "shot_olive",
+                     "steel_painted": "primer", "battery": "engine_black", "outside": "fitting"}
 # Inside colours of the hull (mm): ivory in front of the firewall and above the floor of the sponsons, primer
 # elsewhere (D. Byrden in params/looks.yaml). The turret is ivory.
 INSIDE = {"firewall_x": -2932.0, "ivory_above_z": 1100.0}
@@ -105,6 +110,10 @@ def engine_look(part: str, material: str) -> str:
 
 def fitting_look(part: str, material: str) -> str:
     return FITTING_PART.get(part) or FITTING_MATERIAL[material]
+
+
+def interior_look(part: str, material: str) -> str:
+    return INTERIOR_PART.get(part) or INTERIOR_MATERIAL[material]
 
 
 def family(mesh: str) -> str | None:
