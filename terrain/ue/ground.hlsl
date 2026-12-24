@@ -27,8 +27,10 @@ float3 c0 = Texture2DSample(CropC, CropCSampler, at0).rgb * (0.35 + 0.65 * Textu
 float2 at2 = float2(0.6 * P.x + 0.8 * P.y, 0.6 * P.y - 0.8 * P.x) / (1.27 * Sides.g) + 0.37;
 float turns = smoothstep(0.42, 0.58, saturate(0.5 + 1.2 * (Texture2DSample(BareC, BareCSampler, P.yx / 9.7).g - 0.30)));
 float3 c1 = lerp(Texture2DSample(RoughC, RoughCSampler, at1).rgb, Texture2DSample(RoughC, RoughCSampler, at2).rgb, turns) * (0.35 + 0.65 * Texture2DSample(RoughC, RoughCSampler, far2 / 11.0).g / 0.168);
-float3 c2 = Texture2DSample(BareC, BareCSampler, atBare).rgb * (0.35 + 0.65 * Texture2DSample(BareC, BareCSampler, far2 / 17.0).g / 0.302);
-float3 c3 = Texture2DSample(TrackC, TrackCSampler, at3).rgb * (0.35 + 0.65 * Texture2DSample(TrackC, TrackCSampler, far2 / 11.0).g / 0.304);
+// from afar the strong light and dark of the photographs would show as a grid: there only their mean colours (make_ground.py) and the large pictures
+float plain = smoothstep(60.0, 300.0, Near);
+float3 c2 = lerp(Texture2DSample(BareC, BareCSampler, atBare).rgb, float3(0.344, 0.302, 0.225), plain) * (0.35 + 0.65 * Texture2DSample(BareC, BareCSampler, far2 / 17.0).g / 0.302);
+float3 c3 = lerp(Texture2DSample(TrackC, TrackCSampler, at3).rgb, float3(0.358, 0.304, 0.216), plain) * (0.35 + 0.65 * Texture2DSample(TrackC, TrackCSampler, far2 / 11.0).g / 0.304);
 float3 s0 = Texture2DSample(CropS, CropSSampler, at0).rgb;
 float3 s1 = Texture2DSample(RoughS, RoughSSampler, at1).rgb, turned = Texture2DSample(RoughS, RoughSSampler, at2).rgb;
 turned.rg = float2(0.6 * (turned.r - 0.5) - 0.8 * (turned.g - 0.5), 0.8 * (turned.r - 0.5) + 0.6 * (turned.g - 0.5)) + 0.5;
@@ -53,7 +55,7 @@ colour = lerp(colour, grass, w.g * cover * 0.62);
 colour *= lerp(1.0, patches, 0.35);
 
 float2 bump = (shape.rg * 2.0 - 1.0) * lerp(1.0, 0.45, Trod);
-bump *= 1.0 - 0.8 * cover * (w.r + 0.5 * w.g);
+bump *= (1.0 - 0.8 * cover * (w.r + 0.5 * w.g)) * (1.0 - 0.85 * plain * (w.b + w.a));
 float3 N = normalize(Up);
 oNormal = normalize(float3(N.xy / max(N.z, 0.2) + bump / sqrt(max(1.0 - dot(bump, bump), 0.05)), 1.0));
 oRough = rough;

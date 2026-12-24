@@ -57,7 +57,8 @@ def _tool():
 
 # ---- pictures and meshes ----------------------------------------------------
 
-def _texture(file: Path, name: str, srgb: bool, clamp: bool, leaf: bool = False, normal: bool = False):
+def _texture(file: Path, name: str, srgb: bool, clamp: bool, leaf: bool = False, normal: bool = False, whole: bool = False):
+    """whole: always in memory in full; the landscape reads there where plants grow, also while it is not on the screen."""
     task = unreal.AssetImportTask()
     for key, value in {"filename": str(file), "destination_path": f"{CONTENT}/Textures", "destination_name": name,
                        "replace_existing": True, "automated": True, "save": False}.items():
@@ -68,7 +69,7 @@ def _texture(file: Path, name: str, srgb: bool, clamp: bool, leaf: bool = False,
     if not isinstance(tex, unreal.Texture2D):
         raise RuntimeError(f"{file} did not arrive as {path}")
     side = unreal.TextureAddress.TA_CLAMP if clamp else unreal.TextureAddress.TA_WRAP
-    for key, value in {"srgb": srgb, "compression_settings": unreal.TextureCompressionSettings.TC_BC7, "virtual_texture_streaming": False,
+    for key, value in {"srgb": srgb, "compression_settings": unreal.TextureCompressionSettings.TC_BC7, "virtual_texture_streaming": False, "never_stream": whole,
                        "lod_group": unreal.TextureGroup.TEXTUREGROUP_WORLD, "address_x": side, "address_y": side}.items():
         tex.set_editor_property(key, value)
     if leaf:                                                  # or the leaves would vanish in the smaller pictures for far away
@@ -305,7 +306,9 @@ def _stone(tex: dict, half: float, pressed, photo: str = ""):
 
 def _outside(name: str, picture, tex: dict):
     g = _Graph(name)
-    e = g.custom("outside.hlsl", {"Pos": g.metres(), "UV": g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=0),
+    near = g.node(unreal.MaterialExpressionMultiply, const_b=0.01)
+    g.join(g.node(unreal.MaterialExpressionPixelDepth), near, "A")
+    e = g.custom("outside.hlsl", {"Pos": g.metres(), "Near": near, "UV": g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=0),
                                   "Colours": g.picture(picture, False), "RoughC": g.picture(tex["rough_color"], False)}, 3, {})
     g.out(e, _prop.MP_BASE_COLOR)
     g.out(g.number(0.95), _prop.MP_ROUGHNESS)
@@ -363,10 +366,10 @@ def assets() -> dict:
     half = float(info["half"])
     FILES.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(OUT / "soil.r8", FILES / f"{NAME}_soil.r8")
-    tex = {n: _texture(OUT / f"{n}.png", f"T_{n}", False, True) for n in ("ground", "fields")}
+    tex = {n: _texture(OUT / f"{n}.png", f"T_{n}", False, True, whole=True) for n in ("ground", "fields")}
     tex |= {n: _texture(OUT / f"{n}.png", f"T_{n}", True, True) for n in ("outside_near", "outside_far")}
     for kind in GROUND:
-        tex[f"{kind}_color"] = _texture(OUT / "ground" / f"{kind}_color.png", f"T_{kind}_color", True, False)
+        tex[f"{kind}_color"] = _texture(OUT / "ground" / f"{kind}_color.png", f"T_{kind}_color", True, False, whole=True)
         tex[f"{kind}_shape"] = _texture(OUT / "ground" / f"{kind}_shape.png", f"T_{kind}_shape", False, False)
     tiles, pressed = _target("RT_Tiles", int(2 * half) // 4, False), _target("RT_Pressed", int(4 * half), True)
     plants = {n: _plant(f"M_{n.capitalize()}", k, tex, half, pressed) for k, n in enumerate(("crop", "grass", "flowers", "bush"))}
@@ -471,6 +474,8 @@ def land() -> dict:
             _actors().destroy_actor(a)
     elif not _levels().new_level(LAND):
         raise RuntimeError(f"cannot make {LAND}")
+    # the landscape asks the material where plants grow; with pictures that are not ready yet they would stand on the track and the rock
+    unreal.AutomationLibrary.finish_loading_before_screenshot()
     _landscape(info, made["land"])
     for k, ring in enumerate(info["rings"]):
         mesh = _mesh(OUT / f"{ring['name']}.glb", made["near" if k == 0 else "far"], collide=k == 0)
@@ -492,10 +497,12 @@ def vehicle() -> dict:
     info = _info()
     if not _levels().load_level(VEHICLE_LEVEL):
         raise RuntimeError(f"cannot open {VEHICLE_LEVEL}")
-    if _assets.does_asset_exist(LEVEL) and not _assets.delete_asset(LEVEL):
-        raise RuntimeError(f"cannot replace {LEVEL}")
-    if not _levels().new_level_from_template(LEVEL, VEHICLE_LEVEL):
+    # "save as" over the old one: delete_asset() says yes but leaves the file of a level, and then nothing can be made there
+    editor = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
+    if not unreal.EditorLoadingAndSavingUtils.save_map(editor.get_editor_world(), LEVEL) or not _levels().load_level(LEVEL):
         raise RuntimeError(f"cannot make {LEVEL}")
+    if editor.get_editor_world().get_path_name().split(".")[0] != LEVEL:       # or the test ground of Tiger131 would be taken away
+        raise RuntimeError(f"{LEVEL} is not the open level")
     found = {}
     for a in _actors().get_all_level_actors():
         found.setdefault(a.get_actor_label(), []).append(a)

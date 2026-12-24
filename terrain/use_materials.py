@@ -35,6 +35,12 @@ def linear(image: Image.Image) -> np.ndarray:
     return np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
 
 
+def level(normal: np.ndarray) -> np.ndarray:
+    """x and y brought to the middle: those of gravel_ground_01 are shifted by 0.44 (its z is not), and all of the track would lie in the shade."""
+    n = normal[..., :2].astype(np.float32)
+    return np.clip(n - n.mean(axis=(0, 1)) + 127.5, 0, 255).round().astype(np.uint8)
+
+
 def ground(job) -> str:
     kind, entry = job
     name = entry["asset"]
@@ -46,7 +52,7 @@ def ground(job) -> str:
     normal = np.asarray(Image.open(DATA / name / f"{name}_normal.jpg").convert("RGB"))
     rough = np.asarray(Image.open(DATA / name / f"{name}_rough.jpg").convert("L"))
     Image.fromarray(to_srgb(color)).save(OUT / "ground" / f"{kind}_color.png")
-    Image.fromarray(np.dstack([normal[..., :2], np.maximum(rough, 140)])).save(OUT / "ground" / f"{kind}_shape.png")
+    Image.fromarray(np.dstack([level(normal), np.maximum(rough, 140)])).save(OUT / "ground" / f"{kind}_shape.png")
     info.write_text(json.dumps({"side": entry["side"], "mean": mean.tolist(), "from": f"https://polyhaven.com/a/{name}"}))
     return f"{kind}: {name}"
 
