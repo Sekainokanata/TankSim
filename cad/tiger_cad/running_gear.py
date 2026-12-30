@@ -5,7 +5,7 @@ Units are millimetres. Local axes of each part:
     sprocket: +Z = outer side, the hollow for the final drive faces -Z
   * track link: X = direction of travel (pitch), Y = across the track
     (+Y = outer side, away from the hull), Z = up; the wheel path is the
-    top face (z = 0), grousers point to -Z. The link is asymmetric: guide
+    top face (z = 0), the bar points to -Z. The link is asymmetric: guide
     teeth and sprocket windows are centred on the original 520 mm section,
     which sits on the hull side (see track_centre_offset()).
   * swing arm and torsion bar: torsion axis = Y
@@ -51,20 +51,20 @@ def track_centre_offset() -> float:
     return -(TR.width - TR.inner_section_width) / 2
 
 
-def knuckle_radius() -> float:
+def eye_radius() -> float:
     """Outer radius of the hinge eyes around the track pin."""
-    return TR.pin_diameter / 2 + 16
+    return TR.eye_diameter / 2
 
 
 def pin_depth() -> float:
     """Depth of the pin axis below the wheel path. The hinge eyes are flush
     with the wheel path, so wheels never ride on them."""
-    return knuckle_radius()
+    return eye_radius()
 
 
 def link_height() -> float:
-    """Wheel path to ground contact (bottom of the grousers)."""
-    return 2 * knuckle_radius() + TR.grouser_height
+    """Wheel path to ground contact (tip of the bar)."""
+    return TR.link_height
 
 
 def sprocket_pitch_radius() -> float:
@@ -84,12 +84,12 @@ def sprocket() -> Part:
     step = 2 * pi / n
 
     ring2d = Circle(r_tip) - Circle(r_inner)
-    tip_gap = seat_r + 16.0  # half width of the gap at the tooth tip (estimated)
+    tip_gap = SP.gap_at_tip  # half width of the gap at the tooth tip
     for k in range(n):  # tooth gaps centred on the pin positions, open outwards
         a = k * step
         ring2d -= Pos(r_pitch * cos(a), r_pitch * sin(a)) * Circle(seat_r)
-        flare = Polygon((r_pitch, -seat_r), (r_tip + 20, -tip_gap),
-                        (r_tip + 20, tip_gap), (r_pitch, seat_r), align=None)
+        flare = Polygon((r_pitch, -seat_r), (r_tip, -tip_gap), (r_tip + 20, -tip_gap),
+                        (r_tip + 20, tip_gap), (r_tip, tip_gap), (r_pitch, seat_r), align=None)
         ring2d -= Rot(0, 0, k * 360 / n) * flare
     for k in range(n):  # one bolt under each tooth (Byrden)
         a = (k + 0.5) * step
@@ -132,50 +132,80 @@ def sprocket() -> Part:
 # --------------------------------------------------------------------------
 # Track link
 # --------------------------------------------------------------------------
-def track_link(plate_thickness: float | None = None) -> Part:
-    """One link. The hinge eyes are flush with the wheel path (z = 0), the
-    plate lies at the bottom of the eyes and the grousers below it."""
-    p, w = TR.pitch, TR.width
-    t = plate_thickness or TR.plate_thickness
-    pin_r = TR.pin_diameter / 2
-    kr = knuckle_radius()
-    z_axis = -pin_depth()
-    z_plate_top = -2 * kr + t
+def _across(a: float, b: float, x0: float, x1: float, z0: float, z1: float) -> Part:
+    """Box between two distances from the hull end of the link."""
+    w = TR.width / 2
+    return Pos((x0 + x1) / 2, (a + b) / 2 - w, (z0 + z1) / 2) * Box(x1 - x0, b - a, z1 - z0)
 
-    link = Pos(0, 0, -2 * kr + t / 2) * Box(p - 2 * kr - 4, w, t)
 
-    k = int(TR.knuckle_count)
-    seg = w / k
-    for i in range(k):
-        x = p / 2 if i % 2 == 0 else -p / 2
-        y = -w / 2 + seg * (i + 0.5)
-        knuckle = Pos(x, y, z_axis) * Rot(90, 0, 0) * Cylinder(kr, seg - 4)
-        web = Pos(x / 2, y, -2 * kr + t / 2) * Box(abs(x), seg - 4, t)
-        link += knuckle + web
+def track_link() -> Part:
+    """One link (Byrden's dimensioned drawing, the Bovington photograph). The wheel path is z = 0;
+    below it lie the hinge eyes, ribs with deep pockets between them, and one tall bar beside the
+    joint on the +X side."""
+    p, w, h = TR.pitch, TR.width, TR.link_height
+    r, zp, web = eye_radius(), -pin_depth(), -TR.web_depth
+    big = 2 * w
+
+    def along(d, x, y0, y1):
+        return Pos(x, (y0 + y1) / 2 - w / 2, zp) * Rot(90, 0, 0) * Cylinder(d, y1 - y0)
+
+    half = p / 2 - r - TR.joint_gap                    # the plate and the ribs end before the eyes of the neighbours
+    body = _across(0, w, -half, half, web, 0)
+    # the outer end of the plate thins out to the edge of the wheel path
+    (y0, y1), (d0, d1) = TR.wing, TR.wing_depth
+    body -= extrude(Plane.YZ * Polygon((y0 - w / 2, -d0), (y1 - w / 2, -d1), (w / 2 + 5, -d1), (w / 2 + 5, -h), (y0 - w / 2, -h),
+                                       align=None), amount=big, both=True)
+    # eyes: numbers are pairs of distances from the hull end, the front ones on the side of the bar
+    for x, spans in ((p / 2, TR.eyes_front), (-p / 2, TR.eyes_rear)):
+        for a, b in zip(spans[::2], spans[1::2]):
+            a, b = a + TR.eye_side_gap / 2, b - TR.eye_side_gap / 2
+            body += along(r, x, a, b) + _across(a, b, min(x, 0), max(x, 0), zp, 0)
+
+    # the bar: seen from the front flat in the middle and round at both ends, with three shallow notches
+    (a0, a1), (b0, b1), (za, zb) = TR.bar_start, TR.bar_end, TR.bar_end_height
+    n = 12
+    tip = [(a0 + (a1 - a0) * k / n, za * (1 - k / n) ** 2) for k in range(n + 1)]
+    for a, b in zip(TR.notches[::2], TR.notches[1::2]):
+        d = TR.notch_depth
+        tip += [(a, 0), (a + d, d), (b - d, d), (b, 0)]
+    tip += [(b0 + (b1 - b0) * k / n, zb * (k / n) ** 2) for k in range(n + 1)]
+    front = Plane.YZ * Polygon(*[(y - w / 2, z - h) for y, z in tip], (b1 - w / 2, web + 6), (a0 - w / 2, web + 6), align=None)
+    f, d, xb = TR.bar_flat / 2, TR.bar_draft, TR.bar_x
+    side = Plane.XZ * Polygon((xb - f - d, web), (xb - f, -h), (xb + f, -h), (xb + f + d, web), (xb + f + d, web + 6), (xb - f - d, web + 6), align=None)
+    bar = extrude(front, amount=big, both=True) & extrude(side, amount=big, both=True)
+    # room for the teeth of the sprocket, through the whole link behind the bar
+    holes = TR.sprocket_holes
+    for a, b in zip(holes[::2], holes[1::2]):
+        lo_, hi = (a - 1 if a == 0 else a), b
+        body -= _across(lo_, hi, -half - 5, half + 5, -h - 1, 1)
+        bar -= _across(lo_, hi, -half, TR.tooth_room, -h - 1, 1) + _across(lo_, hi, -half, half + 20, web, 1)
+    body += bar
+
+    for a, b in zip(TR.pockets[::2], TR.pockets[1::2]):
+        body -= _across(a, b, TR.pocket_x[0], TR.pocket_x[1], -h, -TR.pocket_plate)
+
+    # strap round the outer hole: a flat U from rib to rib under the tip of the tooth
+    (y0, y1), (x0, x1), t = TR.strap_y, TR.strap_x, TR.strap_thickness
+    c, m = (y0 + y1) / 2 - w / 2, 16
+    under = [(c + (y1 - y0) / 2 * (2 * k / m - 1), TR.strap_depth + (TR.web_depth - TR.strap_depth) * abs(2 * k / m - 1) ** 4) for k in range(m + 1)]
+    q = [(y, -z) for y, z in under] + [(y, -z + t) for y, z in reversed(under)]
+    body += Pos((x0 + x1) / 2, 0, 0) * extrude(Plane.YZ * Polygon(*q, align=None), amount=(x1 - x0) / 2, both=True)
+
+    # room for the eyes of the neighbours, and the pins
+    for x, spans in ((p / 2, TR.eyes_rear), (-p / 2, TR.eyes_front)):
+        for a, b in zip(spans[::2], spans[1::2]):
+            body -= along(r + TR.joint_gap, x, a - TR.eye_side_gap / 2, b + TR.eye_side_gap / 2)
     for x in (p / 2, -p / 2):
-        link -= Pos(x, 0, z_axis) * Rot(90, 0, 0) * Cylinder(pin_r + 0.5, w + 10)
+        body -= along(TR.pin_diameter / 2 + 0.5, x, -10, w + 10)
 
-    # Two guide teeth, rising from the plate to guide_tooth_height above
-    # the wheel path, tapered towards the tip
+    # Two guide teeth, tapered towards the tip
     gl, gh = TR.guide_tooth_length / 2, TR.guide_tooth_height
-    profile = Plane.XZ * Polygon((-gl, z_plate_top), (gl, z_plate_top), (gl * 0.55, gh),
-                                 (-gl * 0.55, gh), align=None)
+    profile = Plane.XZ * Polygon((-gl, -TR.pocket_plate), (gl, -TR.pocket_plate), (gl * 0.55, gh), (-gl * 0.55, gh), align=None)
     tooth = extrude(profile, amount=TR.guide_tooth_thickness / 2, both=True)
     yc = track_centre_offset()
-    for side in (-1, 1):
-        link += Pos(0, yc + side * TR.guide_tooth_offset, 0) * tooth
-
-    # Two transverse grousers on the ground side
-    for x in (-p * 0.18, p * 0.18):
-        link += Pos(x, 0, -2 * kr - TR.grouser_height / 2) * Box(18, w, TR.grouser_height)
-
-    # Windows for the sprocket teeth, cut through the whole link
-    depth = link_height()
-    for side in (-1, 1):
-        link -= Pos(0, yc + side * TR.sprocket_window_offset, -depth / 2) * Box(
-            TR.sprocket_window_width, SP.ring_thickness + 8, depth + 2
-        )
-    return link
+    for k in (-1, 1):
+        body += Pos(0, yc + k * TR.guide_tooth_offset, 0) * tooth
+    return body.solids()[0] if len(body.solids()) == 1 else body
 
 
 # --------------------------------------------------------------------------

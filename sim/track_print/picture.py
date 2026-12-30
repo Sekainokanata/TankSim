@@ -11,11 +11,11 @@ from PIL import Image, ImageDraw, ImageFont
 DATA = Path(__file__).resolve().parent / "data"
 BOOK = json.loads((DATA / "prints.json").read_text(encoding="utf-8"))
 SOIL = {"hard": ("固い地面", (176, 168, 152)), "field": ("乾いた畑", (168, 138, 100)), "soft": ("軟らかい土", (122, 98, 74))}
-NAMES = {"cad": "今の CAD の履板(横の棒 2 本)", "drawing_left": "図面と写真から読んだ履板(横の棒 1 本)"}
+NAMES = {"left": "左の履帯(棒が前寄り)", "right": "右の履帯(棒が後ろ寄り)"}
 
 
 def height(file: str) -> np.ndarray:
-    return (np.fromfile(DATA / file, "<u2").reshape(BOOK["height"], BOOK["width"]).astype(float) - 32768) * 0.01
+    return (np.fromfile(DATA / file, "<u2").reshape(BOOK["height"], BOOK["width"]).astype(float) - 32768) * 0.02
 
 
 def shaded(p: dict, long: float, mm: float, colour) -> np.ndarray:
@@ -42,7 +42,7 @@ def shaded(p: dict, long: float, mm: float, colour) -> np.ndarray:
 
 
 def main() -> None:
-    out, sets = sys.argv[1], sys.argv[2:] or ["cad", "drawing_left"]
+    out, sets = sys.argv[1], sys.argv[2:] or ["left", "right"]
     mm, long = 2.6, 780.0
     w, t = int(np.ceil(long / mm)), int(np.ceil(1040 / mm))
     font = ImageFont.truetype("/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf", 19)

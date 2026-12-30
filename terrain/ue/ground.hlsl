@@ -1,6 +1,6 @@
 // The ground of Point 174, for the landscape and for the fine tiles in the ruts (TigerSoil.cpp).
 // Pos: m, x east, y south, z up. Half: m. Near: m to the camera. Up: normal of the surface. Trod: 0..1, soil pressed by a track.
-// Wet: 0..1. Sides: m, the size of the pictures of crop, rough, bare, track. Out: oColour, oRough, oNormal (world), oGrow: crop, grass, flowers and bushes, stones (0..1).
+// Wet: 0..1. Print: slope of the print of the links and the light left in it (print.hlsl), 0 0 1 without one. Sides: m, the size of the pictures of crop, rough, bare, track. Out: oColour, oRough, oNormal (world), oGrow: crop, grass, flowers and bushes, stones (0..1).
 
 float2 P = Pos.xy;
 float2 square = P / (2.0 * Half) + 0.5;
@@ -54,10 +54,12 @@ colour = lerp(colour, crop * lerp(0.75, 1.0, cover), w.r * smoothstep(20.0, 48.0
 colour = lerp(colour, grass, w.g * cover * 0.62);
 colour *= lerp(1.0, patches, 0.35);
 
+colour *= Print.z;
+
 float2 bump = (shape.rg * 2.0 - 1.0) * lerp(1.0, 0.45, Trod);
 bump *= (1.0 - 0.8 * cover * (w.r + 0.5 * w.g)) * (1.0 - 0.85 * plain * (w.b + w.a));
 float3 N = normalize(Up);
-oNormal = normalize(float3(N.xy / max(N.z, 0.2) + bump / sqrt(max(1.0 - dot(bump, bump), 0.05)), 1.0));
+oNormal = normalize(float3(N.xy / max(N.z, 0.2) + bump / sqrt(max(1.0 - dot(bump, bump), 0.05)) - Print.xy, 1.0));
 oRough = rough;
 oColour = colour;
 
