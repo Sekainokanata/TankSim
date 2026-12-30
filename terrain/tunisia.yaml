@@ -14,7 +14,9 @@ sources:
   places: D. Byrden, https://tiger1.info/event-page/131-captured and https://tiger1.info/EN/131-captured-where.html
   credit: >
     Contains Copernicus DEM data (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018, provided under
-    COPERNICUS by the European Union and ESA; all rights reserved. Contains modified Copernicus Sentinel data 2026.
+    COPERNICUS by the European Union and ESA; all rights reserved. Contains modified Copernicus Sentinel data 2026. Contains modified
+    Copernicus Climate Change Service information 2026. Neither the European Commission nor ECMWF is responsible for any
+    use that may be made of the Copernicus information or data it contains.
 
 places:                                    # latitude, longitude; confidence: derived (from photographs, by the source)
   tiger_left: [36.668132, 9.730604]        # about where the crew left it
@@ -38,10 +40,33 @@ gullies:                                   # dry beds of the map (blue dashes); 
   power: 0.45
   most: 2.2
   width_by_depth: 5.0
+  damp: false                              # damp silt (soil 2, soft) in the larger beds. 24 April 1943: dry, see weather_1943-04.yaml; true is for days after rain
 
 relief:                                    # what the 30 m of the DEM cannot show; estimated
   # wavelength m, height (standard deviation) m on fields, on rough ground
   waves: [[48, 0.10, 0.22], [22, 0.05, 0.15], [10, 0.025, 0.10], [5, 0.012, 0.06]]
+
+sky:                                       # make_sky.py; in Unreal ue_tunisia.weather("clear") changes over without anything else being made anew
+  use: "1943-04-24"                        # the day Tiger 131 was left; chosen by Claude, not by the user
+  kinds:
+    "1943-04-24":                          # low cloud, thin shadows; wind, air, cover and light from weather_1943-04.yaml (ERA5)
+      from_weather: true
+      utc: 14.8                            # the hour of the sun in ue_tunisia.py (15.5 by the sun)
+      sun_height: 37.4                     # deg, then
+      cloud_height: 500                    # m from the lowest base to the highest top; estimated, a flat layer under dry air
+      thin: 0.10                           # thickness where the low cloud has gaps, part of the thickest; estimated: high cloud covers 0.92-0.96 above them
+      high_cloud_lets_through: 0.93        # estimated, thin ice cloud
+      cloud_light: 0.50                    # brightness of the clouds in Unreal, so that light() gives the light of ERA5; measured there
+      haze: 0.012
+      exposure: 0.2
+    clear:                                 # the first version of 2026-12-24: fair weather, estimated (nearest: 23 April, 28.7 deg C, cover 0.36, but wind from the south)
+      wind: [2.4, -1.8]                    # m/s, x east, y north: 3 m/s from the north-west
+      gust: 6.0                            # m/s
+      temperature: 288.15                  # K at sea level
+      density: 1.225                       # kg/m3
+      light: 1.0
+      haze: 0.012
+      exposure: 0.4
 
 later:                                     # what was built after 1943 and is taken out of the pictures of the land outside
   motorway:                                # A3, built in the 2000s; x, y in m, read from the image
