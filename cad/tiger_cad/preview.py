@@ -37,10 +37,11 @@ class Scene:
         self.meshes = {k: _polydata(s, tol) for k, s in shapes.items()}
 
     def render(self, items, path: Path, view=(1.0, -1.4, 0.7), up=(0, 0, 1), size=(1500, 1000),
-               clip=(), zoom=1.0, focus=None, height=None) -> None:
+               clip=(), zoom=1.0, focus=None, height=None, eye=None, angle=50.0) -> None:
         """items: (part, 4x4 matrix, rgb, opacity). view: direction from the
         model to the camera. clip: (origin, normal) planes, the side of the
-        normal is kept; items with a fifth field True are not clipped."""
+        normal is kept; items with a fifth field True are not clipped.
+        eye: picture in perspective from this point towards focus, angle degrees high."""
         ren = vtk.vtkRenderer()
         ren.SetBackground(1, 1, 1)
         planes = []
@@ -89,7 +90,14 @@ class Scene:
             cam.SetFocalPoint(*f)
             cam.SetPosition(*(np.array(f) + 3000 * d))
             cam.SetParallelScale(height / 2)
+        if eye:
+            cam.ParallelProjectionOff()
+            cam.SetPosition(*eye)
+            cam.SetFocalPoint(*focus)
+            cam.SetViewAngle(angle)
         ren.ResetCameraClippingRange()
+        if eye:
+            cam.SetClippingRange(20, 9000)
         win = vtk.vtkRenderWindow()
         win.SetOffScreenRendering(1)
         win.SetMultiSamples(4)
