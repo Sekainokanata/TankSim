@@ -47,14 +47,8 @@ def _revolved(points):
 # --------------------------------------------------------------------------
 def track_link() -> Part:
     """Since 2026-12-31 the link of the vehicle itself (running_gear.py, after Byrden's dimensioned
-    drawing) is as detailed as the modal analysis needs. Its pockets end 1 mm before the rear edge of
-    the plate; that skin of 1 mm would ring like a sheet of its own (1.5 kHz and up), so here they go through."""
-    keep = TR.pocket_x
-    TR.pocket_x = [-(TR.pitch / 2 - rg.eye_radius() - TR.joint_gap) - 1, keep[1]]
-    try:
-        return rg.track_link()
-    finally:
-        TR.pocket_x = keep
+    drawing) is as detailed as the modal analysis needs."""
+    return rg.track_link()
 
 
 def track_pin() -> Part:
