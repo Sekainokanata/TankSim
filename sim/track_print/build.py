@@ -31,7 +31,7 @@ NX, NY, ACROSS = int(G["cells_pitch"]), int(G["cells_across"]), float(G["width_a
 DX, DY = soles.T["pitch"] / NX, ACROSS / NY
 X, Y = soles.axes(NX, NY, ACROSS)
 J0, J1 = (int(v) for v in np.searchsorted(Y, [-WIDTH / 2, WIDTH / 2]))
-SETS = {"cad": lambda: soles.cad(X, Y), "drawing_left": lambda: soles.drawing(X, Y, True), "drawing_right": lambda: soles.drawing(X, Y, False)}
+SETS = {"left": lambda: soles.link(X, Y, True), "right": lambda: soles.link(X, Y, False)}
 
 
 def ceiling(sole: np.ndarray) -> np.ndarray:
@@ -48,7 +48,6 @@ def ceiling(sole: np.ndarray) -> np.ndarray:
     return out
 
 
-PIN_UP = {"cad": soles.T["pin_diameter"] / 2 + 16 + soles.T["grouser_height"], "drawing_left": V["drawing"]["pin_up"], "drawing_right": V["drawing"]["pin_up"]}
 
 
 def bekker(kind: int, depth: float) -> float:
@@ -164,7 +163,7 @@ def one_print(program: Path, sole: np.ndarray, pin_up: float, kind: int, depth: 
     under = loosen(ground, ceiling(sole), deep, slip) if slip > 0 else ground
     broken = np.full((NX, NY), 1.0 if slip > 0 else 0.0)
     q = call(program, "leave", [NX, NY, DX, DY, deep, slip, firm, loose, S["swell"][kind], J0, J1,
-                                soles.GEAR["road_wheel"]["diameter"] / 2 + 30, np.radians(V["roll_off"]["climb"]), pin_up], [sole, under, broken, outside])
+                                soles.GEAR["road_wheel"]["diameter"] / 2 + soles.PIN_DEPTH, np.radians(V["roll_off"]["climb"]), pin_up], [sole, under, broken, outside])
     n = int(q[0])
     three = q[3:].reshape(3 * n, NY)
     h = three[n:2 * n]
@@ -210,7 +209,7 @@ def main() -> None:
 
     def one(job):
         name, sole, kind, soil, depth, slip, shape = job
-        r = one_print(folder / "print", sole, PIN_UP[name], kind, depth, slip, shape)
+        r = one_print(folder / "print", sole, soles.PIN_UP, kind, depth, slip, shape)
         h = resample(r["height"], int(G["cells_out"]))
         file = f"{name}/{soil}_d{depth:03d}_s{round(100 * slip):02d}.r16"
         encode(h.T[::-1]).tofile(DATA / file)                   # rows: from the outer side to the hull; columns: forward
@@ -235,15 +234,15 @@ def main() -> None:
         soil, sole = KINDS[kind], SETS[name]()
         depth = V["cases"][f"depth_{soil}"][1]
         shape = shapes.get(f"{soil}_{depth}") or shapes["field_20"] | {"squeezed_out": S["squeezed_hard"]}
-        first = one_print(folder / "print", sole, PIN_UP[name], kind, depth, 0.0, shape)["height"]
+        first = one_print(folder / "print", sole, soles.PIN_UP, kind, depth, 0.0, shape)["height"]
         moved = np.roll(first, round(offset * NX), 0)
-        both = one_print(folder / "print", sole, PIN_UP[name], kind, depth, 0.0, shape, before=moved)
+        both = one_print(folder / "print", sole, soles.PIN_UP, kind, depth, 0.0, shape, before=moved)
         h, inner = both["height"], slice(J0 + 40, J1 - 40)
         flat = lambda v: (v[:, inner] - v[:, inner].mean(0)).ravel()                       # noqa: E731
         a = np.column_stack([flat(first), flat(moved)])
         part = np.linalg.lstsq(a, flat(h), rcond=None)[0] if offset else (None, None)       # the same place: one cannot tell them apart
         file = None
-        if offset == 0.5 and name == "cad":
+        if offset == 0.5:
             (DATA / "second").mkdir(exist_ok=True)
             file = f"second/{name}_{soil}_d{depth:03d}_half.r16"
             encode(resample(h, int(G["cells_out"])).T[::-1]).tofile(DATA / file)
@@ -254,11 +253,11 @@ def main() -> None:
         print(line, flush=True)
         return line
 
-    twice = [(n, k, o) for n in ("cad", "drawing_left") for k in range(3) for o in (0.0, 0.25, 0.5)]
+    twice = [(n, k, o) for n in ("left",) for k in range(3) for o in (0.0, 0.25, 0.5)]
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         lines = list(pool.map(one, jobs))
         seconds = list(pool.map(again, twice))
-    head = {"format": "16 bit unsigned, little endian; height in mm over the old ground = (value - 32768) * 0.01",
+    head = {"format": "16 bit unsigned, little endian; height in mm over the old ground = (value - 32768) * 0.02",
             "width": int(G["cells_out"]), "height": NY, "columns": "along the track, forward; the picture is one print long (period_mm) and repeats",
             "rows": "across, 1040 mm, from the outer side (0) to the hull (511); row = (520 - y_out) / 2.03125 with y_out in mm from the middle of the track, + = away from the hull",
             "beside_mm": np.arange(0, 2401, 50).tolist(), "prints": lines, "second_time": seconds}

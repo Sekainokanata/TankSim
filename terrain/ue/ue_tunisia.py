@@ -91,20 +91,38 @@ def _texture(file: Path, name: str, srgb: bool, clamp: bool, leaf: bool = False,
     return tex
 
 
-def _target(name: str, size: int, smooth: bool):
+def _target(name: str, size, smooth: bool, colours: bool = False):
+    """size: points, or (wide, high). colours: four bytes for each point instead of one."""
+    wide, high = size if isinstance(size, tuple) else (size, size)
     path = f"{CONTENT}/{name}"
     rt = unreal.load_asset(path) if _assets.does_asset_exist(path) else _tool().create_asset(
         name, CONTENT, unreal.TextureRenderTarget2D, unreal.TextureRenderTargetFactoryNew())
-    for key, value in {"render_target_format": unreal.TextureRenderTargetFormat.RTF_R8, "clear_color": unreal.LinearColor(0, 0, 0, 0), "auto_generate_mips": False,
+    for key, value in {"render_target_format": unreal.TextureRenderTargetFormat.RTF_RGBA8 if colours else unreal.TextureRenderTargetFormat.RTF_R8, "clear_color": unreal.LinearColor(0, 0, 0, 0), "auto_generate_mips": False,
                        "address_x": unreal.TextureAddress.TA_CLAMP, "address_y": unreal.TextureAddress.TA_CLAMP,
                        "filter": unreal.TextureFilter.TF_BILINEAR if smooth else unreal.TextureFilter.TF_NEAREST}.items():
         rt.set_editor_property(key, value)
     # through the property a size above 2048 asks "are you sure?", and a script is answered with no
-    unreal.RenderingLibrary.resize_render_target2d(rt, size, size)
-    if rt.get_editor_property("size_x") != size or rt.get_editor_property("size_y") != size:
-        raise RuntimeError(f"{path} has not the size {size}")
+    unreal.RenderingLibrary.resize_render_target2d(rt, wide, high)
+    if rt.get_editor_property("size_x") != wide or rt.get_editor_property("size_y") != high:
+        raise RuntimeError(f"{path} has not the size {wide} x {high}")
     _assets.save_asset(path, only_if_is_dirty=False)          # the new size alone does not mark it as changed
     return rt
+
+
+def print_textures() -> tuple:
+    """What the tracks leave (TigerPrint.h): which print lies where, written by TigerSoil.cpp while it runs, and the pictures of sim/track_print."""
+    where = _target("RT_Prints", (32 * 41, 16 * 41), False, True)
+    sheet = _texture(ROOT / "sim/track_print/prints.png", "T_prints", False, True, whole=True)
+    # heights in 16 bits: no compression, and no smaller pictures, which would mix neighbouring prints
+    for key, value in {"compression_settings": unreal.TextureCompressionSettings.TC_GRAYSCALE, "mip_gen_settings": unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS}.items():
+        sheet.set_editor_property(key, value)
+    _assets.save_asset(f"{CONTENT}/Textures/T_prints")
+    return where, sheet
+
+
+def print_code() -> str:
+    """The shader of the prints, for a Custom node with the inputs of print_node."""
+    return "".join((CODE / f).read_text(encoding="utf-8") for f in ("print_table.hlsl", "print.hlsl")) + "\nreturn Result;\n"
 
 
 def _mesh(file: Path, material, collide: bool = False):
@@ -138,14 +156,14 @@ def _mesh(file: Path, material, collide: bool = False):
 class _Graph:
     """A material that is made anew: ordinary nodes round Custom nodes with the code of this folder."""
 
-    def __init__(self, name: str, **settings):
-        self.name, path = name, f"{CONTENT}/{name}"
+    def __init__(self, name: str, content: str = CONTENT, **settings):
+        self.name, path = name, f"{content}/{name}"
         self.path = path
         if _assets.does_asset_exist(path):
             self.mat = unreal.load_asset(path)
             _lib.delete_all_material_expressions(self.mat)
         else:
-            self.mat = _tool().create_asset(name, CONTENT, unreal.Material, unreal.MaterialFactoryNew())
+            self.mat = _tool().create_asset(name, content, unreal.Material, unreal.MaterialFactoryNew())
         for key, value in settings.items():
             self.mat.set_editor_property(key, value)
         self.y = 0
@@ -191,7 +209,7 @@ class _Graph:
             outs.append(unreal.CustomOutput())
             outs[-1].set_editor_property("output_name", name)
             outs[-1].set_editor_property("output_type", kinds[n])
-        code = head + (CODE / file).read_text(encoding="utf-8") + tail
+        code = print_code() if file == "print.hlsl" else head + (CODE / file).read_text(encoding="utf-8") + tail
         e = self.node(unreal.MaterialExpressionCustom, code=code, description=file, output_type=kinds[width], inputs=pins, additional_outputs=outs)
         for name, source in sources.items():
             source, out = source if isinstance(source, tuple) else (source, "")
@@ -213,7 +231,19 @@ def _sides() -> list[float]:
     return [float(json.loads((OUT / "ground" / f"{kind}.json").read_text(encoding="utf-8"))["side"]) for kind in GROUND]
 
 
-def _ground(name: str, tex: dict, half: float, tile: bool, tiles=None, grass=None):
+def print_node(g: _Graph, pos, near, vertex, prints: tuple):
+    """Slope of the print of the links and the light left in it, on a tile of TigerSoil.cpp; vertex: its colours."""
+    where, sheet = prints
+    deep = g.node(unreal.MaterialExpressionMultiply, const_b=0.3)
+    g.join(vertex, deep, "A", "A")
+    heights = g.node(unreal.MaterialExpressionTextureObject, texture=sheet, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE)
+    return g.custom("print.hlsl", {
+        "Pos": pos, "Local": g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=0), "Slot": g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1),
+        "Sight": g.node(unreal.MaterialExpressionCameraVectorWS), "Up": g.node(unreal.MaterialExpressionVertexNormalWS), "Near": near, "Deep": deep, "Soft": (vertex, "R"),
+        "Prints": g.picture(where, True), "Sheet": heights}, 3, {})
+
+
+def _ground(name: str, tex: dict, half: float, tile: bool, tiles=None, grass=None, prints=None):
     """The landscape (with holes where a fine tile lies, and the plants that grow on it) or the fine tiles themselves."""
     g = _Graph(name, tangent_space_normal=False,
                blend_mode=unreal.BlendMode.BLEND_OPAQUE if tile else unreal.BlendMode.BLEND_MASKED)
@@ -224,9 +254,9 @@ def _ground(name: str, tex: dict, half: float, tile: bool, tiles=None, grass=Non
     sources = {"Pos": pos, "Half": g.number(half), "Near": near, "Up": g.node(unreal.MaterialExpressionVertexNormalWS)}
     if tile:
         vertex = g.node(unreal.MaterialExpressionVertexColor)
-        sources |= {"Trod": (vertex, "G"), "Wet": (vertex, "R")}
+        sources |= {"Trod": (vertex, "G"), "Wet": (vertex, "R"), "Print": print_node(g, pos, near, vertex, prints)}
     else:
-        sources |= {"Trod": g.number(0), "Wet": g.number(0)}
+        sources |= {"Trod": g.number(0), "Wet": g.number(0), "Print": g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(0, 0, 1))}
     sources |= {"Ground": g.picture(tex["ground"], True), "Fields": g.picture(tex["fields"], True)}
     sources["Sides"] = g.node(unreal.MaterialExpressionConstant4Vector, constant=unreal.LinearColor(*_sides()))
     for kind in GROUND:
@@ -258,6 +288,22 @@ def _ground(name: str, tex: dict, half: float, tile: bool, tiles=None, grass=Non
             pick = g.node(unreal.MaterialExpressionComponentMask, **{c: c == channel for c in "rgba"})
             g.join(e, pick, "", "oGrow")
             g.join(pick, grow, label)
+    return g.done()
+
+
+def course_soil(name: str, content: str, dark, light):
+    """The ground of the test course (cad/ue/ue_tiger131.py) as TigerSoil.cpp draws it: squares of 5 m, kinds of ground, prints."""
+    g = _Graph(name, content, tangent_space_normal=False)
+    pos, vertex = g.metres(), g.node(unreal.MaterialExpressionVertexColor)
+    near = g.node(unreal.MaterialExpressionMultiply, const_b=0.01)
+    g.join(g.node(unreal.MaterialExpressionPixelDepth), near, "A")
+    shades = [g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(*rgb)) for rgb in (dark, light)]
+    e = g.custom("course_soil.hlsl", {"Pos": pos, "Dark": shades[0], "Light": shades[1], "Up": g.node(unreal.MaterialExpressionVertexNormalWS), "Wet": (vertex, "R"),
+                                      "Trod": (vertex, "G"), "Road": (vertex, "B"), "Print": print_node(g, pos, near, vertex, print_textures())}, 3,
+                 {"oNormal": 3}, "float3 oColour;\n", "\nreturn oColour;\n")
+    g.out(e, _prop.MP_BASE_COLOR)
+    g.out(e, _prop.MP_NORMAL, "oNormal")
+    g.out(g.number(0.95), _prop.MP_ROUGHNESS)
     return g.done()
 
 
@@ -452,7 +498,7 @@ def assets() -> dict:
             k = int(file.stem.split("_")[1])
             key = f"stone_small_{k}" if k < 3 else f"stone_large_{k - 3}"
         meshes[key] = _mesh(file, looks[photos[file.stem]] if file.stem in photos else plants.get(family, stone))
-    out = {"land": _ground("M_Land", tex, half, False, tiles, _grass(meshes)), "tile": _ground("M_LandTile", tex, half, True),
+    out = {"land": _ground("M_Land", tex, half, False, tiles, _grass(meshes)), "tile": _ground("M_LandTile", tex, half, True, prints=print_textures()),
            "near": _outside("M_OutsideNear", tex["outside_near"], tex), "far": _outside("M_OutsideFar", tex["outside_far"], tex)}
     unreal.log(f"[tunisia] {len(tex)} pictures, {len(meshes)} plants and stones")
     return out

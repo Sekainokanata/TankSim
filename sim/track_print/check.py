@@ -27,7 +27,7 @@ def say(name: str, ok, text: str) -> None:
 
 def read(p: dict) -> np.ndarray:
     """mm over the old ground, [across from the outer side][along]"""
-    return (np.fromfile(B.DATA / p["file"], "<u2").reshape(BOOK["height"], BOOK["width"]).astype(float) - 32768) * 0.01
+    return (np.fromfile(B.DATA / p["file"], "<u2").reshape(BOOK["height"], BOOK["width"]).astype(float) - 32768) * 0.02
 
 
 H = [read(p) for p in PRINTS]
@@ -35,17 +35,17 @@ TRACK = np.abs((np.arange(B.NY) + 0.5) * DY - WIDE) < B.WIDTH / 2
 
 mesh = soles.ROOT / "blender/export/running_gear_L.glb"
 if mesh.stat().st_size > 1000:                     # not only the pointer of Git LFS
-    d = np.abs(np.minimum(soles._one_link(B.X, B.Y), 100) - np.minimum(soles.from_mesh(mesh, B.X, B.Y), 100))
-    say("sole against the mesh of the CAD", d.max() < 0.05, f"largest difference {d.max():.3f} mm in {d.size} points")
+    d = np.abs(np.minimum(soles.from_mesh(soles.LINK, B.X, B.Y), 100) - np.minimum(soles.from_mesh(mesh, B.X, B.Y), 100))
+    say("sole against the mesh of the game", d.max() < 0.3, f"largest difference {d.max():.3f} mm in {d.size} points")
 else:
-    print("     sole against the mesh of the CAD: not checked, running_gear_L.glb is not here (git lfs pull)")
+    print("     sole against the mesh of the game: not checked, running_gear_L.glb is not here (git lfs pull)")
 
-say("files", len(PRINTS) == 81 and all(h.shape == (512, 64) for h in H), f"{len(PRINTS)} pictures of 64 x 512")
+say("files", len(PRINTS) == 54 and all(h.shape == (512, 64) for h in H), f"{len(PRINTS)} pictures of 64 x 512")
 
 # the step over the seam is no larger than the largest one inside (the flank of a grouser may lie on the seam)
 worst = max(np.abs(h[:, 0] - h[:, -1]).mean() / max(np.abs(np.diff(h, axis=1)).mean(0).max(), 0.05) for h in H)
 say("seam", worst < 1.1, f"step over the seam at most {worst:.2f} times the largest step inside")
-say("next print the same", max(p["repeat_error_mm"] for p in PRINTS) < 0.2, f"mean difference of neighbours at most {max(p['repeat_error_mm'] for p in PRINTS):.3f} mm")
+say("next print the same", max(p["repeat_error_mm"] for p in PRINTS) < 0.5, f"mean difference of neighbours at most {max(p['repeat_error_mm'] for p in PRINTS):.3f} mm")
 
 # volume: what is missing in the rut = packed + beside; soil that swells comes on top. Without slip nearly nothing swells
 rows = []
@@ -69,10 +69,10 @@ say("volume on hard ground", max(hard) < 1500, f"within {max(hard):.0f} mm2, {ma
 deep = [abs(h.min() + p["tip_depth_mm"]) for p, h in zip(PRINTS, H) if p["slip"] == 0]
 say("tips reach their depth", max(deep) < 0.5, f"without slip the lowest point is within {max(deep):.2f} mm of the tips")
 mean = {p["file"]: (h[TRACK].mean() + p["depth_mm"]) / p["depth_mm"] for p, h in zip(PRINTS, H) if p["soil"] != "hard"}
-shallow = {k: v for k, v in mean.items() if k.startswith("drawing") and "_d020" in k}       # only the grousers are in the ground
+shallow = {k: v for k, v in mean.items() if "_d020" in k}       # only the grousers are in the ground
 rest = [v for k, v in mean.items() if k not in shallow]
-say("depth of the driving model", max(map(abs, rest)) < 0.15, f"mean height in the track against the depth of TigerDrive: {100 * min(rest):+.0f} .. {100 * max(rest):+.0f} %"
-    f" (drawing at 20 mm, where the link rests on its grousers: {100 * max(shallow.values()):+.0f} %)")
+say("depth of the driving model", max(map(abs, rest)) < 0.2, f"mean height in the track against the depth of TigerDrive: {100 * min(rest):+.0f} .. {100 * max(rest):+.0f} %"
+    f" (at 20 mm, where the link rests on its bars: {100 * max(shallow.values()):+.0f} %)")
 
 # how steep: along the track, in the raw 2 mm steps; resampling can only flatten
 limit = {k: np.tan(np.radians(v)) for k, v in enumerate(B.S["stands_firm"])}

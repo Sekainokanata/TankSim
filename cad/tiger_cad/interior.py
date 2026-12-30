@@ -1022,8 +1022,11 @@ def idler_axis() -> np.ndarray:
 
 def crank_axis() -> np.ndarray:
     """Axis of the crank in the hull (X, Z)."""
-    a = radians(IA.angle)
-    return idler_axis() + IA.radius * np.array([sin(a), cos(a)])
+    return np.array([lo.IDL.pivot_x, lo.IDL.pivot_z], float)
+
+
+def crank_radius() -> float:
+    return float(np.linalg.norm(idler_axis() - crank_axis()))
 
 
 def idler_arm():
@@ -1031,7 +1034,7 @@ def idler_arm():
     (x, z), (xi, zi) = crank_axis(), idler_axis()
     y0, y1 = hu.LOWER_IN - 100, hu.PL.lower_half_width + 27
     s = rod((x, y0, z), (x, y1 + 5, z), IA.shaft_radius) + rod((x, y1, z), (x, y1 + 40, z), 106)
-    d = np.array([xi - x, zi - z]) / IA.radius
+    d = np.array([xi - x, zi - z]) / crank_radius()
     n = np.array([-d[1], d[0]])
     a, b, c = np.array([x, z]), np.array([xi, zi]), 84
     s += rod((xi, y1 + 12, zi), (xi, y1 + 58, zi), c)

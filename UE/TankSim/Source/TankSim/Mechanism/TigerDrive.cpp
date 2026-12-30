@@ -1,4 +1,5 @@
 #include "TigerDrive.h"
+#include "TigerPrint.h"
 
 #include "EngineStart.h"
 #include "EngineStartHand.h"
@@ -236,7 +237,34 @@ namespace TigerDrive
 		return (1 - A) * ((1 - B) * PointDepth(I, J) + B * PointDepth(I, J + 1)) + A * ((1 - B) * PointDepth(I + 1, J) + B * PointDepth(I + 1, J + 1));
 	}
 
-	void FRuts::Press(double X, double Y, double Lx, double Ly, double Half, double To)
+	const unsigned char* FRuts::PointPrint(int I, int J) const
+	{
+		const int A = FloorDiv(I, Cells), B = FloorDiv(J, Cells), N = Find(A, B);
+		return N < 0 ? nullptr : Tiles[N].Print[I - A * Cells][J - B * Cells];
+	}
+
+	void FRuts::Mark(double X, double Y, double Ax, double Ay, double Half, double Phase, double Period, double Slip, bool bScraped, int Sd)
+	{
+		const int N = static_cast<int>(std::ceil(2 * Half / (0.5 * Grid)));
+		for (int K = 0; K <= N; ++K)
+		{
+			const double L = Half * (2.0 * K / N - 1);
+			const int I = FloorInt((X - Ay * L) / Grid + 0.5), J = FloorInt((Y + Ax * L) / Grid + 0.5);
+			const int A = FloorDiv(I, Cells), B = FloorDiv(J, Cells), T = Find(A, B);
+			if (T < 0 || Tiles[T].Depth[I - A * Cells][J - B * Cells] <= 0) { continue; }
+			const double Dx = I * Grid - X, Dy = J * Grid - Y, Out = (Dy * Ax - Dx * Ay) * (Sd == 0 ? 1 : -1);
+			unsigned char New[4];
+			TigerPrint::Pack(New, std::atan2(Ay, Ax), Phase + (Dx * Ax + Dy * Ay) / Period, Out, Slip, bScraped, Sd);
+			unsigned char* Old = Tiles[T].Print[I - A * Cells][J - B * Cells];
+			if (std::memcmp(Old, New, 4) != 0)
+			{
+				std::memcpy(Old, New, 4);
+				Tiles[T].Touch(I - A * Cells, J - B * Cells);
+			}
+		}
+	}
+
+	void FRuts::Press(double X, double Y, double Lx, double Ly, double Half, double To, int Track)
 	{
 		const int N = static_cast<int>(std::ceil(2 * Half / (0.5 * Grid)));
 		for (int K = 0; K <= N; ++K)
@@ -250,7 +278,10 @@ namespace TigerDrive
 			if (To > D + 1e-5)
 			{
 				D = static_cast<float>(To);
-				Tiles[T].bChanged = true;
+				Tiles[T].Touch(I - A * Cells, J - B * Cells);
+				// the last wheel that rolls over it sets the print anew
+				unsigned char* Print = Tiles[T].Print[I - A * Cells][J - B * Cells];
+				Print[3] = Track < 0 ? TigerPrint::None : static_cast<unsigned char>(TigerPrint::Scraped + (Track == 0 ? 0 : TigerPrint::RightSide));
 			}
 		}
 	}
@@ -346,7 +377,11 @@ namespace TigerDrive
 				const FWheel* Near = &Wheels[Sd][0];
 				for (const FWheel& W : Wheels[Sd]) { Near = std::fabs(W.AxleX - U) < std::fabs(Near->AxleX - U) ? &W : Near; }
 				const FVec R = Origin() + Turn.Rotate({U, Sd == 0 ? P.TrackY : -P.TrackY, 0});
-				if (Near->Sink > 0) { Ruts.Press(R.X, R.Y, L.X, L.Y, P.TrackWidth / 2, Near->Sink); }
+				if (Near->Sink > 0)
+				{
+					Ruts.Press(R.X, R.Y, L.X, L.Y, P.TrackWidth / 2, Near->Sink, Sd);
+					Ruts.Mark(R.X, R.Y, L.Y, -L.X, P.TrackWidth / 2, LinkPhase(Sd, U), P.Pitch, 0, false, Sd);
+				}
 			}
 		}
 		Position.Z -= Mean;
@@ -535,7 +570,7 @@ namespace TigerDrive
 	 * loaded patch. Hold: the force that pressing costs, against the motion. Returns how far the ground has
 	 * gone down.
 	 */
-	double FDrive::Settle(IGround& Ground, const FVec& Foot, const FVec& Ahead, double Load, double Dt, double& Sink, int& Soil, FVec& Hold)
+	double FDrive::Settle(IGround& Ground, int Sd, const FVec& Foot, const FVec& Ahead, double Load, double Dt, double& Sink, int& Soil, FVec& Hold)
 	{
 		constexpr double Across = 0.24;
 		Soil = static_cast<int>(Clamp(Ground.Soil(Foot.X, Foot.Y), 0, Soils - 1));
@@ -560,7 +595,7 @@ namespace TigerDrive
 		{
 			// a rut deeper than this load presses is only driven through, not pressed on along the way
 			const double Pressed = Sink < Own ? Sink : Own;
-			Ruts.Press(Foot.X, Foot.Y, L.X, L.Y, P.TrackWidth / 2, Pressed);
+			Ruts.Press(Foot.X, Foot.Y, L.X, L.Y, P.TrackWidth / 2, Pressed, Sd);
 			if (Pressed > There)
 			{
 				// work of pressing a strip of the width of the track, per metre of way
@@ -573,6 +608,12 @@ namespace TigerDrive
 			Hold = Hold + Ahead * (Load * Rise / (2 * Way));
 		}
 		return Sink;
+	}
+
+	double FDrive::LinkPhase(int Sd, double X) const
+	{
+		// in the CAD position a pin lies under the first wheel (X = 0); the lower run goes back when the sprocket turns forward
+		return X / P.Pitch + SideAngle[Sd] * P.SprocketTeeth / (2 * Pi);
 	}
 
 	void FDrive::Step(double Seconds, const FInput& In, IGround& Ground)
@@ -639,7 +680,7 @@ namespace TigerDrive
 				FVec Normal, Point;
 				double Deep = Contact(Ground, Position + Turn.Rotate(Axle - Centre), P.WheelZ, 0.3, Normal, Point) + RestSag[I];
 				FVec Hold;
-				Deep -= Settle(Ground, Point, Heading, W.Load, Dt, W.Sink, W.Soil, Hold);
+				Deep -= Settle(Ground, Sd, Point, Heading, W.Load, Dt, W.Sink, W.Soil, Hold);
 				const FVec N = Turn.Unrotate(Normal);
 				const FVec Foot = Axle - N * P.WheelZ;
 				FVec V = At(Foot);
@@ -691,6 +732,14 @@ namespace TigerDrive
 						F[1] /= std::sqrt(Over);
 					}
 					Loosely = std::sqrt(Slide[0] * Slide[0] + Slide[1] * Slide[1]) * (1 - Loose);
+					// behind the last wheel the links leave the ground: what they leave is what one sees
+					const bool bTurns = std::fabs(Belt) > 0.02;
+					if (I == (Belt >= 0 ? Stations - 1 : 0) && W.Sink > 0 && (bTurns || std::fabs(Slide[0]) + std::fabs(Slide[1]) > 0.05))
+					{
+						const double Behind = bTurns ? TigerPrint::KeepSlip(-Slide[0] / Belt) : 0;
+						Ruts.Mark(Point.X, Point.Y, Heading.X, Heading.Y, P.TrackWidth / 2, LinkPhase(Sd, Foot.X), P.Pitch * (1 - Behind), Behind,
+							!bTurns || std::fabs(Slide[1]) > 0.5 * std::fabs(Belt), Sd);
+					}
 					Traction[Sd] += F[0];
 					W.Grip = F[0];
 					Grip = Along * F[0] + Across * F[1];
@@ -758,7 +807,7 @@ namespace TigerDrive
 					Meet(Sd, 0, Stations + K, 0);
 					continue;
 				}
-				Deep -= Settle(Ground, Point, Heading, NoseLoad[Sd][K], Dt, NoseSink[Sd][K], Soil, Hold);
+				Deep -= Settle(Ground, Sd, Point, Heading, NoseLoad[Sd][K], Dt, NoseSink[Sd][K], Soil, Hold);
 				if (Deep <= 0)
 				{
 					NoseLoad[Sd][K] = 0;

@@ -209,14 +209,12 @@ electric:
 
 # 誘導輪のアーム Leitradkurbel(B:Track-tension)
 idler_arm:
-  radius:          {value: 90, unit: mm, status: estimated, source: "腕の長さ。写真で軸の太さと比べた"}
-  angle:           {value: 15, unit: deg, status: estimated, source: "真下から後ろへ。車体の印の範囲(上の中央から約 ±30°)の中"}
+  # 腕の長さと向きは、車体の軸(layout.yaml idler.pivot)と、履帯 96 枚が一周する誘導輪の位置から決まる(約 111 mm、真下から前へ 8°)
   shaft_radius:    {value: 75, unit: mm, status: estimated, source: "車体の中の太い軸。写真の比率"}
   sleeve_radius:   {value: 90, unit: mm, status: estimated, source: "車体の軸受の筒"}
   ring_radius:     {value: 130, unit: mm, status: estimated, source: "車体の外の輪。写真で軸受の孔の約 1.7 倍"}
   axle_radius:     {value: 55, unit: mm, status: estimated, source: "誘導輪の軸"}
   mark:            {value: 30, unit: deg, status: derived, source: "車体の輪の 2 つの印。上の中央から左右へ(範囲は約 60°)"}
-  height_conflict: {value: 0, unit: mm, status: conflict, source: "写真では車体の軸の高さは地上 約 640〜670 に見える。誘導輪の軸の高さ 670 は推定(layout.yaml)で、そこから腕を下げると車体の軸は約 757 になる。履帯の配置を変えないため誘導輪の軸を優先した"}
 
 materials:
   steel_density:   {value: 7850, unit: kg/m3, status: confirmed, source: "一般値"}
