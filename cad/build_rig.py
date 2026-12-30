@@ -243,7 +243,7 @@ def running_gear(rig: Rig) -> None:
     tooth = 360 / rg.SP.teeth
     per_degree = rg.TR.pitch / tooth                    # track travel per degree of the sprocket, mm
     wheel = per_degree / np.radians(rg.RW.diameter / 2)
-    pin_r = rg.P["idler"].diameter / 2 + lo.pin_line_offset()
+    pin_r = lo.idler_pin_radius()
     idler = 2 * degrees(asin(rg.TR.pitch / 2 / pin_r)) / tooth
     for side, sign in (("L", 1.0), ("R", -1.0)):       # the final drive axes point outwards
         body = f"fd_{side}_carrier"
@@ -377,7 +377,7 @@ def drive_values(cases: list[dict], more: dict) -> dict:
         "pin_offset": lo.pin_line_offset() / 1000, "pitch": rg.TR.pitch / 1000,
         "sprocket_x": lo.SPL.x / 1000, "sprocket_z": SP.center_height / 1000, "sprocket_radius": r / 1000,
         "sprocket_teeth": SP.teeth, "idler_x": ix / 1000, "idler_z": lo.IDL.z / 1000,
-        "idler_radius": (rg.P["idler"].diameter / 2 + lo.pin_line_offset()) / 1000,
+        "idler_radius": lo.idler_pin_radius() / 1000,
         "grouser": (rg.link_height() - lo.pin_line_offset()) / 1000,
         "rest_pin": (pins[k0] / 1000).tolist(), "rest_pin_index": k0, "rest_sag": sag * 1000,
         "bump_travel": S.bump_travel / 1000, "bump_stiffness": S.bump_stiffness, "max_travel": (np.array(S.max_travel) / 1000).tolist(), "max_stiffness": S.max_stiffness,

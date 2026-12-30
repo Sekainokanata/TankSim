@@ -16,7 +16,7 @@ suspension:
   bump_travel:      {value: 160, unit: mm, status: estimated, source: "最前と最後のアームがゴムの止めに当たるまでの上がり。緩衝器の行程 160(Byrden)と同程度とした。止めが4か所(各側の最前と最後)にあることと材質は Byrden Bump stops で確認"}
   bump_stiffness:   {value: 3.0e6, unit: N/m, status: estimated, source: "ゴムの塊。ばね定数 2.5e5 の 12 倍"}
   max_travel:       {value: [230, 230, 230, 202, 173, 156, 140, 123], unit: mm, status: derived, source: "第1〜第8転輪。転輪の上に載った履帯が、車体の張り出しの床(後ろほど低い)に当たる上がり 247(第3)、212、183、166、150、133 の約 10 手前。第1〜第3は前からの推定 230 のまま。check_clearance.py。2026-12-31 に、履板の高さが 76 から 100 になった分(転輪が 24 上がり、履板が 24 厚い)の 48 を引いた。第8転輪では bump_travel の 160 より先に当たる"}
-  max_stiffness:    {value: 6.0e7, unit: N/m, status: estimated, source: "鋼の履板が床の板を押すばね。1.5 m の落下でも床へ約 2 cm 以上入らない値(その分はタイヤのつぶれ)"}
+  max_stiffness:    {value: 7.0e7, unit: N/m, status: estimated, source: "2026-12-31 に 6.0e7 から(誘導輪を下げた後も、0.79 m の段で 25 mm 以内に収まるように)。鋼の履板が床の板を押すばね。1.5 m の落下でも床へ約 2 cm 以上入らない値(その分はタイヤのつぶれ)"}
   damper_rebound:   {value: 70000, unit: N s/m, status: estimated, source: "転輪の位置で。HT90 は下がるときだけ効く(Byrden Shock absorbers)。力の値は資料になく、縦揺れの減衰比が約 0.25 になる値"}
   arm_friction:     {value: 1000, unit: N, status: estimated, source: "アームの軸受の摩擦を転輪の位置の力で。静荷重の約 3 %"}
 

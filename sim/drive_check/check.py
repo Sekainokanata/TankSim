@@ -227,7 +227,9 @@ def traverse_slope():
 def soil(kind: int):
     """Depth of the rut under a standing vehicle against Bekker's formula, and the force of making it against its work."""
     name = ("hard", "firm field", "soft ground")[kind]
-    r = run(f"soil:{kind}:flat", "t=0 hold=1 auto=1 gear=1 t=2 throttle=1 t=40 end=1")
+    # the work in a gear that holds: on soft ground the automatic one goes up and down and the vehicle nods, then the mean sinkage is not enough
+    r = run(f"soil:{kind}:flat", "t=0 hold=1 gear=1 t=2 throttle=1 t=5 gear=2 t=8 gear=3 t=40 end=1")
+    drives = run(f"soil:{kind}:flat", "t=0 hold=1 auto=1 gear=1 t=2 throttle=1 t=40 end=1")
     k, n, b, l = P["soil_modulus"][kind], P["soil_exponent"][kind], P["track_width"][0], P["patch_length"][0]
     # it is put down with the loads of level hard ground
     sink, load = r["sink_l8"][0], run("flat", "t=0.1 end=1")["load_l8"][0]
@@ -236,7 +238,7 @@ def soil(kind: int):
     work = 2 * b * k / (n + 1) * r["sink_l8"][late].mean() ** (n + 1)
     force = r["compaction"][late].mean()
     ok = abs(sink / want - 1) < 0.03 and 0.95 < force / work < 1.1
-    return name, ok, f"ruts {1000 * sink:.0f} mm (formula {1000 * want:.0f}), {force / 1000:.1f} kN to make them, {r['speed'][-1] * 3.6:.1f} km/h in gear {r['gear'][-1]:.0f} after 38 s"
+    return name, ok, f"ruts {1000 * sink:.0f} mm (formula {1000 * want:.0f}), {force / 1000:.1f} kN to make them, {drives['speed'][drives['t'] > 25].mean() * 3.6:.1f} km/h by itself after 25 s, gears {drives['gear'][drives['t'] > 25].min():.0f} to {drives['gear'][drives['t'] > 25].max():.0f}"
 
 
 def second_pass():

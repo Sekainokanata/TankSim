@@ -95,6 +95,12 @@ def pin_line_offset() -> float:
     return rg.pin_depth()
 
 
+def idler_pin_radius() -> float:
+    """Pins on the idler: the links are flat on the wheel side and touch the steel rims with their
+    middle, so the pins at their ends stand further out."""
+    return float(np.hypot(rg.P["idler"].diameter / 2 + pin_line_offset(), rg.TR.pitch / 2))
+
+
 def wheel_centre_height() -> float:
     """Road wheel axle height on flat ground: link + radius."""
     return rg.link_height() + rg.RW.diameter / 2
@@ -163,7 +169,7 @@ def _upper_run(idler_x: float, sag: float, samples: int = 32) -> list[np.ndarray
     sag = w / H (1/mm) where nothing carries it. In u = z - sag x^2 / 2 its free
     parts are straight, so it is the upper hull of the wheel tops and the ends."""
     t2 = pin_line_offset()
-    ends = ((SPL.x, rg.SP.center_height, rg.sprocket_pitch_radius()), (idler_x, IDL.z, rg.P["idler"].diameter / 2 + t2))
+    ends = ((SPL.x, rg.SP.center_height, rg.sprocket_pitch_radius()), (idler_x, IDL.z, idler_pin_radius()))
     tops = [(station_x(i), wheel_centre_height() + rg.RW.diameter / 2 + t2) for i in range(int(ST.count))]
     slope = [0.0, 0.0]                                 # dz/dx where the run leaves the end circles
     for _ in range(12):
@@ -190,7 +196,7 @@ def belt_polygon(idler_x: float, sag: float) -> np.ndarray:
     zc = wheel_centre_height()
     rw = rg.RW.diameter / 2 + t2
     spr = (np.array([SPL.x, rg.SP.center_height]), rg.sprocket_pitch_radius())
-    idl = (np.array([idler_x, IDL.z]), rg.P["idler"].diameter / 2 + t2)
+    idl = (np.array([idler_x, IDL.z]), idler_pin_radius())
     first = (np.array([station_x(0), zc]), rw)
     last = (np.array([station_x(int(ST.count) - 1), zc]), rw)
     up = _upper_run(idler_x, sag)
