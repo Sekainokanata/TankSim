@@ -2,7 +2,7 @@
 
 クラウドで作成(2026-12-16)。Python の試作(tank_track_sound、tank_drivetrain_sound、tank_aux_sound)を
 C++17 に移したもの。UE にも外部ライブラリにも依存しない。GitHub には push していない。
-2026-12-17(本拠のレビュー v2 の T6)で伝搬・車体の前計算・車内音・武装を足した。C の窓口の版は 15(`TANKSND_API_VERSION`、2026-12-30。車両 1 両をまとめて鳴らすなら §13 だけ読めばよい)。
+2026-12-17(本拠のレビュー v2 の T6)で伝搬・車体の前計算・車内音・武装を足した。C の窓口の版は 16(`TANKSND_API_VERSION`、2026-12-30。車両 1 両をまとめて鳴らすなら §13 だけ読めばよい)。
 
 ## 1. 中身
 
@@ -337,7 +337,7 @@ tank_weapon_sound の blast.py・shock.py・dsp.bl_event・gunmech.recoil_sim �
 - 設定は `data/vehicle_mix.json`(`tools/bake_vehicle_mix.py`)。車内の yaml・座標・伝搬の設定・気筒の間隔などを変えたら焼き直す。
 - Python と違うところ: 車外の「機関室からの漏れ」に、代用の動弁の音の代わりにエンジン本体の音を入れた。砲手のペダルは 0.05 s でならす
   (Python の車内の場面は階段状なので、旋回の始めと終わりの砲塔の殻の音は Python のほうが 1.6〜4.4 dB 大きい)。
-- まだ入っていないもの: 慣性始動機、他の戦車。
+- まだ入っていないもの: 他の戦車。
 
 確認(`sound/vehicle_check/`): `make_reference.py` で Python の基準を作り、`compare.py` で比べる。
 UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` で同じ場面を鳴らし、`Saved/VehicleSound/` に Pa の WAV を書く。
@@ -417,3 +417,12 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   口は伝搬の車体の箱の中にあるので、この道だけ箱の前端を前面板まで下げる(`tanksnd_prop_set_front`)。呼ばなければ、前からある音は 1 標本も違わない。
   `data/weapons.json` も変わった(値の表だけ)。車内の機関部の場所が変わったので、`data/interior` は `make_interior_sources.py` → `bake_interior.py` で焼き直す
   (焼き直さなくても鳴る。違いは 0.5 dB 以下)。
+- 2026-12-30(API 16): 手回しの始動(`tools/tank_track_sound/engine_start/作業メモ_2026-12-30_手回し始動.md`)。追従のとき、`tanksnd_vehicle_engine` に 2 つ足した。
+  - `TANKSND_ENGINE_HAND_CRANK`: 二人が後ろで回す。はずみ車が速くなり、約 45 秒でほぼいっぱい。`TANKSND_ENGINE_STOP` で手を離す(惰性で回り続け、鳴る)。
+  - `TANKSND_ENGINE_HAND_LEVER`: レバーを入れる。1 回だけ。掛かれば自分で RUN、力が足りなければ自分で STOP に戻る。はずみ車が止まっていれば何もしない。
+  - `tanksnd_vehicle_hand_crank_rpm(v)`: 手回しの回転数(はずみ車はその 143 倍)。
+  - `tanksnd_vehicle_set_hand_crank(v, rpm)`: ホストの手回しの回転数を渡す。`HAND_CRANK` と `HAND_LEVER` の直前に呼ぶと、画面と音が必ず同じ段を選ぶ(音を切っている間に回した場合も)。
+  - ホストが渡すクランクの回転は `UE/.../Mechanism/EngineStartHand.h`(`tanksnd_start_trace data hand <EngineStartHand.h>` が書く)。手回しの速さを 2.5 rpm 刻みの 28 段に丸め、
+    段ごとに 1 本の回転の線がある。音も同じ段に丸めて同じ計算を回す。燃える気筒は `tanksnd_vehicle_ignition` で、電動と同じ。
+  - `data/engine_start.json` と `data/vehicle_mix.json`(音源 1 つ `hand_crank_port`)が変わったので、ライブラリと一緒に入れ替える。`data/interior` は焼き直さなくてよい。
+    `vehicle_mix.json` は音源の欄だけを足した。`bake_vehicle_mix.py` を今の numpy・scipy で全部焼き直すと `hull_shake` の値が 5 桁目で変わる。

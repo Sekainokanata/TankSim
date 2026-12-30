@@ -1,6 +1,7 @@
 #include "TigerDrive.h"
 
 #include "EngineStart.h"
+#include "EngineStartHand.h"
 
 #include <cmath>
 #include <cstring>
@@ -845,16 +846,43 @@ namespace TigerDrive
 		return P.CurveNm[N - 1];
 	}
 
-	double StartSeconds()
+	static int HandLevel(int Level) { return Level < EngineStartHand::Levels ? Level : EngineStartHand::Levels - 1; }
+
+	bool StartCatches(int Level) { return Level < 0 || EngineStartHand::Release[HandLevel(Level)] >= 0; }
+
+	double StartSeconds(int Level)
 	{
-		return (EngineStart::Count - 1) * EngineStart::Step;
+		namespace H = EngineStartHand;
+		if (Level < 0)
+		{
+			return (EngineStart::Count - 1) * EngineStart::Step;
+		}
+		if (StartCatches(Level))
+		{
+			return H::Release[HandLevel(Level)] + 2;      // it idles
+		}
+		int Last = H::Count - 1;
+		while (Last > 0 && H::Rpm[HandLevel(Level)][Last] <= 0)
+		{
+			--Last;
+		}
+		const double Stands = (Last + 1) * H::Step;
+		return Stands > 1.1 ? Stands : 1.1;               // the men see that it does not run
 	}
 
-	static double StartRpm(double Time)
+	/** When the starter is let go, the engine turns by itself; never for a start that fails. */
+	static double StartRelease(int Level)
 	{
-		const double At = Clamp(Time / EngineStart::Step, 0, EngineStart::Count - 1);
-		const int K = At < EngineStart::Count - 2 ? static_cast<int>(At) : EngineStart::Count - 2;
-		return EngineStart::Rpm[K] + (EngineStart::Rpm[K + 1] - EngineStart::Rpm[K]) * (At - K);
+		return Level < 0 ? EngineStart::Release : StartCatches(Level) ? static_cast<double>(EngineStartHand::Release[HandLevel(Level)]) : 1e9;
+	}
+
+	static double StartRpm(double Time, int Level)
+	{
+		const float* Rpm = Level < 0 ? EngineStart::Rpm : EngineStartHand::Rpm[HandLevel(Level)];
+		const int Count = Level < 0 ? EngineStart::Count : EngineStartHand::Count;
+		const double At = Clamp(Time / (Level < 0 ? EngineStart::Step : EngineStartHand::Step), 0, Count - 1);
+		const int K = At < Count - 2 ? static_cast<int>(At) : Count - 2;
+		return Rpm[K] + (Rpm[K + 1] - Rpm[K]) * (At - K);
 	}
 
 	double FDrive::FuelToTurn(double Rpm, int FanStage) const
@@ -907,8 +935,8 @@ namespace TigerDrive
 		if (In.StartTime >= 0)
 		{
 			// the crank follows the calculated start; what the starter does not turn, the fuel does
-			const double Then = StartRpm(In.StartTime + Dt) / ToRpm;
-			Throttle = In.StartTime < EngineStart::Release ? 0 : Clamp((P.EngineInertia * (Then - Crank) / Dt + Loss + Aux) / (Full + Loss), 0, 1);
+			const double Then = StartRpm(In.StartTime + Dt, In.StartLevel) / ToRpm;
+			Throttle = In.StartTime < StartRelease(In.StartLevel) ? 0 : Clamp((P.EngineInertia * (Then - Crank) / Dt + Loss + Aux) / (Full + Loss), 0, 1);
 			EngineTorque = P.EngineInertia * (Then - Crank) / Dt;
 		}
 		else

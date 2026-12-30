@@ -29,6 +29,7 @@ namespace DriveSound
 		bool bListenerFollows = false;            // the listener is a camera tied to the vehicle
 		int FanStage = 1;
 		int Engine = TANKSND_ENGINE_RUN;          // TANKSND_ENGINE_*
+		double HandCrankRpm = 0;                  // of the inertia starter; stays while the lever is in
 		bool bFires = false;                      // the main gun is fired in this frame; from Next: now
 		tanksnd_vehicle_shot Shot = {};           // the elevation is always filled in
 		struct FMachineGun

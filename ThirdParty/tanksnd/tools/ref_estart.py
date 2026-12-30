@@ -67,7 +67,7 @@ def scene(name):
     exh = A.exhaust_standin(r, dist=1.0)
     ticks = A.valvetrain_ticks(r, dist=1.0)
     n = len(r["rpm"])
-    w0 = n // 2
+    w0 = n // 2 if name != "inertia" else int(50 * FS)      # the engine runs
     stems = {f"carb{k + 1}": c for k, c in enumerate(carbs)}
     stems.update({"hiss": hiss, "exhaust_standin": exh, "valvetrain_standin": ticks})
     if starter is not None:

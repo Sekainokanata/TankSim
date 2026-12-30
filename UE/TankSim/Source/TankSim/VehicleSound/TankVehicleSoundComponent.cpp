@@ -372,7 +372,7 @@ public:
 				}
 				if (Applied.Engine != Moment.Engine)
 				{
-					Sound->SetEngine(Moment.Engine);
+					Sound->SetEngine(Moment.Engine, Moment.HandCrankRpm);
 					Applied.Engine = Moment.Engine;
 				}
 				Input = Moment.Input;

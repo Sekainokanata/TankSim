@@ -63,7 +63,9 @@ namespace DriveSound
 		Out.Input.driver.brake_l = Out.Input.driver.brake_r = Drive.Braking;
 		Out.Input.driver.steer = SteerOf(In.Steer);
 		Out.FanStage = In.FanStage;
-		Out.Engine = !In.bIgnition ? TANKSND_ENGINE_STOP : In.StartTime >= 0 ? TANKSND_ENGINE_START : TANKSND_ENGINE_RUN;
+		Out.Engine = !In.bIgnition ? (In.bHandCranks ? TANKSND_ENGINE_HAND_CRANK : TANKSND_ENGINE_STOP) : In.StartTime < 0 ? TANKSND_ENGINE_RUN
+			: In.StartLevel < 0 ? TANKSND_ENGINE_START : TANKSND_ENGINE_HAND_LEVER;
+		Out.HandCrankRpm = In.HandCrankRpm;
 	}
 
 	bool FMoment::AddImpact(const tanksnd_hit& Impact, double Age)

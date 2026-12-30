@@ -1,0 +1,18 @@
+# The print of the track in the ground, see build.py.
+#   cmake -S sim/track_print -B sim/out/track_print && cmake --build sim/out/track_print --config Release
+cmake_minimum_required(VERSION 3.16)
+project(track_print CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+add_executable(press press.cpp)
+add_executable(print print.cpp)
+if(MSVC)
+  target_compile_options(press PRIVATE /W4 /utf-8)
+  target_compile_options(print PRIVATE /W4 /utf-8)
+else()
+  target_compile_options(press PRIVATE -Wall -Wextra -Wshadow)
+  target_compile_options(print PRIVATE -Wall -Wextra -Wshadow)
+endif()

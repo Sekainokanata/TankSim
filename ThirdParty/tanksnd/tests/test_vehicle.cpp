@@ -330,6 +330,75 @@ int main() {
         CHECK(ahead > 250 && ahead < 700, "level of the bow gun");
     }
 
+    // by hand (API 16): the flywheel, the lever too early, the start; the listener stands 3 m behind the rear plate
+    {
+        tanksnd_vehicle* H = tanksnd_vehicle_create(D, 0, 0, 1, err, sizeof err);
+        std::vector<float> l;
+        int decided = 0, fired = 0;
+        tanksnd_vehicle_motion hm{};
+        for (int s = 0; s < 2; ++s) for (int i = 0; i < 8; ++i) hm.wheel_load[s][i] = 1;
+        auto play = [&](double seconds) {
+            l.clear();
+            tanksnd_vehicle_input vi{};
+            tanksnd_vehicle_listener L{};
+            L.pos[0] = -7.7; L.pos[2] = 1.6; L.left[1] = 1;
+            float zero[TANKSND_BLOCK] = {}, a[TANKSND_BLOCK], b[TANKSND_BLOCK];
+            for (int k = 0; k < int(seconds * TANKSND_SAMPLE_RATE / TANKSND_BLOCK); ++k) {
+                tanksnd_vehicle_follow(H, &hm);
+                tanksnd_vehicle_begin(H, 0, &vi);
+                const int* burns = nullptr;
+                decided = tanksnd_vehicle_ignition(H, 0, &burns);
+                for (int i = 0; i < decided; ++i) fired += burns[i];
+                tanksnd_vehicle_render(H, 0, zero, zero, zero, &L, a, b);
+                l.insert(l.end(), a, a + TANKSND_BLOCK);
+            }
+            double e = 0;
+            for (float x : l) e += double(x) * x;
+            return 10 * std::log10(e / double(l.size()) / 4e-10 + 1e-9);
+        };
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_LEVER);
+        play(0.1);
+        CHECK(decided == -1, "the lever does nothing while no flywheel turns");
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_STOP);
+        play(3.5);
+        const double off = play(0.5);
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_CRANK);
+        play(9.5);
+        const double slow = play(0.5), rpm10 = tanksnd_vehicle_hand_crank_rpm(H);
+        CHECK(decided == -2 && fired == 0, "nothing burns while the men turn the crank");
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_LEVER);
+        play(4);
+        CHECK(decided == -2 && fired == 0 && tanksnd_vehicle_hand_crank_rpm(H) < 1, "20 rpm of the crank do not start the engine");
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_CRANK);
+        play(45);
+        const double fast = play(0.5), rpm45 = tanksnd_vehicle_hand_crank_rpm(H);
+        CHECK(rpm10 > 18 && rpm10 < 23 && rpm45 > 62 && rpm45 < 70, "the men: %.1f rpm after 10 s, %.1f after 45 s", rpm10, rpm45);
+        CHECK(off < slow - 10 && slow < fast - 10 && fast > 25 && fast < 60, "the flywheel is heard: %.0f, %.0f, %.0f dB", off, slow, fast);
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_STOP);
+        const double coasting = play(2), left = tanksnd_vehicle_hand_crank_rpm(H);
+        CHECK(coasting > fast - 6 && left < rpm45 - 1 && left > rpm45 - 4, "it runs on when they let go: %.0f dB, %.1f rpm", coasting, left);
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_LEVER);
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_LEVER);                       // a second time changes nothing
+        play(5);
+        CHECK(fired > 20 && decided == -1, "%.0f rpm start it: %d cylinders burnt before it ran", left, fired);
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_STOP); play(1);
+        fired = 0;
+        tanksnd_vehicle_set_hand_crank(H, 60);
+        CHECK(std::fabs(tanksnd_vehicle_hand_crank_rpm(H) - 60) < 1e-9, "the speed of the host");
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_LEVER);
+        tanksnd_vehicle_set_hand_crank(H, 10);                                      // too late
+        play(5);
+        CHECK(fired > 20 && decided == -1, "60 rpm of the host start it: %d cylinders burnt", fired);
+        l.reserve(size_t(60) * TANKSND_SAMPLE_RATE);
+        const long taken = g_allocs.load();
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_STOP); play(0.2);
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_CRANK); play(0.5);
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_LEVER); play(0.5);
+        CHECK(g_allocs.load() == taken, "no allocation while it is started by hand");
+        REPORT("start by hand: %.0f dB 3 m behind the rear plate after 10 s, %.0f after 45 s", slow, fast);
+        tanksnd_vehicle_destroy(H);
+    }
+
     // the track on the ground (API 12), standing: sliding, blows and what presses on the hull
     {
         tanksnd_track* T = tanksnd_track_create(D, 0, 3);

@@ -8,7 +8,8 @@
 // options (before the events): fps=<mean> (55)  jitter=<0..1> (0.4)  view=chase|side|driver (chase)
 //         lift=1 (the played file with the quiet parts turned up)  groups=<mask>  azimuth=<deg> elevation=<deg> (turret and gun when it fires, 0)
 // events: t=<s> with any of throttle= brake= gear= steer= hold= auto= home=1 fire=1 coax=0|1, bow=0|1 (triggers of the machine guns) belt=<s> (until a new
-// belt lies in the coaxial one) hit=<Sprgr|Pzgr39|sS>:<x>:<y> (a shell bursts there, a bullet flies on) engine=0|1 (off, starter) end=1, as
+// belt lies in the coaxial one) hit=<Sprgr|Pzgr39|sS>:<x>:<y> (a shell bursts there, a bullet flies on) engine=0|1 (off, starter)
+// crank=0|1 lever=1 (engine off: two men at the hand crank, the lever of the inertia starter) end=1, as
 // sim/drive_check
 //
 // Checked by check.py.
@@ -17,6 +18,7 @@
 #include "Playback.h"
 #include "TankVehicleSound.h"
 #include "TigerDrive.h"
+#include "HandCrank.h"
 
 #include <chrono>
 #include <cmath>
@@ -147,6 +149,7 @@ int main(int Argc, char** Argv)
 	FInput Input;
 	double Shift = 0, Since = 0, End = 1e9, Game = 0, Heard = 0;
 	bool bAuto = false, bJump = true, bOpen = true, bFires = false, bCoax = false, bBow = false;
+	FHandCrank Crank;
 	int Engine = TANKSND_ENGINE_RUN, Blows = 0, Due = 0, Hits = 0, WrongHits = 0;
 	struct FBlow { double Time, Speed; int Place; };
 	std::vector<FBlow> Coming;                    // blows of the track on the ground that the sound has not reached yet
@@ -170,6 +173,8 @@ int main(int Argc, char** Argv)
 			else if (Key == "auto") { bAuto = X != 0; }
 			else if (Key == "home") { Drive->Place(0, 0, 0, Ground); bJump = true; }
 			else if (Key == "engine") { Input.bIgnition = X != 0; Input.StartTime = X != 0 ? 0 : -1; Input.Gear = 0; }
+			else if (Key == "crank") { Input.bHandCranks = X != 0; }
+			else if (Key == "lever") { Input.bHandCranks = false; Input.bIgnition = true; Input.StartTime = 0; Input.StartLevel = Crank.Level(); }
 			else if (Key == "fire") { bFires = X != 0; }
 			else if (Key == "coax") { bCoax = X != 0; }
 			else if (Key == "bow") { bBow = X != 0; }
@@ -198,7 +203,14 @@ int main(int Argc, char** Argv)
 		Input.bShifting = Shift > 0;
 		Shift -= Dt;
 		Drive->Step(Dt, Input, Ground);
-		if (Input.StartTime >= 0 && (Input.StartTime += Dt) >= StartSeconds()) { Input.StartTime = -1; }
+		if (Input.StartTime < 0) { Crank.Step(Dt, Input.bHandCranks); }
+		else if ((Input.StartTime += Dt) >= StartSeconds(Input.StartLevel))
+		{
+			Input.bIgnition = StartCatches(Input.StartLevel);
+			Input.StartTime = Input.StartLevel = -1;
+			Crank.Rpm = 0;
+		}
+		Input.HandCrankRpm = Crank.Rpm;
 		Game += Dt;
 		for (int K = 0; K < 20; ++K)
 		{
@@ -237,7 +249,7 @@ int main(int Argc, char** Argv)
 			float L[N], R[N];
 			tanksnd_vehicle_follow(Sound->Get(), &Now.Motion);
 			const auto T0 = std::chrono::steady_clock::now();
-			if (Engine != Now.Engine) { Sound->SetEngine(Now.Engine); Engine = Now.Engine; }
+			if (Engine != Now.Engine) { Sound->SetEngine(Now.Engine, Now.HandCrankRpm); Engine = Now.Engine; }
 			if (Now.bFires && !Sound->Fire(Now.Shot)) { std::fprintf(stderr, "no data of the gun\n"); return 1; }
 			if (!Sound->SetCoax(Now.Coax.bFires, Now.Coax.BeltChange, Now.Shot.elevation)
 				|| !Sound->SetHullGun(Now.Hull.bFires, Now.Hull.BeltChange, Now.HullAim[0], Now.HullAim[1])) { std::fprintf(stderr, "no data of the machine guns\n"); return 1; }

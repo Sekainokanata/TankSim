@@ -22,6 +22,7 @@
 #include "tanksnd/weapons.hpp"
 #include "echo.hpp"
 #include "impact.hpp"
+#include "hand_run.hpp"
 #include "start_run.hpp"
 #include "vehicle_mix.hpp"
 
@@ -172,7 +173,7 @@ struct Tap { int sig = -1; float gain = 1; int group = 0; };   // sig = index in
 // Everything begin hands to render. The host may keep several frames in flight, so that begin, its
 // engine models and render of three consecutive blocks run on three threads.
 struct Frame {
-    std::vector<Buf> sig;                   // drivetrain, aux, track L, track R, engine (4), forces
+    std::vector<Buf> sig;                   // drivetrain, aux, track L, track R, engine (5), forces
     std::vector<float*> drv, aux, trk[2];   // the parts' output arrays, into sig
     std::array<double, BLOCK> omega{}, load{};
     std::array<double, BLOCK> pedal{}, smoke{};                  // for the auxiliaries
@@ -424,7 +425,8 @@ struct tanksnd_vehicle {
     // the engine off and started (API 9)
     int engine = TANKSND_ENGINE_RUN;
     StartRun start;
-    IntakeStartSound starterSound;
+    HandRun hand;                           // API 16
+    IntakeStartSound starterSound, handSound;
     EngineFrame startFrame;
     Buf starter{};
 
@@ -438,8 +440,8 @@ struct tanksnd_vehicle {
         if (part == "track_L") return find(tanksnd_track_source_count(), tanksnd_track_source_name, atTrk[0]);
         if (part == "track_R") return find(tanksnd_track_source_count(), tanksnd_track_source_name, atTrk[1]);
         if (part == "engine") {
-            static const char* k[4] = {"exhaust_L", "exhaust_R", "intake", "engine_block"};
-            for (int i = 0; i < 4; ++i) if (name == k[i]) return atEng + i;
+            static const char* k[5] = {"exhaust_L", "exhaust_R", "intake", "engine_block", "hand_starter"};
+            for (int i = 0; i < 5; ++i) if (name == k[i]) return atEng + i;
         }
         return -1;
     }
@@ -497,7 +499,7 @@ struct tanksnd_vehicle {
         atTrk[0] = atAux + tanksnd_aux_source_count();
         atTrk[1] = atTrk[0] + tanksnd_track_source_count();
         atEng = atTrk[1] + tanksnd_track_source_count();
-        nSig = atEng + 4;                       // the forces follow (force())
+        nSig = atEng + 5;                       // the forces follow (force())
         block.init(J["engine_block"], seed + 4);
         head.init(J["head"]);
         trackY = J["track_y"].num();
@@ -543,6 +545,8 @@ struct tanksnd_vehicle {
         }
         starterSound.init(*dataStart(d), IntakeStartSound::Electric, seed + 5);
         start.begin(*dataStart(d));             // allocates
+        handSound.init(*dataStart(d), IntakeStartSound::Inertia, seed + 10);
+        hand.init(*dataStart(d));
         gun = dataGun(d);
         if (gun) {
             weapons.load(gun->weapons);
@@ -761,17 +765,35 @@ struct tanksnd_vehicle {
     }
 
     void ignition(Frame& f) {
-        f.decided = engine == TANKSND_ENGINE_STOP ? -2 : -1;
-        if (engine != TANKSND_ENGINE_START) return;
-        start.process(startFrame);
-        f.decided = std::min(startFrame.nEv, int(f.fired.size()));
-        std::copy_n(startFrame.evFired.begin(), f.decided, f.fired.begin());
+        f.decided = engine == TANKSND_ENGINE_STOP || engine == TANKSND_ENGINE_HAND_CRANK ? -2 : -1;
+        const bool byHand = engine == TANKSND_ENGINE_HAND_LEVER;
+        Buf& port = f.sig[size_t(atEng) + 4];
+        port.fill(0.f);
+        if (engine == TANKSND_ENGINE_START) {
+            start.process(startFrame);
+            sounds(f, starterSound);
+        } else if (byHand || engine == TANKSND_ENGINE_HAND_CRANK || (engine == TANKSND_ENGINE_STOP && hand.turning())) {
+            hand.process(startFrame);                    // the flywheel is heard as long as it turns
+            sounds(f, handSound);
+            port = starter;
+        }
+        if (engine == TANKSND_ENGINE_START || byHand) {
+            f.decided = std::min(startFrame.nEv, int(f.fired.size()));
+            std::copy_n(startFrame.evFired.begin(), f.decided, f.fired.begin());
+        }
+        // the pinion has run down, all cylinders burn
+        if ((engine == TANKSND_ENGINE_START && start.sinceRelease() > 1.5) || (byHand && hand.sinceRelease() > 1.5)) engine = TANKSND_ENGINE_RUN;
+        if (byHand && (engine == TANKSND_ENGINE_RUN || hand.failed())) {
+            hand.rest();
+            if (engine != TANKSND_ENGINE_RUN) engine = TANKSND_ENGINE_STOP;
+        }
+    }
+    void sounds(Frame& f, IntakeStartSound& s) {
         float* out[IntakeStartSound::COUNT] = {};
         out[IntakeStartSound::Starter] = starter.data();
-        starterSound.process(startFrame, out);
+        s.process(startFrame, out);
         float* bay = f.sig[size_t(atEng) + 3].data();
         for (int k = 0; k < N; ++k) bay[k] += starter[size_t(k)];
-        if (start.sinceRelease() > 1.5) engine = TANKSND_ENGINE_RUN;     // the pinion has run down, all cylinders burn
     }
 
     void forces(Frame& fr) {
@@ -1204,8 +1226,15 @@ void tanksnd_vehicle_follow(tanksnd_vehicle* v, const tanksnd_vehicle_motion* m)
 }
 void tanksnd_vehicle_engine(tanksnd_vehicle* v, int what) {
     if (what == TANKSND_ENGINE_START && v->engine != TANKSND_ENGINE_START) v->start.begin(*dataStart(v->data));
+    if (what == TANKSND_ENGINE_HAND_CRANK) v->hand.crank();
+    else if (what == TANKSND_ENGINE_HAND_LEVER) {
+        v->hand.lever();
+        if (v->hand.phase() != HandRun::LEVER) return;              // no flywheel turns, or it is pulled already
+    } else v->hand.rest();
     v->engine = what;
 }
+double tanksnd_vehicle_hand_crank_rpm(const tanksnd_vehicle* v) { return v->hand.handleRpm(); }
+void tanksnd_vehicle_set_hand_crank(tanksnd_vehicle* v, double rpm) { v->hand.set(rpm); }
 int tanksnd_vehicle_ignition(const tanksnd_vehicle* v, int frame, const int** fired) {
     if (fired) *fired = v->frames[frame].fired.data();
     return v->frames[frame].decided;
