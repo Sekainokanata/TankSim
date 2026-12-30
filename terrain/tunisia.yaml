@@ -56,7 +56,7 @@ sky:                                       # make_sky.py; in Unreal ue_tunisia.w
       cloud_height: 500                    # m from the lowest base to the highest top; estimated, a flat layer under dry air
       thin: 0.10                           # thickness where the low cloud has gaps, part of the thickest; estimated: high cloud covers 0.92-0.96 above them
       high_cloud_lets_through: 0.93        # estimated, thin ice cloud
-      cloud_light: 1.0                     # brightness of the clouds in Unreal, so that light() gives the light of ERA5; measured there
+      cloud_light: 0.50                    # brightness of the clouds in Unreal, so that light() gives the light of ERA5; measured there
       haze: 0.012
       exposure: 0.2
     clear:                                 # the first version of 2026-12-24: fair weather, estimated (nearest: 23 April, 28.7 deg C, cover 0.36, but wind from the south)

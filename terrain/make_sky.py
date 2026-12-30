@@ -42,7 +42,7 @@ def field(cover: float, thin: float, rng) -> np.ndarray:
     lumps = noise(2500 * metre, 0.45, rng) + 0.55 * noise(9000 * metre, 0.5, rng) + 0.22 * noise(700 * metre, 0.5, rng)
     a = ranks(lumps)
     gap = 1 - cover
-    return np.where(a < gap, thin * a / gap, thin + (1 - thin) * (np.maximum(a - gap, 0) / cover) ** 0.8)
+    return np.where(a < gap, thin * (0.5 + 0.5 * a / gap), thin + (1 - thin) * (np.maximum(a - gap, 0) / cover) ** 0.8)
 
 
 def through(depth: np.ndarray) -> np.ndarray:

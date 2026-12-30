@@ -265,7 +265,6 @@ def _plant(name: str, kind: int, tex: dict, half: float, pressed, beyond: float 
     """beyond: m; the coarse plants for far away begin where the fine ones end. photo: colour and, as alpha, the outline of the leaves."""
     more = {"blend_mode": unreal.BlendMode.BLEND_MASKED, "opacity_mask_clip_value": 0.35} if photo else {}
     g = _Graph(name, two_sided=True, **more, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE, used_with_instanced_static_meshes=True)
-    broad = beyond > 0 and kind == 0
     vertex = g.node(unreal.MaterialExpressionVertexColor)
     size, fields, what = g.number(half), g.picture(tex["fields"], True), g.number(kind)
     if photo:
@@ -274,21 +273,19 @@ def _plant(name: str, kind: int, tex: dict, half: float, pressed, beyond: float 
                      {"oThrough": 3, "oRough": 1}, "float3 oColour;\n", "\nreturn oColour;\n")
         g.out(look, _prop.MP_OPACITY_MASK, "A")
     else:
-        # the broad sheets of the crop have no shadow side (below): as dark together as the fine stalks with theirs
-        shade = "\noColour *= float3(0.72, 0.71, 0.64); oThrough *= float3(0.72, 0.71, 0.64);" if broad else ""
+        # no leaf has a shadow side (below), but a field of crop is darker than one stalk: measured in clear weather
+        shade = "\noColour *= float3(0.72, 0.71, 0.64); oThrough *= float3(0.72, 0.71, 0.64);" if kind == 0 else ""
         e = g.custom("plants.hlsl", {"Pos": g.metres(), "Half": size, "Kind": what, "V": (vertex, ""), "Fields": fields}, 3,
                      {"oThrough": 3, "oRough": 1}, "float3 oColour;\n", shade + "\nreturn oColour;\n")
     g.out(e, _prop.MP_BASE_COLOR)
     g.out(e, _prop.MP_SUBSURFACE_COLOR, "oThrough")
     g.out(e, _prop.MP_ROUGHNESS, "oRough")
     g.out(g.number(0.25), _prop.MP_SPECULAR)
-    if broad:                                                 # light from above on both sides of the broad sheets: Unreal turns the back downwards, and half of them were dark
-        side = g.node(unreal.MaterialExpressionTwoSidedSign)
-        up = g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(0, 0, 1))
-        turned = g.node(unreal.MaterialExpressionMultiply)
-        g.join(up, turned, "A")
-        g.join(side, turned, "B")
-        g.out(turned, _prop.MP_NORMAL)
+    # light from above on both sides of the leaves, as the normals of the models say: Unreal turns the back downwards, and under a grey sky it was black
+    turned = g.node(unreal.MaterialExpressionMultiply)
+    g.join(g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(0, 0, 1)), turned, "A")
+    g.join(g.node(unreal.MaterialExpressionTwoSidedSign), turned, "B")
+    g.out(turned, _prop.MP_NORMAL)
     local = g.node(unreal.MaterialExpressionLocalPosition)
     metres = g.node(unreal.MaterialExpressionMultiply, const_b=0.01)
     g.join(local, metres, "A")
@@ -560,10 +557,12 @@ def _sky(ground: float, kind: dict) -> None:
     clouds.set_actor_label("Clouds")
     if low:                                                      # otherwise the fair-weather clouds that come with Unreal
         c = clouds.get_component_by_class(unreal.VolumetricCloudComponent)
-        for key, value in {"layer_bottom_altitude": low["base_m"] / 1000, "layer_height": low["height_m"] / 1000, "tracing_start_max_distance": 60.0,
+        for key, value in {"layer_bottom_altitude": low["base_m"] / 1000, "layer_height": low["height_m"] / 1000, "tracing_start_max_distance": 150.0,
                            "tracing_max_distance": 25.0, "material": _overcast(low),
                            # samples every 40 m, or a layer this thin gets three of them overhead; towards the sun only as far as the layer reaches
-                           "view_sample_count_scale": 4.0, "shadow_tracing_distance": 1.5}.items():
+                           "view_sample_count_scale": 4.0, "shadow_tracing_distance": 1.5,
+                           # the blue sky lights the tops, not the base: water drops are grey from below
+                           "sky_light_cloud_bottom_occlusion": 0.9}.items():
             c.set_editor_property(key, value)
     look = s.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
     look.set_actor_label("Exposure")
