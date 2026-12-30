@@ -439,7 +439,7 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   - `data/propagation.json` に `terrain` が増えた。古いデータでも既定の同じ値で動く。`data/interior` は焼き直さなくてよい。
 - 2026-12-30(API 18): 履帯のきしみ(`tools/tank_track_sound/作業メモ_2026-12-30_きしみ.md`)。`tanksnd_vehicle_set_squeal(v, 状態, dB)` を 1 回呼ぶ。
   - 状態は `TANKSND_SQUEAL_DRY`(乾いた土ぼこりとさび)、`WET`(ぬれた土)、`MUD`(泥が詰まった)、`OFF`。何も呼ばなければ `OFF` で、1 標本も違わない。1943-04-24 は `DRY`。
-  - dB は `track_sound.yaml` の `squeal.gain_db`(-10)に足す。動画と比べて決めたら yaml に移して `bake_track.py` で焼き直す。
+  - dB は `track_sound.yaml` の `squeal.gain_db`(-10、2026-12-31 に録音 3 本と比べて決めた)に足す。
   - ホストが足して渡す値はない。張力は音の駆動系の起動輪の力、横の力は `tanksnd_vehicle_follow` の向き・速さ・輪の荷重から出す。
   - 音は今ある音源(起動輪、誘導輪、転輪の前・中・後ろ)に足すので、置き場所は増えない。計算は両側で 1 ブロック約 0.5 ms。
   - `data/track.json` に `squeal` が増えた。ライブラリと data を同じコミットでそろえる(古い `track.json` では読み込みに失敗する)。`data/interior` は焼き直さなくてよい。

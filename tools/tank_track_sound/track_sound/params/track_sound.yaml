@@ -137,7 +137,7 @@ ground_slide:   # 2026-12-24 追加。履帯が地面に対して滑るときの
     mud:              {value: 1000, unit: Hz, status: estimated, source: "推定"}
 
 squeal:   # 2026-12-30 追加(W8)。履帯のきしみ: 滑りが速いほど摩擦が下がるので、リンクと転輪の固有振動が自分で育つ(くっついて滑る振動)。式と根拠は ../作業メモ_2026-12-30_きしみ.md
-  gain_db:            {value: -10, unit: dB, status: provisional, source: "全体の大きさ。0 dB は、ピン1本・歯1枚が全部の幅で一緒に滑るときの計算どおり(1 m で 90〜115 dB)。実物は耳の一部だけが当たるので下げた。ありうる範囲は 0〜-20 dB。動画と比べて本拠が決める"}
+  gain_db:            {value: -10, unit: dB, status: estimated, source: "全体の大きさ。0 dB は、ピン1本・歯1枚が全部の幅で一緒に滑るときの計算どおり(1 m で 90〜115 dB)。実物は耳の一部だけが当たるので下げた。ありうる範囲は 0〜-20 dB。2026-12-31 に戦車と重機の録音3本と比べて -10 に決めた(docs/hills_squeal_2026-12-30.md)"}
   pin_radius:         {value: 0.014, unit: m, status: confirmed, source: "running_gear.yaml pin_diameter 28 mm(Hamby 1.1 in)"}
   bend_radius:        {value: [0.4155, 0.3816, 0.426], unit: m, status: derived, source: "2026-12-31 履板と誘導輪の寸法の直し(docs/track_link_2026-12-31.md)で 直した。誘導輪はリムの半径 0.350 + ピンの深さ 0.026 + 平らな履板の分 0.0056(前の 0.41 はピンの深さを二重に足していた)、転輪は 0.400 + 0.026。前 [0.4155, 0.41, 0.43]: ピンの列が曲がる半径: 起動輪(rig の sprocket_radius)、誘導輪(半径 0.38 + ピンまで 0.03)、第1・第8転輪(0.40 + 0.03)。ピンの滑る速さ = pin_radius × 速さ ÷ この半径"}
   rest_tension:       {value: 7460, unit: N, status: derived, source: "2026-12-31 履板と誘導輪の寸法の直し(docs/track_link_2026-12-31.md)で 6150 から(たるみ 0.3043 1/m)。前: 止まっているときの上の履帯の水平の張力 = 重さ ÷ たるみの曲率 = 30.1 kg × 9.81 ÷ 0.13 m ÷ 0.369 1/m(CAD の rest_sag)。リンクの質量(CAD 26.76 kg + ピン)に比例する"}
