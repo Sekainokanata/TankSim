@@ -325,6 +325,7 @@ void tanksnd_prop_set_env(tanksnd_prop* p, const tanksnd_prop_env* e) {
 }
 void tanksnd_prop_set_position(tanksnd_prop* p, const double q[3]) { p->p.setPosition({q[0], q[1], q[2]}); }
 void tanksnd_prop_set_front(tanksnd_prop* p, double x) { p->p.setHullFront(x); }
+void tanksnd_prop_set_terrain(tanksnd_prop* p, const float* heights, int n) { p->p.setTerrain(heights, n); }
 void tanksnd_prop_set_minimum_phase(tanksnd_prop* p, int on) { p->p.setMinimumPhase(on != 0); }
 void tanksnd_prop_reset(tanksnd_prop* p, const double pose[3], const double lis[3]) {
     VehiclePose v; v.x = pose[0]; v.y = pose[1]; v.yaw = pose[2];

@@ -477,6 +477,40 @@ int main() {
         CHECK(tanksnd_vehicle_interior_dry(V, "arm1_L") && tanksnd_vehicle_interior_dry(V, "engine_mount_fw0")
               && !tanksnd_vehicle_interior_dry(V, "nonsense"), "interior points");
     }
+    // heights of the ground (API 17): level ones change nothing, a hill in the way takes the engine, the tracks and the gun
+    {
+        const int n = 700;
+        std::vector<float> heights(200), none(200, 12.f);
+        for (size_t i = 0; i < heights.size(); ++i) { const double x = 300.0 * double(i) / 199 - 150; heights[i] = float(12 + 25 * std::exp(-x * x / 1600)); }
+        double run[3] = {}, bang[3] = {};
+        for (int q = 0; q < 3; ++q) {
+            tanksnd_vehicle* H = tanksnd_vehicle_create(D, 1, 1500, 7, err, sizeof err);
+            tanksnd_vehicle_input go{}; go.driver.throttle = 0.5;
+            tanksnd_vehicle_listener far{}; far.pos[1] = 300; far.pos[2] = 1.6; far.left[0] = 1;
+            tanksnd_vehicle_shot shot{}; shot.ammo = "Pzgr39";
+            std::vector<float> l(size_t(n * N)), r(l.size());
+            Host e;
+            const long before = g_allocs.load();
+            for (int b = 0; b < n; ++b) {
+                if (q) tanksnd_vehicle_set_terrain(H, q == 1 ? none.data() : heights.data(), 200);
+                if (b == 450) tanksnd_vehicle_fire(H, &shot);
+                tanksnd_vehicle_begin(H, 0, &go);
+                e.run(tanksnd_vehicle_engine_omega(H, 0));
+                tanksnd_vehicle_render(H, 0, e.a.data(), e.b.data(), e.c.data(), &far, &l[size_t(b * N)], &r[size_t(b * N)]);
+            }
+            CHECK(g_allocs.load() == before, "no allocation with heights");
+            l.resize(size_t(n * N));
+            for (float v : l) bang[q] = std::max(bang[q], double(std::fabs(v)));
+            l.resize(size_t(450 * N));
+            run[q] = rms(l, size_t(300 * N));
+            tanksnd_vehicle_destroy(H);
+        }
+        auto dB = [](double a, double b) { return 20 * std::log10(a / b); };
+        REPORT("300 m, level heights: %.2f dB running, %.2f dB main gun; a hill of 25 m between: %.1f and %.1f dB",
+               dB(run[1], run[0]), dB(bang[1], bang[0]), dB(run[2], run[0]), dB(bang[2], bang[0]));
+        CHECK(std::fabs(dB(run[1], run[0])) < 0.1 && std::fabs(dB(bang[1], bang[0])) < 0.3, "level heights change nothing");
+        CHECK(dB(run[2], run[0]) < -3 && dB(bang[2], bang[0]) < -8, "the hill is in the way");
+    }
     tanksnd_vehicle_destroy(V);
     tanksnd_vehicle_destroy(W);
     tanksnd_data_free(D);
