@@ -1,6 +1,7 @@
 // Squeal and creak of one track (2026-12-30, API 18; tank_track_sound 作業メモ_2026-12-30_きしみ.md): dry pins in their holes
 // where the track bends, guide teeth against the rims of the wheels.
 //
+// Dust, rust and wear debris in a contact come and go while it slides, so each one squeals only in patches (API 19).
 // No tones are played. Friction falls with the sliding speed, so it feeds the natural vibrations of the link (and of the
 // wheel) until their speed is about the sliding speed; which one wins, and whether any does, follows from the force, the speed
 // and the state of the surfaces. Each contact is solved sample by sample: modes + dry friction (stick or slip).
@@ -68,9 +69,6 @@ public:
     };
     void init(const Json& trackJson, int side, uint64_t seed);
     void set(State state, double gainDb);        // gainDb on top of squeal.gain_db
-    // Dust, rust and wear debris in a contact come and go while it slides, so a dry contact squeals only in patches
-    // (API 19). false: every contact squeals all the time, sample for sample as API 18
-    void setPatches(bool on) { patches_ = on; }
     State state() const { return state_; }
     // adds to out[place], n <= BLOCK; no allocation
     void process(const Input& in, int n, float* const* out);
@@ -84,7 +82,6 @@ private:
     double pitch_ = 0.13, pin_ = 0.014, bend_[3] = {0.4155, 0.41, 0.43}, rest_ = 6150, wobble_ = 0, wobbleWay_ = 0.015, slide_ = 0.175, touch_ = 0, wheelLoad_ = 34950;
     double base_ = 1, gain_ = 1, pull_ = 0, yaw_ = 0, s_ = 0, wander_[8] = {}, level_ = 0;
     double patchFrom_ = 0, patchSoft_ = 1, patchWay_ = 0.3, patchCommon_ = 0, common_ = 0;
-    bool patches_ = true;
     State state_ = Off, now_ = Dry;
     Rng rng_, patchRng_;
     std::array<double, BLOCK> N_{}, V_{};

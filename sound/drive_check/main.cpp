@@ -7,7 +7,7 @@
 // ground: flat | course (the lane ahead of cad/build_course.py) | slope:<deg> (from X = 10 m) | hill:<m> (all round, 100 m from the start)
 // options (before the events): fps=<mean> (55)  jitter=<0..1> (0.4)  view=chase|side|far|driver (chase; far: 200 m to the left)
 //         lift=1 (the played file with the quiet parts turned up)  groups=<mask>  azimuth=<deg> elevation=<deg> (turret and gun when it fires, 0)
-//         squeal=dry|wet|mud[:<dB>] (off)   steady=1 (it does not come and go)
+//         squeal=dry|wet|mud[:<dB>] (off)
 // events: t=<s> with any of cruise=<km/h> (throttle to hold it, 0: off) throttle= brake= gear= steer= hold= auto= home=1 fire=1 coax=0|1, bow=0|1 (triggers of the machine guns) belt=<s> (until a new
 // belt lies in the coaxial one) hit=<Sprgr|Pzgr39|sS>:<x>:<y> (a shell bursts there, a bullet flies on) engine=0|1 (off, starter)
 // crank=0|1 lever=1 (engine off: two men at the hand crank, the lever of the inertia starter) end=1, as
@@ -111,7 +111,7 @@ int main(int Argc, char** Argv)
 
 	double Fps = 55, Jitter = 0.4;
 	std::string View = "chase";
-	int Groups = TANKSND_GROUP_ALL, Event = 6, Squeal = TANKSND_SQUEAL_OFF, Steady = 0;
+	int Groups = TANKSND_GROUP_ALL, Event = 6, Squeal = TANKSND_SQUEAL_OFF;
 	double SquealGain = 0;
 	bool bLift = false;
 	tanksnd_vehicle_shot Shot = {};
@@ -122,7 +122,6 @@ int main(int Argc, char** Argv)
 		else if (E.rfind("jitter=", 0) == 0) { Jitter = std::atof(E.c_str() + 7); }
 		else if (E.rfind("view=", 0) == 0) { View = E.substr(5); }
 		else if (E.rfind("groups=", 0) == 0) { Groups = std::atoi(E.c_str() + 7); }
-		else if (E.rfind("steady=", 0) == 0) { Steady = std::atoi(E.c_str() + 7); }
 		else if (E.rfind("squeal=", 0) == 0)
 		{
 			const std::string Of = E.substr(7, 3);
@@ -143,7 +142,6 @@ int main(int Argc, char** Argv)
 	tanksnd_vehicle_set_ground(Sound->Get(), TANKSND_PROP_GROUND_SOIL);
 	tanksnd_vehicle_set_groups(Sound->Get(), Groups);
 	tanksnd_vehicle_set_squeal(Sound->Get(), Squeal, SquealGain);
-	tanksnd_vehicle_set_squeal_steady(Sound->Get(), Steady);
 	const tanksnd_drivetrain* Chain = tanksnd_vehicle_drivetrain(Sound->Get());
 
 	std::FILE* Csv = std::fopen((std::string(Argv[4]) + ".csv").c_str(), "w");

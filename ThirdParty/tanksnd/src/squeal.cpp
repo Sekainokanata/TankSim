@@ -202,10 +202,10 @@ void TrackSqueal::process(const Input& in, int n, float* const* out) {
     for (auto& s : sum_) std::fill_n(s.begin(), n, 0.0);
     const double links = double(squeaky_.size());
     const double keep = std::exp(-travelled / patchWay_), renew = std::sqrt(1 - keep * keep);
-    if (patches_) common_ = keep * common_ + renew * patchRng_.normal();
+    common_ = keep * common_ + renew * patchRng_.normal();
     for (int i = 0; i < COUNT; ++i) {
         Spot& s = spots_[size_t(i)];
-        if (patches_) s.patch = keep * s.patch + renew * patchRng_.normal();
+        s.patch = keep * s.patch + renew * patchRng_.normal();
         if (!rests) s.force += 0.3 * (target[i] - s.force);
         if (((s.force < 1 && s.last < 1) || rests) && s.c.quiet()) { s.last = 0; continue; }
         const bool pin = i < GUIDE1;
@@ -231,11 +231,8 @@ void TrackSqueal::process(const Input& in, int n, float* const* out) {
             s.fall = std::min(fallShare_[now_] * squeaky_[w], 1.0);
             s.c.tune(tune_[w], extraLoss_[now_]);
         }
-        double fall = s.fall;
-        if (patches_) {
-            const double z = patchCommon_ * common_ + std::sqrt(1 - patchCommon_ * patchCommon_) * s.patch;
-            fall *= std::clamp((z - patchFrom_) / patchSoft_, 0.0, 1.0);
-        }
+        const double z = patchCommon_ * common_ + std::sqrt(1 - patchCommon_ * patchCommon_) * s.patch;
+        const double fall = s.fall * std::clamp((z - patchFrom_) / patchSoft_, 0.0, 1.0);
         s.c.process(mu, fall, N_.data(), V_.data(), n, base_ * gain_, sum_[size_t(s.at)].data());
     }
     s_ += travelled;

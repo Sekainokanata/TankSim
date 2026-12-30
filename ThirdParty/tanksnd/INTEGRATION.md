@@ -443,4 +443,4 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   - ホストが足して渡す値はない。張力は音の駆動系の起動輪の力、横の力は `tanksnd_vehicle_follow` の向き・速さ・輪の荷重から出す。
   - 音は今ある音源(起動輪、誘導輪、転輪の前・中・後ろ)に足すので、置き場所は増えない。計算は両側で 1 ブロック約 0.5 ms。
   - `data/track.json` に `squeal` が増えた。ライブラリと data を同じコミットでそろえる(古い `track.json` では読み込みに失敗する)。`data/interior` は焼き直さなくてよい。
-- 2026-12-31(API 19): きしみが出たり消えたりする(`docs/hills_squeal_2026-12-30.md`)。呼び方は変わらない。前のように旋回の間ずっと鳴らすなら `tanksnd_vehicle_set_squeal_steady(v, 1)`。`data/track.json` に `squeal.patch_*` が増えたので、ライブラリと一緒に入れ替える。
+- 2026-12-31(API 19): きしみが出たり消えたりする(`docs/hills_squeal_2026-12-30.md`)。呼び方は変わらない。`data/track.json` に `squeal.patch_*` が増えたので、ライブラリと一緒に入れ替える。

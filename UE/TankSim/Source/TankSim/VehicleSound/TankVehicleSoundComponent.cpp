@@ -94,7 +94,6 @@ public:
 		int32 Hatches = 0;
 		int32 Squeal = TANKSND_SQUEAL_DRY;       // from the game when it moves the vehicle
 		float SquealDb = 0.f;
-		bool bSteadySqueal = false;
 		bool bHeadset = false;
 		bool bHold = true;
 	};
@@ -433,7 +432,6 @@ private:
 	{
 		int32 Gear = MIN_int32, FanStage = 0, Ground = -1, Hatches = -1, Headset = -1, Hold = -1, Engine = TANKSND_ENGINE_RUN, Squeal = -1;
 		float SquealDb = 0.f;
-		bool bSteadySqueal = false;
 	};
 
 	static void RunStages(void*, TankVehicleSound::FTankVehicleSound::FJob Job, void* Context)
@@ -509,11 +507,6 @@ private:
 			Sound.SetSqueal(C.Squeal, C.SquealDb);
 			Applied.Squeal = C.Squeal;
 			Applied.SquealDb = C.SquealDb;
-		}
-		if (Applied.bSteadySqueal != C.bSteadySqueal)
-		{
-			Sound.SetSquealSteady(C.bSteadySqueal);
-			Applied.bSteadySqueal = C.bSteadySqueal;
 		}
 		if (Applied.Hold != static_cast<int32>(C.bHold))
 		{
@@ -788,7 +781,6 @@ void UTankVehicleSoundComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	C.Hatches = static_cast<int32>(Hatches);
 	C.bHeadset = bHeadset;
 	C.SquealDb = SquealDb;
-	C.bSteadySqueal = bSteadySqueal;
 	C.bHold = !bMoveActor;
 	const bool bInside = bFollowVehicle ? bInsideNow : Get(Inside, bListenerInside ? 1.f : 0.f) > 0.5f;
 	C.Listener.inside = bInside ? 1 : 0;

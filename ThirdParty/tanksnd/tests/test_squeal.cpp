@@ -77,10 +77,9 @@ int main() {
     }
     // ---- one track
     const Json T = Json::load(root + "/data/track.json");
-    auto track = [&](TrackSqueal::State st, double v0, double v1, double yaw, double pull, double seconds = 4, bool steady = true, uint64_t seed = 3) {
+    auto track = [&](TrackSqueal::State st, double v0, double v1, double yaw, double pull, double seconds = 12) {
         TrackSqueal t;
-        t.init(T, 0, seed);
-        t.setPatches(!steady);
+        t.init(T, 0, 3);
         t.set(st, 0);
         std::vector<float> o[TrackSqueal::PLACES];
         float* out[TrackSqueal::PLACES];
@@ -93,15 +92,15 @@ int main() {
         const auto t0 = std::chrono::steady_clock::now();
         for (int b = 0; b < blocks; ++b) {
             for (auto& x : o) std::fill(x.begin(), x.end(), 0.f);
-            for (int k = 0; k < BLOCK; ++k) v[size_t(k)] = v0 + (v1 - v0) * std::min((b + double(k) / BLOCK) / (blocks * 0.5), 1.0);
+            for (int k = 0; k < BLOCK; ++k) v[size_t(k)] = v0 + (v1 - v0) * std::min((b + double(k) / BLOCK) / (blocks * 0.25), 1.0);
             TrackSqueal::Input in;
             in.speed = v.data(); in.yawRate = yaw; in.pull = pull;
             t.process(in, BLOCK, out);
-            if (b >= blocks * 3 / 4) for (const auto& x : o) for (float y : x) e += double(y) * y;
+            if (b >= blocks / 4) for (const auto& x : o) for (float y : x) e += double(y) * y;
         }
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / blocks;
         CHECK(g_news == before, "no allocation");
-        const double L = 10 * std::log10(e / (double(blocks) / 4 * BLOCK) / 4e-10 + 1e-3);
+        const double L = 10 * std::log10(e / (double(blocks) * 0.75 * BLOCK) / 4e-10 + 1e-3);
         REPORT("%s, %4.1f km/h, yaw %.1f rad/s, pull %5.0f N: %5.1f dB at 1 m, %.3f ms a block", st == TrackSqueal::Dry ? "dry" : st == TrackSqueal::Wet ? "wet" : st == TrackSqueal::Mud ? "mud" : "off", v1 * 3.6, yaw, pull, L, ms);
         return L;
     };
@@ -114,34 +113,28 @@ int main() {
     CHECK(track(TrackSqueal::Dry, 1, 0, 0, 0) < 20, "silent when it stands");
     // ---- it comes and goes (API 19): one track in the turn, 30 s, level of every 50 ms
     {
-        double depth[2] = {}, mean[2] = {};
-        for (int steady = 0; steady < 2; ++steady) {
-            TrackSqueal t;
-            t.init(T, 0, 3);
-            t.setPatches(!steady);
-            t.set(TrackSqueal::Dry, 0);
-            std::vector<float> o[TrackSqueal::PLACES];
-            float* out[TrackSqueal::PLACES];
-            for (int p = 0; p < TrackSqueal::PLACES; ++p) { o[p].assign(BLOCK, 0.f); out[p] = o[p].data(); }
-            const std::vector<double> v(BLOCK, 0.7);
-            TrackSqueal::Input in;
-            in.speed = v.data(); in.yawRate = 0.19; in.pull = 25000;
-            std::vector<double> level;
-            double e = 0, all = 0;
-            for (int b = 0; b < 5600; ++b) {
-                for (auto& x : o) std::fill(x.begin(), x.end(), 0.f);
-                t.process(in, BLOCK, out);
-                if (b < 200) continue;
-                for (int k = 0; k < BLOCK; ++k) { double p = 0; for (const auto& x : o) p += x[size_t(k)]; e += p * p; }
-                if (b % 9 == 8) { level.push_back(10 * std::log10(e / (9 * BLOCK) / 4e-10 + 1e-3)); all += e; e = 0; }
-            }
-            std::sort(level.begin(), level.end());
-            depth[steady] = level[level.size() * 95 / 100] - level[level.size() / 5];
-            mean[steady] = 10 * std::log10(all / double(level.size() * 9 * BLOCK) / 4e-10);
-            REPORT("%s: %.1f dB on average, %.1f dB between the loud and the quiet moments", steady ? "steady" : "in patches", mean[steady], depth[steady]);
+        TrackSqueal t;
+        t.init(T, 0, 3);
+        t.set(TrackSqueal::Dry, 0);
+        std::vector<float> o[TrackSqueal::PLACES];
+        float* out[TrackSqueal::PLACES];
+        for (int p = 0; p < TrackSqueal::PLACES; ++p) { o[p].assign(BLOCK, 0.f); out[p] = o[p].data(); }
+        const std::vector<double> v(BLOCK, 0.7);
+        TrackSqueal::Input in;
+        in.speed = v.data(); in.yawRate = 0.19; in.pull = 25000;
+        std::vector<double> level;
+        double e = 0;
+        for (int b = 0; b < 5600; ++b) {
+            for (auto& x : o) std::fill(x.begin(), x.end(), 0.f);
+            t.process(in, BLOCK, out);
+            if (b < 200) continue;
+            for (int k = 0; k < BLOCK; ++k) { double p = 0; for (const auto& x : o) p += x[size_t(k)]; e += p * p; }
+            if (b % 9 == 8) { level.push_back(10 * std::log10(e / (9 * BLOCK) / 4e-10 + 1e-3)); e = 0; }
         }
-        CHECK(depth[0] > 2 * depth[1] && depth[0] > 5, "comes and goes");
-        CHECK(mean[0] < mean[1] - 3 && mean[0] > mean[1] - 13, "less on average");
+        std::sort(level.begin(), level.end());
+        const double depth = level[level.size() * 95 / 100] - level[level.size() / 5];
+        REPORT("%.1f dB between the loud and the quiet moments", depth);
+        CHECK(depth > 8 && depth < 25, "comes and goes");      // 2 dB when every contact squeals all the time
     }
     return finish("test_squeal");
 }

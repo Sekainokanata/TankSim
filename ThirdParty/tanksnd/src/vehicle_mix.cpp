@@ -1291,9 +1291,6 @@ void tanksnd_vehicle_set_terrain(tanksnd_vehicle* v, const float* heights, int n
 void tanksnd_vehicle_set_squeal(tanksnd_vehicle* v, int state, double gain_db) {
     if (v) for (auto& s : v->squeal) s.set(TrackSqueal::State(std::clamp(state, 0, 3)), gain_db);
 }
-void tanksnd_vehicle_set_squeal_steady(tanksnd_vehicle* v, int steady) {
-    if (v) for (auto& s : v->squeal) s.setPatches(!steady);
-}
 double tanksnd_vehicle_hand_crank_rpm(const tanksnd_vehicle* v) { return v->hand.handleRpm(); }
 void tanksnd_vehicle_set_hand_crank(tanksnd_vehicle* v, double rpm) { v->hand.set(rpm); }
 int tanksnd_vehicle_ignition(const tanksnd_vehicle* v, int frame, const int** fired) {
