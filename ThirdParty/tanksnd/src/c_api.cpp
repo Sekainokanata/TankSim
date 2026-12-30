@@ -37,12 +37,14 @@ struct tanksnd_data {
     Json mix;                    // data/vehicle_mix.json (API 6, vehicle_mix.cpp)
     Json surroundings;           // data/surroundings.json (echo.cpp), null without it
     GunData gun;                 // data/weapons.json, gun_shot.json, gun_shot.i16 (API 8)
-    CoaxData coax;               // data/coax.json, coax.i16 (API 11)
+    MgData coax;                 // data/coax.json, coax.i16 (API 11)
+    MgData bowMg;                // data/bow_mg.json, bow_mg.i16 (API 15)
     TurnedTurretData turned;     // data/turned_turret.json, .i16 (API 12)
 };
 const EngineStartParams* tanksnd::dataStart(const tanksnd_data* d) { return d ? &d->estart : nullptr; }
 const GunData* tanksnd::dataGun(const tanksnd_data* d) { return d && d->gun.loaded() ? &d->gun : nullptr; }
-const CoaxData* tanksnd::dataCoax(const tanksnd_data* d) { return d && d->gun.loaded() && d->coax.loaded() ? &d->coax : nullptr; }
+const MgData* tanksnd::dataCoax(const tanksnd_data* d) { return d && d->gun.loaded() && d->coax.loaded() ? &d->coax : nullptr; }
+const MgData* tanksnd::dataBowMg(const tanksnd_data* d) { return d && d->gun.loaded() && d->bowMg.loaded() ? &d->bowMg : nullptr; }
 const Json* tanksnd::dataSurroundings(const tanksnd_data* d) { return d && !d->surroundings.isNull() ? &d->surroundings : nullptr; }
 const Json* tanksnd::dataVehicleMix(const tanksnd_data* d) { return d && d->hasMix ? &d->mix : nullptr; }
 struct tanksnd_track { TrackSide t; Suspension ground; };     // ground: what tanksnd_track_on_ground gave
@@ -119,7 +121,8 @@ tanksnd_data* tanksnd_data_load(const char* dir, char* err, int len) {
         if (fileExists(d + "/hull.json")) { x.hull.load(Json::load(d + "/hull.json")); x.hasHull = true; }
         if (fileExists(d + "/surroundings.json")) x.surroundings = Json::load(d + "/surroundings.json");
         if (fileExists(d + "/weapons.json") && fileExists(d + "/gun_shot.json")) x.gun.load(d);
-        if (fileExists(d + "/coax.json")) x.coax.load(d);
+        if (fileExists(d + "/coax.json")) x.coax.load(d + "/coax");
+        if (fileExists(d + "/bow_mg.json")) x.bowMg.load(d + "/bow_mg");
         if (fileExists(d + "/turned_turret.json")) x.turned.load(d);
     });
 }
@@ -321,6 +324,7 @@ void tanksnd_prop_set_env(tanksnd_prop* p, const tanksnd_prop_env* e) {
     p->p.setEnvironment(v);
 }
 void tanksnd_prop_set_position(tanksnd_prop* p, const double q[3]) { p->p.setPosition({q[0], q[1], q[2]}); }
+void tanksnd_prop_set_front(tanksnd_prop* p, double x) { p->p.setHullFront(x); }
 void tanksnd_prop_set_minimum_phase(tanksnd_prop* p, int on) { p->p.setMinimumPhase(on != 0); }
 void tanksnd_prop_reset(tanksnd_prop* p, const double pose[3], const double lis[3]) {
     VehiclePose v; v.x = pose[0]; v.y = pose[1]; v.yaw = pose[2];

@@ -269,6 +269,67 @@ int main() {
         CHECK(l == l3, "the machine gun with three frames gives the same samples");
     }
 
+    // the machine gun in the hull's front plate (API 15): it swings about its ball, the turret does nothing to it, it fires at
+    // the same time as the coaxial one, and inside it is another gun at another place
+    {
+        struct Fire { double azimuth = 0, elevation = 0, turret = 0; bool bow = true, coax = false; int frames = 1; double x = 10.6, y = -10.4, z = 1.62; };
+        std::vector<float> r;
+        auto burst = [&](const Fire& q, std::vector<float>& y) {
+            tanksnd_vehicle* F = tanksnd_vehicle_create(D, 0, 800, 7, err, sizeof err);
+            tanksnd_vehicle_set_groups(F, TANKSND_GROUP_GUN);
+            tanksnd_vehicle_set_outdoor(F, 0, 0);
+            tanksnd_vehicle_hold_pose(F, 1);
+            tanksnd_vehicle_listener L{};
+            L.pos[0] = q.x; L.pos[1] = q.y; L.pos[2] = q.z; L.left[2] = 1;
+            r.assign(y.size(), 0.f);
+            tanksnd_vehicle_input vi{};
+            vi.turret_azimuth = q.turret;
+            const int nb = int(y.size()) / N;
+            const long f0 = g_allocs.load();
+            bool ok = true;
+            for (int b = 0; b < nb + q.frames - 1; ++b) {
+                const bool on = b >= 4 && b < 4 + 94;                   // half a second
+                ok = ok && tanksnd_vehicle_bow_mg(F, q.bow && on, q.azimuth, q.elevation) == 0 && tanksnd_vehicle_coax(F, q.coax && on, 0) == 0;
+                if (b < nb) tanksnd_vehicle_begin(F, b % q.frames, &vi);
+                const int w = b - q.frames + 1;
+                if (w >= 0) tanksnd_vehicle_render(F, w % q.frames, nullptr, nullptr, nullptr, &L, &y[size_t(w * N)], &r[size_t(w * N)]);
+            }
+            CHECK(ok, "trigger");
+            CHECK(g_allocs.load() == f0, "no allocation while the bow gun fires");
+            tanksnd_vehicle_destroy(F);
+        };
+        auto top = [](const std::vector<float>& y) { float m = 0; for (float v : y) m = std::max(m, std::fabs(v)); return m; };
+        const double deg = 3.14159265358979 / 180;
+        std::vector<float> l(size_t(150 * N)), other(l.size()), both(l.size()), coax(l.size());
+        Fire q;                                                          // 14 m ahead to the right, 46 deg off the bore
+        burst(q, l);
+        const float ahead = top(l);
+        q.turret = 1.3; burst(q, other);
+        CHECK(l == other, "the turret does not move the gun in the hull");
+        q.turret = 0; q.frames = 3; burst(q, other);
+        CHECK(l == other, "the bow gun with three frames gives the same samples");
+        q.frames = 1; q.coax = true; burst(q, both);
+        q.bow = false; burst(q, coax);
+        double off = 0, sum = 0;
+        for (size_t i = 0; i < l.size(); ++i) { off += std::pow(both[i] - l[i] - coax[i], 2); sum += std::pow(both[i], 2); }
+        CHECK(off < 1e-3 * sum && rms(coax, 0) > 0.1 * rms(l, 0), "both guns at once are the sum of the two (%.1f dB)", 10 * std::log10(off / sum + 1e-12));
+        // swung to the limits: no further than 15 deg; the muzzle moves 6 cm, the listener comes 15 deg nearer to the bore
+        q = {}; q.azimuth = -15 * deg; burst(q, other);
+        const float near = top(other);
+        q.azimuth = -30 * deg; burst(q, other);
+        q.azimuth = -60 * deg; burst(q, both);
+        CHECK(other == both && std::fabs(top(other) - near) < 1e-3f * near, "it swings no further than its mount lets it");
+        q.azimuth = 15 * deg; burst(q, both);
+        const float away = top(both);
+        CHECK(near > 1.05f * ahead && ahead > 1.05f * away, "louder where it points: %.0f, %.0f, %.0f Pa at -15, 0, 15 deg", near, ahead, away);
+        q = {}; q.x = 40; q.y = -0.46; q.z = 1.62 + 39.417 * std::tan(20 * deg); q.elevation = 20 * deg; burst(q, other);
+        q.elevation = 0; burst(q, both);
+        REPORT("bow gun: 14 m ahead to the right %.0f Pa straight, %.0f and %.0f swung to it and away; in the line of fire 40 m away %.0f Pa, %.0f if it is 20 deg under it",
+               ahead, near, away, top(other), top(both));
+        CHECK(top(other) > 1.5f * top(both), "the bullet's shock wave goes with the bore");
+        CHECK(ahead > 250 && ahead < 700, "level of the bow gun");
+    }
+
     // the track on the ground (API 12), standing: sliding, blows and what presses on the hull
     {
         tanksnd_track* T = tanksnd_track_create(D, 0, 3);

@@ -101,7 +101,8 @@ namespace DriveSound
 			bShot = true;
 			Shot = Moment.Shot;
 		}
-		bPulled = bPulled || Moment.bCoax;
+		bPulled[0] = bPulled[0] || Moment.Coax.bFires;
+		bPulled[1] = bPulled[1] || Moment.Hull.bFires;
 		if (Index >= 0 && Num - Index >= Size)
 		{
 			Index = -1;                       // nobody has read for a long time
@@ -208,9 +209,12 @@ namespace DriveSound
 		Out.bFires = bShot;                   // at once, not Behind: nothing has to be read between two moments
 		Out.Shot = bShot ? Shot : At(Num - 1).Shot;
 		bShot = false;
-		Out.bCoax = bPulled || At(Num - 1).bCoax;
-		bPulled = false;
-		Out.BeltChange = At(Num - 1).BeltChange;
+		Out.Coax = At(Num - 1).Coax;
+		Out.Hull = At(Num - 1).Hull;
+		Out.Coax.bFires = Out.Coax.bFires || bPulled[0];
+		Out.Hull.bFires = Out.Hull.bFires || bPulled[1];
+		std::copy_n(At(Num - 1).HullAim, 2, Out.HullAim);
+		bPulled[0] = bPulled[1] = false;
 		Out.NumImpacts = NumImpacts;
 		std::copy_n(Impacts, NumImpacts, Out.Impacts);
 		NumImpacts = 0;

@@ -30,6 +30,8 @@ gunner.yaw -120 100
 gunner.pitch -70 45
 gunner.look -20 -15
 gunner.outside 0
+gunner.lamp 40 2600
+gunner.white 3000
 commander.frame 1
 commander.pivot -2.348 0.54 2.71
 commander.forward 0.225
@@ -38,6 +40,8 @@ commander.yaw -180 180
 commander.pitch -9 9
 commander.look 0 0
 commander.outside 0
+commander.lamp 30 6500
+commander.white 5500
 hatch.frame 1
 hatch.pivot -2.348 0.54 3.14
 hatch.forward 0.07
@@ -46,6 +50,8 @@ hatch.yaw -180 180
 hatch.pitch -60 60
 hatch.look 0 -3
 hatch.outside 1
+hatch.lamp 0 6500
+hatch.white 6500
 loader.frame 1
 loader.pivot -1.808 -0.6 2.31
 loader.forward 0.06
@@ -54,20 +60,26 @@ loader.yaw -30 260
 loader.pitch -75 45
 loader.look 120 -25
 loader.outside 0
+loader.lamp 40 2600
+loader.white 3000
 driver.frame 0
 driver.pivot 0.262430586 0.6 1.547
 driver.forward -0.21
 driver.stoop 0.3
-driver.yaw -35 35
-driver.pitch -12 8
+driver.yaw -130 100
+driver.pitch -70 25
 driver.look 0 -1
 driver.outside 0
+driver.slit 35 12
+driver.back -0.23 0.6 1.5
+driver.back_forward 0.06
+driver.back_exposure -2
+driver.lamp_at -0.15 0.33 1.69
+driver.lamp 15 5000
+driver.white 5500
 view.wide 80
 view.near 2
 view.hatch_time 1.2
-view.lamp 40
-view.lamp_slit 15
-view.white 3000 5500
 view.slit_exposure 2
 sight.hole_radius 0.007 0.012 0.0185 0.026
 sight.hole_front 0.022 0.044 0.071 0.103
