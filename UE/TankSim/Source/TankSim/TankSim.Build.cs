@@ -12,7 +12,7 @@ public class TankSim : ModuleRules
 	
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "MovieScene", "LevelSequence", "AudioMixer", "Json", "ProceduralMeshComponent" });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "RHI", "RenderCore", "TankSimShaders" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "RHI", "RenderCore", "Slate", "SlateCore", "TankSimShaders" });
 
 		// The tank sound library (engine independent, ThirdParty/tanksnd/INTEGRATION.md 2):
 		//   cmake -S ThirdParty/tanksnd -B ThirdParty/tanksnd/build && cmake --build ThirdParty/tanksnd/build --config Release
@@ -22,9 +22,6 @@ public class TankSim : ModuleRules
 		PublicAdditionalLibraries.Add(TankSndLib);
 		ExternalDependencies.Add(TankSndLib);
 
-		// Uncomment if you are using Slate UI
-		// PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
-		
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");
 

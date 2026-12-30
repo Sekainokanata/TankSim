@@ -20,6 +20,7 @@ class UStaticMeshComponent;
 class UTextureRenderTargetVolume;
 struct FTigerShotsState;
 namespace TigerDrive { class FRuts; }
+namespace Shot { struct FParams; }
 
 /** Where the gun is. */
 struct FTigerGunPose
@@ -74,6 +75,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void NextShell();
 	FString Status() const;
+	/** The values of the projectiles and of the air; null before Begin. */
+	const Shot::FParams* Values() const;
 
 	/** Everything that hits; also before Clear. */
 	FTigerImpactEvent OnImpact;
