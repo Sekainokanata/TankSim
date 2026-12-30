@@ -1051,6 +1051,7 @@ void ATigerMechanism::ResetPose()
 	RecoilClock = -1.0;
 	bSoundFire = false;
 	bCoaxTrigger = bHullTrigger = false;
+	HullGunYaw = HullGunPitch = 0.f;
 	bIgnition = true;
 	StartClock = -1.0;
 	StartLevel = -1;
