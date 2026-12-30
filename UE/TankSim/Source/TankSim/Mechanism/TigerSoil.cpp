@@ -1,4 +1,5 @@
 #include "TigerSoil.h"
+#include "TigerPrint.h"
 
 #include "Components/StaticMeshComponent.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -21,10 +22,10 @@ namespace
 	constexpr double Far = 2500.0;                    // m, half the size of the floor
 	constexpr int32 PerFrame = 8;                     // tiles
 
-	/** What the material reads: red soft, green pressed, blue hard. */
+	/** What the material reads: red soft, green pressed, blue hard, alpha depth over 0.3 m. */
 	FLinearColor Tint(int32 Kind, double Depth)
 	{
-		return FLinearColor(Kind == 2 ? 1.f : 0.f, static_cast<float>(FMath::Clamp(Depth / 0.12, 0.0, 1.0)), Kind == 0 ? 1.f : 0.f);
+		return FLinearColor(Kind == 2 ? 1.f : 0.f, static_cast<float>(FMath::Clamp(Depth / 0.12, 0.0, 1.0)), Kind == 0 ? 1.f : 0.f, static_cast<float>(FMath::Clamp(Depth / 0.3, 0.0, 1.0)));
 	}
 
 	// ---- on land
@@ -32,17 +33,18 @@ namespace
 	constexpr int32 PerMetre = Cells / Metres;
 	static_assert(Metres * PerMetre == Cells && PerMetre * Grid == 1.0);
 	constexpr int32 PressedPerTile = 8;               // points of RT_Pressed along a tile: 0.5 m
-	constexpr int32 Around = 3;                       // cells round a point that push soil up there
+	constexpr int32 PrintTiles = 32;                  // tiles in a row of RT_Prints
+	static_assert(TigerDrive::FRuts::Most % PrintTiles == 0);
 
-	/** Write a square of bytes into a render target of one channel. */
-	void Put(UTextureRenderTarget2D* Target, int32 X, int32 Y, int32 Side, TArray<uint8> Bytes)
+	/** Write a square of bytes into a render target with so many bytes for each point. */
+	void Put(UTextureRenderTarget2D* Target, int32 X, int32 Y, int32 Side, TArray<uint8> Bytes, int32 PerPoint = 1)
 	{
 		FTextureRenderTargetResource* Resource = Target ? Target->GameThread_GetRenderTargetResource() : nullptr;
 		if (!Resource || X < 0 || Y < 0 || X + Side > Target->SizeX || Y + Side > Target->SizeY)
 		{
 			return;
 		}
-		ENQUEUE_RENDER_COMMAND(TigerSoilPut)([Resource, X, Y, Side, Bytes = MoveTemp(Bytes)](FRHICommandListImmediate& RHICmdList)
+		ENQUEUE_RENDER_COMMAND(TigerSoilPut)([Resource, X, Y, Side, PerPoint, Bytes = MoveTemp(Bytes)](FRHICommandListImmediate& RHICmdList)
 		{
 			FRHITexture* Texture = Resource->GetRenderTargetTexture();
 			if (!Texture)
@@ -50,7 +52,7 @@ namespace
 				return;
 			}
 			RHICmdList.Transition(FRHITransitionInfo(Texture, ERHIAccess::Unknown, ERHIAccess::CopyDest));
-			RHICmdList.UpdateTexture2D(Texture, 0, FUpdateTextureRegion2D(X, Y, 0, 0, Side, Side), Side, Bytes.GetData());
+			RHICmdList.UpdateTexture2D(Texture, 0, FUpdateTextureRegion2D(X, Y, 0, 0, Side, Side), Side * PerPoint, Bytes.GetData());
 			RHICmdList.Transition(FRHITransitionInfo(Texture, ERHIAccess::CopyDest, ERHIAccess::SRVMask));
 		});
 	}
@@ -58,6 +60,12 @@ namespace
 
 FTigerSoil::FTigerSoil(const UWorld& World)
 {
+	Prints = LoadObject<UTextureRenderTarget2D>(nullptr, TEXT("/Game/TankSim/Terrain/RT_Prints.RT_Prints"));
+	if (Prints.IsValid() && (Prints->SizeX != PrintTiles * (Cells + 1) || Prints->SizeY != TigerDrive::FRuts::Most / PrintTiles * (Cells + 1) || Prints->RenderTargetFormat != RTF_RGBA8))
+	{
+		UE_LOG(LogTemp, Error, TEXT("TigerSoil: RT_Prints has another size or format, no prints"));
+		Prints.Reset();
+	}
 	for (TActorIterator<AActor> It(&World); It; ++It)
 	{
 		const bool bSoft = It->ActorHasTag(TEXT("SoilSoft"));
@@ -134,6 +142,10 @@ UProceduralMeshComponent* FTigerSoil::NewMesh()
 void FTigerSoil::Begin(AActor& InOwner, UMaterialInterface* InMaterial)
 {
 	End();
+	if (Prints.IsValid())
+	{
+		UKismetRenderingLibrary::ClearRenderTarget2D(&InOwner, Prints.Get(), FLinearColor::Transparent);
+	}
 	if (OnLand())
 	{
 		if (Floor.IsValid() && InMaterial)
@@ -222,6 +234,7 @@ void FTigerSoil::Update(TigerDrive::FRuts& Ruts)
 	{
 		TigerDrive::FRuts::FTile& Tile = Ruts.Tile(K);
 		const FIntPoint At(Tile.I, Tile.J);
+		const bool bNew = K == Places.Num() || Places[K] != At;
 		if (K == Places.Num())
 		{
 			Places.Add(At);
@@ -242,13 +255,17 @@ void FTigerSoil::Update(TigerDrive::FRuts& Ruts)
 		{
 			continue;
 		}
-		Tile.bChanged = false;
-		// the last row of the tiles before it lies on this one
+		// the soil beside a rut lies on the tiles round it as well, and the last row of a tile is the first one of the next
+		auto Reaches = [&](int32 D, int32 Axis)
+		{
+			return D == 0 || bNew || (D == 1 ? Tile.To[Axis] >= Cells - 1 - TigerPrint::Reach : D == -1 && Tile.From[Axis] <= TigerPrint::Reach + 1);
+		};
 		for (int32 N = 0; N < Places.Num(); ++N)
 		{
-			const FIntPoint D = At - Places[N];
-			Stale[N] = Stale[N] || (D.X >= 0 && D.X <= 1 && D.Y >= 0 && D.Y <= 1);
+			const FIntPoint D = Places[N] - At;
+			Stale[N] = Stale[N] || (FMath::Abs(D.X) <= 1 && FMath::Abs(D.Y) <= 1 && Reaches(D.X, 0) && Reaches(D.Y, 1));
 		}
+		Tile.Drawn();
 	}
 	for (int32 K = 0, Drawn = 0; K < Places.Num() && (bPlaces || Drawn < PerFrame); ++K)
 	{
@@ -266,6 +283,81 @@ void FTigerSoil::Update(TigerDrive::FRuts& Ruts)
 	}
 }
 
+/** Kinds of ground, depths and prints from the ruts, the soil beside them (TigerPrint.h), and the way back to the flat ground where no tile follows. */
+void FTigerSoil::ShapeTile(const TigerDrive::FRuts& Ruts, int32 K, TArray<double>& Shape) const
+{
+	constexpr int32 Row = Cells + 1, Out = Row + 2, Wide = Out + 2 * TigerPrint::Reach;
+	const int32 I0 = Places[K].X * Cells, J0 = Places[K].Y * Cells;
+	TArray<double> Depth;
+	TArray<uint8> Code, Kinds;
+	Depth.SetNumUninitialized(Wide * Wide);
+	Code.SetNumUninitialized(Wide * Wide);
+	Kinds.SetNumUninitialized(Wide * Wide);
+	for (int32 I = 0; I < Wide; ++I)
+	{
+		for (int32 J = 0; J < Wide; ++J)
+		{
+			const int32 A = I0 + I - 1 - TigerPrint::Reach, B = J0 + J - 1 - TigerPrint::Reach, At = I * Wide + J;
+			const uint8* Print = Ruts.PointPrint(A, B);
+			Depth[At] = Ruts.PointDepth(A, B);
+			Code[At] = Print ? Print[3] : 0;
+			Kinds[At] = Depth[At] > 0.0 ? static_cast<uint8>(OnLand() ? KindOnLand(A * Grid, B * Grid) : KindOfTile(FMath::FloorToInt32(A * Grid / Size), FMath::FloorToInt32(B * Grid / Size))) : 0;
+		}
+	}
+	Shape.SetNumUninitialized(Out * Out);
+	TigerPrint::Shape(Depth.GetData(), Code.GetData(), Kinds.GetData(), Wide, Shape.GetData());
+
+	bool bThere[3][3];
+	for (int32 A = 0; A < 3; ++A)
+	{
+		for (int32 B = 0; B < 3; ++B)
+		{
+			bThere[A][B] = Ruts.Has(Places[K].X + A - 1, Places[K].Y + B - 1);
+		}
+	}
+	for (int32 I = 0; I < Out; ++I)
+	{
+		for (int32 J = 0; J < Out; ++J)
+		{
+			double& Here = Shape[I * Out + J];
+			if (Here <= 0.0)
+			{
+				continue;
+			}
+			double Nearest = 1.0;                             // m, to a place without a tile
+			for (int32 A = 0; A < 3; ++A)
+			{
+				for (int32 B = 0; B < 3; ++B)
+				{
+					if (!bThere[A][B])
+					{
+						const int32 X = A == 0 ? I - 1 : A == 1 ? 0 : Row - I, Y = B == 0 ? J - 1 : B == 1 ? 0 : Row - J;
+						Nearest = FMath::Min(Nearest, Grid * FMath::Sqrt(static_cast<double>(FMath::Square(FMath::Max(X, 0)) + FMath::Square(FMath::Max(Y, 0)))));
+					}
+				}
+			}
+			Here *= FMath::Min(1.0, Nearest / 0.5);
+		}
+	}
+
+	if (Prints.IsValid())
+	{
+		TArray<uint8> Bytes;
+		Bytes.SetNumZeroed(4 * Row * Row);
+		for (int32 I = 0; I < Row; ++I)
+		{
+			for (int32 J = 0; J < Row; ++J)
+			{
+				if (const uint8* Print = Ruts.PointPrint(I0 + I, J0 + J))
+				{
+					FMemory::Memcpy(&Bytes[4 * (J * Row + I)], Print, 4);
+				}
+			}
+		}
+		Put(Prints.Get(), (K % PrintTiles) * Row, (K / PrintTiles) * Row, Row, MoveTemp(Bytes), 4);
+	}
+}
+
 void FTigerSoil::DrawTile(const TigerDrive::FRuts& Ruts, int32 K)
 {
 	UProceduralMeshComponent* Mesh = Tiles[K].Get();
@@ -275,18 +367,12 @@ void FTigerSoil::DrawTile(const TigerDrive::FRuts& Ruts, int32 K)
 	}
 	constexpr int32 Row = Cells + 1;
 	const int32 I0 = Places[K].X * Cells, J0 = Places[K].Y * Cells, Ground = KindOfTile(Places[K].X, Places[K].Y);
-	// one more point all round for the slopes
-	double Depth[Row + 2][Row + 2];
-	for (int32 I = 0; I < Row + 2; ++I)
-	{
-		for (int32 J = 0; J < Row + 2; ++J)
-		{
-			Depth[I][J] = Ruts.PointDepth(I0 + I - 1, J0 + J - 1);
-		}
-	}
+	TArray<double> Shape;
+	ShapeTile(Ruts, K, Shape);
 	TArray<FVector> Points, Normals;
 	TArray<FLinearColor> Colors;
-	TArray<FVector2D> UV;
+	TArray<FVector2D> UV, Slot;
+	Slot.Init(FVector2D(K % PrintTiles, K / PrintTiles), Row * Row);
 	Points.Reserve(Row * Row);
 	Normals.Reserve(Row * Row);
 	Colors.Reserve(Row * Row);
@@ -295,10 +381,10 @@ void FTigerSoil::DrawTile(const TigerDrive::FRuts& Ruts, int32 K)
 	{
 		for (int32 J = 0; J < Row; ++J)
 		{
-			const double D = Depth[I + 1][J + 1];
-			Points.Add(FVector(I * Grid, -J * Grid, -D) * 100.0);
-			Normals.Add(FVector((Depth[I + 2][J + 1] - Depth[I][J + 1]) / (2 * Grid), -(Depth[I + 1][J + 2] - Depth[I + 1][J]) / (2 * Grid), 1.0).GetSafeNormal());
-			Colors.Add(Tint(Ground, D));
+			const int32 At = (I + 1) * (Row + 2) + J + 1;
+			Points.Add(FVector(I * Grid, -J * Grid, Shape[At]) * 100.0);
+			Normals.Add(FVector(-(Shape[At + Row + 2] - Shape[At - Row - 2]) / (2 * Grid), (Shape[At + 1] - Shape[At - 1]) / (2 * Grid), 1.0).GetSafeNormal());
+			Colors.Add(Tint(Ground, FMath::Max(0.0, -Shape[At])));
 			UV.Add(FVector2D(I * Grid, J * Grid));
 		}
 	}
@@ -314,12 +400,12 @@ void FTigerSoil::DrawTile(const TigerDrive::FRuts& Ruts, int32 K)
 				Triangles.Append({A, B, B + 1, A, B + 1, A + 1});
 			}
 		}
-		Mesh->CreateMeshSection_LinearColor(0, Points, Triangles, Normals, UV, Colors, TArray<FProcMeshTangent>(), false);
+		Mesh->CreateMeshSection_LinearColor(0, Points, Triangles, Normals, UV, Slot, TArray<FVector2D>(), TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
 		Mesh->SetMaterial(0, Material.Get());
 	}
 	else
 	{
-		Mesh->UpdateMeshSection_LinearColor(0, Points, Normals, UV, Colors, TArray<FProcMeshTangent>());
+		Mesh->UpdateMeshSection_LinearColor(0, Points, Normals, UV, Slot, TArray<FVector2D>(), TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>());
 	}
 	Mesh->SetWorldLocation(FVector(I0 * Grid, -J0 * Grid, FloorZ) * 100.0);
 }
@@ -383,40 +469,15 @@ void FTigerSoil::DrawTileOnLand(const TigerDrive::FRuts& Ruts, int32 K)
 		return bX ? (High[I + 2][J + 1] - High[I][J + 1]) / 2 : (High[I + 1][J + 2] - High[I + 1][J]) / 2;
 	};
 
-	constexpr int32 Row = Cells + 1, Wide = Row + 2 + 2 * Around;
-	TArray<double> Depth, Shape;
-	Depth.SetNumUninitialized(Wide * Wide);
-	for (int32 I = 0; I < Wide; ++I)
-	{
-		for (int32 J = 0; J < Wide; ++J)
-		{
-			Depth[I * Wide + J] = Ruts.PointDepth(I0 + I - 1 - Around, J0 + J - 1 - Around);
-		}
-	}
-	// down where a track has been; beside it the soil that had to go somewhere: about a fifth of the depth
-	Shape.SetNumUninitialized((Row + 2) * (Row + 2));
-	for (int32 I = 0; I < Row + 2; ++I)
-	{
-		for (int32 J = 0; J < Row + 2; ++J)
-		{
-			const double Here = Depth[(I + Around) * Wide + J + Around];
-			double Up = 0.0;
-			for (int32 A = -Around; A <= Around; ++A)
-			{
-				for (int32 B = -Around; B <= Around; ++B)
-				{
-					const double Away = FMath::Sqrt(static_cast<double>(A * A + B * B));
-					Up = FMath::Max(Up, Depth[(I + Around + A) * Wide + J + Around + B] * (1.0 - Away / (Around + 0.5)));
-				}
-			}
-			Shape[I * (Row + 2) + J] = Here > 0.002 ? -Here : 0.22 * Up;
-		}
-	}
+	constexpr int32 Row = Cells + 1;
+	TArray<double> Shape;
+	ShapeTile(Ruts, K, Shape);
 
 	TArray<FVector> Points, Normals;
 	TArray<FLinearColor> Colors;
-	TArray<FVector2D> UV;
+	TArray<FVector2D> UV, Slot;
 	const int32 Count = Row * Row + 4 * Row;
+	Slot.Init(FVector2D(K % PrintTiles, K / PrintTiles), Count);
 	Points.Reserve(Count);
 	Normals.Reserve(Count);
 	Colors.Reserve(Count);
@@ -475,12 +536,12 @@ void FTigerSoil::DrawTileOnLand(const TigerDrive::FRuts& Ruts, int32 K)
 				Triangles.Append({Up, Low + 1, Up + Step, Up, Low, Low + 1});
 			}
 		}
-		Mesh->CreateMeshSection_LinearColor(0, Points, Triangles, Normals, UV, Colors, TArray<FProcMeshTangent>(), false);
+		Mesh->CreateMeshSection_LinearColor(0, Points, Triangles, Normals, UV, Slot, TArray<FVector2D>(), TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
 		Mesh->SetMaterial(0, Material.Get());
 	}
 	else
 	{
-		Mesh->UpdateMeshSection_LinearColor(0, Points, Normals, UV, Colors, TArray<FProcMeshTangent>());
+		Mesh->UpdateMeshSection_LinearColor(0, Points, Normals, UV, Slot, TArray<FVector2D>(), TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>());
 	}
 	Mesh->SetWorldLocation(FVector(I0 * Grid, -J0 * Grid, Base) * 100.0);
 	ShowTile(Places[K], true);
@@ -493,7 +554,7 @@ void FTigerSoil::DrawTileOnLand(const TigerDrive::FRuts& Ruts, int32 K)
 	{
 		for (int32 J = 0; J < Cells; ++J)
 		{
-			if (Depth[(I + 1 + Around) * Wide + J + 1 + Around] > 0.002)
+			if (Shape[(I + 1) * (Row + 2) + J + 1] < 0.0)
 			{
 				uint8& Value = Flat[(PressedPerTile - 1 - J / Each) * PressedPerTile + I / Each];
 				Value = static_cast<uint8>(FMath::Min(255, Value + 2 * 255 / (Each * Each)));      // full from half the points on
