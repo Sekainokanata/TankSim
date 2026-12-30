@@ -36,6 +36,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Antenna.h"
+#include "Controls.h"
 #include "TigerDrive.h"
 #include "TigerMechanism.generated.h"
 
@@ -125,6 +126,12 @@ public:
 	/** Gun (deg/s, + = up). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "-2", ClampMax = "2"))
 	float ElevationRate = 0.f;
+
+	/** Machine gun in the front plate, against the vehicle (deg; yaw + = left, pitch + = up); held within its field. It does not fire yet. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "-15", ClampMax = "15"))
+	float HullGunYaw = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "-7", ClampMax = "20"))
+	float HullGunPitch = 0.f;
 
 	/** 1 = real time; smaller values show the engine in slow motion. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "0", ClampMax = "1"))
@@ -323,6 +330,7 @@ private:
 	void StartShift(int32 InGear);
 	void StepDrive(double Seconds);
 	TigerDrive::FInput Pedals() const;
+	void StepControls(double Dt);
 	void DriveKeys(float Seconds);
 	void MoveCamera(float Seconds);
 	void SetView(bool bAtVehicle);
@@ -362,6 +370,10 @@ private:
 	int32 ChCrank = 0, ChFan = 0, ChOil = 0, ChHand = 0, ChElevation = 0, ChRecoil = 0, ChShaft = 0, ChBilge = 0, ChSelector = 0, ChAntennaRoll = 0, ChAntennaTilt = 0;
 	int32 ChHatch = INDEX_NONE;                   // of the commander; not in a rig file from before 2026-12-30
 	double HatchMax = 0;                          // deg
+	int32 ChControls[TigerDrive::FControls::Channels] = {};       // of the driver
+	int32 ChHullGun[2] = {INDEX_NONE, INDEX_NONE};                // yaw, pitch
+	FVector2D HullGunLimits[2];
+	bool bHasControls = false;                    // not in a rig file from before 2026-12-30
 
 	double ConeOpen[2] = {}, ClawsEnter = 0;          // of the lever: the cone is wide open from .. to; the claws of the pump begin
 	double PumpPitch = 0, PumpRate = 0;               // of its claws, deg of the crank; pump over crank
@@ -388,6 +400,8 @@ private:
 	TigerDrive::FDrive Drive;
 	TigerDrive::FTurret StandTurret;              // on the stand the turret drive runs without the vehicle
 	TigerDrive::FAntenna Antenna;
+	TigerDrive::FControls Controls;
+	bool bControlsPlaced = false;
 	double BilgeSpeed = 0;                        // deg of the crank per s, behind the claws
 	TUniquePtr<FTigerGround> Ground;
 	TUniquePtr<FTigerSoil> Soil;

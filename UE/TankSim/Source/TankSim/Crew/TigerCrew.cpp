@@ -221,7 +221,7 @@ bool FTigerCrew::Load(const Shot::FParams& Shots)
 	TSharedPtr<FTigerSightState> Fresh = MakeShared<FTigerSightState>();
 	bool bGood = Fresh->Optic.Init(V, Shots) && Hands.Init(V);
 	bGood = bGood && V.Has("sight.objective", 3) && V.Has("sight.hole_front", 4) && V.Has("sight.hole_rear", 1) && V.Has("sight.glare", 1);
-	bGood = bGood && V.Has("view.wide", 1) && V.Has("view.near", 1) && V.Has("view.hatch_time", 1) && V.Has("view.lamp", 1) && V.Has("view.lamps", 12);
+	bGood = bGood && V.Has("view.wide", 1) && V.Has("view.near", 1) && V.Has("view.hatch_time", 1) && V.Has("view.lamp", 1) && V.Has("view.lamp_slit", 1) && V.Has("view.white", 2) && V.Has("view.slit_exposure", 1) && V.Has("view.lamps", 12);
 	if (bGood)
 	{
 		const std::vector<double>& O = V.List("sight.objective");
@@ -234,6 +234,9 @@ bool FTigerCrew::Load(const Shot::FParams& Shots)
 		ClipNear = V.One("view.near");
 		HatchSeconds = FMath::Max(V.One("view.hatch_time"), 0.01);
 		Lumens = V.One("view.lamp");
+		SlitLumens = V.One("view.lamp_slit");
+		SlitExposure = V.One("view.slit_exposure");
+		for (size_t K = 0; K < 2; ++K) { White[K] = V.List("view.white")[K]; }
 		const std::vector<double>& L = V.List("view.lamps");
 		LampPlaces.Reset();
 		for (int32 K = 0; K < 4; ++K) { LampPlaces.Add(FVector(L[3 * K], L[3 * K + 1], L[3 * K + 2])); }
@@ -302,12 +305,25 @@ void FTigerCrew::Go(ETigerCrewView To)
 		Look.DepthOfFieldSensorWidth = 24.576f;
 		Look.bOverride_DepthOfFieldFstop = true;
 	}
+	const bool bInside = To != ETigerCrewView::None && To != ETigerCrewView::Sight && To != ETigerCrewView::Hatch;
+	if (bInside)
+	{
+		// eyes get used to the yellow light of the lamps, as far as they see nothing else
+		Look.bOverride_WhiteTemp = true;
+		Look.WhiteTemp = static_cast<float>(White[AtSlit(To) ? 1 : 0]);
+	}
+	if (AtSlit(To))
+	{
+		// the dark wall fills most of the picture; without a limit the land in the slit would burn out
+		Look.bOverride_AutoExposureMinBrightness = true;
+		Look.AutoExposureMinBrightness = static_cast<float>(SlitExposure);
+	}
 	Cam->PostProcessSettings = Look;
 	if (To == ETigerCrewView::None)
 	{
 		Cam->SetFieldOfView(OutsideFov);
 	}
-	Light(To != ETigerCrewView::None && To != ETigerCrewView::Sight);
+	Light(!bInside ? 0.0 : AtSlit(To) ? SlitLumens : Lumens);
 	ShowSight(To == ETigerCrewView::Sight);
 	const UWorld* World = Cam->GetWorld();
 	const APlayerController* Player = World ? World->GetFirstPlayerController() : nullptr;
@@ -317,8 +333,10 @@ void FTigerCrew::Go(ETigerCrewView To)
 	}
 }
 
-void FTigerCrew::Light(bool bOn)
+/** Lumens of each lamp; 0: off. */
+void FTigerCrew::Light(double Each)
 {
+	const bool bOn = Each > 0.0;
 	AActor* Actor = Owner.Get();
 	if (bOn && Lamps.IsEmpty() && Actor)
 	{
@@ -329,7 +347,6 @@ void FTigerCrew::Light(bool bOn)
 			Lamp->SetupAttachment(Actor->GetRootComponent());
 			Lamp->SetUsingAbsoluteLocation(true);
 			Lamp->SetIntensityUnits(ELightUnits::Lumens);
-			Lamp->SetIntensity(static_cast<float>(Lumens));
 			Lamp->SetAttenuationRadius(400.f);
 			Lamp->SetSourceRadius(2.f);
 			Lamp->SetUseTemperature(true);
@@ -343,6 +360,7 @@ void FTigerCrew::Light(bool bOn)
 	{
 		if (Lamp.IsValid())
 		{
+			Lamp->SetIntensity(static_cast<float>(Each));
 			Lamp->SetVisibility(bOn);
 		}
 	}

@@ -1168,8 +1168,7 @@ def assembly(elevation: float = 0.0) -> list[tuple[str, str, np.ndarray, str]]:
     out += [(n, n, I4, "hull") for n in parts if n in HULL or n.startswith(("sponson_", "floor_rack"))]
     z = hu.BELLY_TOP + EL.frame_low + 5 + GAP
     out += [(f"battery_{s}", "battery", tu.trans(EL.frame_x, k * EL.frame_y, z) @ (I4 if k > 0 else tu.rz(180)), "hull") for k, s in ((1, "L"), (-1, "R"))]
-    for k, who in ((1, "driver"), (-1, "radio")):
-        out += [(f"{who}_{n}", f"driver_{n}", tu.trans(DS.x, k * (DS.y if k > 0 else DS.y + 5), hu.BELLY_TOP), "hull") for n in ("seat_stand", "seat_frame", "cushions")]
+    out += [(f"driver_{n}", f"driver_{n}", tu.trans(DS.x, DS.y, hu.BELLY_TOP), "hull") for n in ("seat_stand", "seat_frame", "cushions")]     # the radio operator sits in controls.py
     for n, m, kind in _rounds():
         out += [(f"{n}_case", "case", m, "hull"), (f"{n}_shot", f"shot_{kind}", m, "hull")]
     out += [(n, n, I4, "idler") for n in parts if n.startswith("idler_")]
