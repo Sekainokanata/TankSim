@@ -1,0 +1,2 @@
+# heights as 16 bit numbers, not text
+*.r16 -text -diff
