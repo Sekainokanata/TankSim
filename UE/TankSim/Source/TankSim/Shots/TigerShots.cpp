@@ -40,15 +40,18 @@ namespace
 	constexpr double Longest = 60.0;              // s of flight
 	const FVector Muzzle(3.368, 0.0, 2.195);      // m, vehicle frame: end of the brake (cad/params/vehicle_frame.yaml)
 	const FVector CoaxMuzzle(-0.447, -0.455, 2.265);       // cad: in_mg34, D 656/22 Bild 31
+	const FVector HullBall(0.342, -0.460, 1.620), HullMuzzle(0.583, -0.460, 1.620);       // docs/controls_cad_2026-12-30.md; it swings about the ball
+	constexpr int32 MachineGuns = static_cast<int32>(ETigerMachineGun::Count);
 	const TCHAR* const ShellNames[Shot::ShellKinds] = {TEXT("Pzgr. 39"), TEXT("Sprgr."), TEXT("s.S."), TEXT("L'spur")};
 
 	Shot::FVec ToShot(const FVector& V) { return {V.X / 100.0, -V.Y / 100.0, V.Z / 100.0}; }
 	FVector ToWorld(const Shot::FVec& V) { return FVector(V.X, -V.Y, V.Z) * 100.0; }
 	Shot::FVec Direction(const FVector& V) { return {V.X, -V.Y, V.Z}; }
 
-	/** Bodies for the clouds, in the vehicle frame: x from, to, half width, z from, to (m). Turret: turns with it; gun: also up. */
+	/** Bodies for the clouds, in the vehicle frame: x from, to, half width, z from, to (m). Turret: turns with it; gun: also up. Up to the front
+	 *  plate, and the nose below it: the machine gun fires over the nose. No more than five (FCloudPlan::Solids). */
 	struct FBody { double X0, X1, Half, Z0, Z1; int32 With; };
-	constexpr FBody Bodies[] = {{-4.96, 1.167, 1.57, 0.90, 1.80, 0}, {-4.96, 1.167, 0.96, 0.47, 0.90, 0}, {-4.6, 0.9, 1.70, 0.0, 0.95, 0},
+	constexpr FBody Bodies[] = {{-4.96, 0.36, 1.57, 0.90, 1.80, 0}, {-4.96, 1.167, 0.96, 0.47, 1.38, 0}, {-4.6, 0.9, 1.70, 0.0, 0.95, 0},
 		{-3.1, -0.75, 1.10, 1.80, 2.625, 1}, {-0.75, 3.3, 0.10, 2.10, 2.29, 2}};
 
 	struct FShellFlight
@@ -86,7 +89,7 @@ namespace
 		Shot::FCloudPlan Plan;
 		Shot::FCloudStart First;
 		FShotCardPtr Card;
-		bool bJet = false;                        // of the machine gun: its next shots go into it
+		int32 Jet = -1;                           // of this machine gun: its next shots go into it, and those of the other one if they are in reach
 		TArray<Shot::FPuff> Later;                // of these shots, MachineParts each, for the next state
 		UE::Tasks::FTask Job;
 		bool bJob = false, bUsed = false, bOver = false;
@@ -226,10 +229,15 @@ struct FTigerShotsState
 
 	int32 Loaded = Shot::ArmourPiercing, Wanted = Shot::ArmourPiercing, Fired = Shot::ArmourPiercing;
 	bool bFire = false;
-	int32 Belt = 0, Count = 0;                    // rounds in the belt; fired
-	double Change = 0;                            // s until the new belt lies in the gun
-	double NextRound = 0;                         // s
-	bool bCoax = false;
+	struct FMachineGun
+	{
+		int32 Belt = 0, Count = 0;                // rounds in the belt; fired
+		double Change = 0;                        // s until the new belt lies in the gun
+		double NextRound = 0;                     // s
+		bool bFires = false;
+		Shot::FVec Muzzle;                        // of the last frame
+	};
+	FMachineGun Machine[MachineGuns];
 
 	int32 Impacts = 0;
 	FTigerImpact Last;
@@ -284,7 +292,10 @@ bool UTigerShots::Load()
 		UE_LOG(LogTemp, Error, TEXT("TigerShots: %s has no %s"), *Path, ANSI_TO_TCHAR(Name));
 		return false;
 	}
-	S->Belt = FMath::RoundToInt32(S->P.MgBelt);
+	for (FTigerShotsState::FMachineGun& M : S->Machine)
+	{
+		M.Belt = FMath::RoundToInt32(S->P.MgBelt);
+	}
 	State = S;
 	return true;
 }
@@ -344,9 +355,16 @@ namespace
 		return Patch;
 	}
 
-	/** A point or a direction of the vehicle frame, which turns with the turret (1) or the gun (2). */
+	/** A point or a direction of the vehicle frame, which turns with the turret (1), the gun (2) or the machine gun in the hull (3). */
 	FVector Turned(const FTigerGunPose& Gun, FVector V, int32 With, bool bPoint)
 	{
+		if (With == 3)
+		{
+			const FVector O = bPoint ? HullBall : FVector::ZeroVector, R = V - O;
+			const double C = FMath::Cos(Gun.HullPitch), S = FMath::Sin(Gun.HullPitch), Cy = FMath::Cos(Gun.HullYaw), Sy = FMath::Sin(Gun.HullYaw);
+			const double X = C * R.X - S * R.Z;
+			return O + FVector(Cy * X - Sy * R.Y, Sy * X + Cy * R.Y, S * R.X + C * R.Z);
+		}
 		if (With == 2)
 		{
 			const FVector O = bPoint ? Gun.Trunnion : FVector::ZeroVector;
@@ -454,7 +472,7 @@ namespace
 			Free->Clock = Free->ShownTime = Free->Slowest = 0.0;
 			Free->Fade = 1.0;
 			Free->FadeRate = 0.0;
-			Free->bJet = false;
+			Free->Jet = -1;
 			Free->Later.Reset();
 		}
 		return Free;
@@ -481,7 +499,7 @@ namespace
 			}
 			for (const Shot::FPuff& Q : Puffs)
 			{
-				if (!C.bJet)
+				if (C.Jet < 0)
 				{
 					C.Flow.Add(Q);
 				}
@@ -516,11 +534,11 @@ namespace
 	}
 
 	/** The cloud that the machine gun fires into: the one it has, or another one where that is too far away, too coarse or over. */
-	FCloudWork* JetCloud(FTigerShotsState& S, const Shot::FVec& Tip, const Shot::FVec& Bore, const Shot::FPuff (&Gas)[Shot::MachineParts], const Shot::FVec& Sun)
+	FCloudWork* JetCloud(FTigerShotsState& S, int32 Which, const Shot::FVec& Tip, const Shot::FVec& Bore, const Shot::FPuff (&Gas)[Shot::MachineParts], const Shot::FVec& Sun)
 	{
 		for (const TUniquePtr<FCloudWork>& C : S.Clouds)
 		{
-			if (C->bUsed && C->bJet && C->FadeRate == 0.0 && (C->Frames == 0 || (!C->Plan.Over() && C->Plan.Cell() < JetCubeMost && C->Plan.Holds(Tip + Bore, 6.0))))
+			if (C->bUsed && C->Jet >= 0 && C->FadeRate == 0.0 && (C->Frames == 0 ? C->Jet == Which : (!C->Plan.Over() && C->Plan.Cell() < JetCubeMost && C->Plan.Holds(Tip + Bore, 6.0))))
 			{
 				return C.Get();
 			}
@@ -528,7 +546,7 @@ namespace
 		FCloudWork* C = FreeCloud(S, true);
 		if (C)
 		{
-			C->bJet = true;
+			C->Jet = Which;
 			C->White = S.P.GunWhite;
 			std::vector<Shot::FPuff> Room(Gas, Gas + Shot::MachineParts);
 			Room.push_back(Gas[0]);
@@ -664,9 +682,12 @@ void UTigerShots::Clear()
 		}
 	}
 	State->Loaded = State->Wanted = Shot::ArmourPiercing;
-	State->Belt = FMath::RoundToInt32(State->P.MgBelt);
-	State->Change = State->NextRound = 0.0;
-	State->bFire = State->bCoax = State->bPose = false;
+	for (FTigerShotsState::FMachineGun& M : State->Machine)
+	{
+		M = FTigerShotsState::FMachineGun();
+		M.Belt = FMath::RoundToInt32(State->P.MgBelt);
+	}
+	State->bFire = State->bPose = false;
 	State->Impacts = 0;
 	State->Land = Shot::FGroundPatch();
 	State->Felt = -1;
@@ -694,14 +715,14 @@ const char* UTigerShots::FiredAmmo() const
 	return State && State->Fired == Shot::HighExplosive ? "Sprgr" : "Pzgr39";      // stay where they are: another thread reads them
 }
 
-bool UTigerShots::CoaxFires() const
+bool UTigerShots::Fires(ETigerMachineGun Which) const
 {
-	return State && State->bCoax;
+	return State && State->Machine[static_cast<int32>(Which)].bFires;
 }
 
-double UTigerShots::CoaxChange() const
+double UTigerShots::BeltChange(ETigerMachineGun Which) const
 {
-	return State ? FMath::Max(State->Change, 0.0) : 0.0;
+	return State ? FMath::Max(State->Machine[static_cast<int32>(Which)].Change, 0.0) : 0.0;
 }
 
 void UTigerShots::NextShell()
@@ -724,7 +745,12 @@ FString UTigerShots::Status() const
 	{
 		Out += FString::Printf(TEXT(", then %s"), ShellNames[S.Wanted]);
 	}
-	Out += S.Change > 0.0 ? FString::Printf(TEXT("   machine gun: new belt in %.0f s"), S.Change) : FString::Printf(TEXT("   machine gun: %d rounds"), S.Belt);
+	for (int32 K = 0; K < MachineGuns; ++K)
+	{
+		const FTigerShotsState::FMachineGun& M = S.Machine[K];
+		const TCHAR* const Name = K == 0 ? TEXT("machine gun") : TEXT("hull machine gun");
+		Out += M.Change > 0.0 ? FString::Printf(TEXT("   %s: new belt in %.0f s"), Name, M.Change) : FString::Printf(TEXT("   %s: %d rounds"), Name, M.Belt);
+	}
 	if (S.Impacts > 0)
 	{
 		Out += FString::Printf(TEXT("   last hit: %s %.0f m, %.2f s, %.0f m/s%s"), ShellNames[S.Last.Shell], S.Last.Distance, S.Last.Flight, S.Last.Speed,
@@ -750,12 +776,12 @@ TArray<double> UTigerShots::GetShotState() const
 	return {static_cast<double>(S.Shells.Num()), static_cast<double>(S.Impacts), Working, static_cast<double>(S.Flying.Num()), static_cast<double>(S.Last.Shell),
 		S.Last.Distance, S.Last.Flight, S.Last.Speed, S.Last.bBounced ? 1.0 : 0.0, S.Last.bBurst ? 1.0 : 0.0, At.X, At.Y, At.Z, Slowest,
 		S.Cost, S.Spent[2] > 0.0 ? S.Spent[0] / S.Spent[2] : 0.0, S.Spent[1], S.Spent[2], static_cast<double>(S.Puffs.Num()),
-		bCloudsOnCard && ShotCard::Works() ? 1.0 : 0.0};
+		bCloudsOnCard && ShotCard::Works() ? 1.0 : 0.0, static_cast<double>(S.Machine[0].Count), static_cast<double>(S.Machine[1].Count)};
 }
 
 // ------------------------------------------------------ run of the time ----
 
-void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigger)
+void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigger, bool bHullTrigger)
 {
 	UWorld* World = GetWorld();
 	if (!State || !Balls || !World || Seconds <= 0.0)
@@ -769,6 +795,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 	const FVector Eye = EyeOf(*World);
 	const Shot::FVec Tip = PointOf(Gun, Muzzle, 2), Bore = WayOf(Gun, FVector(1, 0, 0), 2), Left = WayOf(Gun, FVector(0, 1, 0), 2);
 	const Shot::FVec Along = S.bPose ? (Tip - S.Tip) * (1.0 / Seconds) : Shot::FVec();
+	const bool bWasPose = S.bPose;
 	S.Tip = Tip;
 	S.bPose = true;
 
@@ -798,14 +825,14 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 	}
 
 	// ---- the guns
-	auto Shoot = [&](int32 Kind, const Shot::FVec& From, double Late)
+	auto Shoot = [&](int32 Kind, const Shot::FVec& From, const Shot::FVec& Way, const Shot::FVec& Carried, double Late)
 	{
 		const Shot::FShell& Shell = P.Shell[Kind];
 		FShellFlight Q;
 		Q.F.Kind = Kind;
 		Q.F.Place = From;
 		Q.F.Muzzle = Shell.Speed;
-		Q.F.Speed = Shot::Aim(Shell, Bore, S.Dice) * Shell.Speed + Along;
+		Q.F.Speed = Shot::Aim(Shell, Way, S.Dice) * Shell.Speed + Carried;
 		Q.Start = From;
 		Q.Flown = -Late;                              // leaves so much later within this frame
 		S.Shells.Add(Q);
@@ -813,7 +840,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 	if (S.bFire)
 	{
 		S.bFire = false;
-		Shoot(S.Loaded, Tip, 0.0);
+		Shoot(S.Loaded, Tip, Bore, Along, 0.0);
 		S.Loaded = S.Wanted;
 		if (FCloudWork* C = FreeCloud(S, bCard))
 		{
@@ -822,41 +849,49 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			BeginCloud(*C, bCard, P, S.Land, 0.22, {Gas.Puff[0], Gas.Puff[1], Gas.Puff[2]}, Gas.Time, Tip, Gas.Blast, BoxesOf(Gun), SunOf(*World), S.Dice.State);
 		}
 	}
-	if (S.Change > 0.0 && (S.Change -= Seconds) <= 0.0)
+	for (int32 Which = 0; Which < MachineGuns; ++Which)
 	{
-		S.Belt = FMath::RoundToInt32(P.MgBelt);
-	}
-	S.bCoax = bCoaxTrigger && S.Change <= 0.0 && S.Belt > 0;
-	if (S.bCoax)
-	{
-		const Shot::FVec From = PointOf(Gun, CoaxMuzzle, 2);
-		for (; S.NextRound < Seconds && S.Belt > 0; S.NextRound += 1.0 / P.MgRate)
+		FTigerShotsState::FMachineGun& M = S.Machine[Which];
+		const bool bHull = Which == static_cast<int32>(ETigerMachineGun::Hull);
+		const Shot::FVec From = PointOf(Gun, bHull ? HullMuzzle : CoaxMuzzle, bHull ? 3 : 2);
+		const Shot::FVec Carried = bWasPose ? (From - M.Muzzle) * (1.0 / Seconds) : Shot::FVec();
+		M.Muzzle = From;
+		if (M.Change > 0.0 && (M.Change -= Seconds) <= 0.0)
 		{
-			const bool bTracer = ++S.Count % FMath::Max(FMath::RoundToInt32(P.MgTracerEach), 1) == 0;
-			Shoot(bTracer ? Shot::MachineTracer : Shot::Machine, From, S.NextRound);
-			Shot::FPuff Gas[Shot::MachineParts];
-			Shot::MachinePuffs(P, From, Bore, S.Dice, Gas);
-			if (FCloudWork* C = bCard && bSolveClouds ? JetCloud(S, From, Bore, Gas, SunOf(*World)) : nullptr)
+			M.Belt = FMath::RoundToInt32(P.MgBelt);
+		}
+		M.bFires = (bHull ? bHullTrigger : bCoaxTrigger) && M.Change <= 0.0 && M.Belt > 0;
+		if (M.bFires)
+		{
+			const Shot::FVec Way = WayOf(Gun, FVector(1, 0, 0), bHull ? 3 : 2);
+			for (; M.NextRound < Seconds && M.Belt > 0; M.NextRound += 1.0 / P.MgRate)
 			{
-				C->Later.Append(Gas, Shot::MachineParts);
-			}
-			else
-			{
-				for (const Shot::FPuff& Q : Gas)
+				const bool bTracer = ++M.Count % FMath::Max(FMath::RoundToInt32(P.MgTracerEach), 1) == 0;
+				Shoot(bTracer ? Shot::MachineTracer : Shot::Machine, From, Way, Carried, M.NextRound);
+				Shot::FPuff Gas[Shot::MachineParts];
+				Shot::MachinePuffs(P, From, Way, S.Dice, Gas);
+				if (FCloudWork* C = bCard && bSolveClouds ? JetCloud(S, Which, From, Way, Gas, SunOf(*World)) : nullptr)
 				{
-					S.Puffs.Add(Q);
-					S.PuffGround.Add(S.Land.At(From.X, From.Y));
-					S.PuffAge.Add(0.0);
-					S.PuffWhite.Add(P.GunWhite);
+					C->Later.Append(Gas, Shot::MachineParts);
+				}
+				else
+				{
+					for (const Shot::FPuff& Q : Gas)
+					{
+						S.Puffs.Add(Q);
+						S.PuffGround.Add(S.Land.At(From.X, From.Y));
+						S.PuffAge.Add(0.0);
+						S.PuffWhite.Add(P.GunWhite);
+					}
+				}
+				if (--M.Belt == 0)
+				{
+					M.Change = P.MgChange;
 				}
 			}
-			if (--S.Belt == 0)
-			{
-				S.Change = P.MgChange;
-			}
 		}
+		M.NextRound = FMath::Max(M.NextRound - Seconds, 0.0);
 	}
-	S.NextRound = FMath::Max(S.NextRound - Seconds, 0.0);
 
 	// ---- shells
 	TArray<FClod> New;

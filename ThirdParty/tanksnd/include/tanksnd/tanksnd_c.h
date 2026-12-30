@@ -26,7 +26,8 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 14  /* 14 (2026-12-24): where the projectiles arrive (tanksnd_vehicle_hit) and the change of the
+#define TANKSND_API_VERSION 15  /* 15 (2026-12-30): the machine gun in the hull's front plate (tanksnd_vehicle_bow_mg);
+                                 * 14 (2026-12-24): where the projectiles arrive (tanksnd_vehicle_hit) and the change of the
                                       machine gun's belt (tanksnd_vehicle_coax_belt);
                                  * 13 (2026-12-24): the auxiliaries as a step of their own (tanksnd_vehicle_auxiliaries);
                                    12 (2026-12-24): the track on the ground (tanksnd_track_on_ground, three more
@@ -263,6 +264,9 @@ void tanksnd_prop_set_env(tanksnd_prop* p, const tanksnd_prop_env* e);
 /* Starts the stream. pose: x, y, yaw of the vehicle; listener: x, y, z (world). */
 /* API 8: moves the source to another place of the vehicle; call tanksnd_prop_reset after it. No allocation. */
 void tanksnd_prop_set_position(tanksnd_prop* p, const double pos_vehicle[3]);
+/* API 15: the hull that hides the source ends at this x of the vehicle frame instead of at the nose (1.167): for a source on
+ * the front plate, over the nose. Call tanksnd_prop_set_position after it. No allocation. */
+void tanksnd_prop_set_front(tanksnd_prop* p, double x);
 /* API 10: for bangs. The gains of the path as a minimum-phase filter: nothing is heard before the front.
  * Default 0 (zero phase). Allocates. */
 void tanksnd_prop_set_minimum_phase(tanksnd_prop* p, int on);
@@ -474,6 +478,12 @@ int tanksnd_vehicle_coax(tanksnd_vehicle* v, int trigger, double elevation);
  * in the gun, 0 = there is one. When it leaves 0 the last round was fired: the bolt runs home on the empty chamber
  * and the belt is changed (8 s, heard inside); no trigger fires the gun until then. 0 = ok, -1 = no data. */
 int tanksnd_vehicle_coax_belt(tanksnd_vehicle* v, double change_s);
+/* API 15: the MG 34 in the ball mount of the hull's front plate, as the coaxial one and at the same time as it if both
+ * fire. azimuth, elevation: of the gun against the hull [rad, + = left, + = up]; it swings about the middle of its ball,
+ * no further than data/bow_mg.json allows (+-15 deg, -7 to +20). The turret does not move it. Inside: data/bow_mg.*. The
+ * hits of its bullets are the host's (tanksnd_vehicle_hit, "sS"). 0 = ok, -1 = no data. */
+int tanksnd_vehicle_bow_mg(tanksnd_vehicle* v, int trigger, double azimuth, double elevation);
+int tanksnd_vehicle_bow_mg_belt(tanksnd_vehicle* v, double change_s);        /* as tanksnd_vehicle_coax_belt */
 /* API 14: a projectile arrives, between the blocks. The host works out its way and what the ground does; it calls
  * this when it arrives, and the sound gets to the listener when it does. Heard: the burst, the blow, the thrown soil
  * and the whine of what flies on; echoes of bursts from the hills; inside through the turret's roof. Up to 8 for one block. No

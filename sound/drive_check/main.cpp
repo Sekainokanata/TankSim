@@ -7,8 +7,8 @@
 // ground: flat | course (the lane ahead of cad/build_course.py) | slope:<deg> (from X = 10 m)
 // options (before the events): fps=<mean> (55)  jitter=<0..1> (0.4)  view=chase|side|driver (chase)
 //         lift=1 (the played file with the quiet parts turned up)  groups=<mask>  azimuth=<deg> elevation=<deg> (turret and gun when it fires, 0)
-// events: t=<s> with any of throttle= brake= gear= steer= hold= auto= home=1 fire=1 coax=0|1 (trigger of the machine gun) belt=<s> (until a new
-// belt lies in it) hit=<Sprgr|Pzgr39|sS>:<x>:<y> (a shell bursts there, a bullet flies on) engine=0|1 (off, starter) end=1, as
+// events: t=<s> with any of throttle= brake= gear= steer= hold= auto= home=1 fire=1 coax=0|1, bow=0|1 (triggers of the machine guns) belt=<s> (until a new
+// belt lies in the coaxial one) hit=<Sprgr|Pzgr39|sS>:<x>:<y> (a shell bursts there, a bullet flies on) engine=0|1 (off, starter) end=1, as
 // sim/drive_check
 //
 // Checked by check.py.
@@ -146,7 +146,7 @@ int main(int Argc, char** Argv)
 	const float FullScale = View == "driver" && Sound->HasInterior() ? 200.f : 50.f;      // of the level Tiger131
 	FInput Input;
 	double Shift = 0, Since = 0, End = 1e9, Game = 0, Heard = 0;
-	bool bAuto = false, bJump = true, bOpen = true, bFires = false, bCoax = false;
+	bool bAuto = false, bJump = true, bOpen = true, bFires = false, bCoax = false, bBow = false;
 	int Engine = TANKSND_ENGINE_RUN, Blows = 0, Due = 0, Hits = 0, WrongHits = 0;
 	struct FBlow { double Time, Speed; int Place; };
 	std::vector<FBlow> Coming;                    // blows of the track on the ground that the sound has not reached yet
@@ -172,6 +172,7 @@ int main(int Argc, char** Argv)
 			else if (Key == "engine") { Input.bIgnition = X != 0; Input.StartTime = X != 0 ? 0 : -1; Input.Gear = 0; }
 			else if (Key == "fire") { bFires = X != 0; }
 			else if (Key == "coax") { bCoax = X != 0; }
+			else if (Key == "bow") { bBow = X != 0; }
 			else if (Key == "belt") { Belt = X; }
 			else if (Key == "hit")
 			{
@@ -212,8 +213,9 @@ int main(int Argc, char** Argv)
 		bJump = false;
 		M.bFires = bFires;
 		M.Shot = Shot;
-		M.bCoax = bCoax;
-		M.BeltChange = Belt = std::fmax(Belt - Dt, 0);
+		Belt = std::fmax(Belt - Dt, 0);
+		M.Coax = {bCoax, Belt};
+		M.Hull = {bBow, 0};
 		for (int K = 0; K < Arrived.NumImpacts; ++K) { M.AddImpact(Arrived.Impacts[K], 0); }
 		Arrived.NumImpacts = 0;
 		bFires = false;
@@ -237,8 +239,8 @@ int main(int Argc, char** Argv)
 			const auto T0 = std::chrono::steady_clock::now();
 			if (Engine != Now.Engine) { Sound->SetEngine(Now.Engine); Engine = Now.Engine; }
 			if (Now.bFires && !Sound->Fire(Now.Shot)) { std::fprintf(stderr, "no data of the gun\n"); return 1; }
-			Sound->SetCoax(Now.bCoax, Now.Shot.elevation);
-			Sound->SetCoaxBelt(Now.BeltChange);
+			if (!Sound->SetCoax(Now.Coax.bFires, Now.Coax.BeltChange, Now.Shot.elevation)
+				|| !Sound->SetHullGun(Now.Hull.bFires, Now.Hull.BeltChange, Now.HullAim[0], Now.HullAim[1])) { std::fprintf(stderr, "no data of the machine guns\n"); return 1; }
 			for (int K = 0; K < Now.NumImpacts; ++K)
 			{
 				if (!Sound->Impact(Now.Impacts[K])) { std::fprintf(stderr, "impact not taken\n"); return 1; }

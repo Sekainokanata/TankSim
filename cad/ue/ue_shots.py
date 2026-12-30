@@ -133,13 +133,13 @@ def materials() -> None:
 
 
 NAMES = ("in_the_air", "impacts", "clouds", "clods_flying", "shell", "distance", "time", "speed", "bounced", "burst", "x", "y", "z", "slowest_ms",
-         "game_ms", "step_ms", "pictures_ms", "steps", "balls", "on_card")
+         "game_ms", "step_ms", "pictures_ms", "steps", "balls", "on_card", "coax_rounds", "hull_rounds")
 # where the gun points for the check: to the right of the bow and up (deg); past the hills of the course, and into the land before the tank
 AIM = {"Tiger131": (10.0, 0.0), "Tunisia": (0.0, -7.2)}
 
 
 def check(right: float | None = None, up: float | None = None, seconds: float = 26.0, draw: bool = True, cores: int = 64, solve: bool = True,
-          sound: bool = True, card: bool = True) -> None:
+          sound: bool = True, card: bool = True, hull: tuple[float, float] | None = None) -> None:
     """Turns the gun (AIM, unless told), fires Pzgr. 39, then Sprgr., then the machine gun for 2 s. Ends by itself; see RESULT.
 
     RESULT["each_second"] tells what the frames cost while clods fly, clouds are drawn or nothing happens (the seconds before 0: aiming).
@@ -148,6 +148,7 @@ def check(right: float | None = None, up: float | None = None, seconds: float = 
     solve=False: clouds are drawn but stand still, nothing is solved; the difference is what the solving costs, wherever it costs it.
     card=False: the processor solves the clouds, as it did before the graphics card could; cores counts only then.
     sound=False: the sound of the vehicle and the shots is off.
+    hull=(yaw, pitch): the machine gun in the hull points there (deg, + = left, up) and fires for 2 s as well, half a second after the other one.
     """
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
     if not world:
@@ -169,6 +170,10 @@ def check(right: float | None = None, up: float | None = None, seconds: float = 
     RESULT.update(done=False, aim=goal, draw=draw, cores=cores, solve=solve, card=card, sound=sound and heard != unreal.TigerHearing.OFF, impacts=[], each_second=[], frames=0, longest_frame_ms=0.0)
     todo = [(0.5, lambda: shots.next_shell()), (0.6, tiger.fire), (8.0, tiger.fire), (16.0, lambda: tiger.set_coax_trigger(True)),
             (18.0, lambda: tiger.set_coax_trigger(False))]
+    if hull:
+        tiger.set_editor_property("hull_gun_yaw", hull[0])
+        tiger.set_editor_property("hull_gun_pitch", hull[1])
+        todo[-1:] = [(16.5, lambda: tiger.set_hull_gun_trigger(True)), todo[-1], (18.5, lambda: tiger.set_hull_gun_trigger(False))]
     state = {"t": 0.0, "seen": int(dict(zip(NAMES, shots.get_shot_state()))["impacts"]), "aimed": False, "waited": 0.0}
     second = {"at": 0, "frames": 0, "time": 0.0, "longest": 0.0}
 
@@ -207,7 +212,7 @@ def check(right: float | None = None, up: float | None = None, seconds: float = 
                 RESULT["impacts"].append({"at": round(state["t"], 2), **{k: round(v, 3) for k, v in now.items()}})
             if state["t"] < seconds:
                 return
-            RESULT.update(done=True, mean_fps=round(RESULT["frames"] / state["t"], 1), slowest_cloud_state_ms=now["slowest_ms"], cloud_step_ms=now["step_ms"],
+            RESULT.update(done=True, rounds={k: now[k] for k in ("coax_rounds", "hull_rounds")}, mean_fps=round(RESULT["frames"] / state["t"], 1), slowest_cloud_state_ms=now["slowest_ms"], cloud_step_ms=now["step_ms"],
                           cloud_steps=now["steps"], cloud_pictures_ms=now["pictures_ms"])
             shots.set_editor_property("draw_clouds", True)
             shots.set_editor_property("cloud_cores", 64)

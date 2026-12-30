@@ -929,7 +929,7 @@ void ATigerMechanism::Advance(float Seconds)
 		RecoilClock = Back >= 1.0 && RecoilClock >= ReloadSeconds ? -1.0 : RecoilClock;
 	}
 	Pose(false);
-	Shots->Move(Dt, GunPose(), bCoaxTrigger);
+	Shots->Move(Dt, GunPose(), bCoaxTrigger, bHullTrigger && bHasControls);
 	if (Soil && bOnGround)
 	{
 		Soil->Update(Drive.Ruts);
@@ -968,11 +968,10 @@ void ATigerMechanism::StepControls(double Dt)
 	{
 		Channels[ChControls[K]] = Controls.Value[K];
 	}
-	const double Aim[2] = {HullGunYaw, HullGunPitch};
-	for (int32 K = 0; K < 2; ++K)
-	{
-		Channels[ChHullGun[K]] = FMath::Clamp(Aim[K], HullGunLimits[K].X, HullGunLimits[K].Y);
-	}
+	HullGunYaw = FMath::Clamp(HullGunYaw + HullYawRate * static_cast<float>(Dt), static_cast<float>(HullGunLimits[0].X), static_cast<float>(HullGunLimits[0].Y));
+	HullGunPitch = FMath::Clamp(HullGunPitch + HullPitchRate * static_cast<float>(Dt), static_cast<float>(HullGunLimits[1].X), static_cast<float>(HullGunLimits[1].Y));
+	Channels[ChHullGun[0]] = HullGunYaw;
+	Channels[ChHullGun[1]] = HullGunPitch;
 }
 
 bool ATigerMechanism::TurretDriveIn() const
@@ -1041,7 +1040,7 @@ void ATigerMechanism::ResetPose()
 	Shift = 1.0;
 	RecoilClock = -1.0;
 	bSoundFire = false;
-	bCoaxTrigger = false;
+	bCoaxTrigger = bHullTrigger = false;
 	bIgnition = true;
 	StartClock = -1.0;
 	TurretLever = 0;
@@ -1229,6 +1228,11 @@ FTigerGunPose ATigerMechanism::GunPose() const
 	Gun.Elevation = FMath::DegreesToRadians(Channels[ChElevation]);
 	Gun.Trunnion = Trunnion;
 	Gun.AxisX = TurretAxisX;
+	if (bHasControls)
+	{
+		Gun.HullYaw = FMath::DegreesToRadians(Channels[ChHullGun[0]]);
+		Gun.HullPitch = FMath::DegreesToRadians(Channels[ChHullGun[1]]);
+	}
 	return Gun;
 }
 
@@ -1314,8 +1318,13 @@ void ATigerMechanism::SendSound(float Seconds)
 	M.Input.traverse_pedal = TurretDriveIn() && (!bOnGround || (bIgnition && StartClock < 0.0)) ? TraverseRate / TraverseMax : 0.0;
 	M.Input.turret_azimuth = FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand]);
 	M.bFires = bFires;
-	M.bCoax = Shots->CoaxFires();
-	M.BeltChange = Shots->CoaxChange();
+	M.Coax = {Shots->Fires(ETigerMachineGun::Coaxial), Shots->BeltChange(ETigerMachineGun::Coaxial)};
+	M.Hull = {Shots->Fires(ETigerMachineGun::Hull), Shots->BeltChange(ETigerMachineGun::Hull)};
+	if (bHasControls)
+	{
+		M.HullAim[0] = FMath::DegreesToRadians(Channels[ChHullGun[0]]);
+		M.HullAim[1] = FMath::DegreesToRadians(Channels[ChHullGun[1]]);
+	}
 	for (const FTigerImpact& Impact : Impacts)
 	{
 		static const char* const Names[] = {"Pzgr39", "Sprgr", "sS", "sS"};
@@ -1633,6 +1642,12 @@ void ATigerMechanism::Bindings()
 	On(EKeys::Y, IE_Pressed, [this] { Shots->NextShell(); });
 	On(EKeys::SpaceBar, IE_Pressed, [this] { bCoaxTrigger = true; });
 	On(EKeys::SpaceBar, IE_Released, [this] { bCoaxTrigger = false; });
+	On(EKeys::Enter, IE_Pressed, [this] { bHullTrigger = true; });
+	On(EKeys::Enter, IE_Released, [this] { bHullTrigger = false; });
+	Hold(EKeys::Left, HullYawRate, 10.f);              // the radio operator moves it by shoulder and head: a guess
+	Hold(EKeys::Right, HullYawRate, -10.f);
+	Hold(EKeys::Up, HullPitchRate, 10.f);
+	Hold(EKeys::Down, HullPitchRate, -10.f);
 	On(EKeys::X, IE_Pressed, [this] { SwitchEngine(); });
 	On(EKeys::P, IE_Pressed, [this] { TurretLever = (TurretLever + 1) % 3; });
 	On(EKeys::B, IE_Pressed, [this] { FanStage = FanStage == 1 ? 2 : 1; });

@@ -474,7 +474,8 @@ void PropagationPath::init(const PropagationParams& P, const std::array<double, 
     using namespace prop;
     P_ = &P;
     pos_ = posVehicle;
-    posScreen_ = pushOut(pos_, P.boxes);
+    boxes_ = P.boxes;
+    posScreen_ = pushOut(pos_, boxes_);
     const Directivity* d = P.directivityOf(kind);
     if (!d) throw std::runtime_error("PropagationPath: unknown directivity kind " + kind);
     dir_ = *d;
@@ -510,7 +511,7 @@ void PropagationPath::init(const PropagationParams& P, const std::array<double, 
 
 void PropagationPath::setPosition(const std::array<double, 3>& posVehicle) {
     pos_ = posVehicle;
-    posScreen_ = prop::pushOut(pos_, P_->boxes);
+    posScreen_ = prop::pushOut(pos_, boxes_);
 }
 
 void PropagationPath::setHull(const HullDirectivity* H, int source, double lo, double hi) {
@@ -613,11 +614,11 @@ void PropagationPath::computeGeometryFrame(long long g) {
     if (hull_) {                                             // hull BEM gain (see setHull)
         const double dx = E[0] - p.x, dy = E[1] - p.y;
         const std::array<double, 3> Lv = {cy * dx + sy * dy, -sy * dx + cy * dy, E[2]};
-        double band[32], g[NFC];
+        double band[32], gain[NFC];
         hull_->bandDb(hullSrc_, Lv, turret_, band);
-        hull_->gainDb(band, fc_.data(), NFC, g);
+        hull_->gainDb(band, fc_.data(), NFC, gain);
         for (int i = 0; i < NFC; ++i) {
-            const double a = std::pow(10.0, (1.0 - hullW_[i]) * g[i] / 20);
+            const double a = std::pow(10.0, (1.0 - hullW_[i]) * gain[i] / 20);
             F.hd[i] *= a; F.hr[i] *= a;
         }
     }
@@ -627,7 +628,7 @@ void PropagationPath::computeGeometryFrame(long long g) {
         if (env_.bodyScreen) {
             const double dx = E[0] - p.x, dy = E[1] - p.y;
             const std::array<double, 3> Ev = {cy * dx + sy * dy, -sy * dx + cy * dy, E[2]};
-            bodyAttenuationDb(posScreen_, Ev, P_->boxes, fc_.data(), NFC, c_, P_->maxDb, F.att.data());
+            bodyAttenuationDb(posScreen_, Ev, boxes_, fc_.data(), NFC, c_, P_->maxDb, F.att.data());
         }
         if (!env_.walls.empty()) {
             double aw[NFC];

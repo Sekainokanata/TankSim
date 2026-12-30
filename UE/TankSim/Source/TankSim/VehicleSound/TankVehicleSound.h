@@ -67,10 +67,16 @@ namespace TankVehicleSound
 
 		/** Between blocks, on the thread that calls ProcessBlock. */
 		bool Fire(const tanksnd_vehicle_shot& Shot) { return tanksnd_vehicle_fire(Vehicle, &Shot) == 0; }
-		/** The trigger of the coaxial machine gun, elevation in rad. */
-		void SetCoax(bool bTrigger, double Elevation) { tanksnd_vehicle_coax(Vehicle, bTrigger ? 1 : 0, Elevation); }
-		/** Its belt: seconds until a new one lies in the gun, 0 when there is one. */
-		void SetCoaxBelt(double Seconds) { tanksnd_vehicle_coax_belt(Vehicle, Seconds); }
+		/** The trigger of the coaxial machine gun, elevation in rad; seconds until a new belt lies in it, 0 when there is one. */
+		bool SetCoax(bool bTrigger, double BeltChange, double Elevation)
+		{
+			return tanksnd_vehicle_coax(Vehicle, bTrigger ? 1 : 0, Elevation) == 0 && tanksnd_vehicle_coax_belt(Vehicle, BeltChange) == 0;
+		}
+		/** The same of the one in the hull; its direction against the vehicle in rad, + = left, + = up. */
+		bool SetHullGun(bool bTrigger, double BeltChange, double Yaw, double Pitch)
+		{
+			return tanksnd_vehicle_bow_mg(Vehicle, bTrigger ? 1 : 0, Yaw, Pitch) == 0 && tanksnd_vehicle_bow_mg_belt(Vehicle, BeltChange) == 0;
+		}
 		/** A projectile arrives. False without the data or when there are too many at a time. */
 		bool Impact(const tanksnd_hit& Hit) { return tanksnd_vehicle_hit(Vehicle, &Hit) == 0; }
 		void SetFanStage(int Stage) { tanksnd_vehicle_set_fan_stage(Vehicle, Stage); }
