@@ -7,7 +7,8 @@
 // ground: flat | course (the lane ahead of cad/build_course.py) | slope:<deg> (from X = 10 m)
 // options (before the events): fps=<mean> (55)  jitter=<0..1> (0.4)  view=chase|side|driver (chase)
 //         lift=1 (the played file with the quiet parts turned up)  groups=<mask>  azimuth=<deg> elevation=<deg> (turret and gun when it fires, 0)
-// events: t=<s> with any of throttle= brake= gear= steer= hold= auto= home=1 fire=1 coax=0|1, bow=0|1 (triggers of the machine guns) belt=<s> (until a new
+//         squeal=dry|wet|mud[:<dB>] (off)
+// events: t=<s> with any of cruise=<km/h> (throttle to hold it, 0: off) throttle= brake= gear= steer= hold= auto= home=1 fire=1 coax=0|1, bow=0|1 (triggers of the machine guns) belt=<s> (until a new
 // belt lies in the coaxial one) hit=<Sprgr|Pzgr39|sS>:<x>:<y> (a shell bursts there, a bullet flies on) engine=0|1 (off, starter)
 // crank=0|1 lever=1 (engine off: two men at the hand crank, the lever of the inertia starter) end=1, as
 // sim/drive_check
@@ -106,7 +107,8 @@ int main(int Argc, char** Argv)
 
 	double Fps = 55, Jitter = 0.4;
 	std::string View = "chase";
-	int Groups = TANKSND_GROUP_ALL, Event = 6;
+	int Groups = TANKSND_GROUP_ALL, Event = 6, Squeal = TANKSND_SQUEAL_OFF;
+	double SquealGain = 0;
 	bool bLift = false;
 	tanksnd_vehicle_shot Shot = {};
 	for (; Event < Argc; ++Event)
@@ -116,6 +118,12 @@ int main(int Argc, char** Argv)
 		else if (E.rfind("jitter=", 0) == 0) { Jitter = std::atof(E.c_str() + 7); }
 		else if (E.rfind("view=", 0) == 0) { View = E.substr(5); }
 		else if (E.rfind("groups=", 0) == 0) { Groups = std::atoi(E.c_str() + 7); }
+		else if (E.rfind("squeal=", 0) == 0)
+		{
+			const std::string Of = E.substr(7, 3);
+			Squeal = Of == "dry" ? TANKSND_SQUEAL_DRY : Of == "wet" ? TANKSND_SQUEAL_WET : Of == "mud" ? TANKSND_SQUEAL_MUD : TANKSND_SQUEAL_OFF;
+			SquealGain = E.size() > 11 ? std::atof(E.c_str() + 11) : 0;
+		}
 		else if (E.rfind("lift=", 0) == 0) { bLift = std::atoi(E.c_str() + 5) != 0; }
 		else if (E.rfind("azimuth=", 0) == 0) { Shot.turret_azimuth = std::atof(E.c_str() + 8) * Pi / 180; }
 		else if (E.rfind("elevation=", 0) == 0) { Shot.elevation = std::atof(E.c_str() + 10) * Pi / 180; }
@@ -129,6 +137,7 @@ int main(int Argc, char** Argv)
 	if (!Sound->Init(S)) { std::fprintf(stderr, "sound: %s\n", Sound->Error()); return 1; }
 	tanksnd_vehicle_set_ground(Sound->Get(), TANKSND_PROP_GROUND_SOIL);
 	tanksnd_vehicle_set_groups(Sound->Get(), Groups);
+	tanksnd_vehicle_set_squeal(Sound->Get(), Squeal, SquealGain);
 	const tanksnd_drivetrain* Chain = tanksnd_vehicle_drivetrain(Sound->Get());
 
 	std::FILE* Csv = std::fopen((std::string(Argv[4]) + ".csv").c_str(), "w");
@@ -147,7 +156,8 @@ int main(int Argc, char** Argv)
 	Playback.bLiftQuiet = bLift;
 	const float FullScale = View == "driver" && Sound->HasInterior() ? 200.f : 50.f;      // of the level Tiger131
 	FInput Input;
-	double Shift = 0, Since = 0, End = 1e9, Game = 0, Heard = 0;
+	double Cruise = 0, Shift = 0, Since = 0, End = 1e9, Game = 0, Heard = 0;
+	double WasOff = 0;
 	bool bAuto = false, bJump = true, bOpen = true, bFires = false, bCoax = false, bBow = false;
 	FHandCrank Crank;
 	int Engine = TANKSND_ENGINE_RUN, Blows = 0, Due = 0, Hits = 0, WrongHits = 0;
@@ -166,6 +176,7 @@ int main(int Argc, char** Argv)
 			const double X = std::atof(V + 1);
 			if (Key == "t") { if (X > Game) { break; } }
 			else if (Key == "throttle") { Input.Throttle = X; }
+			else if (Key == "cruise") { Cruise = X / 3.6; }
 			else if (Key == "brake") { Input.Brake = X; }
 			else if (Key == "steer") { Input.Steer = static_cast<int>(X); }
 			else if (Key == "gear") { Input.Gear = static_cast<int>(X); Shift = 0.8; }
@@ -201,6 +212,12 @@ int main(int Argc, char** Argv)
 			if (Wanted != Input.Gear) { Input.Gear = Wanted; Shift = 0.8; }
 		}
 		Input.bShifting = Shift > 0;
+		if (Cruise > 0)
+		{
+			const double Off = Cruise - std::fabs(Drive->ForwardSpeed());
+			Input.Throttle = std::fmin(std::fmax(Input.Throttle + Dt * 0.3 * Off + 0.4 * (Off - WasOff), 0), 1);
+			WasOff = Off;
+		}
 		Shift -= Dt;
 		Drive->Step(Dt, Input, Ground);
 		if (Input.StartTime < 0) { Crank.Step(Dt, Input.bHandCranks); }

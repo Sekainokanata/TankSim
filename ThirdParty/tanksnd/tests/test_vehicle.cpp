@@ -519,6 +519,44 @@ int main() {
         CHECK(std::fabs(dB(run[1], run[0])) < 0.1 && std::fabs(dB(bang[1], bang[0])) < 0.3, "level heights change nothing");
         CHECK(dB(run[2], run[0]) < -3 && dB(bang[2], bang[0]) < -8, "the hill is in the way");
     }
+    // squeal of the tracks (API 18): only when it is asked for, in the turn, without allocations, and away again
+    {
+        tanksnd_vehicle* A = tanksnd_vehicle_create(D, 1, 1500, 7, err, sizeof err);
+        tanksnd_vehicle* B = tanksnd_vehicle_create(D, 1, 1500, 7, err, sizeof err);
+        tanksnd_vehicle_input go{}; go.driver.throttle = 0.6; go.driver.steer = TANKSND_STEER_LB;
+        tanksnd_vehicle_listener near{}; near.pos[1] = 10; near.pos[2] = 1.6; near.left[0] = 1;
+        for (tanksnd_vehicle* x : {A, B}) { tanksnd_vehicle_hold_pose(x, 1); tanksnd_vehicle_set_groups(x, TANKSND_GROUP_TRACK); }
+        std::vector<float> l(N), r(N), m(N), q(N);
+        Host e;
+        double off = 0, on = 0, plain = 0, after = 0;
+        long taken = 0;
+        for (int b = 0; b < 900; ++b) {
+            const long before = g_allocs.load();
+            if (b == 200) tanksnd_vehicle_set_squeal(B, TANKSND_SQUEAL_DRY, 0);
+            if (b == 700) tanksnd_vehicle_set_squeal(B, TANKSND_SQUEAL_OFF, 0);
+            tanksnd_vehicle_begin(A, 0, &go);
+            tanksnd_vehicle_begin(B, 0, &go);
+            e.run(tanksnd_vehicle_engine_omega(A, 0));
+            tanksnd_vehicle_render(A, 0, e.a.data(), e.b.data(), e.c.data(), &near, l.data(), r.data());
+            tanksnd_vehicle_render(B, 0, e.a.data(), e.b.data(), e.c.data(), &near, m.data(), q.data());
+            taken += g_allocs.load() - before;
+            for (size_t k = 0; k < size_t(N); ++k) {
+                const double d = double(m[k]) - l[k];
+                if (b < 200) off = std::max(off, std::fabs(d));
+                else if (b >= 400 && b < 700) { on += d * d; plain += double(l[k]) * l[k]; }
+                else if (b >= 850) after = std::max(after, std::fabs(d));
+            }
+        }
+        const double over = 10 * std::log10(on / plain);
+        REPORT("squeal in a turn, 10 m to the side: %.1f dB, %+.1f dB against the rest of the tracks", 10 * std::log10(on / (300 * N) / 4e-10), over);
+        CHECK(off == 0, "off: not one sample different");
+        CHECK(over > -20 && over < 25, "in the turn it can be heard");
+        CHECK(after < 1e-3, "gone again: %.1e Pa", after);
+        CHECK(taken == 0, "no allocation (%ld)", taken);
+        CHECK(std::fabs(tanksnd_drivetrain_track_pull(tanksnd_vehicle_drivetrain(A), 0)) < 4e5, "pull of the sprocket");
+        tanksnd_vehicle_destroy(A);
+        tanksnd_vehicle_destroy(B);
+    }
     tanksnd_vehicle_destroy(V);
     tanksnd_vehicle_destroy(W);
     tanksnd_data_free(D);

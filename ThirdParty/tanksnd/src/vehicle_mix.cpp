@@ -19,6 +19,7 @@
 
 #include "tanksnd/dsp.hpp"
 #include "tanksnd/rng.hpp"
+#include "tanksnd/squeal.hpp"
 #include "tanksnd/weapons.hpp"
 #include "echo.hpp"
 #include "impact.hpp"
@@ -426,6 +427,9 @@ struct tanksnd_vehicle {
     int engine = TANKSND_ENGINE_RUN;
     StartRun start;
     HandRun hand;                           // API 16
+    TrackSqueal squeal[2];                  // API 18
+    std::array<int, TrackSqueal::PLACES> squealAt{};
+    double lastYaw = 0, yawRate = 0;
     std::array<float, 129> land{};          // API 17: heights of the ground from the vehicle to the listener
     bool hilly = false, landNew = false;
     IntakeStartSound starterSound, handSound;
@@ -494,8 +498,12 @@ struct tanksnd_vehicle {
         for (int s = 0; s < 2; ++s) {
             track[s].reset(tanksnd_track_create(d, s, seed + 2 + uint64_t(s)));
             if (track[s]) { tanksnd_track_set_grouped(track[s].get(), 1); tanksnd_track_set_ground(track[s].get(), 2); }
+            squeal[s].init(dataTrack(d), s, seed + 2);
         }
         if (!drive || !aux || !track[0] || !track[1]) throw std::runtime_error("a part could not be made");
+        const char* const where[] = {"sprocket", "idler", "wheels_front", "wheels_mid", "wheels_rear"};
+        for (int i = 0; i < tanksnd_track_source_count(); ++i)
+            for (size_t p = 0; p < squealAt.size(); ++p) if (!std::strcmp(tanksnd_track_source_name(i), where[p])) squealAt[p] = i;
         atDrv = 0;
         atAux = atDrv + tanksnd_drivetrain_source_count();
         atTrk[0] = atAux + tanksnd_aux_source_count();
@@ -736,6 +744,7 @@ struct tanksnd_vehicle {
                                                      motion.wheel_load[s], motion.stop_force[s], motion.drive.jump, N, f.trk[s].data());
             else tanksnd_track_process(track[s].get(), v[s].data(), nullptr, N, f.trk[s].data());
         }
+        squeals(f, vx[N - 1], yr[N - 1]);
         std::copy_n(tanksnd_drivetrain_engine_omega(drive.get()), N, f.omega.begin());
         std::copy_n(tanksnd_drivetrain_v1_load(drive.get()), N, f.load.begin());
         f.fanStage = tanksnd_drivetrain_fan_stage(drive.get());
@@ -754,6 +763,29 @@ struct tanksnd_vehicle {
         f.hits = waiting;
         std::copy_n(next.begin(), waiting, f.hit.begin());
         waiting = 0;
+    }
+
+    void squeals(Frame& f, double vx, double yr) {
+        if (follow) {                                        // the hull turns less than the difference of the tracks says
+            const double turned = std::remainder(pose[2] - lastYaw, 2 * PI);
+            yawRate = motion.drive.jump ? 0 : turned / (N / FS);
+        } else yawRate = yr;
+        lastYaw = pose[2];
+        for (int s = 0; s < 2; ++s) {
+            TrackSqueal::Input q;
+            q.speed = v[s].data();
+            q.backwards = vx + (s ? yr : -yr) * trackY < 0;
+            q.pull = tanksnd_drivetrain_track_pull(drive.get(), s);
+            q.yawRate = yawRate;
+            q.ground = ground > 3 ? 2 : ground;
+            if (follow) {
+                std::copy_n(motion.wheel_load[s], 8, q.load);
+                std::copy_n(motion.end_force[s], 2, q.endForce);
+            }
+            float* out[TrackSqueal::PLACES];
+            for (size_t p = 0; p < squealAt.size(); ++p) out[p] = f.trk[s][size_t(squealAt[p])];
+            squeal[s].process(q, N, out);
+        }
     }
 
     void auxiliaries(Frame& f) {
@@ -1255,6 +1287,9 @@ void tanksnd_vehicle_set_terrain(tanksnd_vehicle* v, const float* heights, int n
         const int k = std::min(int(u), n - 2);
         v->land[size_t(i)] = float(heights[k] - heights[0] + (u - k) * (heights[k + 1] - heights[k]));
     }
+}
+void tanksnd_vehicle_set_squeal(tanksnd_vehicle* v, int state, double gain_db) {
+    if (v) for (auto& s : v->squeal) s.set(TrackSqueal::State(std::clamp(state, 0, 3)), gain_db);
 }
 double tanksnd_vehicle_hand_crank_rpm(const tanksnd_vehicle* v) { return v->hand.handleRpm(); }
 void tanksnd_vehicle_set_hand_crank(tanksnd_vehicle* v, double rpm) { v->hand.set(rpm); }
