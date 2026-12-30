@@ -339,11 +339,12 @@ def _outside(name: str, picture, tex: dict):
 def _overcast(clouds: dict):
     """The low clouds as a volume. The numbers are those of terrain/make_sky.py."""
     picture = _texture(OUT / "clouds.png", "T_clouds", False, False, whole=True)
-    g = _Graph("M_Overcast", material_domain=unreal.MaterialDomain.MD_VOLUME, blend_mode=unreal.BlendMode.BLEND_ADDITIVE, used_with_volumetric_cloud=True)
+    g = _Graph("M_Overcast", blend_mode=unreal.BlendMode.BLEND_ADDITIVE, material_domain=unreal.MaterialDomain.MD_VOLUME, used_with_volumetric_cloud=True)
     place = g.node(unreal.MaterialExpressionCloudSampleAttribute)
     east, north = clouds["drift"]
     drift = g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(east, -north, 0))
-    e = g.custom("clouds.hlsl", {"Pos": g.metres(False), "High": (place, "NormAltitudeInLayer"), "Side": g.number(clouds["side_m"]), "Deep": g.number(clouds["depth_most"]),
+    # the place with all offsets: the one without them stays the same along the whole ray in clouds
+    e = g.custom("clouds.hlsl", {"Pos": g.metres(), "High": (place, "NormAltitudeInLayer"), "Side": g.number(clouds["side_m"]), "Deep": g.number(clouds["depth_most"]),
                                  "Tall": g.number(clouds["height_m"]), "Drift": drift, "Clock": g.node(unreal.MaterialExpressionTime), "Clouds": g.picture(picture, True)}, 1, {})
     g.out(e, _prop.MP_SUBSURFACE_COLOR)                       # of a volume: the extinction, 1/m
     g.out(g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(1, 1, 1)), _prop.MP_BASE_COLOR)      # water drops swallow no light
@@ -560,7 +561,9 @@ def _sky(ground: float, kind: dict) -> None:
     if low:                                                      # otherwise the fair-weather clouds that come with Unreal
         c = clouds.get_component_by_class(unreal.VolumetricCloudComponent)
         for key, value in {"layer_bottom_altitude": low["base_m"] / 1000, "layer_height": low["height_m"] / 1000, "tracing_start_max_distance": 60.0,
-                           "tracing_max_distance": 25.0, "material": _overcast(low)}.items():
+                           "tracing_max_distance": 25.0, "material": _overcast(low),
+                           # samples every 40 m, or a layer this thin gets three of them overhead; towards the sun only as far as the layer reaches
+                           "view_sample_count_scale": 4.0, "shadow_tracing_distance": 1.5}.items():
             c.set_editor_property(key, value)
     look = s.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
     look.set_actor_label("Exposure")
@@ -703,32 +706,39 @@ def check(points: int = 400) -> dict:
     return out
 
 
-def light() -> dict:
+def light(frames: int = 40) -> dict:
     """Light on a level plate above the hill, with and without the direct sun, in the units of the picture. Not in the same call as weather():
     the light of the sky needs some frames. From the two kinds of weather: terrain/tunisia.yaml, cloud_light."""
     s, world = _actors(), unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-    sun_light = [a for a in s.get_all_level_actors() if a.get_actor_label() == "Sun"][0].light_component
     at = unreal.Vector(0, 0, 100 * _info()["highest"] + 6000)
     plate = s.spawn_actor_from_class(unreal.StaticMeshActor, at)
     camera = s.spawn_actor_from_class(unreal.SceneCapture2D, at + unreal.Vector(0, 0, 300), unreal.Rotator(0, -90, 0))
     try:
-        plate.static_mesh_component.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Plane"))
+        body = plate.static_mesh_component
+        body.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Plane"))
+        body.set_material(0, unreal.load_asset("/Engine/BasicShapes/BasicShapeMaterial"))
         plate.set_actor_scale3d(unreal.Vector(20, 20, 1))
-        target = unreal.RenderingLibrary.create_render_target2d(world, 16, 16, unreal.TextureRenderTargetFormat.RTF_RGBA32F)
+        target = unreal.RenderingLibrary.create_render_target2d(world, 32, 32, unreal.TextureRenderTargetFormat.RTF_RGBA32F)
         c = camera.capture_component2d
+        # a capture has the light of the sky only with Lumen, which needs what it knew of the frames before
+        lumen = c.get_editor_property("post_process_settings")
+        lumen.set_editor_property("override_dynamic_global_illumination_method", True)
+        lumen.set_editor_property("dynamic_global_illumination_method", unreal.DynamicGlobalIlluminationMethod.LUMEN)
         for key, value in {"texture_target": target, "capture_source": unreal.SceneCaptureSource.SCS_SCENE_COLOR_HDR, "fov_angle": 30.0,
-                           "capture_every_frame": False, "capture_on_movement": False}.items():
+                           "capture_every_frame": False, "capture_on_movement": False, "always_persist_rendering_state": True,
+                           "post_process_settings": lumen, "post_process_blend_weight": 1.0}.items():
             c.set_editor_property(key, value)
 
         def look() -> float:
-            c.capture_scene()
-            v = unreal.RenderingLibrary.read_render_target_raw_pixel(world, target, 8, 8)
-            return 0.2126 * v.r + 0.7152 * v.g + 0.0722 * v.b
+            for _ in range(frames):
+                c.capture_scene()
+            seen = unreal.RenderingLibrary.read_render_target_raw(world, target, False)      # normalized it would end at 1
+            return sum(0.2126 * v.r + 0.7152 * v.g + 0.0722 * v.b for v in seen) / len(seen)
         whole = look()
-        sun_light.set_visibility(False)
+        # the sun lights only what shares a channel with it. To hide it would make the sky dark as well
+        body.set_lighting_channels(False, True, False)
         sky = look()
     finally:
-        sun_light.set_visibility(True)
         s.destroy_actor(camera)
         s.destroy_actor(plate)
     out = {"whole": whole, "sky": sky, "sun": whole - sky}
