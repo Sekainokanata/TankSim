@@ -4,7 +4,7 @@ Per round, at the cycle rate with a small period jitter:
   muzzle blast   Kinney-Graham with blast_energy and the rifle directivity
                  (render.py places it, as for the main gun)
   bullet shock   Whitham N-wave on the bullet trajectory (shock.py)
-  change         a new belt (change): the coax gun's 150 rounds are through
+  change         a new belt (change): the 150 rounds of one are through
   mechanics      inside the vehicle, by modal synthesis: bolt hits the rear
                  buffer, case is ejected and hits the chute, the feed pawl
                  pulls the belt (link clicks), bolt runs forward and locks.
@@ -79,12 +79,12 @@ def _strike(B, F, n, bank, point, t0, J, tc, ke):
     hertz_pulse(F[bank].setdefault(point, np.zeros(n)), t0, J, tc)
 
 
-def change(seed=0):
+def change(seed=0, mount="coax"):
     """A new belt, from the last round of the old one: name -> Pa*m, change_time long (the bolt running home on
     the empty chamber is the lock of mechanics). What is struck, when and how hard: mg34.change_events."""
     n = int(_m("change_time") * FS)
     rng = np.random.default_rng(seed)
-    B = banks("coax")
+    B = banks(mount)
     a, b, h = _m("cover_plate")
     f, M, r = modal.plate_modes(a, b, h, 12000, 25, np.random.default_rng(6))
     B["cover"] = modal.Bank("mg_cover", f, M, r / math.sqrt(2), 0.006)

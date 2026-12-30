@@ -1,4 +1,4 @@
-// The baked signals of the main gun (gun_shot, tools/bake_gun_shot.py) and the coaxial MG 34 (coax, tools/bake_coax.py).
+// The baked signals of the main gun (gun_shot, tools/bake_gun_shot.py) and the MG 34s (coax and bow_mg, tools/bake_coax.py).
 #include <algorithm>
 #include <fstream>
 #include <stdexcept>
@@ -45,14 +45,20 @@ void GunData::load(const std::string& dir) {
     for (size_t i = 0; i < 2; ++i) turret[i] = J["turret_axis"][i].num();
 }
 
-void CoaxData::load(const std::string& dir) {
+void MgData::load(const std::string& stem) {
     Json J;
-    const std::vector<Signal> all = read(dir + "/coax", J);
+    const std::vector<Signal> all = read(stem, J);
     static const char* called[PARTS] = {"fire", "lock", "change"};
     variants[FIRE] = variants[LOCK] = int(J["variants"].num());
     if (J.has("changes")) { variants[CHANGE] = int(J["changes"].num()); change = J["change_s"].num(); }
     period = J["period_s"].num(); jitter = J["period_jitter"].num(); sear = J["sear"].num();
     for (size_t i = 0; i < 3; ++i) muzzle[i] = J["muzzle"][i].num();
+    swings = J.has("ball");
+    if (swings) {
+        front = J["front_x"].num();
+        for (size_t i = 0; i < 3; ++i) ball[i] = J["ball"][i].num();
+        for (size_t i = 0; i < 2; ++i) { azimuth[i] = J["azimuth_deg"][i].num() * PI / 180; elevation[i] = J["elevation_deg"][i].num() * PI / 180; }
+    }
     for (int p = 0; p < PARTS; ++p) {
         for (int v = 0; v < variants[p]; ++v) {
             first[p].push_back(int(parts[p].size()));
@@ -66,7 +72,7 @@ void CoaxData::load(const std::string& dir) {
         }
         first[p].push_back(int(parts[p].size()));
     }
-    if (variants[FIRE] < 1 || period <= 0) throw std::runtime_error("coax.json");
+    if (variants[FIRE] < 1 || period <= 0) throw std::runtime_error(stem + ".json");
 }
 
 }  // namespace tanksnd

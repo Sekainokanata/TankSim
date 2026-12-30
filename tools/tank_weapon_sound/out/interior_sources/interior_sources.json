@@ -1,5 +1,5 @@
 {
- "made": "2026-12-22",
+ "made": "2026-12-30",
  "by": "tank_weapon_sound/scripts/make_interior_sources.py",
  "frame": {
   "file": "tank_common/vehicle_frame.yaml",
@@ -80,7 +80,7 @@
    ],
    "signal": "gun_breech_Pzgr39.wav",
    "unit": "Pa*m",
-   "peak_db_at_1m": 118.3,
+   "peak_db_at_1m": 115.3,
    "first_sound_s": 0.002,
    "generator": "wsound.gunmech.sequence -> src['breech']",
    "status": "estimated"
@@ -126,7 +126,7 @@
    ],
    "signal": "gun_cradle_Pzgr39.wav",
    "unit": "Pa*m",
-   "peak_db_at_1m": 129.5,
+   "peak_db_at_1m": 126.5,
    "first_sound_s": 0.0021,
    "generator": "wsound.gunmech.sequence -> src['cradle']",
    "status": "estimated"
@@ -172,7 +172,7 @@
    ],
    "signal": "gun_barrel_Pzgr39.wav",
    "unit": "Pa*m",
-   "peak_db_at_1m": 127.4,
+   "peak_db_at_1m": 124.4,
    "first_sound_s": 0.009,
    "generator": "wsound.gunmech.sequence -> src['barrel']",
    "status": "estimated"
@@ -213,7 +213,7 @@
    ],
    "signal": "gun_floor_Pzgr39.wav",
    "unit": "Pa*m",
-   "peak_db_at_1m": 134.0,
+   "peak_db_at_1m": 131.0,
    "first_sound_s": 1.5067,
    "generator": "wsound.gunmech.sequence -> src['floor']",
    "status": "estimated"
@@ -259,7 +259,7 @@
    ],
    "signal": "gun_deflector_Pzgr39.wav",
    "unit": "Pa*m",
-   "peak_db_at_1m": 124.5,
+   "peak_db_at_1m": 121.4,
    "first_sound_s": 1.1289,
    "generator": "wsound.gunmech.sequence -> src['deflector']",
    "status": "estimated"
@@ -300,7 +300,7 @@
    ],
    "signal": "gun_case_Pzgr39.wav",
    "unit": "Pa*m",
-   "peak_db_at_1m": 134.2,
+   "peak_db_at_1m": 131.1,
    "first_sound_s": 0.9914,
    "generator": "wsound.gunmech.sequence -> src['case']",
    "status": "estimated"
@@ -336,7 +336,7 @@
    },
    "signal": "gun_rack_Pzgr39.wav",
    "unit": "Pa*m",
-   "peak_db_at_1m": 105.2,
+   "peak_db_at_1m": 102.2,
    "first_sound_s": 2.2,
    "generator": "wsound.gunmech.sequence -> src['rack']",
    "status": "estimated"
@@ -377,7 +377,7 @@
    ],
    "signal": "gun_switch_Pzgr39.wav",
    "unit": "Pa*m",
-   "peak_db_at_1m": 94.5,
+   "peak_db_at_1m": 91.5,
    "first_sound_s": 4.775,
    "generator": "wsound.gunmech.sequence -> src['switch']",
    "status": "estimated"
@@ -1061,7 +1061,7 @@
    ],
    "signal": "mg_coax_mg_receiver_15rds.wav",
    "unit": "Pa*m",
-   "peak_db_at_1m": 132.5,
+   "peak_db_at_1m": 129.4,
    "shot_times_s": [
     0.2,
     0.2669,
@@ -1122,7 +1122,7 @@
    ],
    "signal": "mg_coax_mg_mount_15rds.wav",
    "unit": "Pa*m",
-   "peak_db_at_1m": 123.3,
+   "peak_db_at_1m": 120.3,
    "shot_times_s": [
     0.2,
     0.2669,
@@ -1183,7 +1183,7 @@
    ],
    "signal": "mg_coax_mg_link_15rds.wav",
    "unit": "Pa*m",
-   "peak_db_at_1m": 92.0,
+   "peak_db_at_1m": 89.0,
    "shot_times_s": [
     0.2,
     0.2669,
@@ -1244,7 +1244,7 @@
    ],
    "signal": "mg_coax_mg_chute_15rds.wav",
    "unit": "Pa*m",
-   "peak_db_at_1m": 114.2,
+   "peak_db_at_1m": 111.2,
    "shot_times_s": [
     0.2,
     0.2669,
@@ -1334,29 +1334,29 @@
    "attach": "hull",
    "pos_vehicle_by_az": {
     "0": [
-     -0.13,
+     -0.187,
      -0.46,
-     1.57
+     1.62
     ],
     "90": [
-     -0.13,
+     -0.187,
      -0.46,
-     1.57
+     1.62
     ],
     "180": [
-     -0.13,
+     -0.187,
      -0.46,
-     1.57
+     1.62
     ],
     "270": [
-     -0.13,
+     -0.187,
      -0.46,
-     1.57
+     1.62
     ]
    },
    "signal": "mg_hull_mg_receiver_15rds.wav",
    "unit": "Pa*m",
-   "peak_db_at_1m": 132.5,
+   "peak_db_at_1m": 129.4,
    "shot_times_s": [
     0.2,
     0.2669,
@@ -1381,28 +1381,28 @@
    "id": "mg_hull_mount",
    "group": "mg34_hull",
    "name_ja": "車体前方 MG 34: 銃架(同軸は防盾の内側の架、車体は前面の装甲板)",
-   "layout": "hull_mg_receiver",
+   "layout": "hull_mg_plate",
    "attach": "hull",
    "pos_vehicle_by_az": {
     "0": [
-     -0.13,
+     0.235,
      -0.46,
-     1.57
+     1.62
     ],
     "90": [
-     -0.13,
+     0.235,
      -0.46,
-     1.57
+     1.62
     ],
     "180": [
-     -0.13,
+     0.235,
      -0.46,
-     1.57
+     1.62
     ],
     "270": [
-     -0.13,
+     0.235,
      -0.46,
-     1.57
+     1.62
     ]
    },
    "signal": "mg_hull_mg_mount_15rds.wav",
@@ -1436,29 +1436,29 @@
    "attach": "hull",
    "pos_vehicle_by_az": {
     "0": [
-     -0.13,
+     -0.187,
      -0.46,
-     1.57
+     1.62
     ],
     "90": [
-     -0.13,
+     -0.187,
      -0.46,
-     1.57
+     1.62
     ],
     "180": [
-     -0.13,
+     -0.187,
      -0.46,
-     1.57
+     1.62
     ],
     "270": [
-     -0.13,
+     -0.187,
      -0.46,
-     1.57
+     1.62
     ]
    },
    "signal": "mg_hull_mg_link_15rds.wav",
    "unit": "Pa*m",
-   "peak_db_at_1m": 92.0,
+   "peak_db_at_1m": 89.0,
    "shot_times_s": [
     0.2,
     0.2669,
@@ -1487,29 +1487,29 @@
    "attach": "hull",
    "pos_vehicle_by_az": {
     "0": [
-     -0.13,
+     -0.187,
      -0.46,
-     1.57
+     1.62
     ],
     "90": [
-     -0.13,
+     -0.187,
      -0.46,
-     1.57
+     1.62
     ],
     "180": [
-     -0.13,
+     -0.187,
      -0.46,
-     1.57
+     1.62
     ],
     "270": [
-     -0.13,
+     -0.187,
      -0.46,
-     1.57
+     1.62
     ]
    },
    "signal": "mg_hull_mg_chute_15rds.wav",
    "unit": "Pa*m",
-   "peak_db_at_1m": 115.2,
+   "peak_db_at_1m": 112.2,
    "shot_times_s": [
     0.2,
     0.2669,
@@ -1534,28 +1534,28 @@
    "id": "mg_hull_port_blast",
    "group": "mg34_hull",
    "name_ja": "車体前方 MG 34: 銃眼から入る銃口の爆風(−26 dB)",
-   "layout": "hull_mg_receiver",
+   "layout": "hull_mg_plate",
    "attach": "hull",
    "pos_vehicle_by_az": {
     "0": [
-     -0.13,
+     0.235,
      -0.46,
-     1.57
+     1.62
     ],
     "90": [
-     -0.13,
+     0.235,
      -0.46,
-     1.57
+     1.62
     ],
     "180": [
-     -0.13,
+     0.235,
      -0.46,
-     1.57
+     1.62
     ],
     "270": [
-     -0.13,
+     0.235,
      -0.46,
-     1.57
+     1.62
     ]
    },
    "signal": "mg_hull_port_blast_15rds.wav",

@@ -158,7 +158,7 @@ for mount, lay in [("coax", "coax_receiver"), ("hull", "hull_mg_receiver")]:
         k = k.replace("mg_", "")
         sources.append({"id": f"mg_{mount}_{k}", "group": f"mg34_{mount}",
                         "name_ja": ("同軸" if mount == "coax" else "車体前方") + " MG 34: " + ja,
-                        **where(lay), "signal": fn, "unit": "Pa*m", "peak_db_at_1m": peak_db(s),
+                        **where("hull_mg_plate" if mount == "hull" and k in ("mount", "port_blast") else lay), "signal": fn, "unit": "Pa*m", "peak_db_at_1m": peak_db(s),
                         "shot_times_s": [round(float(t), 4) for t in times],
                         "generator": f"wsound.mg34.mechanics('{mount}')" if k != "port_blast" else "render_all.py と同じ銃眼の漏れ",
                         "status": "estimated"})
