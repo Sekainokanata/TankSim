@@ -218,6 +218,14 @@ def interior(v: Vehicle) -> None:
               looks.interior_look(i["part"], i["material"]), nodes[i["moves"]], mat4(i["matrix"]))
 
 
+def controls(v: Vehicle) -> None:
+    """What driver and radio operator work with, and the hull machine gun; what moves has nodes of its own in the rig."""
+    v.node("Hull_controls", "Hull")
+    for i in load(v.out / "controls" / "assembly_controls.json")["instances"]:
+        v.add(f"ct_{i['name']}", f"ct_{i['part']}", v.out / "controls" / "parts" / f"{i['part']}.glb",
+              looks.control_look(i["part"], i["material"]), "Hull_controls", mat4(i["matrix"]))
+
+
 def main(out: Path) -> None:
     v = Vehicle(out)
     data = load(out / "hull" / "assembly_hull.json")
@@ -231,6 +239,7 @@ def main(out: Path) -> None:
     turret(v, where["turret"])
     carried(v)
     interior(v)
+    controls(v)
     path = v.write()
     print(f"{path}: {len(v.instances)} instances, {len(v.meshes)} meshes, {len(v.nodes)} nodes")
     for k, n in Counter(m["material"] for m in v.meshes.values()).items():

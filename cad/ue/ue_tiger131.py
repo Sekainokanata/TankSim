@@ -272,8 +272,10 @@ def build(nanite: bool = True) -> dict:
         editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
         for mesh in meshes.values():
             settings = editor.get_nanite_settings(mesh)
-            if not settings.enabled:
-                settings.enabled = True
+            # Nanite draws no translucent material: the glass of the visor goes without
+            want = not any("glass" in str(s.get_editor_property("material_slot_name")) for s in mesh.get_editor_property("static_materials"))
+            if settings.enabled != want:
+                settings.enabled = want
                 editor.set_nanite_settings(mesh, settings, True)
     # the glb brings plain materials: put the paint back before saving
     out = {"actors": len(new), "meshes": len(meshes)} | _looks().looks(save=False)
@@ -492,7 +494,7 @@ def check_mechanism() -> dict:
                 row, by = rig["motion"][case], (1.0, *rig["sides"][case])
                 want = {n: sum(row[3 * place[n] + j] * by[j] for j in range(3)) if n in place else 0.0 for n in ix}
                 rate_error = max([rate_error] + [abs((b[k] - a[k]) / crank - want[n]) for n, k in ix.items()
-                                                 if n not in ("crank", "fan", "shaft")])
+                                                 if n not in ("crank", "fan", "shaft") and not n.startswith("needle_")])   # needles come after their value
                 for c in rig["claws"][g]:
                     off = (b[ix[c["a"]]] - b[ix[c["b"]]] - c["at"]) / rig["claw_pitch"]
                     claw_error = max(claw_error, abs(off - round(off)) * rig["claw_pitch"])
@@ -520,7 +522,7 @@ def check_drive(seconds: float = 60.0) -> dict:
     # what the engine turns while the vehicle stands: by its joints, or below a node that it turns
     rig = json.loads(RIG.read_text(encoding="utf-8"))
     neutral = rig["motion"][rig["gears"].index(0) * len(rig["steers"])]
-    turning = {"crank", "fan", "shaft"} | {n for k, n in enumerate(rig["motion_channels"]) if neutral[3 * k]}
+    turning = {"crank", "fan", "shaft"} | {n for n in rig["channels"] if n.startswith("needle_")} | {n for k, n in enumerate(rig["motion_channels"]) if neutral[3 * k]}
 
     def runs(name, node):
         joints = rig["movers"].get(name, {"joints": []})["joints"]

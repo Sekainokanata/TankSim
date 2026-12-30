@@ -1,0 +1,145 @@
+# Tiger 131(1943年4月)の操縦装置・計器盤・ペダル・無線機・車体機銃の寸法と位置
+#
+# 座標系(単位 mm、度): 車両。X = 前、Y = 左、Z = 上。原点 = 第1転輪軸・車体中心線・地面
+# 値の形式と status は hull.yaml と同じ(confirmed / derived / conflict / estimated)
+# 出典の略号(図はリポジトリに入れない)
+#   D656/23 = D 656/23(Tiger E 操縦手の手引き、1944年5月)。Bild 2 = 車体の断面(6.68 mm/px、転輪の間隔から)、Bild 31 = 計器盤の正面(0.61 mm/px、幅から)
+#   Heft60  = Tiger E の部品表 Heft 60。Tafel 28 = 操向ハンドル、34a = 変速、54〜57 = ペダルとレバー、59 = 席、60 = 計器盤、75 = 機銃の球
+#   Fibel   = D 656/27 Tigerfibel。40 頁 = 操縦手の席からの絵、49 頁 = 無線機のつながり
+#   B:<名前> = David Byrden, tiger1.info の頁(Tiger 250122 = Tiger 131 などの実測)
+
+# 操向ハンドル(初期型は4本スポーク。後期の2本スポークは使わない)
+wheel:
+  x:               {value: 110, unit: mm, status: estimated, source: "輪の中心。視察口の下、ひざの上(Fibel)。目の位置と前面板を避けた"}
+  y:               {value: 560, unit: mm, status: estimated, source: "同。視察口(600)と席(505)の間"}
+  z:               {value: 1270, unit: mm, status: estimated, source: "同"}
+  tilt:            {value: 42, unit: deg, status: estimated, source: "柱の水平からの角。Heft60 Tafel 22 では上の後ろへ倒れる"}
+  column:          {value: 350, unit: mm, status: estimated, source: "輪の中心から箱の中心まで。Tafel 28 の比率"}
+  diameter:        {value: 380, unit: mm, status: estimated, source: "Tafel 28 の比率"}
+  rim:             {value: 26, unit: mm, status: estimated, source: "同。指の形の波つき"}
+  open:            {value: 90, unit: deg, status: derived, source: "下の開いた角。Tafel 28 Bild 25"}
+  spokes:          {value: 4, unit: "-", status: confirmed, source: "初期型は4本(B:Hachette-steering-wheel)"}
+  turn:            {value: 90, unit: deg, status: confirmed, source: "切れ角は左右とも約 90°(D656/23 28 頁)"}
+
+# ペダル(左からクラッチ、ブレーキ、アクセル。Fibel)
+pedals:
+  x:               {value: 560, unit: mm, status: derived, source: "軸。クラッチのペダルの位置 568(D656/23 Bild 2)"}
+  z:               {value: 622, unit: mm, status: derived, source: "同。踏み板は 695〜800"}
+  clutch_y:        {value: 592, unit: mm, status: estimated, source: "操向装置の箱と左のブレーキの間を3つに分けた"}
+  brake_y:         {value: 500, unit: mm, status: estimated, source: "同"}
+  gas_y:           {value: 415, unit: mm, status: estimated, source: "同"}
+  travel:          {value: 18, unit: deg, status: estimated, source: "クラッチとブレーキの踏みしろ"}
+  gas_travel:      {value: 14, unit: deg, status: estimated, source: "アクセル。D656/23 Bild 11 の絵では約 20"}
+  clutch_play:     {value: 22, unit: mm, status: confirmed, source: "クラッチの遊び 20〜25(D656/23 Bild 22)。形には使わない"}
+
+# ブレーキの軸と手のレバー
+brakes:
+  shaft_x:         {value: -10, unit: mm, status: derived, source: "車体を横切る軸。変速機の下を通る(B:Brake-actuator)。L1 と R2 のトーションバーの間"}
+  shaft_z:         {value: 560, unit: mm, status: estimated, source: "同。変速機の底(597)と車体の底の間"}
+  drum_y:          {value: 770, unit: mm, status: derived, source: "ブレーキを引く棒。固定側の円板の位置"}
+  lever_left_y:    {value: 730, unit: mm, status: estimated, source: "左の操向レバー。席の左(B:Brake-actuator の写真)"}
+  lever_right_y:   {value: 288, unit: mm, status: estimated, source: "右の操向レバー。席と変速機の間(同、Fibel)"}
+  lever_travel:    {value: 25, unit: deg, status: estimated, source: "引きしろ"}
+  hand_x:          {value: 100, unit: mm, status: estimated, source: "手ブレーキの軸。左の壁ぎわ(Fibel の 8)"}
+  hand_y:          {value: 830, unit: mm, status: estimated, source: "同"}
+  hand_z:          {value: 625, unit: mm, status: estimated, source: "同"}
+
+# 変速
+gears:
+  drum_x:          {value: 232, unit: mm, status: derived, source: "選択の円筒の中心 234(D656/23 Bild 2)"}
+  drum_z:          {value: 1150, unit: mm, status: derived, source: "同 1117。操向装置の箱の上へ 33 上げた"}
+  drum_y:          {value: 205, unit: mm, status: estimated, source: "変速機の左の面から取付板の分"}
+  drum_radius:     {value: 65, unit: mm, status: estimated, source: "Heft60 Tafel 34a の比率"}
+  first:           {value: -35, unit: deg, status: estimated, source: "1速の位置。真後ろから上へ測る。数字の並びは Tafel 34a"}
+  step:            {value: 15, unit: deg, status: derived, source: "1段ごとの角。同"}
+  lever:           {value: 165, unit: mm, status: derived, source: "選択レバーの長さ。同"}
+  direction_x:     {value: 67, unit: mm, status: derived, source: "前後進レバーの軸(D656/23 Bild 2)"}
+  direction_z:     {value: 800, unit: mm, status: derived, source: "同"}
+  direction_throw: {value: 15, unit: deg, status: estimated, source: "中立から前進・後進まで"}
+
+# 計器盤(D656/23 Bild 31 の正面図。左右は操縦手から見た向き)
+panel:
+  front_x:         {value: 33, unit: mm, status: derived, source: "左の端(前)。D656/23 Bild 2"}
+  width:           {value: 600, unit: mm, status: derived, source: "Bild 2 の 90 px"}
+  height:          {value: 205, unit: mm, status: derived, source: "Bild 31 の縦横の比"}
+  bottom_z:        {value: 1324, unit: mm, status: derived, source: "Bild 2"}
+  bottom_y:        {value: 200, unit: mm, status: estimated, source: "変速機の上。席(305 から)の右"}
+  tilt:            {value: 45, unit: deg, status: derived, source: "Bild 2 の高さ 154 と実の高さ 205 の比から"}
+  rev_dial:        {value: 122, unit: mm, status: derived, source: "回転計の外径。Bild 31"}
+  speed_dial:      {value: 83, unit: mm, status: derived, source: "速度計。同"}
+  temp_dial:       {value: 68, unit: mm, status: derived, source: "水温計。同"}
+  oil_dial:        {value: 64, unit: mm, status: derived, source: "油圧計。同"}
+
+# 視察口の内側、羅針儀、操縦手の後ろの床
+driver:
+  glass_thickness: {value: 90, unit: mm, status: estimated, source: "厚いガラス。視察口 80 用の一般値"}
+  handwheel_y:     {value: 345, unit: mm, status: derived, source: "盾を動かす輪。ハンドルの輪の右上(Fibel)"}
+  handwheel_z:     {value: 1500, unit: mm, status: estimated, source: "同"}
+  compass_x:       {value: 170, unit: mm, status: estimated, source: "羅針儀 Kurskreisel。左の上(Fibel)"}
+  compass_y:       {value: 850, unit: mm, status: estimated, source: "同"}
+  compass_z:       {value: 1470, unit: mm, status: estimated, source: "同"}
+  floor_width:     {value: 566, unit: mm, status: derived, source: "後ろの床板。B:Driver-floor-panel の図(目盛りを1フィートとした。2.19 mm/px)"}
+  floor_depth:     {value: 518, unit: mm, status: derived, source: "同"}
+  floor_rear_x:    {value: -880, unit: mm, status: derived, source: "砲塔の下の床の前の縁"}
+  floor_z:         {value: 790, unit: mm, status: estimated, source: "砲塔の下の床より低い(同)。工具箱が腕の軸受に当たらない高さ"}
+
+# 無線機(中隊の小隊長車なので Fu 5 と Fu 2: 送信機1、受信機2)
+radio:
+  width:           {value: 312, unit: mm, status: confirmed, source: "10 W.S.c の箱(radiomuseum.org。TM-E 11-227 は 12 1/2 in)。受信機も同じ箱"}
+  height:          {value: 197, unit: mm, status: confirmed, source: "同(7 1/2 in)"}
+  depth:           {value: 176, unit: mm, status: confirmed, source: "同(7 in)"}
+  mass:            {value: 11, unit: kg, status: confirmed, source: "送信機。同(TM-E 11-227 は 22 lb)"}
+  front_x:         {value: -275, unit: mm, status: estimated, source: "棚の前の端。機銃の後ろの枠と頭を当てる皿が左右に振れる範囲を避けた"}
+  back_y:          {value: 20, unit: mm, status: derived, source: "棚の後ろ。計器盤の裏"}
+  shelf_low:       {value: 1208, unit: mm, status: estimated, source: "下の段。変速機の箱の上"}
+  shelf_high:      {value: 1415, unit: mm, status: estimated, source: "上の段"}
+  box_x0:          {value: -640, unit: mm, status: estimated, source: "変圧器の箱(B:Radio-transformers)。変速機の右の出っ張りの前まで"}
+  box_x1:          {value: 100, unit: mm, status: estimated, source: "同。ブレーキの棒の後ろまで"}
+  box_split:       {value: -330, unit: mm, status: derived, source: "前の区画に EUa の台2つ、後ろに U10a(同)"}
+  box_z:           {value: 705, unit: mm, status: estimated, source: "底。腕の軸受(700)の上"}
+  box_height:      {value: 118, unit: mm, status: derived, source: "変圧器の厚さ 114(TM-E 11-227 の U10/E、4 1/2 in)から"}
+  seat_x:          {value: -125, unit: mm, status: derived, source: "席の座布団の中心。照準鏡に目が届く位置"}
+  seat_y:          {value: -530, unit: mm, status: estimated, source: "同"}
+
+# 車体の機銃(Kugelblende 100 と KZF 2)
+hull_mg:
+  ball_depth:      {value: -10, unit: mm, status: derived, source: "球の中心。前面板の外面から外へ。前の覆い(深さ 95)に球が収まる位置"}
+  ball_radius:     {value: 100, unit: mm, status: derived, source: "B:Dragon-hull-MG の後ろ向きの図(0.574 mm/px)"}
+  receiver:        {value: -350, unit: mm, status: derived, source: "尾筒の前。同の側面図(引き金の棒が軸の 83 下にあることから 0.664 mm/px)"}
+  sight_side:      {value: 70, unit: mm, status: confirmed, source: "照準鏡の対物側の、銃から左への距離(同)"}
+  sight_offset:    {value: 113, unit: mm, status: confirmed, source: "対物側と接眼側の筒の間(同)"}
+  sight_angle:     {value: 22.5, unit: deg, status: confirmed, source: "接眼側は左下へ傾く(同)。銃から左 174、下 43"}
+  sight_front:     {value: 152, unit: mm, status: confirmed, source: "箱の中心から対物の端(同)"}
+  sight_rear:      {value: 247, unit: mm, status: confirmed, source: "箱の中心から接眼の端(同)"}
+  sight_box:       {value: 52, unit: mm, status: confirmed, source: "プリズムの箱(同)"}
+  sight_x:         {value: -198, unit: mm, status: derived, source: "箱の中心の、球の中心からの位置。同の側面図の支えの腕(約 -165)。いっぱいに振ると前面板に当たるので 33 後ろへ"}
+  handle_down:     {value: 83, unit: mm, status: confirmed, source: "引き金の棒の、銃の軸からの下がり(同)"}
+  head_x:          {value: -533, unit: mm, status: derived, source: "頭を当てる皿(同の側面図)"}
+  yaw_left:        {value: 15, unit: deg, status: estimated, source: "左への動き。一般に引かれる値(一次資料は未確認)"}
+  yaw_right:       {value: 15, unit: deg, status: estimated, source: "右への動き。同"}
+  pitch_up:        {value: 20, unit: deg, status: estimated, source: "上。同"}
+  pitch_down:      {value: 7, unit: deg, status: estimated, source: "下。同"}
+
+# 無線手の張り出しの弾の袋(B:Radio-sponson-side-front、B:Radio-sponson-rear)
+bags:
+  side_count:      {value: 8, unit: "-", status: confirmed, source: "側面の板"}
+  end_count:       {value: 3, unit: "-", status: confirmed, source: "前と後ろの板"}
+  pitch:           {value: 119, unit: mm, status: derived, source: "袋の間隔(2.65 mm/px)"}
+  side_x:          {value: 165, unit: mm, status: derived, source: "いちばん前の袋の中心"}
+  end_y:           {value: -1285, unit: mm, status: derived, source: "前と後ろの板の、いちばん外の袋の中心"}
+  bottom_z:        {value: 1513, unit: mm, status: derived, source: "袋の下の縁"}
+  rear_x:          {value: -800, unit: mm, status: derived, source: "後ろの板。弾の棚の前"}
+
+# 運転に合わせた動き(UE の Mechanism/Controls.cpp が使う。build_rig.py が rig.json の controls に書く)
+use:
+  wheel_large:     {value: 45, unit: deg, status: estimated, source: "大きい半径で曲がるときのハンドルの角。小さい半径は wheel.turn"}
+  wheel_rate:      {value: 240, unit: deg/s, status: estimated, source: "ハンドルを切る速さ。油圧なので軽い"}
+  foot_time:       {value: 0.15, unit: s, status: estimated, source: "足がペダルに追いつくまでの時間"}
+  hand_rate:       {value: 8, unit: 1/s, status: estimated, source: "変速と前後進のレバー。1秒に動かす段の数"}
+  needle_time:     {value: 0.25, unit: s, status: estimated, source: "針の遅れ"}
+  oil_idle:        {value: [800, 2.0], unit: rpm / kg/cm2, status: estimated, source: "アイドルの油圧"}
+  oil_run:         {value: [2000, 4.5], unit: rpm / kg/cm2, status: derived, source: "2000 rpm で 3.5 より上であること(D656/23 45 頁)。約 1 の余裕は推定"}
+  oil_most:        {value: 5.5, unit: kg/cm2, status: estimated, source: "逃がし弁"}
+  water:           {value: 82, unit: "°C", status: derived, source: "走行中は 80〜85(D656/23 45 頁)。熱の計算はなく、暖まった状態で始まる"}
+  water_cooling:   {value: 3600, unit: s, status: estimated, source: "エンジンを止めたあと、外気(20 °C)まで冷える時定数"}
+  water_air:       {value: 20, unit: "°C", status: estimated, source: "外気。チュニジアの4月の昼(shots.yaml と同じ)"}
