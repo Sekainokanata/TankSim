@@ -92,6 +92,8 @@ public:
 		int32 FanStage = 1;
 		int32 Ground = TANKSND_PROP_GROUND_GRASS;
 		int32 Hatches = 0;
+		int32 Squeal = TANKSND_SQUEAL_DRY;       // from the game when it moves the vehicle
+		float SquealDb = 0.f;
 		bool bHeadset = false;
 		bool bHold = true;
 	};
@@ -358,8 +360,13 @@ public:
 			else if (bFollows)
 			{
 				Now.FanStage = Moment.FanStage;
+				Now.Squeal = Moment.Squeal;
 				Apply(*Sound, Now);
 				tanksnd_vehicle_follow(Sound->Get(), &Moment.Motion);
+				if (Moment.Listener.inside == 0)
+				{
+					Sound->SetLand(Moment.Land.High, Moment.Land.Num);
+				}
 				if (Moment.bFires)
 				{
 					Sound->Fire(Moment.Shot);
@@ -423,7 +430,8 @@ private:
 
 	struct FApplied
 	{
-		int32 Gear = MIN_int32, FanStage = 0, Ground = -1, Hatches = -1, Headset = -1, Hold = -1, Engine = TANKSND_ENGINE_RUN;
+		int32 Gear = MIN_int32, FanStage = 0, Ground = -1, Hatches = -1, Headset = -1, Hold = -1, Engine = TANKSND_ENGINE_RUN, Squeal = -1;
+		float SquealDb = 0.f;
 	};
 
 	static void RunStages(void*, TankVehicleSound::FTankVehicleSound::FJob Job, void* Context)
@@ -493,6 +501,12 @@ private:
 		{
 			tanksnd_vehicle_set_ground(V, C.Ground);
 			Applied.Ground = C.Ground;
+		}
+		if (Applied.Squeal != C.Squeal || Applied.SquealDb != C.SquealDb)
+		{
+			Sound.SetSqueal(C.Squeal, C.SquealDb);
+			Applied.Squeal = C.Squeal;
+			Applied.SquealDb = C.SquealDb;
 		}
 		if (Applied.Hold != static_cast<int32>(C.bHold))
 		{
@@ -750,6 +764,7 @@ void UTankVehicleSoundComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	C.Ground = static_cast<int32>(Ground);               // the same order as TANKSND_PROP_GROUND_*
 	C.Hatches = static_cast<int32>(Hatches);
 	C.bHeadset = bHeadset;
+	C.SquealDb = SquealDb;
 	C.bHold = !bMoveActor;
 	const bool bInside = bFollowVehicle ? bInsideNow : Get(Inside, bListenerInside ? 1.f : 0.f) > 0.5f;
 	C.Listener.inside = bInside ? 1 : 0;

@@ -51,5 +51,6 @@ const GunData* dataGun(const tanksnd_data* d);           // NULL without the fil
 const MgData* dataCoax(const tanksnd_data* d);           // NULL without the files
 const MgData* dataBowMg(const tanksnd_data* d);          // NULL without the files
 const Json* dataSurroundings(const tanksnd_data* d);     // NULL without data/surroundings.json
+const Json& dataTrack(const tanksnd_data* d);
 const Json* dataVehicleMix(const tanksnd_data* d);   // NULL without data/vehicle_mix.json
 }

@@ -32,6 +32,11 @@ SCENES = {
     "brake": ("flat", START + "t=9 throttle=0 t=9.5 brake=1 t=12 brake=0 throttle=1 t=16 home=1 t=18 end=1"),
     "turn": ("flat", "gear=1 hold=1 t=1 throttle=1 t=4 steer=1 t=6 steer=4 t=8 steer=0 throttle=0 brake=1 t=10 gear=-1 brake=0 throttle=1 "
              "t=13 steer=2 t=15 steer=0 gear=-2 t=18 gear=-3 t=21 end=1"),
+    "squeal": ("flat", "squeal=dry gear=1 hold=1 t=0.5 hold=0 cruise=5 t=4 steer=2 t=8 steer=0 cruise=0 throttle=0 brake=0.3 t=11 end=1"),
+    "plain": ("flat", "gear=1 hold=1 t=0.5 hold=0 cruise=5 t=4 steer=2 t=8 steer=0 cruise=0 throttle=0 brake=0.3 t=11 end=1"),      # the same without
+    "hill": ("hill:15", "view=far gear=0 hold=1 t=3 fire=1 t=6 end=1"),
+    "open": ("flat", "view=far gear=0 hold=1 t=3 fire=1 t=6 end=1"),                 # the same without
+    "slope": ("slope:15", START + "t=16 end=1"),
     "uneven": ("flat", "fps=30 jitter=0.8 " + START + "t=12 end=1"),       # frames of 7 to 60 ms
 }
 
@@ -112,7 +117,7 @@ def main() -> int:
             check(20 < rpm(18, 20) < 120 and rpm(21, 60) < 5, f"hand: {rpm(18, 20):.0f} rpm after 15 s at the crank, too little: the engine stands again")
             check(rpm(62, 66) > 900 and abs(rpm(72.5, 73.5) - 800) < 60, f"hand: {rpm(62, 66):.0f} rpm after 34 s more, then it idles at {rpm(72.5, 73.5):.0f}")
         else:
-            check(bool(np.isfinite(raw).all()) and 1 < np.abs(raw).max() < 100, f"{name}: highest pressure {np.abs(raw).max():.1f} Pa")
+            check(bool(np.isfinite(raw).all()) and 1 < np.abs(raw).max() < (500 if name in ("hill", "open") else 100), f"{name}: highest pressure {np.abs(raw).max():.1f} Pa")
             check(np.abs(played[96:] - raw[:-96] / 50).max() < 1e-4 or np.abs(raw).max() > 37, f"{name}: played as it is")
         check(np.sqrt((off**2).mean()) < 40 and np.abs(off).max() < 200,
               f"{name}: engine speed off by {np.sqrt((off**2).mean()):.0f} rpm rms, {np.abs(off).max():.0f} at most")
@@ -126,6 +131,15 @@ def main() -> int:
             step = 48000 * t[i] + np.arange(-2400, 9600)
             low = np.convolve(raw[step.astype(int)].mean(1), np.ones(240) / 240, "same")       # below 100 Hz
             check(d["accel_x"][i] < -8 and 55 < d["x"][i] < 57.5, f"course: runs into the step at {d['x'][i]:.1f} m with {-d['accel_x'][i]:.0f} m/s2 ({np.abs(low).max():.1f} Pa of thump)")
+        if name == "open":
+            behind = np.fromfile(out / "hill.wav", "<f4", offset=44).reshape(-1, 2)
+            less = [10 * np.log10((behind[int(a * 48000):int(b * 48000)] ** 2).mean() / (raw[int(a * 48000):int(b * 48000)] ** 2).mean()) for a, b in ((1.5, 3), (3.4, 4.2))]
+            check(less[0] < -8 and less[0] < less[1] - 3 and less[1] < -4, f"hill: 15 m between take {-less[0]:.0f} dB of the engine, {-less[1]:.0f} dB of the gun")
+        if name == "plain":
+            ours = np.fromfile(out / "squeal.wav", "<f4", offset=44).reshape(-1, 2)
+            more = [10 * np.log10(((ours - raw)[int(a * 48000):int(b * 48000)] ** 2).mean() / (raw[int(a * 48000):int(b * 48000)] ** 2).mean() + 1e-9) for a, b in ((5, 8), (10, 11))]
+            check(-10 < more[0] < 15, f"squeal: {more[0]:+.0f} dB against the rest in the tight turn")
+            check(more[1] < -20, f"squeal: gone when it stands ({more[1]:+.0f} dB)")
         if name == "turn":
             curve, straight = (d["slide"][(t > a) & (t < b)].mean() for a, b in ((4.8, 5.9), (2.5, 3.9)))
             check(curve > 0.03 > 0.005 > straight, f"turn: the tracks slide over the ground at {curve:.3f} m/s in the curve, {straight:.3f} straight on")
@@ -141,7 +155,7 @@ def main() -> int:
         jumps = t[np.flatnonzero(np.abs(np.diff(d["x"])) > 1)]
         quiet = np.array([np.sqrt((raw[i:i + 480] ** 2).mean()) for i in range(48000 // 4, len(raw) - 480, 480)
                           if not any(-0.02 < i / 48000 - j < 0.1 for j in jumps)])
-        check(name in ("start", "hand") or quiet.min() > 1e-3, f"{name}: no hole (quietest 10 ms: {20 * np.log10(quiet.min() / 2e-5):.0f} dB)")
+        check(name in ("start", "hand", "hill", "open") or quiet.min() > 1e-3, f"{name}: no hole (quietest 10 ms: {20 * np.log10(quiet.min() / 2e-5):.0f} dB)")
         # while the clutch closes the engine pushes the vehicle, not the other way round (50 ms means: the
         # backlash lets the shaft swing back for some milliseconds)
         closing = (d["clutch"] > 0.2) & (d["clutch"] < 0.9) & (d["fuel"] > 0.95) & (d["gear"] == d["game_gear"]) & (d["gear"] > 0)

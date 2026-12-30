@@ -2,7 +2,7 @@
 
 クラウドで作成(2026-12-16)。Python の試作(tank_track_sound、tank_drivetrain_sound、tank_aux_sound)を
 C++17 に移したもの。UE にも外部ライブラリにも依存しない。GitHub には push していない。
-2026-12-17(本拠のレビュー v2 の T6)で伝搬・車体の前計算・車内音・武装を足した。C の窓口の版は 16(`TANKSND_API_VERSION`、2026-12-30。車両 1 両をまとめて鳴らすなら §13 だけ読めばよい)。
+2026-12-17(本拠のレビュー v2 の T6)で伝搬・車体の前計算・車内音・武装を足した。C の窓口の版は 18(`TANKSND_API_VERSION`、2026-12-30。車両 1 両をまとめて鳴らすなら §13 だけ読めばよい)。
 
 ## 1. 中身
 
@@ -212,6 +212,9 @@ Python の tprop.render(頭の中心、ears=False)を流れ処理にしたもの
    薄い壁をこちらに渡すか Steam Audio の遮蔽を使うかのどちらか一方にする。
 7. 音源の指向性の向きは車体の向き(yaw)で回す(2026-12-17、Python の試作は回していなかった。作業メモ §10)。
 8. 計算量: 1 経路あたり実時間の約 1.3 %(クラウドの Xeon 2.3 GHz、1 コア、車体の表あり・なしとも)。音源が多いときは、近いものは細かく、遠い戦車は 1〜2 本にまとめる(§3 の 4)。
+
+9. 坂と丘(API 17、2026-12-30): `tanksnd_prop_set_terrain(p, 高さの列, 点の数)`。音源の側から聞き手まで、両端を含めて等間隔の地面の高さ(m、基準は何でもよい)。
+   渡さなければ平地のままで、1 標本も違わない。車両をまとめて鳴らすときは §13 の `tanksnd_vehicle_set_terrain`。
 
 ## 9. 車体の指向性(`tanksnd_hull_*`、tank_hull_model の BEM 表)
 
@@ -426,3 +429,15 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
     段ごとに 1 本の回転の線がある。音も同じ段に丸めて同じ計算を回す。燃える気筒は `tanksnd_vehicle_ignition` で、電動と同じ。
   - `data/engine_start.json` と `data/vehicle_mix.json`(音源 1 つ `hand_crank_port`)が変わったので、ライブラリと一緒に入れ替える。`data/interior` は焼き直さなくてよい。
     `vehicle_mix.json` は音源の欄だけを足した。`bake_vehicle_mix.py` を今の numpy・scipy で全部焼き直すと `hull_shake` の値が 5 桁目で変わる。
+- 2026-12-30(API 17): 坂と丘(`tools/tank_propagation_sound/作業メモ_2026-12-30_坂と丘.md`)。ブロックの間で `tanksnd_vehicle_set_terrain(v, 高さの列, 点の数)`。
+  - 車両の原点から聞き手まで、まっすぐな線の上の地面の高さを等間隔で渡す(両端を含む、m、上が +、基準は何でもよい)。129 点ならそのまま使い、ほかの数は間を直線で埋める。
+  - 聞き手の z は今までどおり「自分の足元の地面からの高さ」。高低差は高さの列から足される。
+  - 毎ブロックでなくてよい。50 ms ごとで十分(中で 50 ms ほどかけてなめらかに移る)。点の数 0 で平地に戻る。入り切りの瞬間は音が段になるので、カメラが飛ぶときに合わせる。
+  - エンジン、履帯、補機、主砲、機銃の全部に効く。着弾(`tanksnd_vehicle_hit`)には効かない。山びこは `data/surroundings.json` の地形をもう使っている。
+  - `data/propagation.json` に `terrain` が増えた。古いデータでも既定の同じ値で動く。`data/interior` は焼き直さなくてよい。
+- 2026-12-30(API 18): 履帯のきしみ(`tools/tank_track_sound/作業メモ_2026-12-30_きしみ.md`)。`tanksnd_vehicle_set_squeal(v, 状態, dB)` を 1 回呼ぶ。
+  - 状態は `TANKSND_SQUEAL_DRY`(乾いた土ぼこりとさび)、`WET`(ぬれた土)、`MUD`(泥が詰まった)、`OFF`。何も呼ばなければ `OFF` で、1 標本も違わない。1943-04-24 は `DRY`。
+  - dB は `track_sound.yaml` の `squeal.gain_db`(-10)に足す。動画と比べて決めたら yaml に移して `bake_track.py` で焼き直す。
+  - ホストが足して渡す値はない。張力は音の駆動系の起動輪の力、横の力は `tanksnd_vehicle_follow` の向き・速さ・輪の荷重から出す。
+  - 音は今ある音源(起動輪、誘導輪、転輪の前・中・後ろ)に足すので、置き場所は増えない。計算は両側で 1 ブロック約 0.5 ms。
+  - `data/track.json` に `squeal` が増えた。ライブラリと data を同じコミットでそろえる(古い `track.json` では読み込みに失敗する)。`data/interior` は焼き直さなくてよい。

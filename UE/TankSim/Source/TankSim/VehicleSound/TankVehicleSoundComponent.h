@@ -113,6 +113,9 @@ public:
 	float OutsideFullScalePa = 20.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tank Sound|Listening", meta = (ClampMin = "0.1"))
 	float InsideFullScalePa = 100.f;
+	/** Squeal of the tracks against the provisional level of the data (squeal.gain_db in track_sound.yaml). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tank Sound|Listening", meta = (ClampMin = "-40", ClampMax = "20"))
+	float SquealDb = 0.f;
 	/** Turns quiet sounds (idling, the starter) up slowly, as an ear gets used to them; driving stays as it is. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tank Sound|Listening")
 	bool bLiftQuiet = false;

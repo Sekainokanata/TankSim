@@ -19,6 +19,7 @@
 
 #include "tanksnd/dsp.hpp"
 #include "tanksnd/rng.hpp"
+#include "tanksnd/squeal.hpp"
 #include "tanksnd/weapons.hpp"
 #include "echo.hpp"
 #include "impact.hpp"
@@ -426,6 +427,12 @@ struct tanksnd_vehicle {
     int engine = TANKSND_ENGINE_RUN;
     StartRun start;
     HandRun hand;                           // API 16
+    TrackSqueal squeal[2];                  // API 18
+    std::array<int, TrackSqueal::PLACES> squealAt{};
+    double lastYaw = 0, yawRate = 0;
+    std::array<float, 129> land{};          // API 17: heights of the ground from the vehicle to the listener
+    bool hilly = false, landNew = false;
+    double rise() const { return hilly ? double(land.back()) - land.front() : 0; }      // listener's ground over the vehicle's
     IntakeStartSound starterSound, handSound;
     EngineFrame startFrame;
     Buf starter{};
@@ -492,8 +499,12 @@ struct tanksnd_vehicle {
         for (int s = 0; s < 2; ++s) {
             track[s].reset(tanksnd_track_create(d, s, seed + 2 + uint64_t(s)));
             if (track[s]) { tanksnd_track_set_grouped(track[s].get(), 1); tanksnd_track_set_ground(track[s].get(), 2); }
+            squeal[s].init(dataTrack(d), s, seed + 2);
         }
         if (!drive || !aux || !track[0] || !track[1]) throw std::runtime_error("a part could not be made");
+        const char* const where[] = {"sprocket", "idler", "wheels_front", "wheels_mid", "wheels_rear"};
+        for (int i = 0; i < tanksnd_track_source_count(); ++i)
+            for (size_t p = 0; p < squealAt.size(); ++p) if (!std::strcmp(tanksnd_track_source_name(i), where[p])) squealAt[p] = i;
         atDrv = 0;
         atAux = atDrv + tanksnd_drivetrain_source_count();
         atTrk[0] = atAux + tanksnd_aux_source_count();
@@ -734,6 +745,7 @@ struct tanksnd_vehicle {
                                                      motion.wheel_load[s], motion.stop_force[s], motion.drive.jump, N, f.trk[s].data());
             else tanksnd_track_process(track[s].get(), v[s].data(), nullptr, N, f.trk[s].data());
         }
+        squeals(f, vx[N - 1], yr[N - 1]);
         std::copy_n(tanksnd_drivetrain_engine_omega(drive.get()), N, f.omega.begin());
         std::copy_n(tanksnd_drivetrain_v1_load(drive.get()), N, f.load.begin());
         f.fanStage = tanksnd_drivetrain_fan_stage(drive.get());
@@ -752,6 +764,29 @@ struct tanksnd_vehicle {
         f.hits = waiting;
         std::copy_n(next.begin(), waiting, f.hit.begin());
         waiting = 0;
+    }
+
+    void squeals(Frame& f, double vx, double yr) {
+        if (follow) {                                        // the hull turns less than the difference of the tracks says
+            const double turned = std::remainder(pose[2] - lastYaw, 2 * PI);
+            yawRate = motion.drive.jump ? 0 : turned / (N / FS);
+        } else yawRate = yr;
+        lastYaw = pose[2];
+        for (int s = 0; s < 2; ++s) {
+            TrackSqueal::Input q;
+            q.speed = v[s].data();
+            q.backwards = vx + (s ? yr : -yr) * trackY < 0;
+            q.pull = tanksnd_drivetrain_track_pull(drive.get(), s);
+            q.yawRate = yawRate;
+            q.ground = ground > 3 ? 2 : ground;
+            if (follow) {
+                std::copy_n(motion.wheel_load[s], 8, q.load);
+                std::copy_n(motion.end_force[s], 2, q.endForce);
+            }
+            float* out[TrackSqueal::PLACES];
+            for (size_t p = 0; p < squealAt.size(); ++p) out[p] = f.trk[s][size_t(squealAt[p])];
+            squeal[s].process(q, N, out);
+        }
     }
 
     void auxiliaries(Frame& f) {
@@ -864,7 +899,7 @@ struct tanksnd_vehicle {
     void prepare(Shot& s, const tanksnd_vehicle_listener& L) {
         s.ready = true;
         const double c = std::cos(s.pose[2]), q = std::sin(s.pose[2]), dx = L.pos[0] - s.pose[0], dy = L.pos[1] - s.pose[1];
-        const weap::Vec3 at{c * dx + q * dy, -q * dx + c * dy, L.pos[2]};
+        const weap::Vec3 at{c * dx + q * dy, -q * dx + c * dy, L.pos[2] + rise()};
         const weap::Shot w = weapons.mainGunShot(s.ammo, s.muzzle, s.bore, at, gun->leaves);
         // a strong blast is faster than sound: near the muzzle the barrel time covers the lead, further away
         // all of the outside comes a few ms later instead (tens of ms after the light at such distances)
@@ -942,7 +977,7 @@ struct tanksnd_vehicle {
                 tanksnd_prop_set_turret(p.prop.get(), s.turretDeg);
                 tanksnd_prop_process(p.prop.get(), gunDry.data(), N, s.pose, L.pos, gunWet.data());
                 const double w[3] = {s.pose[0] + c * p.pos[0] - q * p.pos[1] - L.pos[0], s.pose[1] + q * p.pos[0] + c * p.pos[1] - L.pos[1],
-                                     p.pos[2] - L.pos[2]};
+                                     p.pos[2] - L.pos[2] - rise()};
                 const double r = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
                 head.add(p.head, gunWet.data(), (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / std::max(r, 1e-3), ear);
             }
@@ -973,7 +1008,7 @@ struct tanksnd_vehicle {
     }
     void mgShot(MachineGun& g, const Frame& f, const Frame::Mg& now, const tanksnd_vehicle_listener& L, int shot) {
         const double c = std::cos(f.pose[2]), q = std::sin(f.pose[2]), dx = L.pos[0] - f.pose[0], dy = L.pos[1] - f.pose[1];
-        const weap::Vec3 at{c * dx + q * dy, -q * dx + c * dy, L.pos[2]};
+        const weap::Vec3 at{c * dx + q * dy, -q * dx + c * dy, L.pos[2] + rise()};
         std::array<double, 3> muzzle, bore;
         point(g, f, now, muzzle, bore);
         double ct, el, r;
@@ -1012,7 +1047,7 @@ struct tanksnd_vehicle {
             tanksnd_prop_set_turret(p.prop.get(), f.turretDeg);
             tanksnd_prop_process(p.prop.get(), dry, N, f.pose, L.pos, gunWet.data());
             const double w[3] = {f.pose[0] + c * p.pos[0] - q * p.pos[1] - L.pos[0], f.pose[1] + q * p.pos[0] + c * p.pos[1] - L.pos[1],
-                                 p.pos[2] - L.pos[2]};
+                                 p.pos[2] - L.pos[2] - rise()};
             const double r = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
             head.add(p.head, gunWet.data(), (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / std::max(r, 1e-3), ear);
         }
@@ -1071,6 +1106,14 @@ struct tanksnd_vehicle {
         float* ear[2] = {outE[0].data(), outE[1].data()};
         outE[0].fill(0.f); outE[1].fill(0.f);
         const double c = std::cos(at[2]), s = std::sin(at[2]);
+        if (landNew) {
+            landNew = false;
+            const float* h = hilly ? land.data() : nullptr;
+            const int n = hilly ? int(land.size()) : 0;
+            for (auto& m : emitters) tanksnd_prop_set_terrain(m.prop.get(), h, n);
+            for (Shot& shot : shots) for (auto& p : shot.path) if (p.prop) tanksnd_prop_set_terrain(p.prop.get(), h, n);
+            for (MachineGun& g : mgs) if (g.data) for (auto& p : g.path) tanksnd_prop_set_terrain(p.prop.get(), h, n);
+        }
         for (auto& m : emitters) {
             bool loud = sum(f, m.taps, m.dry);
             if (m.filtered) {
@@ -1088,7 +1131,7 @@ struct tanksnd_vehicle {
             tanksnd_prop_set_turret(m.prop.get(), f.turretDeg);
             tanksnd_prop_process(m.prop.get(), m.dry.data(), N, at, L.pos, m.wet.data());
             const double w[3] = {at[0] + c * m.pos[0] - s * m.pos[1] - L.pos[0], at[1] + s * m.pos[0] + c * m.pos[1] - L.pos[1],
-                                 m.pos[2] - L.pos[2]};
+                                 m.pos[2] - L.pos[2] - rise()};
             const double r = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
             head.add(m.head, m.wet.data(), (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / std::max(r, 1e-3), ear);
         }
@@ -1232,6 +1275,21 @@ void tanksnd_vehicle_engine(tanksnd_vehicle* v, int what) {
         if (v->hand.phase() != HandRun::LEVER) return;              // no flywheel turns, or it is pulled already
     } else v->hand.rest();
     v->engine = what;
+}
+void tanksnd_vehicle_set_terrain(tanksnd_vehicle* v, const float* heights, int n) {
+    if (!v) return;
+    v->hilly = heights != nullptr && n >= 2;
+    v->landNew = true;
+    if (!v->hilly) return;
+    const int last = int(v->land.size()) - 1;
+    for (int i = 0; i <= last; ++i) {
+        const double u = double(i) * (n - 1) / last;
+        const int k = std::min(int(u), n - 2);
+        v->land[size_t(i)] = float(heights[k] - heights[0] + (u - k) * (heights[k + 1] - heights[k]));
+    }
+}
+void tanksnd_vehicle_set_squeal(tanksnd_vehicle* v, int state, double gain_db) {
+    if (v) for (auto& s : v->squeal) s.set(TrackSqueal::State(std::clamp(state, 0, 3)), gain_db);
 }
 double tanksnd_vehicle_hand_crank_rpm(const tanksnd_vehicle* v) { return v->hand.handleRpm(); }
 void tanksnd_vehicle_set_hand_crank(tanksnd_vehicle* v, double rpm) { v->hand.set(rpm); }
