@@ -96,7 +96,7 @@ def pin_line_offset() -> float:
 
 
 def wheel_centre_height() -> float:
-    """Road wheel axle height on flat ground: grouser + plate + radius."""
+    """Road wheel axle height on flat ground: link + radius."""
     return rg.link_height() + rg.RW.diameter / 2
 
 
@@ -306,8 +306,21 @@ def solve_track() -> tuple[float, np.ndarray, float, float]:
     def sag_for(ix):                                   # more sag = longer belt line
         return brentq(lambda c: closure(ix, c)[0], 0.0, 5e-3, xtol=1e-12)
 
-    ix = brentq(lambda x: IDL.first_wheel_gap - end_wheel_gaps(x, sag_for(x))[0], IDL.x_drawing + 40,
-                IDL.x_drawing + 80, xtol=1e-3)
+    def hangs(ix):                                     # how far the run hangs too low over the first wheel
+        return IDL.first_wheel_gap - end_wheel_gaps(ix, sag_for(ix))[0]
+
+    # further back the line is longer than 96 links even without sag; step forward from there
+    behind = None
+    for x in np.arange(IDL.pivot_x - 40, IDL.pivot_x + 100, 5.0):
+        try:
+            if hangs(x) > 0:
+                break
+            behind = x
+        except ValueError:                             # no sag closes the track
+            continue
+    if behind is None:
+        raise RuntimeError("no place of the idler closes the track")
+    ix = brentq(hangs, behind, behind + 5, xtol=1e-3)
     sag = sag_for(ix)
     err, pins = closure(ix, sag)
     if abs(err) > 0.01:
@@ -383,7 +396,7 @@ def build_layout(side: str = "L") -> Layout:
         "wheel_centre_height_mm": round(zc, 1),
         "sprocket_to_idler_mm": round(SPL.x - ix, 1),
         "track_sag_1_per_m": round(sag * 1000, 4),
-        "idler_x_vs_drawing_mm": round(ix - IDL.x_drawing, 1),
+        "idler_from_crank_axis_mm": [round(ix - IDL.pivot_x, 1), round(IDL.z - IDL.pivot_z, 1)],
         "gap_first_wheel_mm": round(end_wheel_gaps(ix, sag)[0], 1),
         "gap_last_wheel_mm": round(end_wheel_gaps(ix, sag)[1], 1),
     }
