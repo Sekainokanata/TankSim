@@ -162,7 +162,9 @@ int main(int Count, char** Words)
 		std::fprintf(stderr, "missing: %s\n", P.Missing() ? P.Missing() : V.Missing.c_str());
 		return 1;
 	}
-	P.Wind[0] = P.Wind[1] = 0;
+	P.Wind[0] = P.Wind[1] = 0;                       // shots in the air the marks are for
+	P.AirDensity = V.One("sight.air_density");
+	P.AirTemperature = V.One("sight.air_temperature");
 	for (std::string Line; std::getline(std::cin, Line);)
 	{
 		std::istringstream In(Line);

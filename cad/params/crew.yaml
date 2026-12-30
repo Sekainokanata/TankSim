@@ -31,6 +31,8 @@ sight:
   objective:   {value: [117, 438, 70], unit: mm, status: derived, source: "砲耳から前・左・上。左右は孔の中央 480(B:TurretProfileDimensions)から 42 右。前は D 656/22 Bild 34"}
   pupil:       {value: 7.5, unit: mm, status: confirmed, source: "入射瞳の半径。TM-E 30-451: 直径 15 mm"}
   glare:       {value: 0.145, unit: "", status: estimated, source: "明るい視野の中の黒い所の明るさ。TZF 5b の実測(TTT 8)。同じ Leitz の、同じような枚数のレンズなので使う"}
+  air_density: {value: 1.225, unit: kg/m3, status: estimated, source: "目盛りを刻んだときの空気。射表の標準の空気とみなす。その日の天気(shots.yaml の air)では目盛りは変わらない"}
+  air_temperature: {value: 288.15, unit: K, status: estimated, source: "同"}
   # 照準のハンドル。1回転の角は D 656/22(旋回 0.5°、俯仰 0.97°)
   traverse_turn: {value: 0.5, unit: deg, status: confirmed, source: "旋回ハンドル1回転。turret.yaml と同じ"}
   elevation_turn: {value: 0.97, unit: deg, status: confirmed, source: "俯仰ハンドル1回転。turret.yaml と同じ"}

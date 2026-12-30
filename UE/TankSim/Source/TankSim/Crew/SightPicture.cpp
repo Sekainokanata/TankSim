@@ -130,7 +130,7 @@ namespace Sight
 	{
 		bool bGood = V.Has("sight.gun_marks", 41) && V.Has("sight.mg_marks", 13) && V.Has("sight.hole_radius", 4) && V.Has("sight.hole_front", 4)
 			&& V.Has("sight.name_angles", 2) && V.Has("sight.pointer", 2);
-		for (const char* Name : {"power", "field", "ring", "dot", "digits", "digit_high", "names", "spacing", "main_spike", "side_spike", "line_top", "stroke", "pupil"})
+		for (const char* Name : {"power", "field", "ring", "dot", "digits", "digit_high", "names", "spacing", "main_spike", "side_spike", "line_top", "stroke", "pupil", "air_density", "air_temperature"})
 		{
 			bGood = bGood && V.Has(std::string("sight.") + Name, 1);
 		}
@@ -143,8 +143,10 @@ namespace Sight
 		Stroke = V.One("sight.stroke");
 		for (int K = 0; K < 2; ++K) { Marks[K] = V.List(ScaleValues[K]); }
 
-		Shot::FParams P = Given;                 // the marks are for still air
+		Shot::FParams P = Given;                 // the marks are for still air as in a firing table, not for the weather of the day
 		P.Wind[0] = P.Wind[1] = 0;
+		P.AirDensity = V.One("sight.air_density");
+		P.AirTemperature = V.One("sight.air_temperature");
 		for (int Shell = 0; Shell < Shot::ShellKinds; ++Shell)
 		{
 			// The path fired level tells how far it falls; raised by that angle it is a little longer, so once more from there.
