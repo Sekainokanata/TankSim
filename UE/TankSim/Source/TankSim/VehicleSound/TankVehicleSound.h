@@ -77,6 +77,17 @@ namespace TankVehicleSound
 		{
 			return tanksnd_vehicle_bow_mg(Vehicle, bTrigger ? 1 : 0, Yaw, Pitch) == 0 && tanksnd_vehicle_bow_mg_belt(Vehicle, BeltChange) == 0;
 		}
+		/** The ground from the vehicle to the listener (m, any datum), evenly spaced; Num 0: level. The listener's height is then the one over its own ground. */
+		void SetLand(const float* High, int Num)
+		{
+			if (Num >= 2 || bHilly)
+			{
+				tanksnd_vehicle_set_terrain(Vehicle, High, Num);
+			}
+			bHilly = Num >= 2;
+		}
+		/** TANKSND_SQUEAL_*, dB on top of the data's squeal.gain_db. */
+		void SetSqueal(int State, double GainDb) { tanksnd_vehicle_set_squeal(Vehicle, State, GainDb); }
 		/** A projectile arrives. False without the data or when there are too many at a time. */
 		bool Impact(const tanksnd_hit& Hit) { return tanksnd_vehicle_hit(Vehicle, &Hit) == 0; }
 		void SetFanStage(int Stage) { tanksnd_vehicle_set_fan_stage(Vehicle, Stage); }
@@ -127,6 +138,7 @@ namespace TankVehicleSound
 		HL230Sound::FExhaustModel* Exhaust = nullptr;
 		HL230Sound::FIntakeModel* Intake = nullptr;
 		int NumInteriorPoints = 0;
+		bool bHilly = false;
 		FFrame Frames[TANKSND_VEHICLE_FRAMES];
 		FState Heard;
 		// cylinders whose burning is decided while the engine starts; the engine stage only

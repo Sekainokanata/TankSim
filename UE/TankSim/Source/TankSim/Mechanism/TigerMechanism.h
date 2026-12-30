@@ -63,6 +63,8 @@ class UTankVehicleSoundComponent;
 class UTigerShots;
 struct FTigerGunPose;
 struct FTigerImpacts;
+struct FTigerSoundLand;
+namespace DriveSound { struct FMoment; }
 
 UCLASS()
 class TANKSIM_API ATigerMechanism : public AActor
@@ -243,6 +245,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	TArray<double> GetStartState() const;
 
+	/** For tests: the ground on the way of the sound: its length, height at the vehicle, below the listener, and at the highest place (m); how many places; s for which the tracks stay wet. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	TArray<double> GetSoundLand() const;
+
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetCover(ETigerCover Cover);
 
@@ -358,6 +364,7 @@ private:
 	void ShowStatus() const;
 	FString EngineText() const;                       // starting, off, and the speed of the hand crank
 	void SendSound(float Seconds);
+	void ReadLand(const FVector& Ear, DriveSound::FMoment& M);      // the ground on the way of the sound
 	FTigerGunPose GunPose() const;
 	void BeginShots();
 	void StepTurret(double Dt, double WasShaft);
@@ -441,6 +448,8 @@ private:
 	TUniquePtr<FTigerCrew> Crew;                  // only while playing
 	ETigerHearing HearingBefore = ETigerHearing::Outside;       // the views of the crew
 	double SoundClock = 0;
+	TUniquePtr<FTigerSoundLand> SoundLand;        // what ReadLand has found last
+	double WetTracks = 0;                         // s until the soil from the stream has dried off the pins
 	bool bSoundJump = true;
 
 	UPROPERTY(VisibleAnywhere, Category = "Tiger")

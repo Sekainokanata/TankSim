@@ -68,6 +68,13 @@ namespace DriveSound
 		Out.HandCrankRpm = In.HandCrankRpm;
 	}
 
+	double FLand::At(double Distance) const
+	{
+		const double Place = Length > 0 ? Clamp(Distance / Length, 0, 1) * (Num - 1) : 0;
+		const int K = Place < Num - 2 ? static_cast<int>(Place) : Num - 2;
+		return Mix(High[K], High[K + 1], Place - K);
+	}
+
 	bool FMoment::AddImpact(const tanksnd_hit& Impact, double Age)
 	{
 		if (NumImpacts == MaxImpacts)
@@ -160,6 +167,7 @@ namespace DriveSound
 			Out.Listener.pos[K] = Mix(A.Listener.pos[K], B.Listener.pos[K], U);
 			Out.Listener.left[K] = Mix(A.Listener.left[K], B.Listener.left[K], U);
 		}
+		Out.Floor = Mix(A.Floor, B.Floor, U);
 	}
 
 	bool FTimeline::Next(FMoment& Out)
@@ -196,10 +204,14 @@ namespace DriveSound
 			}
 		}
 		const FMoment& A = At(Index);
+		const FLand* To = &A.Land;
+		double U = 0;
 		if (Index + 1 < Num && !At(Index + 1).Motion.drive.jump)
 		{
 			const FMoment& B = At(Index + 1);
-			Between(A, B, Clamp((Now - A.Time) / (B.Time - A.Time), 0, 1), Out);
+			U = Clamp((Now - A.Time) / (B.Time - A.Time), 0, 1);
+			Between(A, B, U, Out);
+			To = &B.Land;
 		}
 		else
 		{
@@ -220,7 +232,7 @@ namespace DriveSound
 		Out.NumImpacts = NumImpacts;
 		std::copy_n(Impacts, NumImpacts, Out.Impacts);
 		NumImpacts = 0;
-		PlaceListener(Out, bJump);
+		PlaceListener(Out, bJump, A.Land, *To, U);
 		return true;
 	}
 
@@ -246,7 +258,7 @@ namespace DriveSound
 		}
 	}
 
-	void FTimeline::PlaceListener(FMoment& M, bool bCut)
+	void FTimeline::PlaceListener(FMoment& M, bool bCut, const FLand& From, const FLand& To, double U)
 	{
 		tanksnd_vehicle_listener& L = M.Listener;
 		if (M.bListenerFollows)
@@ -267,6 +279,18 @@ namespace DriveSound
 		else
 		{
 			Distance = -1;
+		}
+		if (From.Num >= 2)
+		{
+			const double Far = std::hypot(L.pos[0] - M.Motion.pose[0], L.pos[1] - M.Motion.pose[1]);
+			for (int K = 0; K < FLand::Most; ++K)
+			{
+				const double X = Far * K / (FLand::Most - 1), Z = From.At(X);
+				M.Land.High[K] = static_cast<float>(To.Num >= 2 ? Mix(Z, To.At(X), U) : Z);
+			}
+			M.Land.Num = FLand::Most;
+			M.Land.Length = Far;
+			L.pos[2] += M.Floor - M.Land.High[FLand::Most - 1];
 		}
 		L.pos[2] = L.pos[2] > 0.1 ? L.pos[2] : 0.1;
 		const double N = std::sqrt(L.left[0] * L.left[0] + L.left[1] * L.left[1] + L.left[2] * L.left[2]);

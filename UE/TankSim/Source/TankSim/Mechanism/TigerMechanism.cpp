@@ -22,6 +22,8 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
+#include <algorithm>
+
 DEFINE_LOG_CATEGORY_STATIC(LogTigerMechanism, Log, All);
 
 namespace
@@ -118,6 +120,12 @@ private:
 struct FTigerImpacts
 {
 	TArray<FTigerImpact> List;                     // of this frame
+};
+
+struct FTigerSoundLand
+{
+	DriveSound::FLand Land;
+	double Time = -1;
 };
 
 ATigerMechanism::~ATigerMechanism() = default;
@@ -1057,6 +1065,7 @@ void ATigerMechanism::ResetPose()
 	StartLevel = -1;
 	HandCrank = TigerDrive::FHandCrank();
 	bHandCranks = false;
+	WetTracks = 0.0;
 	TurretLever = 0;
 	StandTurret = TigerDrive::FTurret();
 	Antenna = TigerDrive::FAntenna();
@@ -1095,6 +1104,16 @@ void ATigerMechanism::Fire()
 		bSoundFire = true;
 		Shots->Fire();
 	}
+}
+
+TArray<double> ATigerMechanism::GetSoundLand() const
+{
+	if (!SoundLand || SoundLand->Land.Num < 2)
+	{
+		return {};
+	}
+	const DriveSound::FLand& Land = SoundLand->Land;
+	return {Land.Length, Land.High[0], Land.High[Land.Num - 1], *std::max_element(Land.High, Land.High + Land.Num), static_cast<double>(Land.Num), WetTracks};
 }
 
 void ATigerMechanism::SwitchEngine()
@@ -1249,6 +1268,7 @@ void ATigerMechanism::BeginPlay()
 		Gear = 1;
 	}
 	SoundImpacts = MakeUnique<FTigerImpacts>();
+	SoundLand = MakeUnique<FTigerSoundLand>();
 	Shots->OnImpact.AddWeakLambda(this, [this](const FTigerImpact& Impact) { SoundImpacts->List.Add(Impact); });
 	BeginShots();
 	Crew = MakeUnique<FTigerCrew>(*this, *Camera);
@@ -1314,6 +1334,37 @@ void ATigerMechanism::Tick(float DeltaSeconds)
 }
 
 /** The state of this frame for the sound; without it the sound fades out. */
+void ATigerMechanism::ReadLand(const FVector& Ear, DriveSound::FMoment& M)
+{
+	DriveSound::FLand& Land = SoundLand->Land;
+	const FVector2D From(M.Motion.pose[0], M.Motion.pose[1]), To(Ear.X / 100.0, -Ear.Y / 100.0);
+	const double Length = FVector2D::Distance(From, To);
+	// every 0.5 m, further away as many places as the sound works with, and then not in each frame
+	if (Land.Num < 2 || Length < 64.0 || SoundClock - SoundLand->Time >= 0.05)
+	{
+		SoundLand->Time = SoundClock;
+		Land.Num = FMath::Clamp(FMath::CeilToInt32(Length / 0.5), 2, DriveSound::FLand::Most - 1) + 1;
+		Land.Length = Length;
+		double Z = M.Floor;                                          // stays where there is no ground
+		for (int32 K = 0; K < Land.Num; ++K)
+		{
+			const FVector2D At = From + (To - From) * K / (Land.Num - 1);
+			if (!Soil || !Soil->LandAt(At.X, At.Y, Z))
+			{
+				const FVector Top(At.X * 100.0, -At.Y * 100.0, FMath::Max(Drive.Origin().Z + 5.0, Ear.Z / 100.0) * 100.0);
+				FHitResult Hit;
+				if (GetWorld()->LineTraceSingleByObjectType(Hit, Top, Top - FVector(0, 0, 100000.0), FCollisionObjectQueryParams(ECC_WorldStatic),
+					FCollisionQueryParams(SCENE_QUERY_STAT(TigerSoundLand), true)))
+				{
+					Z = Hit.ImpactPoint.Z / 100.0;
+				}
+			}
+			Land.High[K] = static_cast<float>(Z);
+		}
+	}
+	M.Land = Land;
+}
+
 void ATigerMechanism::SendSound(float Seconds)
 {
 	SoundClock += Seconds;
@@ -1336,6 +1387,17 @@ void ATigerMechanism::SendSound(float Seconds)
 	if (bOnGround)
 	{
 		DriveSound::Read(Drive, Pedals(), M);
+		// wet loam on pins and teeth; estimated: it stays for three minutes
+		int32 Soft = 0;
+		for (const auto& Side : Drive.Wheels)
+		{
+			for (const TigerDrive::FWheel& Wheel : Side)
+			{
+				Soft += Wheel.Soil == 2 && Wheel.Load > 0.0 ? 1 : 0;
+			}
+		}
+		WetTracks = Soft >= TigerDrive::Stations ? 180.0 : FMath::Max(WetTracks - Seconds, 0.0);
+		M.Squeal = WetTracks > 0.0 ? TANKSND_SQUEAL_WET : TANKSND_SQUEAL_DRY;
 		Floor = ToTransform(Drive.Origin(), Drive.Rotation()).TransformPosition(FVector(-160.0, 0.0, 0.0)).Z;
 	}
 	else
@@ -1408,6 +1470,11 @@ void ATigerMechanism::SendSound(float Seconds)
 	M.Listener.pos[0] = Ear.X / 100.0;
 	M.Listener.pos[1] = -Ear.Y / 100.0;
 	M.Listener.pos[2] = (Ear.Z - Floor) / 100.0;
+	M.Floor = Floor / 100.0;
+	if (bOnGround && M.Listener.inside == 0)
+	{
+		ReadLand(Ear, M);
+	}
 	M.Listener.left[0] = -Right.X;
 	M.Listener.left[1] = Right.Y;
 	M.Listener.left[2] = -Right.Z;

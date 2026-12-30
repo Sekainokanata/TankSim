@@ -30,6 +30,9 @@ public:
 	/** 0 hard, 1 firm field, 2 soft; for a point (m, right-handed) on this actor. */
 	int32 Kind(const AActor* Actor, double X, double Y) const;
 
+	/** Height of the landscape (m, right-handed) without what stands on it. False where the level has none. */
+	bool LandAt(double X, double Y, double& Z) const;
+
 	/** Take the place of the floor, or of the land under the tiles, until End, which has to come before this goes. The parts drawn belong to Owner. */
 	void Begin(AActor& Owner, UMaterialInterface* Material);
 	void Update(TigerDrive::FRuts& Ruts);
@@ -38,7 +41,7 @@ public:
 private:
 	bool OnLand() const { return LandKinds.Num() > 0; }
 	int32 KindOnLand(double X, double Y) const;
-	double LandHeight(int32 X, int32 Y) const;        // m, by a trace; whole metres
+	double LandHeight(double X, double Y) const;      // m, by a trace
 	void DrawTileOnLand(const TigerDrive::FRuts& Ruts, int32 K);
 	void ShowTile(FIntPoint Place, bool bThere) const;
 

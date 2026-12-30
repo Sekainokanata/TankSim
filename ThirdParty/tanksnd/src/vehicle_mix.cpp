@@ -432,6 +432,7 @@ struct tanksnd_vehicle {
     double lastYaw = 0, yawRate = 0;
     std::array<float, 129> land{};          // API 17: heights of the ground from the vehicle to the listener
     bool hilly = false, landNew = false;
+    double rise() const { return hilly ? double(land.back()) - land.front() : 0; }      // listener's ground over the vehicle's
     IntakeStartSound starterSound, handSound;
     EngineFrame startFrame;
     Buf starter{};
@@ -898,7 +899,7 @@ struct tanksnd_vehicle {
     void prepare(Shot& s, const tanksnd_vehicle_listener& L) {
         s.ready = true;
         const double c = std::cos(s.pose[2]), q = std::sin(s.pose[2]), dx = L.pos[0] - s.pose[0], dy = L.pos[1] - s.pose[1];
-        const weap::Vec3 at{c * dx + q * dy, -q * dx + c * dy, L.pos[2]};
+        const weap::Vec3 at{c * dx + q * dy, -q * dx + c * dy, L.pos[2] + rise()};
         const weap::Shot w = weapons.mainGunShot(s.ammo, s.muzzle, s.bore, at, gun->leaves);
         // a strong blast is faster than sound: near the muzzle the barrel time covers the lead, further away
         // all of the outside comes a few ms later instead (tens of ms after the light at such distances)
@@ -976,7 +977,7 @@ struct tanksnd_vehicle {
                 tanksnd_prop_set_turret(p.prop.get(), s.turretDeg);
                 tanksnd_prop_process(p.prop.get(), gunDry.data(), N, s.pose, L.pos, gunWet.data());
                 const double w[3] = {s.pose[0] + c * p.pos[0] - q * p.pos[1] - L.pos[0], s.pose[1] + q * p.pos[0] + c * p.pos[1] - L.pos[1],
-                                     p.pos[2] - L.pos[2]};
+                                     p.pos[2] - L.pos[2] - rise()};
                 const double r = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
                 head.add(p.head, gunWet.data(), (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / std::max(r, 1e-3), ear);
             }
@@ -1007,7 +1008,7 @@ struct tanksnd_vehicle {
     }
     void mgShot(MachineGun& g, const Frame& f, const Frame::Mg& now, const tanksnd_vehicle_listener& L, int shot) {
         const double c = std::cos(f.pose[2]), q = std::sin(f.pose[2]), dx = L.pos[0] - f.pose[0], dy = L.pos[1] - f.pose[1];
-        const weap::Vec3 at{c * dx + q * dy, -q * dx + c * dy, L.pos[2]};
+        const weap::Vec3 at{c * dx + q * dy, -q * dx + c * dy, L.pos[2] + rise()};
         std::array<double, 3> muzzle, bore;
         point(g, f, now, muzzle, bore);
         double ct, el, r;
@@ -1046,7 +1047,7 @@ struct tanksnd_vehicle {
             tanksnd_prop_set_turret(p.prop.get(), f.turretDeg);
             tanksnd_prop_process(p.prop.get(), dry, N, f.pose, L.pos, gunWet.data());
             const double w[3] = {f.pose[0] + c * p.pos[0] - q * p.pos[1] - L.pos[0], f.pose[1] + q * p.pos[0] + c * p.pos[1] - L.pos[1],
-                                 p.pos[2] - L.pos[2]};
+                                 p.pos[2] - L.pos[2] - rise()};
             const double r = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
             head.add(p.head, gunWet.data(), (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / std::max(r, 1e-3), ear);
         }
@@ -1113,7 +1114,6 @@ struct tanksnd_vehicle {
             for (Shot& shot : shots) for (auto& p : shot.path) if (p.prop) tanksnd_prop_set_terrain(p.prop.get(), h, n);
             for (MachineGun& g : mgs) if (g.data) for (auto& p : g.path) tanksnd_prop_set_terrain(p.prop.get(), h, n);
         }
-        const double rise = hilly ? double(land.back()) - land.front() : 0;
         for (auto& m : emitters) {
             bool loud = sum(f, m.taps, m.dry);
             if (m.filtered) {
@@ -1131,7 +1131,7 @@ struct tanksnd_vehicle {
             tanksnd_prop_set_turret(m.prop.get(), f.turretDeg);
             tanksnd_prop_process(m.prop.get(), m.dry.data(), N, at, L.pos, m.wet.data());
             const double w[3] = {at[0] + c * m.pos[0] - s * m.pos[1] - L.pos[0], at[1] + s * m.pos[0] + c * m.pos[1] - L.pos[1],
-                                 m.pos[2] - L.pos[2] - rise};
+                                 m.pos[2] - L.pos[2] - rise()};
             const double r = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
             head.add(m.head, m.wet.data(), (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / std::max(r, 1e-3), ear);
         }

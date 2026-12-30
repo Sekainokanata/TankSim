@@ -4,8 +4,8 @@
 //     -> <out>.wav (Pa, 32-bit float, stereo), <out>_played.wav (what the headphones get, -1..1) and
 //        <out>.csv (one line per block)
 //
-// ground: flat | course (the lane ahead of cad/build_course.py) | slope:<deg> (from X = 10 m)
-// options (before the events): fps=<mean> (55)  jitter=<0..1> (0.4)  view=chase|side|driver (chase)
+// ground: flat | course (the lane ahead of cad/build_course.py) | slope:<deg> (from X = 10 m) | hill:<m> (all round, 100 m from the start)
+// options (before the events): fps=<mean> (55)  jitter=<0..1> (0.4)  view=chase|side|far|driver (chase; far: 200 m to the left)
 //         lift=1 (the played file with the quiet parts turned up)  groups=<mask>  azimuth=<deg> elevation=<deg> (turret and gun when it fires, 0)
 //         squeal=dry|wet|mud[:<dB>] (off)
 // events: t=<s> with any of cruise=<km/h> (throttle to hold it, 0: off) throttle= brake= gear= steer= hold= auto= home=1 fire=1 coax=0|1, bow=0|1 (triggers of the machine guns) belt=<s> (until a new
@@ -21,6 +21,7 @@
 #include "TigerDrive.h"
 #include "HandCrank.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -52,6 +53,7 @@ namespace
 		double Height(double X, double Y) override
 		{
 			if (Kind == "slope") { return X > 10 ? (X - 10) * std::tan(A * Pi / 180) : 0; }
+			if (Kind == "hill") { return Bump(std::hypot(X, Y), 60, 80, A); }
 			if (Kind != "course") { return 0; }
 			double Z = 0;
 			for (int K = 0; K < 6; ++K) { Z += Bump(X, 14 + 3 * K, 3, 0.15); }
@@ -64,6 +66,8 @@ namespace
 			return Z;
 		}
 	};
+
+	double Mix(double A, double B, double U) { return A + (B - A) * U; }
 
 	bool WriteWav(const std::string& Path, const std::vector<float>& X)
 	{
@@ -254,6 +258,18 @@ int main(int Argc, char** Argv)
 		M.Listener.pos[0] = View == "side" ? 30 : Mid[0] - 11 * std::cos(Down) * std::cos(Look);
 		M.Listener.pos[1] = View == "side" ? 10 : Mid[1] - 11 * std::cos(Down) * std::sin(Look);
 		M.Listener.pos[2] = View == "side" ? 1.6 : 1.3 + 11 * std::sin(Down);
+		if (View == "far") { M.Listener.pos[0] = 0; M.Listener.pos[1] = 200; M.Listener.pos[2] = 1.6; }
+		// the heights of the world; what is far from the vehicle stands on its own ground
+		M.Floor = Ground.Height(M.Motion.pose[0], M.Motion.pose[1]);
+		if (View == "side" || View == "far") { M.Listener.pos[2] += Ground.Height(M.Listener.pos[0], M.Listener.pos[1]) - M.Floor; }
+		const double Far = std::hypot(M.Listener.pos[0] - M.Motion.pose[0], M.Listener.pos[1] - M.Motion.pose[1]);
+		M.Land.Num = std::min(std::max(static_cast<int>(std::ceil(Far / 0.5)), 2), DriveSound::FLand::Most - 1) + 1;
+		M.Land.Length = Far;
+		for (int K = 0; K < M.Land.Num; ++K)
+		{
+			const double U = static_cast<double>(K) / (M.Land.Num - 1);
+			M.Land.High[K] = static_cast<float>(Ground.Height(Mix(M.Motion.pose[0], M.Listener.pos[0], U), Mix(M.Motion.pose[1], M.Listener.pos[1], U)));
+		}
 		M.Listener.left[0] = -std::sin(Look);
 		M.Listener.left[1] = std::cos(Look);
 		M.Listener.inside = View == "driver";
@@ -274,6 +290,7 @@ int main(int Argc, char** Argv)
 			{
 				if (!Sound->Impact(Now.Impacts[K])) { std::fprintf(stderr, "impact not taken\n"); return 1; }
 			}
+			Sound->SetLand(Now.Land.High, Now.Land.Num);
 			Sound->ProcessBlock(Now.Input, Now.Listener, L, R);
 			const double Ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - T0).count();
 			Heard += Block;

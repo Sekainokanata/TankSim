@@ -19,14 +19,27 @@ namespace TigerDrive
 
 namespace DriveSound
 {
+	/** The ground (m, z of the world) at places evenly spaced on the straight line from the vehicle's origin to the listener. */
+	struct FLand
+	{
+		static constexpr int Most = 129;          // tanksnd works with so many
+		int Num = 0;                              // 0: level ground
+		double Length = 0;                        // m
+		float High[Most] = {};
+		double At(double Distance) const;
+	};
+
 	struct FMoment
 	{
 		double Time = 0;                          // s, running on with the game's frames
 		tanksnd_vehicle_input Input = {};
 		tanksnd_vehicle_motion Motion = {};
 		double HitAge[2][10] = {};                // s before Time, of Motion.hit
-		tanksnd_vehicle_listener Listener = {};   // height over the ground at the vehicle
+		tanksnd_vehicle_listener Listener = {};   // height over the ground at the vehicle; from Next: over the ground below it, where there is a Land
+		double Floor = 0;                         // of the ground at the vehicle, m, z of the world
+		FLand Land;                               // from Next: Land.Most places as far as the listener
 		bool bListenerFollows = false;            // the listener is a camera tied to the vehicle
+		int Squeal = TANKSND_SQUEAL_DRY;          // state of the tracks' pins and teeth, TANKSND_SQUEAL_*
 		int FanStage = 1;
 		int Engine = TANKSND_ENGINE_RUN;          // TANKSND_ENGINE_*
 		double HandCrankRpm = 0;                  // of the inertia starter; stays while the lever is in
@@ -76,7 +89,7 @@ namespace DriveSound
 		static constexpr double Gap = 0.3;        // a longer hole is a new start
 		const FMoment& At(long long I) const { return Moments[I % Size]; }
 		void Between(const FMoment& A, const FMoment& B, double U, FMoment& Out) const;
-		void PlaceListener(FMoment& M, bool bCut);
+		void PlaceListener(FMoment& M, bool bCut, const FLand& From, const FLand& To, double U);
 		void Hits(long long From, FMoment& Out);
 
 		FMoment Moments[Size];
