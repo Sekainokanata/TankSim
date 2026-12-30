@@ -426,6 +426,8 @@ struct tanksnd_vehicle {
     int engine = TANKSND_ENGINE_RUN;
     StartRun start;
     HandRun hand;                           // API 16
+    std::array<float, 129> land{};          // API 17: heights of the ground from the vehicle to the listener
+    bool hilly = false, landNew = false;
     IntakeStartSound starterSound, handSound;
     EngineFrame startFrame;
     Buf starter{};
@@ -1071,6 +1073,15 @@ struct tanksnd_vehicle {
         float* ear[2] = {outE[0].data(), outE[1].data()};
         outE[0].fill(0.f); outE[1].fill(0.f);
         const double c = std::cos(at[2]), s = std::sin(at[2]);
+        if (landNew) {
+            landNew = false;
+            const float* h = hilly ? land.data() : nullptr;
+            const int n = hilly ? int(land.size()) : 0;
+            for (auto& m : emitters) tanksnd_prop_set_terrain(m.prop.get(), h, n);
+            for (Shot& shot : shots) for (auto& p : shot.path) if (p.prop) tanksnd_prop_set_terrain(p.prop.get(), h, n);
+            for (MachineGun& g : mgs) if (g.data) for (auto& p : g.path) tanksnd_prop_set_terrain(p.prop.get(), h, n);
+        }
+        const double rise = hilly ? double(land.back()) - land.front() : 0;
         for (auto& m : emitters) {
             bool loud = sum(f, m.taps, m.dry);
             if (m.filtered) {
@@ -1088,7 +1099,7 @@ struct tanksnd_vehicle {
             tanksnd_prop_set_turret(m.prop.get(), f.turretDeg);
             tanksnd_prop_process(m.prop.get(), m.dry.data(), N, at, L.pos, m.wet.data());
             const double w[3] = {at[0] + c * m.pos[0] - s * m.pos[1] - L.pos[0], at[1] + s * m.pos[0] + c * m.pos[1] - L.pos[1],
-                                 m.pos[2] - L.pos[2]};
+                                 m.pos[2] - L.pos[2] - rise};
             const double r = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
             head.add(m.head, m.wet.data(), (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / std::max(r, 1e-3), ear);
         }
@@ -1232,6 +1243,18 @@ void tanksnd_vehicle_engine(tanksnd_vehicle* v, int what) {
         if (v->hand.phase() != HandRun::LEVER) return;              // no flywheel turns, or it is pulled already
     } else v->hand.rest();
     v->engine = what;
+}
+void tanksnd_vehicle_set_terrain(tanksnd_vehicle* v, const float* heights, int n) {
+    if (!v) return;
+    v->hilly = heights != nullptr && n >= 2;
+    v->landNew = true;
+    if (!v->hilly) return;
+    const int last = int(v->land.size()) - 1;
+    for (int i = 0; i <= last; ++i) {
+        const double u = double(i) * (n - 1) / last;
+        const int k = std::min(int(u), n - 2);
+        v->land[size_t(i)] = float(heights[k] - heights[0] + (u - k) * (heights[k + 1] - heights[k]));
+    }
 }
 double tanksnd_vehicle_hand_crank_rpm(const tanksnd_vehicle* v) { return v->hand.handleRpm(); }
 void tanksnd_vehicle_set_hand_crank(tanksnd_vehicle* v, double rpm) { v->hand.set(rpm); }

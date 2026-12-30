@@ -26,7 +26,8 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 16  /* 16 (2026-12-30): the start by hand (tanksnd_vehicle_engine);
+#define TANKSND_API_VERSION 17  /* 17 (2026-12-30): slopes and hills between source and listener (tanksnd_*_set_terrain);
+                                 * 16 (2026-12-30): the start by hand (tanksnd_vehicle_engine);
                                  * 15 (2026-12-30): the machine gun in the hull's front plate (tanksnd_vehicle_bow_mg);
                                  * 14 (2026-12-24): where the projectiles arrive (tanksnd_vehicle_hit) and the change of the
                                       machine gun's belt (tanksnd_vehicle_coax_belt);
@@ -268,6 +269,13 @@ void tanksnd_prop_set_position(tanksnd_prop* p, const double pos_vehicle[3]);
 /* API 15: the hull that hides the source ends at this x of the vehicle frame instead of at the nose (1.167): for a source on
  * the front plate, over the nose. Call tanksnd_prop_set_position after it. No allocation. */
 void tanksnd_prop_set_front(tanksnd_prop* p, double x);
+/* API 17: the heights of the ground (m, any datum, z up) at n points, evenly spaced on the straight line from the vehicle's origin
+ * to the listener, both ends included; 129 points are kept as they are, others are interpolated. n = 0: level ground (default,
+ * not one sample different). The listener's z stays its height over its own ground. The sound is then reflected by the slope
+ * that is there (image source), and goes round a ridge in the way, with the ground reflecting before and behind it. Between
+ * blocks, as often as the way changes (at 10 Hz or more it is smooth); switching it on or off does make a step, so do that with
+ * tanksnd_prop_reset. No allocation. */
+void tanksnd_prop_set_terrain(tanksnd_prop* p, const float* heights, int n);
 /* API 10: for bangs. The gains of the path as a minimum-phase filter: nothing is heard before the front.
  * Default 0 (zero phase). Allocates. */
 void tanksnd_prop_set_minimum_phase(tanksnd_prop* p, int on);
@@ -525,6 +533,10 @@ int tanksnd_vehicle_ignition(const tanksnd_vehicle* v, int frame, const int** fi
 void tanksnd_vehicle_begin(tanksnd_vehicle* v, int frame, const tanksnd_vehicle_input* in);
 const double* tanksnd_vehicle_engine_omega(const tanksnd_vehicle* v, int frame);
 const double* tanksnd_vehicle_v1_load(const tanksnd_vehicle* v, int frame);
+/* API 17: the ground between the vehicle and the listener for all sounds of the vehicle, its guns included (tanksnd_prop_set_terrain).
+ * Before render, on the thread that renders; the line goes to the listener given to that render. Not for what hits elsewhere
+ * (tanksnd_vehicle_hit); the echoes have the hills of data/surroundings.json already. */
+void tanksnd_vehicle_set_terrain(tanksnd_vehicle* v, const float* heights, int n);
 void tanksnd_vehicle_render(tanksnd_vehicle* v, int frame, const float* exhaust_l, const float* exhaust_r,
                             const float* intake, const tanksnd_vehicle_listener* listener, float* left, float* right);
 const tanksnd_drivetrain* tanksnd_vehicle_drivetrain(const tanksnd_vehicle* v);   /* gear, speed, events ... */

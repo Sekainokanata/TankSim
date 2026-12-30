@@ -7,6 +7,8 @@
 | `tprop/atmos.py` | 音速、ISO 9613-1 の空気吸収 |
 | `tprop/ground.py` | Miki のインピーダンス、球面波の地面反射係数 Q |
 | `tprop/screen.py` | 車体(箱 2 つ)と地形(薄い壁)による回折・遮蔽 |
+| `tprop/terrain.py` | 坂と丘(2026-12-30)。C++ の `src/terrain.cpp` と同じ計算と、合わせ先にした放物型方程式の計算 |
+| `scripts/terrain_check.py` | その 2 つを 11 通りの地面で比べ、C++ の試験の値を書く(約 15 秒) |
 | `tprop/directivity.py` | 排気管・デッキのグリルの指向性 |
 | `tprop/ear.py` | 試聴用の簡易な両耳(移植しない) |
 | `tprop/render.py` | 発音時刻の幾何、可変遅延(ドップラー)、ブロックごとのフィルタ |
