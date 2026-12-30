@@ -1306,7 +1306,7 @@ void ATigerMechanism::Tick(float DeltaSeconds)
 	Advance(DeltaSeconds);
 	MoveCamera(DeltaSeconds);
 	SendSound(DeltaSeconds);
-	if (bShowStatus && !InSight())                     // the sight has its own lines in the corner
+	if (bShowStatus && (!Crew || Crew->View() == ETigerCrewView::None))       // the views of the crew have their own lines in the corner
 	{
 		ShowStatus();
 	}
@@ -1496,8 +1496,9 @@ void ATigerMechanism::MoveCamera(float Seconds)
 	Player->GetInputMouseDelta(X, Y);
 	if (Crew && Crew->View() != ETigerCrewView::None)
 	{
-		Crew->Move(Seconds, GunPose(), *Player, X, Y, FString::Printf(TEXT("%s%s\nturret %.1f deg   gun %.1f deg   gear %d   %.0f km/h"), *Shots->Status(),
-			RecoilClock >= 0.0 ? TEXT("   loading") : TEXT(""), Channels[ChOil] + Channels[ChHand], Channels[ChElevation], ShownGear, GetSpeedKmh()));
+		Crew->Move(Seconds, GunPose(), *Player, X, Y, FString::Printf(TEXT("%s%s\nturret %.1f deg   gun %.1f deg   gear %d   %.0f km/h   %.0f rpm"), *Shots->Status(),
+			RecoilClock >= 0.0 ? TEXT("   loading") : TEXT(""), Channels[ChOil] + Channels[ChHand], Channels[ChElevation], ShownGear, GetSpeedKmh(),
+			bOnGround ? Drive.Crank * 30.0 / UE_DOUBLE_PI : static_cast<double>(EffectiveRpm())));
 		return;
 	}
 	ViewYaw += 2.0 * X;
@@ -1524,6 +1525,14 @@ void ATigerMechanism::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 	if (Crew)
 	{
 		Crew->Clip(OutResult);
+	}
+}
+
+void ATigerMechanism::SetCrewLook(double Right, double Up)
+{
+	if (Crew)
+	{
+		Crew->LookTo(-Right, Up);
 	}
 }
 

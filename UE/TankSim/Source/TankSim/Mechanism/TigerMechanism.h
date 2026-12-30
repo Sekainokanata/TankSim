@@ -250,6 +250,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetCrewView(int32 View);
 
+	/** Turns the head of the crew's view: deg to the right and up. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void SetCrewLook(double Right, double Up);
+
 	/** The knob of the sight: scale of the machine gun or of the gun, range in m. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetSight(bool bMachineGun, double Range);
