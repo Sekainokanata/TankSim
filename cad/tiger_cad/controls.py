@@ -22,7 +22,7 @@ from .params import load
 from .turret import trans
 
 P = load("controls")
-WH, PE, BK, GE, PA, DR, RA, MG, BA = (P[k] for k in ("wheel", "pedals", "brakes", "gears", "panel", "driver", "radio", "hull_mg", "bags"))
+WH, PE, BK, GE, PA, DR, RA, MG, BA, USE = (P[k] for k in ("wheel", "pedals", "brakes", "gears", "panel", "driver", "radio", "hull_mg", "bags", "use"))
 GAP = 0.3
 I4 = np.eye(4)
 BOX_SIDE = 155.3                                            # left and right face of the gearbox case ...

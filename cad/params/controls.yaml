@@ -129,3 +129,17 @@ bags:
   end_y:           {value: -1285, unit: mm, status: derived, source: "前と後ろの板の、いちばん外の袋の中心"}
   bottom_z:        {value: 1513, unit: mm, status: derived, source: "袋の下の縁"}
   rear_x:          {value: -800, unit: mm, status: derived, source: "後ろの板。弾の棚の前"}
+
+# 運転に合わせた動き(UE の Mechanism/Controls.cpp が使う。build_rig.py が rig.json の controls に書く)
+use:
+  wheel_large:     {value: 45, unit: deg, status: estimated, source: "大きい半径で曲がるときのハンドルの角。小さい半径は wheel.turn"}
+  wheel_rate:      {value: 240, unit: deg/s, status: estimated, source: "ハンドルを切る速さ。油圧なので軽い"}
+  foot_time:       {value: 0.15, unit: s, status: estimated, source: "足がペダルに追いつくまでの時間"}
+  hand_rate:       {value: 8, unit: 1/s, status: estimated, source: "変速と前後進のレバー。1秒に動かす段の数"}
+  needle_time:     {value: 0.25, unit: s, status: estimated, source: "針の遅れ"}
+  oil_idle:        {value: [800, 2.0], unit: rpm / kg/cm2, status: estimated, source: "アイドルの油圧"}
+  oil_run:         {value: [2000, 4.5], unit: rpm / kg/cm2, status: derived, source: "2000 rpm で 3.5 より上であること(D656/23 45 頁)。約 1 の余裕は推定"}
+  oil_most:        {value: 5.5, unit: kg/cm2, status: estimated, source: "逃がし弁"}
+  water:           {value: 82, unit: "°C", status: derived, source: "走行中は 80〜85(D656/23 45 頁)。熱の計算はなく、暖まった状態で始まる"}
+  water_cooling:   {value: 3600, unit: s, status: estimated, source: "エンジンを止めたあと、外気(20 °C)まで冷える時定数"}
+  water_air:       {value: 20, unit: "°C", status: estimated, source: "外気。チュニジアの4月の昼(shots.yaml と同じ)"}

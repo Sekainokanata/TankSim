@@ -31,7 +31,7 @@ from glb import export_gltf
 from tiger_cad import controls as ct
 from tiger_cad import fittings as fi
 
-RGB = RGB | {"marks": (0.92, 0.90, 0.80), "glass": (0.55, 0.75, 0.75), "leather": (0.24, 0.15, 0.10)}
+RGB = RGB | {"marks": (0.92, 0.90, 0.80), "glass": (0.55, 0.75, 0.75), "leather": (0.24, 0.15, 0.10), "steel_dark": (0.42, 0.43, 0.45)}
 STEPS = (0.0, 0.25, 0.5, 0.75, 1.0)                           # of the travel of a control
 AIM = [(y, p) for y in (-1.0, -0.5, 0.0, 0.5, 1.0) for p in (0.0, 0.26, 0.6, 1.0)]     # of the field of the machine gun
 
