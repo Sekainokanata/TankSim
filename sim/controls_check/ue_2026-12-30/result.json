@@ -1,0 +1,836 @@
+{
+ "tour": {
+  "done": true,
+  "views": [
+   {
+    "view": "sight",
+    "state": [
+     1.0,
+     0.0,
+     1000.0,
+     9.019,
+     8923.916,
+     -30701.62,
+     17062.048,
+     -0.726,
+     0.679,
+     0.105
+    ]
+   },
+   {
+    "view": "gunner",
+    "state": [
+     2.0,
+     0.0,
+     1000.0,
+     9.019,
+     8994.854,
+     -30764.389,
+     17061.67,
+     -0.911,
+     0.386,
+     -0.147
+    ]
+   },
+   {
+    "view": "commander",
+    "state": [
+     3.0,
+     0.0,
+     1000.0,
+     9.019,
+     9044.199,
+     -30797.525,
+     17088.769,
+     -0.725,
+     0.681,
+     0.105
+    ]
+   },
+   {
+    "view": "hatch",
+    "state": [
+     4.0,
+     0.0,
+     1000.0,
+     9.019,
+     9060.366,
+     -30810.022,
+     17129.678,
+     -0.729,
+     0.683,
+     0.053
+    ]
+   },
+   {
+    "view": "loader",
+    "state": [
+     5.0,
+     0.0,
+     1000.0,
+     9.019,
+     8944.867,
+     -30855.838,
+     17057.379,
+     0.81,
+     0.281,
+     -0.515
+    ]
+   },
+   {
+    "view": "driver",
+    "state": [
+     6.0,
+     0.0,
+     1000.0,
+     9.019,
+     8876.845,
+     -30640.422,
+     16998.358,
+     -0.729,
+     0.679,
+     0.088
+    ]
+   }
+  ],
+  "fps": {
+   "sight": 51.5,
+   "gunner": 55.0,
+   "commander": 54.3,
+   "hatch": 55.2,
+   "loader": 55.4,
+   "driver": 54.6
+  }
+ },
+ "check_batch": [
+  1.7416018743664157e-05,
+  2030.0,
+  713.0
+ ],
+ "glass actors": 1,
+ "check_batch again": [
+  1.741602199567059e-05,
+  2030.0,
+  713.0
+ ],
+ "shots": [
+  [
+   "driver together",
+   [
+    "ScreenShot00053.png"
+   ]
+  ],
+  [
+   "driver one by one",
+   [
+    "ScreenShot00054.png"
+   ]
+  ],
+  [
+   "driver, no glass",
+   [
+    "ScreenShot00055.png"
+   ]
+  ]
+ ],
+ "check": {
+  "done": false,
+  "shots": [
+   {
+    "gun": "8.8 cm",
+    "right_deg": -45,
+    "wanted_m": 940,
+    "set_m": 960.4,
+    "ground_m": 960.4,
+    "hit": true,
+    "hit_m": 962.3,
+    "spike_down_mil": 8.64,
+    "up_m": 0.17,
+    "right_m": -0.49,
+    "up_mil": 0.18,
+    "right_mil": -0.51
+   },
+   {
+    "gun": "8.8 cm",
+    "right_deg": -40,
+    "wanted_m": 1190,
+    "set_m": 1189.7,
+    "ground_m": 1189.7,
+    "hit": true,
+    "hit_m": 1190.0,
+    "spike_down_mil": 10.89,
+    "up_m": 0.04,
+    "right_m": -1.11,
+    "up_mil": 0.03,
+    "right_mil": -0.95
+   },
+   {
+    "gun": "8.8 cm",
+    "right_deg": -35,
+    "wanted_m": 1600,
+    "not_fired": "the distance does not settle"
+   },
+   {
+    "gun": "8.8 cm",
+    "right_deg": 65,
+    "wanted_m": 2460,
+    "not_fired": "the distance does not settle"
+   },
+   {
+    "gun": "mg",
+    "right_deg": -50,
+    "wanted_m": 480,
+    "set_m": 16.3,
+    "ground_m": 16.3,
+    "hit": true,
+    "hit_m": 16.5,
+    "spike_down_mil": 0.15,
+    "up_m": 0.12,
+    "right_m": 0.87,
+    "up_mil": 7.27,
+    "right_mil": 53.97
+   }
+  ]
+ },
+ "check_seconds": 200.1,
+ "mg 0 0": {
+  "hullmg_yaw": 0.0,
+  "hullmg_pitch": 0.0
+ },
+ "mg 15 20": {
+  "hullmg_yaw": 15.0,
+  "hullmg_pitch": 20.0
+ },
+ "mg 15 -7": {
+  "hullmg_yaw": 15.0,
+  "hullmg_pitch": -7.0
+ },
+ "mg -15 20": {
+  "hullmg_yaw": -15.0,
+  "hullmg_pitch": 20.0
+ },
+ "mg -15 -7": {
+  "hullmg_yaw": -15.0,
+  "hullmg_pitch": -7.0
+ },
+ "mg asked 40 40": {
+  "wheel": 0.0,
+  "pedal_brake": 0.0,
+  "pedal_clutch": 1.0,
+  "pedal_gas": 0.0,
+  "gear_select": 0.0,
+  "direction": 1.0,
+  "hand_gas": 0.0,
+  "needle_rev": 800.0,
+  "needle_speed": 0.0,
+  "needle_temp": 82.0,
+  "needle_oil": 2.0,
+  "hullmg_yaw": 15.0,
+  "hullmg_pitch": 20.0
+ },
+ "lights": [],
+ "lamps 1": [
+  [
+   "3 5 5500 2.0",
+   [
+    "ScreenShot00056.png"
+   ]
+  ],
+  [
+   "3 20 4500 2.0",
+   [
+    "ScreenShot00057.png"
+   ]
+  ],
+  [
+   "3 40 4000 2.0",
+   [
+    "ScreenShot00058.png"
+   ]
+  ],
+  [
+   "3 80 4000 2.0",
+   [
+    "ScreenShot00059.png"
+   ]
+  ],
+  [
+   "6 40 5500 2.0",
+   [
+    "ScreenShot00060.png"
+   ]
+  ],
+  [
+   "6 100 4500 2.0",
+   [
+    "ScreenShot00061.png"
+   ]
+  ],
+  [
+   "6 250 4000 2.0",
+   [
+    "ScreenShot00062.png"
+   ]
+  ],
+  [
+   "6 600 4000 2.0",
+   [
+    "ScreenShot00063.png"
+   ]
+  ],
+  [
+   "2 40 3600 None",
+   [
+    "ScreenShot00064.png"
+   ]
+  ],
+  [
+   "2 40 3000 None",
+   [
+    "ScreenShot00065.png"
+   ]
+  ],
+  [
+   "2 40 2700 None",
+   [
+    "ScreenShot00066.png"
+   ]
+  ],
+  [
+   "5 40 3000 None",
+   [
+    "ScreenShot00067.png"
+   ]
+  ],
+  [
+   "5 40 2700 None",
+   [
+    "ScreenShot00068.png"
+   ]
+  ]
+ ],
+ "view target": "<Object '/Game/TankSim/Maps/UEDPIE_0_Tiger131.Tiger131:PersistentLevel.DefaultPawn_0' (0x000001E72E595A00) Class 'DefaultPawn'>",
+ "drive events": [
+  [
+   1.01,
+   "W",
+   8
+  ],
+  [
+   9.15,
+   "None+A",
+   1.6
+  ],
+  [
+   9.15,
+   "A",
+   1.6
+  ],
+  [
+   11.77,
+   "None+D",
+   1.6
+  ],
+  [
+   11.77,
+   "D",
+   1.6
+  ],
+  [
+   14.41,
+   "LeftShift+A",
+   1.6
+  ],
+  [
+   14.61,
+   "A",
+   1.6
+  ],
+  [
+   17.14,
+   "LeftShift+D",
+   1.6
+  ],
+  [
+   17.36,
+   "D",
+   1.6
+  ],
+  [
+   21.01,
+   "S",
+   4
+  ],
+  [
+   26.03,
+   "R",
+   0
+  ],
+  [
+   27.58,
+   "W",
+   3
+  ],
+  [
+   31.83,
+   "S",
+   3
+  ],
+  [
+   35.87,
+   "One",
+   0
+  ],
+  [
+   36.92,
+   "N",
+   0
+  ],
+  [
+   37.96,
+   "W",
+   5
+  ],
+  [
+   44.5,
+   "PageUp",
+   0
+  ],
+  [
+   45.54,
+   "PageUp",
+   0
+  ],
+  [
+   47.58,
+   "PageDown",
+   0
+  ],
+  [
+   47.92,
+   "PageDown",
+   0
+  ],
+  [
+   48.97,
+   "X",
+   0
+  ]
+ ],
+ "drive columns": [
+  "s",
+  "gear",
+  "km/h",
+  "rpm",
+  "clutch",
+  "wheel",
+  "pedal_brake",
+  "pedal_clutch",
+  "pedal_gas",
+  "gear_select",
+  "direction",
+  "hand_gas",
+  "needle_rev",
+  "needle_speed",
+  "needle_temp",
+  "needle_oil",
+  "hullmg_yaw",
+  "hullmg_pitch"
+ ],
+ "drive shots": [
+  [
+   "driver, driving",
+   [
+    "ScreenShot00069.png"
+   ]
+  ],
+  [
+   "driver, back",
+   [
+    "ScreenShot00070.png"
+   ]
+  ]
+ ],
+ "lamps 2": [
+  [
+   "6 1000 lm, white 5500, EV 2.0, lamp 5000 K",
+   [
+    "ScreenShot00085.png"
+   ]
+  ],
+  [
+   "6 2500 lm, white 5500, EV 2.0, lamp 5000 K",
+   [
+    "ScreenShot00086.png"
+   ]
+  ],
+  [
+   "3 15 lm, white 5500, EV 2.0, lamp 6500 K",
+   [
+    "ScreenShot00087.png"
+   ]
+  ],
+  [
+   "3 30 lm, white 5500, EV 2.0, lamp 6500 K",
+   [
+    "ScreenShot00088.png"
+   ]
+  ]
+ ],
+ "tour after": {
+  "done": true,
+  "views": [
+   {
+    "view": "sight",
+    "state": [
+     1.0,
+     0.0,
+     1000.0,
+     9.019,
+     8923.919,
+     -30701.61,
+     17062.046,
+     -0.726,
+     0.68,
+     0.105
+    ]
+   },
+   {
+    "view": "gunner",
+    "state": [
+     2.0,
+     0.0,
+     1000.0,
+     9.019,
+     8994.852,
+     -30764.384,
+     17061.669,
+     -0.911,
+     0.386,
+     -0.147
+    ]
+   },
+   {
+    "view": "commander",
+    "state": [
+     3.0,
+     0.0,
+     1000.0,
+     9.019,
+     9044.195,
+     -30797.522,
+     17088.768,
+     -0.725,
+     0.681,
+     0.105
+    ]
+   },
+   {
+    "view": "hatch",
+    "state": [
+     4.0,
+     0.0,
+     1000.0,
+     9.019,
+     9060.362,
+     -30810.02,
+     17129.678,
+     -0.729,
+     0.683,
+     0.053
+    ]
+   },
+   {
+    "view": "loader",
+    "state": [
+     5.0,
+     0.0,
+     1000.0,
+     9.019,
+     8944.86,
+     -30855.829,
+     17057.38,
+     0.81,
+     0.281,
+     -0.515
+    ]
+   },
+   {
+    "view": "driver",
+    "state": [
+     6.0,
+     0.0,
+     1000.0,
+     9.019,
+     8876.839,
+     -30640.417,
+     16998.357,
+     -0.729,
+     0.679,
+     0.088
+    ]
+   }
+  ],
+  "fps": {
+   "sight": 51.5,
+   "gunner": 53.2,
+   "commander": 52.5,
+   "hatch": 52.8,
+   "loader": 54.0,
+   "driver": 53.1
+  }
+ },
+ "shots after": [
+  [
+   "sight",
+   [
+    "ScreenShot00079.png"
+   ]
+  ],
+  [
+   "gunner",
+   [
+    "ScreenShot00080.png"
+   ]
+  ],
+  [
+   "commander",
+   [
+    "ScreenShot00081.png"
+   ]
+  ],
+  [
+   "hatch",
+   [
+    "ScreenShot00082.png"
+   ]
+  ],
+  [
+   "loader",
+   [
+    "ScreenShot00083.png"
+   ]
+  ],
+  [
+   "driver",
+   [
+    "ScreenShot00084.png"
+   ]
+  ]
+ ],
+ "wheel 0": 0.0,
+ "wheel left": 45.0,
+ "wheel early": 74.719,
+ "speed Tiger131 stand": {
+  "missing before": 0,
+  "after": 0,
+  "level dB": [
+   76.2,
+   76.4,
+   75.4,
+   74.3,
+   77.0,
+   65.9,
+   70.1,
+   79.5,
+   74.1,
+   72.6
+  ],
+  "work share": 0.316,
+  "hearing": "<TigerHearing.OUTSIDE: 0>",
+  "km/h": -0.0,
+  "batch": [
+   1.7420494525795266e-05,
+   2030.0,
+   713.0
+  ]
+ },
+ "speed Tunisia stand": {
+  "missing before": 0,
+  "after": 0,
+  "level dB": [
+   74.6,
+   69.8,
+   58.3,
+   58.6,
+   78.5,
+   70.5,
+   67.6,
+   81.5,
+   78.0,
+   71.7
+  ],
+  "work share": 0.367,
+  "hearing": "<TigerHearing.OUTSIDE: 0>",
+  "km/h": -0.0,
+  "batch": [
+   0.014734463682731262,
+   2030.0,
+   713.0
+  ]
+ },
+ "speed Tunisia driver": {
+  "missing before": 0,
+  "after": 0,
+  "level dB": [
+   77.1,
+   78.6,
+   75.4,
+   68.6,
+   75.1,
+   72.2,
+   70.4,
+   77.2,
+   78.9,
+   75.6
+  ],
+  "work share": 0.287,
+  "hearing": "<TigerHearing.DRIVER: 1>",
+  "km/h": -0.0,
+  "batch": [
+   1.741602272122066e-05,
+   2030.0,
+   713.0
+  ]
+ },
+ "speed Tiger131 driver, driving": {
+  "missing before": 0,
+  "after": 0,
+  "level dB": [
+   107.7,
+   105.7,
+   107.8,
+   112.9,
+   111.1,
+   102.6,
+   104.7,
+   107.9,
+   107.1,
+   113.1
+  ],
+  "work share": 0.561,
+  "hearing": "<TigerHearing.DRIVER: 1>",
+  "km/h": 15.8,
+  "batch": [
+   1.685873974591543e-05,
+   2030.0,
+   713.0
+  ]
+ },
+ "speed Tiger131 stand 2": {
+  "missing before": 512,
+  "after": 512,
+  "level dB": [
+   72.9,
+   78.1,
+   81.8,
+   76.2,
+   74.5,
+   74.8,
+   73.4,
+   75.2,
+   78.5,
+   73.8
+  ],
+  "work share": 0.288,
+  "hearing": "<TigerHearing.OUTSIDE: 0>",
+  "km/h": 0.0,
+  "batch": [
+   1.7427228814487242e-05,
+   2030.0,
+   713.0
+  ]
+ },
+ "speed Tunisia stand 2": {
+  "missing before": 256,
+  "after": 256,
+  "level dB": [
+   67.9,
+   70.0,
+   79.1,
+   72.5,
+   77.7,
+   72.8,
+   75.8,
+   75.0,
+   69.9,
+   69.0
+  ],
+  "work share": 0.384,
+  "hearing": "<TigerHearing.OUTSIDE: 0>",
+  "km/h": -0.0,
+  "batch": [
+   1.741602058171288e-05,
+   2030.0,
+   713.0
+  ]
+ },
+ "driver looks": [
+  [
+   "start",
+   [
+    1.0,
+    -0.0,
+    -0.023
+   ]
+  ],
+  [
+   "down",
+   [
+    0.999,
+    -0.0,
+    -0.04
+   ]
+  ],
+  [
+   "down and right",
+   [
+    0.999,
+    0.017,
+    -0.04
+   ]
+  ],
+  [
+   "down and left",
+   [
+    0.999,
+    -0.0,
+    -0.04
+   ]
+  ]
+ ],
+ "driver looks files": [
+  [
+   "down",
+   [
+    "ScreenShot00089.png"
+   ]
+  ],
+  [
+   "down and right",
+   [
+    "ScreenShot00090.png"
+   ]
+  ],
+  [
+   "down and left",
+   [
+    "ScreenShot00091.png"
+   ]
+  ]
+ ],
+ "checks in the editor": {
+  "check": "{'instances': 2030, 'nodes': 96, 'worst': {'location_cm': (4e-05, 'bay_wall_input_L'), 'axes': (0.0, 'ct_hull_bag_14'), 'mesh_size_cm': (2e-05, 'hull_exhaust_pipe_L')}, 'wrong_parent': [], 'no_material': [], 'triangles_lod0': 1126623, 'ok': True}",
+  "check_pose": "{'up_hand': {'parts': 23, 'location_cm': 1e-05, 'worst': 'turret_gun_tube', 'axes': 4.2e-05}, 'down_oil': {'parts': 23, 'location_cm': 1e-05, 'worst': 'turret_recoil_brake', 'axes': 4.4e-05}}",
+  "check_mechanism": "{'poses': [{'parts': 2030, 'location_cm': 6e-05, 'part': 'gear_link_L23', 'axes': 5.5e-05, 'axes_part': 'gear_link_L37'}, {'parts': 2030, 'location_cm': 5e-05, 'part': 'engine_rocker_roller_exhaust_12', 'axes': 5.5e-05, 'axes_part': 'gear_link_L14'}, {'parts': 2030, 'location_cm': 0.00012, 'part': 'gear_link_L68', 'axes': 5.5e-05, 'axes_part': 'gear_link_L14'}, {'parts': 1838, 'location_cm': 4e-05, 'part': 'bay_bearing_input_1_L', 'axes': 5e-06, 'axes_part': 'engine_oil_pump_idler'}], 'rate_error': 2.1094237467877974e-14, 'claw_error_deg': 4.324647306930274e-09, 'kmh_at_1700_rpm': {-4: -6.76, -3: -4.53, -2: -3.11, -1: -2.09, 0: 0.0, 1: 1.58, 2: 2.36, 3: 3.44, 4: 5.13, 5: 7.83, 6: 11.68, 7: 17.01, 8: 25.36}, 'ok': True}",
+  "check_looks": "{'parts': 2030, 'wrong': [], 'wrong_count': 0, 'pixel_instructions': 462, 'texture_samples': 11, 'ok': True}",
+  "check_drive": "{'standing_parts': 1702, 'standing_cm': (0.0002, 'gear_link_L50'), 'x_after_8_s': 4.6565, 'ms_per_frame': 4.863, 'course': {'x': 102.32, 'y': 1.037, 'highest': 4.447, 'pitch_deg': [-23.7, 39.1], 'roll_deg': [-1.8, 2.0], 'fastest_kmh': 18.6}, 'field': {'x_after_8_s': 4.8295, 'sunk_mm': 38.6, 'ruts_kN': 6.11, 'tiles': 6}, 'turret': {'deg_per_s_idling': 2.453, 'deg_per_s_lever_off': 0.0, 'lever': 2.0, 'pump_over_shaft': 1.0}, 'home_cm': (0.0001, 'gear_link_L50'), 'felt_the_course': True, 'ok': True}",
+  "tunisia check": "{'on_points_cm': 0.03, 'between_cm': 0.03, 'missed': 0, 'step_at_the_border_cm': 0.7, 'pixel_instructions': {'M_BushPhoto': 224, 'M_GrassAPhoto': 224, 'M_GrassBPhoto': 224, 'M_StoneBoulder': 209, 'M_StoneRocks': 209, 'M_StoneStones': 209, 'M_Land': 347, 'M_LandTile': 362, 'M_Crop': 230, 'M_CropFar': 231, 'M_Grass': 218, 'M_GrassFar': 218, 'M_Flowers': 218, 'M_Bush': 216, 'M_Stone': 235, 'M_OutsideNear': 218, 'M_OutsideFar': 218}, 'ok': True}"
+ },
+ "assets": [
+  "meshes 712 without Nanite ['ct_visor_glass'] not used ['/Game/TankSim/Tiger131/tiger131/StaticMeshes/hull_mg_ball', '/Game/TankSim/Tiger131/tiger131/StaticMeshes/hull_skirt_L', '/Game/TankSim/Tiger131/tiger131/StaticMeshes/hull_skirt_R']",
+  "materials 35",
+  "glass [('glass', '/Game/TankSim/Tiger131/Looks/MI_glass.MI_glass', '<BlendMode.BLEND_TRANSLUCENT: 2>')]",
+  "dirty [] done"
+ ]
+}

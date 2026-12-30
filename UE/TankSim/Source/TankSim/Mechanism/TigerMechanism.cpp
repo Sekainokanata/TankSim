@@ -1048,6 +1048,10 @@ void ATigerMechanism::ResetPose()
 	StandTurret = TigerDrive::FTurret();
 	Antenna = TigerDrive::FAntenna();
 	bControlsPlaced = false;
+	for (double& Value : Controls.Value)
+	{
+		Value = 0.0;                                    // the selector too, that stays where it is in neutral
+	}
 	StandTurret.Shaft = EffectiveRpm() * UE_DOUBLE_PI / 30.0;
 	BilgeSpeed = 0.0;
 	Shots->Clear();
