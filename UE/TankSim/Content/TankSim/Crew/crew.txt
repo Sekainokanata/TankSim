@@ -17,6 +17,8 @@ sight.stroke 0.5
 sight.objective 0.117 0.438 0.07
 sight.pupil 0.0075
 sight.glare 0.145
+sight.air_density 1.225
+sight.air_temperature 288.15
 sight.traverse_turn 0.5
 sight.elevation_turn 0.97
 sight.turns 2
@@ -64,6 +66,9 @@ view.wide 80
 view.near 2
 view.hatch_time 1.2
 view.lamp 40
+view.lamp_slit 15
+view.white 3000 5500
+view.slit_exposure 2
 sight.hole_radius 0.007 0.012 0.0185 0.026
 sight.hole_front 0.022 0.044 0.071 0.103
 sight.hole_rear 0.135

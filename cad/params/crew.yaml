@@ -31,6 +31,8 @@ sight:
   objective:   {value: [117, 438, 70], unit: mm, status: derived, source: "砲耳から前・左・上。左右は孔の中央 480(B:TurretProfileDimensions)から 42 右。前は D 656/22 Bild 34"}
   pupil:       {value: 7.5, unit: mm, status: confirmed, source: "入射瞳の半径。TM-E 30-451: 直径 15 mm"}
   glare:       {value: 0.145, unit: "", status: estimated, source: "明るい視野の中の黒い所の明るさ。TZF 5b の実測(TTT 8)。同じ Leitz の、同じような枚数のレンズなので使う"}
+  air_density: {value: 1.225, unit: kg/m3, status: estimated, source: "目盛りを刻んだときの空気。射表の標準の空気とみなす。その日の天気(shots.yaml の air)では目盛りは変わらない"}
+  air_temperature: {value: 288.15, unit: K, status: estimated, source: "同"}
   # 照準のハンドル。1回転の角は D 656/22(旋回 0.5°、俯仰 0.97°)
   traverse_turn: {value: 0.5, unit: deg, status: confirmed, source: "旋回ハンドル1回転。turret.yaml と同じ"}
   elevation_turn: {value: 0.97, unit: deg, status: confirmed, source: "俯仰ハンドル1回転。turret.yaml と同じ"}
@@ -90,3 +92,7 @@ view:
   near:        {value: 2, unit: cm, status: estimated, source: "目のすぐ前の物が切れない距離"}
   hatch_time:  {value: 1.2, unit: s, status: estimated, source: "車長ハッチを開け閉めする時間"}
   lamp:        {value: 40, unit: lm, status: estimated, source: "天井の灯1つ。12 V 5 W の電球(約 8 lm/W)"}
+  # レベルの太陽は 8 lx で、実際(約 10 万 lx)よりずっと暗い。灯を実際の明るさの比にすると車内が見えないので、灯は見やすさで決める
+  lamp_slit:   {value: 15, unit: lm, status: estimated, source: "のぞき孔・視察口の前にいるときの、灯1つ。壁が外の景色より暗く見える明るさ"}
+  white:       {value: [3000, 5500], unit: K, status: estimated, source: "目が慣れて白く見える色。車内、のぞき孔の前。灯は 2,600 K、昼の光は 6,500 K"}
+  slit_exposure: {value: 2.0, unit: EV100, status: estimated, source: "のぞき孔の前で、目が暗さに慣れる限り。レベルの明るい地面が約 2.6"}

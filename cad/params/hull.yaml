@@ -110,11 +110,8 @@ front_fittings:
   mg_y:                     {value: -460, unit: mm, status: estimated, source: "1943 年の Tiger 131 の写真(IWM NA2640、NA3693、Wikimedia Commons)の逆算。±50"}
   mg_z:                     {value: 1622, unit: mm, status: estimated, source: "覆いの下の縁が前部上面板の上に来る高さ(写真の値は 1587 ±50)。1943 年の Tiger 131 の写真(IWM NA2640、NA3693、Wikimedia Commons)の逆算。±50"}
   mg_bezel_radius:          {value: 197, unit: mm, status: estimated, source: "外の覆いの半径。1943 年の Tiger 131 の写真(IWM NA2640、NA3693、Wikimedia Commons)の逆算。±50"}
-  mg_bezel_depth:           {value: 95, unit: mm, status: estimated, source: "推定"}
-  mg_ball_radius:           {value: 105, unit: mm, status: estimated, source: "球の半径。Heft 60 Tafel 75 の比率"}
+  mg_bezel_depth:           {value: 95, unit: mm, status: estimated, source: "推定。中の球と機銃は controls.yaml の hull_mg"}
   mg_hole_radius:           {value: 125, unit: mm, status: estimated, source: "前面板の孔。推定"}
-  mg_barrel_diameter:       {value: 30, unit: mm, status: estimated, source: "MG 34 の被筒の前端。推定"}
-  mg_barrel_out:            {value: 160, unit: mm, status: estimated, source: "覆いの外へ出る長さ。推定"}
 
 # 戦闘室と機関室の隔壁。下の中央は後ろへくぼみ、奥の板の孔がエンジン前部の支えになる
 firewall:

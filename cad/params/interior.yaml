@@ -126,7 +126,7 @@ loader_seat:
 
 # 操縦手と無線手の席(B:Drivers-seat-stand)
 driver_seat:
-  y:               {value: 505, unit: mm, status: confirmed, source: "席の中心(Tiger 131)。無線手は左右対称とした(実物は形が違う)"}
+  y:               {value: 505, unit: mm, status: confirmed, source: "席の中心(Tiger 131)。無線手の席は controls.yaml"}
   x:               {value: -37, unit: mm, status: derived, source: "台の中心。図面 4069 の、最初のトーションバーからの位置(1.83 mm/px)と、後ろへ 22"}
   bolt_x:          {value: 385, unit: mm, status: confirmed, source: "台の足のボルト。前後(図面 4069)"}
   bolt_y:          {value: 300, unit: mm, status: confirmed, source: "同 左右"}

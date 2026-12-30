@@ -27,6 +27,7 @@ VEHICLE = ROOT / "cad" / "out" / "vehicle"
 SOURCE = ROOT / "cad" / "looks"
 CONTENT = "/Game/TankSim/Tiger131/Looks"
 MASTER = "M_Tiger"
+GLASS = "M_TigerGlass"                          # for looks with an opacity
 TILE_FINE, TILE_BROAD = 60.0, 290.0             # cm; the 0.6 m and 2.9 m of surface.hlsl
 TEXTURES = {"noise": "T_Noise", "surface": "T_Surface", "tiger131_masks": "T_TigerMasks", "tiger131_marks": "T_TigerMarks"}
 
@@ -186,6 +187,32 @@ def _master(data: dict, tex: dict):
     return mat
 
 
+def _glass():
+    """Clear master for the armoured glass: colour, roughness and opacity of the look, nothing else."""
+    path, lib = f"{CONTENT}/{GLASS}", _lib()
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        mat = unreal.load_asset(path)
+        lib.delete_all_material_expressions(mat)
+    else:
+        mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(GLASS, CONTENT, unreal.Material, unreal.MaterialFactoryNew())
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("translucency_lighting_mode", unreal.TranslucencyLightingMode.TLM_SURFACE)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    colour = lib.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -400, 0)
+    colour.set_editor_property("parameter_name", "colour_a")
+    ok = lib.connect_material_property(colour, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    for name, value, y, target in (("rough", 0.06, 200, unreal.MaterialProperty.MP_ROUGHNESS), ("opacity", 0.1, 300, unreal.MaterialProperty.MP_OPACITY)):
+        e = lib.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -400, y)
+        e.set_editor_property("parameter_name", name)
+        e.set_editor_property("default_value", value)
+        ok = lib.connect_material_property(e, "", target) and ok
+    if not ok:
+        raise RuntimeError(f"{GLASS}: cannot connect")
+    lib.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_asset(path)
+    return mat
+
+
 def master() -> None:
     """Only the master material again, with the textures and looks that are there."""
     _master(_data(), {k: unreal.load_asset(f"{CONTENT}/{v}") for k, v in TEXTURES.items()})
@@ -193,6 +220,7 @@ def master() -> None:
 
 def _instances(data: dict, master) -> dict:
     lib, out = _lib(), {}
+    glass = _glass() if any("opacity" in look for look in data["looks"].values()) else None
     for name, look in data["looks"].items():
         path = f"{CONTENT}/MI_{name}"
         if unreal.EditorAssetLibrary.does_asset_exist(path):
@@ -200,10 +228,12 @@ def _instances(data: dict, master) -> dict:
         else:
             mi = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
                 f"MI_{name}", CONTENT, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-        lib.set_material_instance_parent(mi, master)
-        for key, value in (look["vectors"] | data["common"]).items():
+        clear = "opacity" in look
+        lib.set_material_instance_parent(mi, glass if clear else master)
+        vectors = {"colour_a": look["vectors"]["colour_a"]} if clear else look["vectors"] | data["common"]
+        for key, value in vectors.items():
             lib.set_material_instance_vector_parameter_value(mi, key, unreal.LinearColor(*value, 1))
-        for key, value in look["scalars"].items():
+        for key, value in ({"rough": look["scalars"]["rough"], "opacity": look["opacity"]} if clear else look["scalars"]).items():
             lib.set_material_instance_scalar_parameter_value(mi, key, value)
         lib.update_material_instance(mi)
         unreal.EditorAssetLibrary.save_asset(path)
