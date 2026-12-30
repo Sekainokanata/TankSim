@@ -21,6 +21,20 @@ import sigstats  # noqa: E402
 TOL = {"default": (1.5, 3.0), "wheel": (1.5, 3.5), "slap": (4.0, 10.0), "grains": (2.5, 5.0), "hull": (2.5, 3.5), "suction": (2.0, 4.0),
        "scrape": (1.5, 3.0), "rub": (1.0, 2.0), "bump_stop": (3.0, 6.0), "ht90": (3.0, 6.0)}
 
+# 2026-12-31: the lowest mode of the new link is 306 Hz (180 Hz before), so the 157 Hz band of the wheels and
+# of the top run holds no mode any more, only what the random part of the pulses leaves there (15-21 dB under the
+# loudest band). One source scatters there by 1.2 dB (sd over seeds), in Python 1.1 dB, so the difference of two
+# single runs reaches 4-5 dB; the mean over six seeds and all sources agrees within 0.3 dB in every band.
+# So such a band gets 2 dB more for one source, and the sum over the sources of a kind is judged tightly.
+QUIET = {"wheel": (12.0, 2.0), "top": (12.0, 2.0)}
+POOL = {"wheel": (0.5, 1.5), "top": (0.5, 1.5)}       # RMS, worst band of the summed power
+
+
+def pooled(stats):
+    p = lambda v: 10 ** (np.array(v, float) / 10)
+    return {"rms_db": float(10 * np.log10(sum(p(s["rms_db"]) for s in stats))),
+            "bands_db": [float(x) for x in 10 * np.log10(sum(p(s["bands_db"]) for s in stats))]}
+
 
 # Scenes with too few top-run slaps for a level comparison (Poisson, rate
 # 4/s x (v / 30 km/h)^2: 2-15 slaps per side). Their slap rows are shown but not judged.
@@ -40,7 +54,7 @@ def main(scene, raw):
     ref = json.loads((HERE / "tests" / "ref" / f"track_{scene}.json").read_text(encoding="utf-8"))
     raw = Path(raw)
     rows, bad = [], 0
-    merged = {}
+    merged, pool = {}, {}
     for f in sorted(raw.glob("*.f32")):
         side, name = f.stem.split("_", 1)
         x = np.fromfile(f, dtype=np.float32).astype(float)[128:]       # remove the C++ latency
@@ -57,9 +71,18 @@ def main(scene, raw):
             continue
         got = sigstats.stats(x)
         tr, tb = tol_for(key.split("/")[1], scene)
-        ok, d, wb, wfc = sigstats.compare(ref[key], got, tr, tb)
+        ok, d, wb, wfc = sigstats.compare(ref[key], got, tr, tb, quiet=next((v for k, v in QUIET.items()
+                                                                                   if key.split("/")[1].startswith(k)), (0.0, 0.0)))
+        for k in POOL:
+            if key.split("/")[1].startswith(k) and got["bands_db"][0] is not None and ref[key]["bands_db"][0] is not None:
+                pool.setdefault(k, []).append((ref[key], got))
         bad += not ok
         rows.append((key, f"{ref[key]['rms_db']:.1f}", d, wb, wfc, ok))
+    for k, pairs in pool.items():
+        a, b = pooled([r for r, _ in pairs]), pooled([g for _, g in pairs])
+        ok, d, wb, wfc = sigstats.compare(a, b, *POOL[k])
+        bad += not ok
+        rows.append((f"all {k} ({len(pairs)})", f"{a['rms_db']:.1f}", d, wb, wfc, ok))
     for key in ref:
         if not key.startswith("_") and key not in merged:
             rows.append((key, "missing in C++", np.nan, np.nan, None, False)); bad += 1

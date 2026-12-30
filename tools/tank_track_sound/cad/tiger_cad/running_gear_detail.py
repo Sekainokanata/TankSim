@@ -34,7 +34,7 @@ from .params import load
 
 D = load("running_gear_detail")
 TR, SP, RW, ID = rg.TR, rg.SP, rg.RW, rg.P["idler"]
-DL, DP, DW, DS, DI = D["track_link"], D["track_pin"], D["road_wheel"], D["sprocket"], D["idler"]
+DP, DW, DS, DI = D["track_pin"], D["road_wheel"], D["sprocket"], D["idler"]
 STEEL = rg.P["materials"].steel_density
 
 
@@ -45,93 +45,16 @@ def _revolved(points):
 # --------------------------------------------------------------------------
 # Track link
 # --------------------------------------------------------------------------
-def _link(t: float) -> Part:
-    p, w = TR.pitch, TR.width
-    pin_r = TR.pin_diameter / 2
-    kr = rg.knuckle_radius()
-    z_axis = -rg.pin_depth()
-    z_bot = -2 * kr
-    z_plate_top = z_bot + t
-    yc = rg.track_centre_offset()
-
-    # Base plate between the two rows of hinge eyes
-    link = Pos(0, 0, z_bot + t / 2) * Box(p - 2 * kr + 8, w, t)
-
-    # Hinge eyes alternate front/back; each with a web to the plate
-    k = int(TR.knuckle_count)
-    seg = w / k
-    for i in range(k):
-        x = p / 2 if i % 2 == 0 else -p / 2
-        y = -w / 2 + seg * (i + 0.5)
-        eye = Pos(x, y, z_axis) * Rot(90, 0, 0) * Cylinder(kr, seg - 4)
-        web = Pos(x / 2, y, z_bot + kr / 2) * Box(abs(x), seg - 4, kr)
-        link += eye + web
-    for x in (p / 2, -p / 2):
-        link -= Pos(x, 0, z_axis) * Rot(90, 0, 0) * Cylinder(pin_r + 0.5, w + 10)
-
-    # Shallow lightening pockets in the top of the plate between the eyes
-    # (only where no wheel runs: outside the 520 mm section and between
-    # the guide teeth and the sprocket windows)
-    pd = DL.pocket_depth
-    for yy in (yc + 176, yc - 176):
-        link -= Pos(0, yy, z_plate_top) * Box(p - 2 * kr - 14, 50, 2 * pd)
-
-    # Hollow guide teeth (cast horns, open from below)
-    gl, gh = TR.guide_tooth_length / 2, TR.guide_tooth_height
-    gt = TR.guide_tooth_thickness
-    wall = DL.horn_wall
-    outer = Plane.XZ * Polygon((-gl, z_bot + 2), (gl, z_bot + 2), (gl * 0.5, gh),
-                               (-gl * 0.5, gh), align=None)
-    horn = extrude(outer, amount=gt / 2, both=True)
-    tip = Pos(0, 0, gh - DL.horn_tip_radius * 0.3) * Rot(90, 0, 0) * Cylinder(
-        gl * 0.5, gt)
-    horn = horn + tip
-    gi = gl - wall
-    inner = Plane.XZ * Polygon((-gi, z_bot - 1), (gi, z_bot - 1),
-                               (gi * 0.5, gh - wall - 4), (-gi * 0.5, gh - wall - 4),
-                               align=None)
-    cavity = extrude(inner, amount=gt / 2 - wall, both=True)
-    for side in (-1, 1):
-        link += Pos(0, yc + side * TR.guide_tooth_offset, 0) * horn
-        link -= Pos(0, yc + side * TR.guide_tooth_offset, 0) * cavity
-
-    # Trapezoidal grousers on the ground side
-    gh2 = TR.grouser_height
-    b0, b1 = 18 / 2, DL.grouser_top_width / 2
-    prof = Plane.XZ * Polygon((-b0, z_bot + 1), (b0, z_bot + 1), (b1, z_bot - gh2),
-                              (-b1, z_bot - gh2), align=None)
-    grouser = extrude(prof, amount=w / 2, both=True)
-    for x in (-p * 0.18, p * 0.18):
-        link += Pos(x, 0, 0) * grouser
-
-    # Windows for the sprocket teeth
-    depth = rg.link_height() + 40
-    for side in (-1, 1):
-        link -= Pos(0, yc + side * TR.sprocket_window_offset, z_bot + depth / 2 - 30) * Box(
-            TR.sprocket_window_width, SP.ring_thickness + 2 * DS.tooth_flank_clearance, depth)
-    return link
-
-
 def track_link() -> Part:
-    """Link with the plate thickness tuned so that the mass matches
-    running_gear_detail.yaml track_link.target_mass."""
-    lo, hi = 8.0, 40.0
-    target = DL.target_mass
-    for _ in range(14):
-        mid = (lo + hi) / 2
-        m = rg.mass_kg(_link(mid), STEEL)
-        if m > target:
-            hi = mid
-        else:
-            lo = mid
-    t = (lo + hi) / 2
-    part = _link(t)
-    part.label = f"track_link plate={t:.2f}mm"
-    return part
-
-
-def track_link_plate_thickness() -> float:
-    return float(track_link().label.split("=")[1][:-2])
+    """Since 2026-12-31 the link of the vehicle itself (running_gear.py, after Byrden's dimensioned
+    drawing) is as detailed as the modal analysis needs. Its pockets end 1 mm before the rear edge of
+    the plate; that skin of 1 mm would ring like a sheet of its own (1.5 kHz and up), so here they go through."""
+    keep = TR.pocket_x
+    TR.pocket_x = [-(TR.pitch / 2 - rg.eye_radius() - TR.joint_gap) - 1, keep[1]]
+    try:
+        return rg.track_link()
+    finally:
+        TR.pocket_x = keep
 
 
 def track_pin() -> Part:

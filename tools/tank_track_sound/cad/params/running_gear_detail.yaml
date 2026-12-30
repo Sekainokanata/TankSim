@@ -6,13 +6,7 @@
 # 2026-12-16 クラウド側スレッドで作成。どの値も公開写真・図からの推定が中心で、
 # 根拠は source に書いた。差し替えは向こうのプロジェクトで判断する。
 
-track_link:
-  horn_wall:        {value: 9,    unit: mm, status: estimated, source: "案内歯は中空の鋳物(Tiger I の履帯写真で歯の裏側が開いている)。肉厚は同時代の鋳鋼履帯の一般的な値 8〜10 mm から"}
-  horn_tip_radius:  {value: 10,   unit: mm, status: estimated, source: "写真で案内歯の先端が丸い。転輪のタイヤを傷めない丸み"}
-  knuckle_chamfer:  {value: 4,    unit: mm, status: estimated, source: "鋳物の角の面取り。形状をなめらかにするための値で、音への影響は小さい"}
-  grouser_top_width: {value: 12,  unit: mm, status: estimated, source: "グローサー(滑り止め)の断面を台形とした。根元 running_gear.yaml の 18 mm、先端 12 mm"}
-  pocket_depth:     {value: 8,    unit: mm, status: estimated, source: "板の上面、ヒンジ耳の間の肉抜き。鋳物の肉抜きを想定。質量合わせには板厚を使う"}
-  target_mass:      {value: 26.76, unit: kg, status: conflict, source: "running_gear.yaml track.link_mass と同じ(Hamby は 30.11 kg)。板厚を自動で調整してこの質量に合わせる"}
+# 履板の形は 2026-12-31 から running_gear.yaml の track(CAD の写し)だけで決まる。
 
 track_pin:
   length:           {value: 735,  unit: mm, status: estimated, source: "履帯幅 725 mm に頭と止め具の分を足した。ピン径 28 mm は running_gear.yaml(Hamby)"}

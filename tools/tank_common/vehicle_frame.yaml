@@ -75,11 +75,11 @@ hull:
 running_gear:
   wheel_spacing:   {value: 0.515, unit: m, status: confirmed, source: "L stations.spacing(Byrden、Spielberger、D 656/23 接地長 3,605 = 7 × 515)"}
   wheel_axle_x:    {value: [0.0, -0.515, -1.030, -1.545, -2.060, -2.575, -3.090, -3.605], unit: m, status: derived, source: "第 i 軸 X = -0.515·(i-1)(左右とも同じ X。アーム軸の位置だけ左右で食い違う)"}
-  wheel_centre_z:  {value: 0.476, unit: m, status: estimated, source: "L report.md wheel_centre_height_mm 476.0(履帯厚 76 + 転輪半径 400)"}
+  wheel_centre_z:  {value: 0.500, unit: m, status: derived, source: "履板の高さ 100(Byrden の寸法図 Track2.gif)+ 転輪半径 400。2026-12-31 に変更(docs/track_link_2026-12-31.md)、旧 0.476"}
   sprocket_x:      {value: 0.690, unit: m, status: confirmed, source: "L sprocket.x(Byrden 図面)"}
   sprocket_z:      {value: 0.797, unit: m, status: confirmed, source: "tiger1.info Suspension-7 の記入寸法 470 + 327(D 656/21 Abb.38 の写真も約 0.80)。旧 0.699(TTT34)"}
-  idler_x:         {value: -4.2201, unit: m, status: estimated, source: "履帯 96 枚がぴったり一周する位置(起動輪軸の高さ 0.797 で解き直し)。旧 -4.2501"}
-  idler_z:         {value: 0.670, unit: m, status: estimated, source: "L idler.z"}
+  idler_x:         {value: -4.2462, unit: m, status: estimated, source: "履帯 96 枚がぴったり一周する位置(2026-12-31、誘導輪を下げて解き直し)。旧 -4.2201"}
+  idler_z:         {value: 0.560, unit: m, status: estimated, source: "L idler.z。0.670 はアームの付け根の軸の高さ(2026-12-31、docs/track_link_2026-12-31.md)。旧 0.670"}
   arm_pivot_x_left:  {value: [-0.3701, -0.8851, -1.4001, -1.9151, -2.4301, -2.9451, -3.4601, -3.9751], unit: m, status: estimated, source: "L report.md(左は前向きアーム)"}
   arm_pivot_x_right: {value: [0.3701, -0.1449, -0.6599, -1.1749, -1.6899, -2.2049, -2.7199, -3.2349], unit: m, status: estimated, source: "L report.md(右は後ろ向きアーム)"}
 

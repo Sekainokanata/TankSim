@@ -54,6 +54,8 @@ UE の警告の規則に巻き込まれないように、UE の外で静的ラ�
    この 4 つは Python 無しで動く(参照は `tests/ref/` に同梱)。それぞれ「… 0 failed」になればよい。
    `test_c_api` が「29 passed, 0 failed」になれば、窓口・メモリ確保なし・C++ との一致が確認できる。
    Python 比較の試験(`ctest -C Release`)は Python と numpy、scipy、numba が必要で、PC では省いてよい。
+   MSVC の版は UE をビルドする版にそろえる。新しい 14.51 で作ると、14.50 の UE とのリンクで止まる。
+   そのときは最初の行に `-T version=14.50` を足す(2026-12-31、Main-PC で確認)。
 3. 必ず Release(または RelWithDebInfo)で作る。UE の Development Editor は /MD の実行時ライブラリを使うので、
    Debug(/MDd)のライブラリはリンクできない。
 

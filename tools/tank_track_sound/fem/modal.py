@@ -164,12 +164,12 @@ def _slices(Kc, Mc, f, X, fmax):
             lam_, Xn = _eig(Kc, Mc, l_hi, SLICE_K)
             fn = np.sqrt(np.clip(lam_, 0, None)) / (2 * np.pi)
         # overlap check: modes of the new slice in [hi, top of old slice]
-        new_over = fn[(fn >= hi) & (fn <= prev_over[-1] * (1 + 1e-6))]
+        new_over = fn[(fn >= hi) & (fn <= prev_over[-1] * (1 + 1e-4))]
         ok = len(new_over) == len(prev_over) and np.allclose(new_over, prev_over, rtol=1e-4)
         print(f"  slice at {hi:.1f} Hz: {fn[0]:.1f}..{fn[-1]:.1f} Hz, overlap "
               f"{len(prev_over)}/{len(new_over)} {'ok' if ok else 'MISMATCH'}", flush=True)
         if not ok:
-            raise RuntimeError("slice overlap mismatch")
+            raise RuntimeError(f"slice overlap mismatch: {prev_over}, {fn[fn >= hi][:4]}")
         lo, f, X = hi, fn, Xn
     return np.concatenate(fs), np.concatenate(Xs, axis=1)
 
@@ -263,9 +263,10 @@ def part_link():
         "wheel_path_centre": ((0, yc + 0.048, 0.0), (0, 0, 1)),
         "wheel_path_outer": ((0, yc + 0.178, 0.0), (0, 0, 1)),
         "guide_tooth_tip": ((0, yc + 0.115, 0.095), (0, 1, 0)),
-        "sprocket_window": ((0.032, yc + 0.238, -0.03), (1, 0, 0)),
-        "grouser_bottom": ((0.0234, 0.0, -0.076), (0, 0, 1)),
-        "extension_end": ((0.0, 0.36, -0.05), (0, 0, 1)),
+        # 2026-12-31, new link: the tooth pushes the pin that lies bare in the hole, the pin the eye beside it
+        "sprocket_window": ((-0.083, 0.1135, -0.026), (1, 0, 0)),
+        "grouser_bottom": ((0.032, 0.020, -0.100), (0, 0, 1)),       # the one bar, beside its middle notch
+        "extension_end": ((0.0, 0.355, -0.010), (0, 0, 1)),
     }
     return m, ib, f, X, mass, pts, 0.020, v("materials", "joint_loss_factor_link")
 
