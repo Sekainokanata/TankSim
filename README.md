@@ -95,7 +95,8 @@ fps を決めているものと測り方、部品をまとめて描く仕組み(
 
 ### チュニジアの地形
 Tiger 131 が 1943年4月に乗り捨てられた Point 174 の周り 2 km 四方を、実際の標高データから作る。UE で `/Game/TankSim/Maps/Tunisia` を開いて再生する(キーは試験場と同じ)。
-- `terrain/` で `python fetch.py`、`build_terrain.py`、`make_ground.py`、`make_plants.py`、`fetch_materials.py`、`use_materials.py`(最後の2つは撮影素材を使うときだけ)の順に実行し、UE の Python で `terrain/ue/ue_tunisia.py` の `land()` と `vehicle()`。検査は `check()` と `check_drive()`。車両を取り込み直したら `vehicle()` だけでよい。
+- `terrain/` で `python fetch.py`、`build_terrain.py`、`make_ground.py`、`make_plants.py`、`make_sky.py`、`fetch_materials.py`、`use_materials.py`(最後の2つは撮影素材を使うときだけ)の順に実行し、UE の Python で `terrain/ue/ue_tunisia.py` の `land()` と `vehicle()`。検査は `check()` と `check_drive()`。車両を取り込み直したら `vehicle()` だけでよい。
+- 天気は 1943年4月24日の実際のもの(低い雲、薄い影、西北西の風 5.5 m/s)。UE の Python で `weather("clear")` とすると最初の晴れた空と弱い風に、`weather()` で 4月24日に戻る。
 - 値と出典は `terrain/tunisia.yaml`、本物の所と推定の所、出典の表示は [docs/terrain_tunisia_2026-12-24.md](docs/terrain_tunisia_2026-12-24.md)。
 
 ### 走行の音

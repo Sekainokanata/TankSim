@@ -21,13 +21,34 @@ Tiger 131 が走る風景を、実際の標高データから作りました。U
 | 地面、石、近くの草、低木の絵と形 | Poly Haven の撮影素材 10 点(CC0) | チュニジアで撮ったものではない。色の平均は衛星画像に合わせ、石は石灰岩の色に寄せた |
 | 麦、花、遠くの草の形 | 計算で作った自作 | 推定 |
 | 四角の外の遠景(約 80 km 四方) | 同じ標高と衛星画像 | 1943 年になかった高速道路(4 km 以内)と貯水池3つは、周りの畑の絵で消した。4 km より先の道路と、今の建物は残る |
-| 空と太陽 | 4月24日の太陽時 15.5 時の向き | 位置は計算。時刻と天気は推定 |
+| 太陽 | 4月24日の太陽時 15.5 時の向き | 位置は計算。時刻は推定 |
+| 雲、日射、風 | ERA5(当日の天気を計算し直した世界のデータ、約 25 km の格子) | 資料から計算。雲の厚さ、すき間の濃さ、雲の高さの風は推定(3 章の「天気」) |
 
 ## 3. 戦車との関わり
 
-- 土は 1 m ごとに、固い(道、岩の出た所)4.5 %、乾いた畑 95.1 %、軟らかい(大きな沢の底の湿った土)0.4 % に分けました。値は試験場と同じです。
+- 土は 1 m ごとに、固い(道、岩の出た所)4.5 % と乾いた畑 95.5 % に分けました。値は試験場と同じです。沢の底は、この日は乾いていたので畑と同じです。雨のあとの湿った底(0.4 %)にするときは `terrain/tunisia.yaml` の `gullies.damp` を true にして作り直します。
 - わだちは、起伏の上でも 10 cm の細かさで沈み、両脇に土が盛り上がります。盛り上がりは見た目だけで、走りには影響しません。
 - わだちの中の草と麦は倒れ、石は土に押し込まれます。岩の出た硬い所は沈まないので、そこの石は踏んでも残ります。石には当たり判定がないので、履帯が押し込める大きさ(約 55 cm)までにしました。
+
+### 天気(2026-12-30)
+
+1943年4月24日の実際の天気に合わせました。元の値は `terrain/weather_1943-04.yaml`、調べ方は `docs/duet_report_2026-12-30_天気と沢の水.md` です。24 日の空にすることは Claude が決めたもので、いつでも戻せます。
+
+| もの | 4月24日 | 晴れ(12-24 の最初の版) |
+|---|---|---|
+| 雲 | 低い雲が空の 94 %。底は海抜 約 970 m(気温と湿度から計算)、厚さは 500 m まで | UE に付いている晴れの日の雲 |
+| 光 | 晴れの日の 53 %。直射は雲の薄い所だけを通るので、影は薄い | 晴れ |
+| 風 | 西北西から 5.5 m/s、突風 12.3 m/s | 北西から 3 m/s、突風 6 m/s(推定) |
+| 空気(弾と煙) | 293.6 K、1.206 kg/m3 | 288.15 K、1.225 kg/m3 |
+
+- 雲の濃さは、地面に届く光が ERA5 の割合になるように決めています。水の雲を通る光の近似式を使い、平均の光学的厚さは約 8 です。
+- 雲は風で流れます。速さは、高さによる風の強まり(1/7 乗則)で約 10 m/s としました。
+- 草と麦の揺れ、煙と土ぼこり、弾の流され方は同じ風を使います。草の倒れ方は風の速さの 2 乗に比例します(推定)。煙の計算には突風を入れていません。
+- **戻し方**: UE の Python で `t.weather("clear")`。空、草の風、弾と煙の空気が一度に替わります。`t.weather()` で 4月24日に戻ります。値は `terrain/tunisia.yaml` の `sky` にあり、変えたら `python make_sky.py` を先に実行します。
+- 高い雲は、低い雲のすき間の明るさとしてだけ入れています。0.2 mm の霧雨は入れていません。
+- **UE での結果**(2026-12-31): 水平な板に当たる光は、曇りの空の光が 0.67、晴れの全体が 1.30 で、比は 0.51 です(目標は約 0.50。直射を含めた時間平均が ERA5 の 0.527)。`cloud_light` は 0.50 です。測った場所は厚い雲の下で、直射はほぼ 0 でした。
+- 走行中の 1 フレームは、曇りで 16.7 ms(約 60 fps)、GPU 10.5 ms、同じ条件の晴れで 17.1 ms、GPU 10.0 ms です。画像と数字は `docs/images/weather_2026-12-30/` にあります。
+- 葉は両面とも上からの光を受けるようにしました。UE は葉の裏の向きを下へ返すので、直射のない曇りでは裏が真っ黒になっていました。
 
 ## 4. 検査(2026-12-24、Main-PC)
 
@@ -43,7 +64,7 @@ Tiger 131 が走る風景を、実際の標高データから作りました。U
 
 `terrain/` で次の順に実行します。値と出典は `terrain/tunisia.yaml` にあります。
 1. `pip install -r requirements.txt`
-2. `python fetch.py`(標高と衛星画像を取る)→ `python build_terrain.py` → `python make_ground.py` → `python make_plants.py`。撮影素材を使うときは続けて `python fetch_materials.py`(約 76 MB)→ `python use_materials.py`。出力は `terrain/out/`(git に入れない)。
+2. `python fetch.py`(標高と衛星画像を取る)→ `python build_terrain.py` → `python make_ground.py` → `python make_plants.py` → `python make_sky.py`。撮影素材を使うときは続けて `python fetch_materials.py`(約 76 MB)→ `python use_materials.py`。出力は `terrain/out/`(git に入れない)。
 3. UE の Python で `terrain/ue/ue_tunisia.py` の `land()`(地面、遠景、空)、`vehicle()`(`Tiger131` を写して重ねる)、`check()`、`check_drive()`。
 
 車両を取り込み直したときは `vehicle()` だけで足ります。別の場所にするときは yaml を写して中心と道を変えます。
@@ -52,14 +73,16 @@ Tiger 131 が走る風景を、実際の標高データから作りました。U
 
 ## 6. 残り
 
-- 履板の跡の模様、沢の水、雨のあとのぬかるみ
+- 履板の跡の模様、雨のあとの設定(沢の水とぬかるみ)。4月24日の沢には水がなかったので、今の風景に水は要らない
 - 麦と草が途切れる距離(約 260 m と 170 m)での色の境目、約 45 m より遠い麦畑の縁を横から見たときの、板が並んだような形
 - 大きな岩や木との衝突(今の四角には置いていない)
+- UE を起動して最初に Tunisia を開くと、数十秒ほど地面が青く暗く見える(待てば直る)。曇り空の真上の薄い切れ間に少し青みがある。晴れの空では、小さい石の影の側が黒すぎる
+- 曇り空で、雲の切れ間から日が差しているときの明るさは測っていない
 
 ## 7. 出典の表示
 
 ゲームや動画として公開するときは、次の文を付けます。
 
-> Contains Copernicus DEM data (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. Contains modified Copernicus Sentinel data 2026.
+> Contains Copernicus DEM data (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved. Contains modified Copernicus Sentinel data 2026. Contains modified Copernicus Climate Change Service information 2026. Neither the European Commission nor ECMWF is responsible for any use that may be made of the Copernicus information or data it contains.
 
 地面、石、草の撮影素材は [Poly Haven](https://polyhaven.com) のもので、ライセンスは CC0(表記なしで商用にも使える)です。素材の名前と作者は `terrain/tunisia.yaml` の `materials` にあります。

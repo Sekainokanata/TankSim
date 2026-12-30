@@ -91,9 +91,9 @@ soft.dust 0.006
 soft.clod 0.2
 soft.rise 0.001
 soft.loose 0.02
-air.density 1.225
-air.temperature 288.15
-air.wind 2.4 -1.8
+air.density 1.206
+air.temperature 293.6
+air.wind 4.97 -2.268
 air.rough 0.03
 thrown.energy 0.05
 thrown.slope 2

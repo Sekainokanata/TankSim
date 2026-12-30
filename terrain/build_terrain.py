@@ -276,7 +276,8 @@ def main() -> None:
     soil = np.ones((2 * half, 2 * half), "u1")
     soil[middle(track) > 0.5] = 0
     soil[(middle(bare) > 0.6)] = 0
-    soil[(middle(area.astype(float)) > 6e4) & (middle(cut) > 0.45) & (middle(track) < 0.3)] = 2   # damp silt in the larger beds
+    if p["gullies"]["damp"]:
+        soil[(middle(area.astype(float)) > 6e4) & (middle(cut) > 0.45) & (middle(track) < 0.3)] = 2   # damp silt in the larger beds
     soil[::-1].tofile(OUT / "soil.r8")
 
     plants = np.stack([255 * field["height"], 255 * field["ripe"], 255 * field["rows"] / 180], axis=-1)[::-1]
