@@ -31,8 +31,13 @@ namespace DriveSound
 		int Engine = TANKSND_ENGINE_RUN;          // TANKSND_ENGINE_*
 		bool bFires = false;                      // the main gun is fired in this frame; from Next: now
 		tanksnd_vehicle_shot Shot = {};           // the elevation is always filled in
-		bool bCoax = false;                       // the trigger of the coaxial machine gun is pressed
-		double BeltChange = 0;                    // s until a new belt lies in it, 0: there is one
+		struct FMachineGun
+		{
+			bool bFires = false;                  // the trigger is pressed
+			double BeltChange = 0;                // s until a new belt lies in it, 0: there is one
+		};
+		FMachineGun Coax, Hull;
+		double HullAim[2] = {};                   // of the machine gun in the hull against the vehicle: rad, + = left, + = up
 		static constexpr int MaxImpacts = 8;
 		int NumImpacts = 0;                       // projectiles that arrived in this frame; from Next: now
 		tanksnd_hit Impacts[MaxImpacts] = {};
@@ -79,7 +84,7 @@ namespace DriveSound
 		int ListenerLag = 0;
 		tanksnd_vehicle_listener Late[MaxLag + 1] = {};
 		int LateNum = 0;
-		bool bShot = false, bPulled = false;      // since the last block
+		bool bShot = false, bPulled[2] = {};      // since the last block; triggers of Coax, Hull
 		tanksnd_vehicle_shot Shot = {};
 		int NumImpacts = 0;
 		tanksnd_hit Impacts[FMoment::MaxImpacts] = {};

@@ -127,7 +127,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "-2", ClampMax = "2"))
 	float ElevationRate = 0.f;
 
-	/** Machine gun in the front plate, against the vehicle (deg; yaw + = left, pitch + = up); held within its field. It does not fire yet. */
+	/** Machine gun in the front plate, against the vehicle (deg; yaw + = left, pitch + = up); held within its field. The arrow keys turn it, Enter fires. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "-15", ClampMax = "15"))
 	float HullGunYaw = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "-7", ClampMax = "20"))
@@ -224,6 +224,10 @@ public:
 	/** Trigger of the coaxial machine gun, as Space. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetCoaxTrigger(bool bPulled) { bCoaxTrigger = bPulled; }
+
+	/** Trigger of the machine gun in the front plate, as Enter. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void SetHullGunTrigger(bool bPulled) { bHullTrigger = bPulled; }
 
 	/** On the ground: stops the engine, or starts it with the electric starter (4 s, EngineStart.h). Neutral until it runs. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
@@ -389,7 +393,8 @@ private:
 	double RecoilClock = -1.0;                        // since the shot, until the gun is loaded again
 	bool bIgnition = true;                            // on the ground
 	double StartClock = -1.0;                         // since the button of the starter, while the engine starts
-	bool bCoaxTrigger = false;                        // what comes of it: UTigerShots
+	bool bCoaxTrigger = false, bHullTrigger = false;  // what comes of it: UTigerShots
+	float HullYawRate = 0.f, HullPitchRate = 0.f;     // deg/s, by the arrow keys
 	bool bSoundFire = false;                          // a shot the sound does not know of yet
 	TUniquePtr<FTigerImpacts> SoundImpacts;           // the same for what the projectiles hit
 	ETigerCover CoverNow = ETigerCover::All;
