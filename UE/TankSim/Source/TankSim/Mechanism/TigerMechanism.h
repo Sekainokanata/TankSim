@@ -356,6 +356,7 @@ private:
 	float EffectiveRpm() const;
 	void Bindings();
 	void ShowStatus() const;
+	FString EngineText() const;                       // starting, off, and the speed of the hand crank
 	void SendSound(float Seconds);
 	FTigerGunPose GunPose() const;
 	void BeginShots();

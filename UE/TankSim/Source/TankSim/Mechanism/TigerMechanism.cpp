@@ -1496,9 +1496,9 @@ void ATigerMechanism::MoveCamera(float Seconds)
 	Player->GetInputMouseDelta(X, Y);
 	if (Crew && Crew->View() != ETigerCrewView::None)
 	{
-		Crew->Move(Seconds, GunPose(), *Player, X, Y, FString::Printf(TEXT("%s%s\nturret %.1f deg   gun %.1f deg   gear %d   %.0f km/h   %.0f rpm"), *Shots->Status(),
+		Crew->Move(Seconds, GunPose(), *Player, X, Y, FString::Printf(TEXT("%s%s\nturret %.1f deg   gun %.1f deg   gear %d   %.0f km/h   %.0f rpm%s"), *Shots->Status(),
 			RecoilClock >= 0.0 ? TEXT("   loading") : TEXT(""), Channels[ChOil] + Channels[ChHand], Channels[ChElevation], ShownGear, GetSpeedKmh(),
-			bOnGround ? Drive.Crank * 30.0 / UE_DOUBLE_PI : static_cast<double>(EffectiveRpm())));
+			bOnGround ? Drive.Crank * 30.0 / UE_DOUBLE_PI : static_cast<double>(EffectiveRpm()), *EngineText()));
 		return;
 	}
 	ViewYaw += 2.0 * X;
@@ -1712,6 +1712,20 @@ void ATigerMechanism::Bindings()
 	On(EKeys::H, IE_Pressed, [this] { SetCover(static_cast<ETigerCover>((static_cast<int32>(CoverNow) + 1) % 3)); });
 }
 
+FString ATigerMechanism::EngineText() const
+{
+	if (StartClock >= 0.0)
+	{
+		return TEXT(" (starting)");
+	}
+	if (bIgnition)
+	{
+		return FString();
+	}
+	return HandCrank.Rpm < 0.5 ? FString(TEXT(" (off)")) : FString::Printf(TEXT(" (off, hand crank %.0f rpm%s)"), HandCrank.Rpm,
+		HandCrank.Enough() ? TEXT(", fast enough: pull the lever") : TEXT(""));
+}
+
 void ATigerMechanism::ShowStatus() const
 {
 	if (!GEngine || !bLoaded)
@@ -1731,12 +1745,9 @@ void ATigerMechanism::ShowStatus() const
 	const FString Heard = Hearing == ETigerHearing::Off ? FString(TEXT("off")) : TimeScale < 0.999f ? FString(TEXT("off in slow motion"))
 		: !Sound->bReady ? FString(TEXT("loading"))
 		: FString::Printf(TEXT("%s %.0f dB"), Hearing == ETigerHearing::Driver ? TEXT("driver's seat") : TEXT("outside"), Sound->LevelDb);
-	const FString Engine = StartClock >= 0.0 ? FString(TEXT(" (starting)")) : bIgnition ? FString()
-		: HandCrank.Rpm > 0.5 ? FString::Printf(TEXT(" (off, hand crank %.0f rpm%s)"), HandCrank.Rpm, HandCrank.Enough() ? TEXT(", fast enough: pull the lever") : TEXT(""))
-		: FString(TEXT(" (off)"));
 	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 0.f, FColor::Yellow, FString::Printf(
 		TEXT("engine %.0f rpm%s   gear %s   %s   %.1f km/h   sprockets L %.1f  R %.1f rpm   %s   turret %.1f deg   gun %.1f deg%s   fan stage %d   time x%g   sound %s"),
-		Rpm, *Engine, *GearText, SteerText[static_cast<int32>(ShownSteer)], GetSpeedKmh(), Left, Right, *Pedals,
+		Rpm, *EngineText(), *GearText, SteerText[static_cast<int32>(ShownSteer)], GetSpeedKmh(), Left, Right, *Pedals,
 		Channels[ChOil] + Channels[ChHand], Channels[ChElevation], RecoilClock >= 0.0 ? TEXT(", loading") : TEXT(""), FMath::Clamp(FanStage, 1, 2), TimeScale, *Heard));
 
 	const TigerDrive::FTurret& T = Turret();
