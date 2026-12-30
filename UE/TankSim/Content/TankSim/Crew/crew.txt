@@ -1,0 +1,70 @@
+sight.power 2.5
+sight.field 436
+sight.gun_marks 0 2.7 5.6 8.6 11.7 14.9 18.2 21.6 25.1 28.8 32.5 36.3 40.2 44.2 48.3 52.4 56.7 61 65.4 69.9 74.4 79 83.7 88.4 93.2 98.1 103 108 113 118.1 123.2 128.3 133.5 138.7 144 149.3 154.6 160 165.3 170.7 176.1
+sight.mg_marks 210.8 215.3 220.8 227.1 234.4 242.8 252.2 262.9 274.7 287.8 302.3 318.2 335.6
+sight.ring 128
+sight.dot 2
+sight.digits 116
+sight.digit_high 7
+sight.names 140
+sight.name_angles 97.5 274.8
+sight.pointer 136 6
+sight.spacing 4
+sight.main_spike 4
+sight.side_spike 2
+sight.line_top 8
+sight.stroke 0.5
+sight.objective 0.117 0.438 0.07
+sight.pupil 0.0075
+sight.glare 0.145
+sight.traverse_turn 0.5
+sight.elevation_turn 0.97
+sight.turns 2
+gunner.frame 1
+gunner.pivot -1.628 0.48 2.37
+gunner.forward 0.06
+gunner.stoop 0
+gunner.yaw -120 100
+gunner.pitch -70 45
+gunner.look -20 -15
+gunner.outside 0
+commander.frame 1
+commander.pivot -2.348 0.54 2.71
+commander.forward 0.225
+commander.stoop 0.16
+commander.yaw -180 180
+commander.pitch -9 9
+commander.look 0 0
+commander.outside 0
+hatch.frame 1
+hatch.pivot -2.348 0.54 3.14
+hatch.forward 0.07
+hatch.stoop 0
+hatch.yaw -180 180
+hatch.pitch -60 60
+hatch.look 0 -3
+hatch.outside 1
+loader.frame 1
+loader.pivot -1.808 -0.6 2.31
+loader.forward 0.06
+loader.stoop 0
+loader.yaw -30 260
+loader.pitch -75 45
+loader.look 120 -25
+loader.outside 0
+driver.frame 0
+driver.pivot 0.262430586 0.6 1.547
+driver.forward -0.21
+driver.stoop 0.3
+driver.yaw -35 35
+driver.pitch -12 8
+driver.look 0 -1
+driver.outside 0
+view.wide 80
+view.near 2
+view.hatch_time 1.2
+view.lamp 40
+sight.hole_radius 0.007 0.012 0.0185 0.026
+sight.hole_front 0.022 0.044 0.071 0.103
+sight.hole_rear 0.135
+view.lamps -1.934 0.727 2.51 -1.0620791 0.489 2.42289306 -1.4020791 0.7 2.47674377 -1.3700791 -0.78 2.47167546

@@ -332,9 +332,32 @@ def cupola():
         s -= Rot(0, 0, 360 * i / CU.slits) * Pos(CU.base_diameter / 2 - 60, 0, w0 + CU.slit_height) \
             * Box(250, CU.slit_width, CU.slit_gap)
     # the ring reaches over the inner edge of the wall; keep the wall whole
+    # bracket and pin of the hatch
+    top = w0 + CU.height
+    s += _hinge((0, 32), (-30, 30), (-1, CU.hinge_height + 11)) + _hinge_pin(CU.hinge_pin / 2, 60)
     s = Pos(CU.u, CU.v, 0) * s
     below = s & (Pos(0, 0, w0 - 500) * Box(BIG, BIG, 1000))
     return solid(s - (below - _prism(SH.wall_inner_radius)))
+
+
+def _hinge(r, t, h):
+    """Block at the hinge of the commander's hatch, about the middle of the cupola: from the edge of the lid outwards,
+    along the pin, up from the top of the cupola."""
+    at = CU.hatch_diameter / 2 + 3
+    return Pos(0, 0, SH.wall_height + CU.height) * Rot(0, 0, CU.hinge_angle) * Pos(at + sum(r) / 2, sum(t) / 2, sum(h) / 2) \
+        * Box(r[1] - r[0], t[1] - t[0], h[1] - h[0])
+
+
+def _hinge_pin(radius, half):
+    return Pos(0, 0, SH.wall_height + CU.height + CU.hinge_height) * Rot(0, 0, CU.hinge_angle) * Pos(CU.hinge_radius, 0, 0) \
+        * Rot(90, 0, 0) * Cylinder(radius, 2 * half)
+
+
+def hatch_hinge() -> tuple[np.ndarray, np.ndarray]:
+    """A point of the hinge of the commander's hatch and its direction, turret frame; a right-hand turn opens."""
+    a = radians(CU.hinge_angle)
+    return (np.array([CU.u + CU.hinge_radius * cos(a), CU.v + CU.hinge_radius * sin(a), SH.wall_height + CU.height + CU.hinge_height]),
+            np.array([-sin(a), cos(a), 0.0]))
 
 
 def cupola_hatch():
@@ -342,6 +365,9 @@ def cupola_hatch():
     s = Pos(CU.u, CU.v, w) * Cylinder(CU.hatch_diameter / 2, 15, align=MIN)
     s += Pos(CU.u, CU.v, w - CU.top_thickness) * Cylinder(CU.hatch_opening / 2 - 2,
                                                           CU.top_thickness + 1, align=MIN)
+    eye = _hinge_pin(13, 55) - _hinge_pin(13.5, 31) - _hinge_pin(CU.hinge_pin / 2 + 0.4, 100)
+    arms = [_hinge((-70, CU.hinge_radius - CU.hatch_diameter / 2 - 3), t, (15, CU.hinge_height + 8)) - _hinge_pin(CU.hinge_pin / 2 + 0.4, 100) for t in ((-55, -31), (31, 55))]
+    s += Pos(CU.u, CU.v, 0) * (eye + arms[0] + arms[1])
     return solid(s)
 
 
@@ -886,7 +912,9 @@ def mantlet():
     s -= cyl_u(CR.sleeve_outer / 2 + 0.5, -400, 600)
     s -= cyl_u(m.mg_hole / 2, -400, 600, m.mg_v, m.mg_w)
     for d in (-1, 1):
-        s -= cyl_u(m.sight_hole / 2, -400, 600, m.sight_v + d * m.sight_spacing / 2, m.mg_w)
+        ends = [-400, *(m.sight_hole_rear + x for x in m.sight_hole_fronts[:-1]), 600]
+        for r, a, b in zip(m.sight_hole_radii, ends, ends[1:]):
+            s -= cyl_u(r, a, b, m.sight_v + d * m.sight_spacing / 2, m.mg_w)
     for sg, v in ((1, v1), (-1, v0)):  # spherical seats of the trunnion bushings
         c = v - sg * TR.bush_width / 2
         s -= Pos(0, c, 0) * Sphere(TR.bush_sphere_radius + 0.2)

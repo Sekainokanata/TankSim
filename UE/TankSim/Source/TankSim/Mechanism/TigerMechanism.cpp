@@ -3,6 +3,7 @@
 #include "TigerBatch.h"
 #include "TigerSoil.h"
 
+#include "../Crew/TigerCrew.h"
 #include "../Shots/TigerShots.h"
 #include "../VehicleSound/DriveSound.h"
 #include "../VehicleSound/TankVehicleSoundComponent.h"
@@ -197,6 +198,8 @@ bool ATigerMechanism::Load()
 	ChSelector = Index.FindChecked(TEXT("selector"));
 	ChAntennaRoll = Index.FindChecked(TEXT("antenna_roll"));
 	ChAntennaTilt = Index.FindChecked(TEXT("antenna_tilt"));
+	const int32* const Hatch = Index.Find(TEXT("commander_hatch"));
+	ChHatch = Hatch ? *Hatch : INDEX_NONE;
 	{
 		const TSharedPtr<FJsonObject> Lever = Root->GetObjectField(TEXT("turret_lever"));
 		ConeOpen[0] = Lever->GetArrayField(TEXT("open"))[0]->AsNumber();
@@ -381,6 +384,7 @@ bool ATigerMechanism::Load()
 	ElevationMax = Limits->GetArrayField(TEXT("elevation"))[1]->AsNumber();
 	RecoilMax = Limits->GetArrayField(TEXT("recoil"))[1]->AsNumber();
 	TraverseMax = Limits->GetNumberField(TEXT("traverse_deg_per_s"));
+	HatchMax = ChHatch != INDEX_NONE ? Limits->GetArrayField(TEXT("commander_hatch"))[1]->AsNumber() : 0.0;
 
 	Channels.Init(0.0, ChannelNames.Num());
 	ShownGear = 0;
@@ -858,17 +862,22 @@ void ATigerMechanism::Advance(float Seconds)
 	Channels[ChFan] += Crank * FanStages[FMath::Clamp(FanStage, 1, 2) - 1];
 
 	StepTurret(Dt, WasShaft);
+	const FVector2D Hands = Crew ? Crew->Turn(Dt) : FVector2D::ZeroVector;       // of the gunner at the sight
+	if (Crew && ChHatch != INDEX_NONE)
+	{
+		Channels[ChHatch] = HatchMax * Smooth(Crew->HatchOpen());
+	}
 	// the gun stops at what stands on the hull: a hand wheel does not move it further in (the oil motor: TigerDrive.cpp)
 	const double Low = FMath::DegreesToRadians(Channels[ChElevation]);
 	auto Blocked = [&](double Hand) { return FMath::Abs(Values.WayOut(FMath::DegreesToRadians(Channels[ChOil] + Hand), Low)); };
-	const double Hand = Channels[ChHand] + HandTraverseRate * Dt;
+	const double Hand = Channels[ChHand] + (HandTraverseRate + Hands.X) * Dt;
 	if (Blocked(Hand) <= Blocked(Channels[ChHand]))
 	{
 		Channels[ChHand] = Hand;
 	}
 	const double Floor = FMath::RadiansToDegrees(Values.FloorAt(FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand])));
 	const double Lowest = FMath::Max(ElevationMin, FMath::Min(Floor, Channels[ChElevation]));       // where it lies already, it stays
-	Channels[ChElevation] = FMath::Clamp(Channels[ChElevation] + ElevationRate * Dt, Lowest, ElevationMax);
+	Channels[ChElevation] = FMath::Clamp(Channels[ChElevation] + (ElevationRate + Hands.Y) * Dt, Lowest, ElevationMax);
 	// the antenna swings with the hull; the gun and the turret push it over
 	const TigerDrive::FVec Foot(Values.AntennaFoot[0], Values.AntennaFoot[1], Values.AntennaFoot[2]);
 	Antenna.Step(Values, Dt, FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand]), FMath::DegreesToRadians(Channels[ChElevation]),
@@ -1123,6 +1132,11 @@ void ATigerMechanism::BeginPlay()
 	SoundImpacts = MakeUnique<FTigerImpacts>();
 	Shots->OnImpact.AddWeakLambda(this, [this](const FTigerImpact& Impact) { SoundImpacts->List.Add(Impact); });
 	BeginShots();
+	Crew = MakeUnique<FTigerCrew>(*this, *Camera);
+	if (!Shots->Values() || !Crew->Load(*Shots->Values()))
+	{
+		Crew.Reset();
+	}
 	SetBatched(bBatch);
 	if (bKeys)
 	{
@@ -1150,6 +1164,7 @@ void ATigerMechanism::BeginShots()
 void ATigerMechanism::EndPlay(const EEndPlayReason::Type Reason)
 {
 	Shots->Clear();
+	Crew.Reset();
 	Batch.Reset();
 	if (Soil)
 	{
@@ -1323,6 +1338,7 @@ void ATigerMechanism::SetView(bool bAtVehicle)
 		Player->SetControlRotation(Camera->GetComponentRotation());
 	}
 	bVehicleView = bAtVehicle;
+	SetCrewView(0);
 	ViewCentre = FVector::ZeroVector;
 	MoveCamera(0.f);                                   // also takes the view
 	if (!bAtVehicle && Pawn)
@@ -1350,6 +1366,12 @@ void ATigerMechanism::MoveCamera(float Seconds)
 	}
 	float X = 0.f, Y = 0.f;
 	Player->GetInputMouseDelta(X, Y);
+	if (Crew && Crew->View() != ETigerCrewView::None)
+	{
+		Crew->Move(Seconds, GunPose(), *Player, X, Y, FString::Printf(TEXT("%s%s\nturret %.1f deg   gun %.1f deg   gear %d   %.0f km/h"), *Shots->Status(),
+			RecoilClock >= 0.0 ? TEXT("   loading") : TEXT(""), Channels[ChOil] + Channels[ChHand], Channels[ChElevation], ShownGear, GetSpeedKmh()));
+		return;
+	}
 	ViewYaw += 2.0 * X;
 	ViewPitch = FMath::Clamp(ViewPitch + 2.0 * Y, -80.0, 5.0);
 	// follows heading and place, but not every nod of the hull
@@ -1366,6 +1388,71 @@ void ATigerMechanism::MoveCamera(float Seconds)
 		Eye = Hit.ImpactPoint + Hit.ImpactNormal * 20.0;
 	}
 	Camera->SetWorldLocationAndRotation(Eye, Look);
+}
+
+void ATigerMechanism::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	Super::CalcCamera(DeltaTime, OutResult);
+	if (Crew)
+	{
+		Crew->Clip(OutResult);
+	}
+}
+
+void ATigerMechanism::SetCrewView(int32 View)
+{
+	if (!Crew)
+	{
+		return;
+	}
+	const ETigerCrewView To = static_cast<ETigerCrewView>(FMath::Clamp(View, 0, static_cast<int32>(ETigerCrewView::Count) - 1));
+	if (To != ETigerCrewView::None && !bVehicleView)
+	{
+		SetView(true);
+	}
+	const ETigerCrewView Was = Crew->View();
+	if (To == Was)
+	{
+		return;
+	}
+	if (Was == ETigerCrewView::None)
+	{
+		HearingBefore = Hearing;
+	}
+	Crew->Go(To);
+	bCoaxTrigger = false;                              // the button may come up in another view
+	if (Hearing != ETigerHearing::Off)
+	{
+		Hearing = To == ETigerCrewView::None ? HearingBefore
+			: Crew->Outside() || !Sound->bHasInterior ? ETigerHearing::Outside : ETigerHearing::Driver;
+	}
+	ViewCentre = FVector::ZeroVector;
+	MoveCamera(0.f);
+}
+
+void ATigerMechanism::StepCrewView(int32 By)
+{
+	constexpr int32 Views = static_cast<int32>(ETigerCrewView::Count) - 1;
+	const int32 Now = Crew ? static_cast<int32>(Crew->View()) : 0;
+	SetCrewView(Now == 0 ? 1 : (Now - 1 + By + Views) % Views + 1);
+}
+
+bool ATigerMechanism::InSight() const
+{
+	return Crew && Crew->View() == ETigerCrewView::Sight;
+}
+
+void ATigerMechanism::SetSight(bool bMachineGun, double Range)
+{
+	if (Crew)
+	{
+		Crew->SetRange(bMachineGun ? Sight::MachineGun : Sight::Gun, Range);
+	}
+}
+
+TArray<double> ATigerMechanism::GetCrewState() const
+{
+	return Crew ? Crew->State() : TArray<double>();
 }
 
 void ATigerMechanism::KeySteer(bool bLeft)
@@ -1406,9 +1493,30 @@ void ATigerMechanism::Bindings()
 	{
 		On(Digits[K], IE_Pressed, [this, K] { Gear = K + 1; });
 	}
-	On(EKeys::V, IE_Pressed, [this] { SetView(!bVehicleView); });
-	On(EKeys::MouseScrollUp, IE_Pressed, [this] { ViewDistance = FMath::Max(ViewDistance / 1.15, 350.0); });
-	On(EKeys::MouseScrollDown, IE_Pressed, [this] { ViewDistance = FMath::Min(ViewDistance * 1.15, 6000.0); });
+	On(EKeys::V, IE_Pressed, [this] { SetView(!bVehicleView || (Crew && Crew->View() != ETigerCrewView::None)); });
+	On(EKeys::C, IE_Pressed, [this]
+	{
+		const APlayerController* Now = GetWorld()->GetFirstPlayerController();
+		const bool bBack = Now && (Now->IsInputKeyDown(EKeys::LeftShift) || Now->IsInputKeyDown(EKeys::RightShift));
+		StepCrewView(bBack ? -1 : 1);
+	});
+	On(EKeys::Z, IE_Pressed, [this] { if (InSight()) { Crew->NextScale(); } });
+	On(EKeys::LeftMouseButton, IE_Pressed, [this] { if (InSight()) { Fire(); } });
+	On(EKeys::RightMouseButton, IE_Pressed, [this] { if (InSight()) { bCoaxTrigger = true; } });
+	On(EKeys::RightMouseButton, IE_Released, [this] { bCoaxTrigger = false; });
+	auto Scroll = [this](int32 Up)
+	{
+		if (InSight())
+		{
+			Crew->Click(Up);
+		}
+		else if (!Crew || Crew->View() == ETigerCrewView::None)
+		{
+			ViewDistance = FMath::Clamp(ViewDistance * FMath::Pow(1.15, static_cast<double>(-Up)), 350.0, 6000.0);
+		}
+	};
+	On(EKeys::MouseScrollUp, IE_Pressed, [Scroll] { Scroll(1); });
+	On(EKeys::MouseScrollDown, IE_Pressed, [Scroll] { Scroll(-1); });
 	On(EKeys::G, IE_Pressed, [this] { bAutoShift = !bAutoShift; });
 	On(EKeys::Home, IE_Pressed, [this]
 	{

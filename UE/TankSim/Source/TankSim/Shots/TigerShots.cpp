@@ -289,6 +289,11 @@ bool UTigerShots::Load()
 	return true;
 }
 
+const Shot::FParams* UTigerShots::Values() const
+{
+	return State ? &State->P : nullptr;
+}
+
 // ------------------------------------------------------------- helpers ----
 
 namespace
