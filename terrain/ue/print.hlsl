@@ -61,7 +61,7 @@ if (Best < 8.0 && Strength > 0.0)
 	float2 Ahead = float2(cos(Turn), sin(Turn));
 	float2 Out = bRight ? float2(Ahead.y, -Ahead.x) : float2(-Ahead.y, Ahead.x);
 	float2 From = (C - Mark) * 0.1;
-	float Across = (Found.z / 255.0 * 2.0 - 1.0) * 0.3625 + dot(From, Out);
+	float Across = (Found.z / 255.0 * 2.0 - 1.0) * 0.45 + dot(From, Out);
 	Strength *= 1.0 - smoothstep(0.38, 0.45, abs(Across));      // the soil beside the track is in the tile itself
 	float Slip = (fmod(Found.w, 128.0) - 2.0) / 125.0 * 0.9 - 0.25;
 	float Period = 0.13 * (1.0 - Slip);

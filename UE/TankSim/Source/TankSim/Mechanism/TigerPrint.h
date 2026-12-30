@@ -12,7 +12,7 @@
 
 namespace TigerPrint
 {
-	constexpr double HalfTrack = 0.3625;              // m
+	constexpr double Widest = 0.45;                   // m from the middle of the track that a byte can hold: half the track (0.3625) and the points that lie next to it
 	constexpr double LeastSlip = -0.25, SlipRange = 0.9;
 	constexpr unsigned char None = 0, Scraped = 1;    // in the fourth byte: never a track here (a crater), a track without print
 	constexpr unsigned char RightSide = 128;
@@ -26,7 +26,7 @@ namespace TigerPrint
 	/** Heading: rad, X to Y; Phase: 0..1 from the rear to the front pin, any whole number more; Out: m from the middle of the track, + = away from the hull. */
 	inline void Pack(unsigned char* To, double Heading, double Phase, double Out, double Slip, bool bScraped, int Side)
 	{
-		const double Turn = Heading / 6.283185307179586, Across = (Out / HalfTrack + 1) / 2;
+		const double Turn = Heading / 6.283185307179586, Across = (Out / Widest + 1) / 2;
 		To[0] = static_cast<unsigned char>(static_cast<int>(std::floor((Turn - std::floor(Turn)) * 256 + 0.5)) & 255);
 		To[1] = static_cast<unsigned char>(static_cast<int>(std::floor((Phase - std::floor(Phase)) * 256)) & 255);
 		To[2] = static_cast<unsigned char>((Across < 0 ? 0 : Across > 1 ? 1 : Across) * 255 + 0.5);

@@ -350,7 +350,11 @@ void FTigerSoil::ShapeTile(const TigerDrive::FRuts& Ruts, int32 K, TArray<double
 			{
 				if (const uint8* Print = Ruts.PointPrint(I0 + I, J0 + J))
 				{
-					FMemory::Memcpy(&Bytes[4 * (J * Row + I)], Print, 4);
+					uint8* To = &Bytes[4 * (J * Row + I)];      // RTF_RGBA8 lies in memory as blue, green, red, alpha
+					To[0] = Print[2];
+					To[1] = Print[1];
+					To[2] = Print[0];
+					To[3] = Print[3];
 				}
 			}
 		}
@@ -645,7 +649,9 @@ void FTigerSoil::DrawSheet()
 		Quad(From, Far, J * Size, (J + 1) * Size, 1);
 	}
 	Sheet->ClearAllMeshSections();
-	Sheet->CreateMeshSection_LinearColor(0, Points, Triangles, Normals, UV, Colors, TArray<FProcMeshTangent>(), false);
+	TArray<FVector2D> Slot;
+	Slot.Init(FVector2D(-2.0, -2.0), Points.Num());      // no place in RT_Prints
+	Sheet->CreateMeshSection_LinearColor(0, Points, Triangles, Normals, UV, Slot, TArray<FVector2D>(), TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
 	Sheet->SetMaterial(0, Material.Get());
 	Sheet->SetWorldLocation(FVector(0, 0, FloorZ * 100.0));
 }

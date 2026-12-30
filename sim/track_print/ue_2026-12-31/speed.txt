@@ -1,0 +1,14 @@
+                                 fps  Frame   Game Render    GPU    p99  Tick draws  dist  km/h pts miss hearing
+Tiger stand 11 m                75.9  13.18  13.17   0.03   4.01  15.86  2.22   234  12.1  -0.0  26    0 OUTSIDE
+Tunisia warm wait               65.1  15.35  15.35   0.01  10.50  18.61  2.48  1444  12.2  -0.0  26    0 OUTSIDE
+Tunisia warm 11 m               64.9  15.41  15.40   0.03  10.47  18.47  2.48  1444  12.2  -0.0  26    0 OUTSIDE
+Tunisia warm driver             64.5  15.51  15.51   0.11   7.64  18.50  2.44  1192   0.7  -0.0  26    0 DRIVER
+Tunisia drive 11 m              59.7  16.75  16.75   0.03  10.54  20.81  3.20  1187  11.9  39.3  25    0 OUTSIDE
+Tunisia drive again 11 m        60.9  16.43  16.43   0.03  10.54  20.49  3.11  1425  11.9  39.3  25    0 OUTSIDE
+
+the last time (188ae54):
+Tiger stand 11 m                78.7  12.70  12.69   0.01   4.02  15.74  2.12   233  12.1  -0.0  26    0 OUTSIDE
+Tunisia warm wait               66.2  15.10  15.09   0.01  10.43  18.60  2.50  1055  12.2  -0.0  26    0 OUTSIDE
+Tunisia warm 11 m               66.6  15.01  15.01   0.01  10.40  18.40  2.49  1056  12.2  -0.0  26    0 OUTSIDE
+Tunisia warm driver             65.8  15.20  15.19   0.05   7.64  18.58  2.46   826   0.7  -0.0 121    0 DRIVER
+Tunisia drive 11 m              61.2  16.33  16.33   0.02  10.50  21.06  3.14  1185  11.9  39.9  25    0 OUTSIDE

@@ -193,16 +193,16 @@ int main(int Argc, char** Argv)
 	double Worst[4] = {};
 	for (int K = 0; K < 2000; ++K)
 	{
-		const double H = 0.0031 * K, U = 0.37 * K, O = -0.36 + 0.72 * (K % 97) / 96, S = -0.25 + 0.9 * (K % 89) / 88;
+		const double H = 0.0031 * K, U = 0.37 * K, O = -0.44 + 0.88 * (K % 97) / 96, S = -0.25 + 0.9 * (K % 89) / 88;
 		unsigned char B[4];
 		TigerPrint::Pack(B, H, U, O, S, false, K & 1);
 		Worst[0] = std::max(Worst[0], std::fabs(std::remainder(B[0] * 2 * Pi / 256 - H, 2 * Pi)));
 		Worst[1] = std::max(Worst[1], std::fabs(std::remainder((B[1] + 0.5) / 256 - U, 1.0)));
-		Worst[2] = std::max(Worst[2], std::fabs((B[2] / 255.0 * 2 - 1) * TigerPrint::HalfTrack - O));
+		Worst[2] = std::max(Worst[2], std::fabs((B[2] / 255.0 * 2 - 1) * TigerPrint::Widest - O));
 		Worst[3] = std::max(Worst[3], std::fabs(((B[3] & 127) - 2) / 125.0 * 0.9 - 0.25 - S));
 		if ((B[3] >> 7) != (K & 1) || (B[3] & 127) < 2) { Worst[3] = 1; }
 	}
-	Say("bytes", Worst[0] < 0.0123 && Worst[1] < 0.002 && Worst[2] < 0.00145 && Worst[3] < 0.0037, Format("heading within %.2f deg, along %.2f mm, across %.2f mm", Worst[0] * 180 / Pi, Worst[1] * 130, Worst[2] * 1000));
+	Say("bytes", Worst[0] < 0.0123 && Worst[1] < 0.002 && Worst[2] < 0.0018 && Worst[3] < 0.0037, Format("heading within %.2f deg, along %.2f mm, across %.2f mm", Worst[0] * 180 / Pi, Worst[1] * 130, Worst[2] * 1000));
 
 	// along the ruts the phase of each point against the next one
 	if (SteerAt > Seconds)
