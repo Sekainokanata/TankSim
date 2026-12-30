@@ -1,0 +1,67 @@
+# 履板の跡の模様と、わだちの両脇の土(W9)。sim/track_print/build.py が読み、sim/track_print/data に書き出す。
+# status: confirmed = 一次資料 / derived = 資料から計算 / estimated = 推定
+# 3 つ並ぶ値は順に、固い地面、乾いた畑、軟らかい土(TigerDrive の土の番号 0, 1, 2 と同じ)。
+#
+# 主な資料
+#   Byrden        tiger1.info の履板の図(寸法入り、2010)。https://tiger1.info/pictures/Track2.gif 説明は https://tiger1.info/EN/Tracks.html
+#   Bovington     戦車博物館の Tiger の履帯を正面から撮った写真。https://tiger1.info/pictures/bov-hull-tw-033_vince-abbot.jpg
+#   SR 98-8       Halvorson ほか、M1A2 のわだちの実測(米陸軍 CRREL、1998)。https://www.icedrill.org/sites/default/files/SR-98-8.pdf
+#   Wong          Theory of Ground Vehicles の土の表(drive.yaml の ground と同じ値。原典は手元にない)
+
+grid:
+  cells_pitch:     {value: 80, unit: "", status: derived, source: "計算の格子。1 ピッチ 130 mm を 80 等分(1.625 mm)。滑り 10・30 % のとき、跡の間隔がちょうど 72・56 個になる数"}
+  cells_out:       {value: 64, unit: "", status: derived, source: "書き出す図の、進む向きの点の数。滑り 0 で 2.03 mm 刻み(依頼の 2〜5 mm に入り、2 の累乗)"}
+  cells_across:    {value: 512, unit: "", status: derived, source: "同、横の点の数"}
+  width_across:    {value: 1040, unit: mm, status: derived, source: "図の横の幅 = 512 × 130 / 64。履帯 725 の両側に 157.5 ずつ"}
+  raw_step:        {value: 0.01, unit: mm, status: derived, source: "16 ビットの 1 目盛り。32768 が元の地面の高さ"}
+
+cases:
+  slip:            {value: [0, 0.10, 0.30], unit: "", status: confirmed, source: "依頼文"}
+  depth_hard:      {value: [1, 3, 6], unit: mm, status: estimated, source: "固い地面。TigerDrive では沈まない(0)。棒の先だけが 4〜17 mm 食い込む深さ"}
+  depth_field:     {value: [20, 39, 80], unit: mm, status: derived, source: "まん中は TigerDrive で止まっているときの深さ 39 mm(docs/turret_power_and_soil_2026-12-23.md)。両側は約 1/2 と 2 倍"}
+  depth_soft:      {value: [80, 153, 250], unit: mm, status: derived, source: "まん中は同じ資料の 153 mm"}
+
+soil:
+  weight:          {value: 16000, unit: N/m3, status: estimated, source: "drive.yaml ground.weight"}
+  water:           {value: [0.08, 0.24, 0.43], unit: "", status: estimated, source: "質量の比。畑 24 % と軟らかい土 43 % は drive.yaml の土の名前(Grenville loam、Rubicon sandy loam)に付いた値。固い地面は乾いた道として推定"}
+  grain_density:   {value: 2650, unit: kg/m3, status: estimated, source: "土の粒の一般的な密度。空気の割合の計算に使う"}
+  exponent:        {value: [1.0, 1.01, 0.66], unit: "", status: estimated, source: "drive.yaml ground.exponent"}
+  cohesion:        {value: [0, 3100, 3700], unit: Pa, status: estimated, source: "drive.yaml ground.cohesion。固い地面は断面の計算をしないので使わない"}
+  friction:        {value: [0, 29.8, 29.8], unit: deg, status: estimated, source: "drive.yaml ground.friction_long の内部摩擦角"}
+  young:           {value: [0, 30.0e+6, 15.0e+6], unit: Pa, status: estimated, source: "土の一般的な範囲(5〜50 MPa)。車が去った後の戻りが深さの数 % になる大きさ"}
+  poisson:         {value: 0.3, unit: "", status: estimated, source: "土の一般的な値"}
+  packed_before:   {value: [0, 135.0e+3, 35.0e+3], unit: Pa, status: derived, source: "前に締まった圧力。断面の計算の圧力と深さが、まん中の深さで Bekker の式(畑 222 kPa、軟らかい土 220 kPa)と合うように決めた。合わせるための係数はこれ 1 つ"}
+  packing:         {value: [0, 0.08, 0.04], unit: "", status: estimated, source: "圧力が e 倍になったときの体積の縮み。壌土の圧縮指数の一般的な範囲から"}
+  squeezed_hard:   {value: 0.5, unit: "", status: estimated, source: "固い地面で押し出される割合。資料なし。沈みが数 mm なので両脇への影響は 2 mm 以下"}
+  flows_round:     {value: [15, 25, 40], unit: mm, status: estimated, source: "棒のまわりで土が横へ流れて、棒の間に持ち上がる範囲。棒の幅 18〜29 mm の約 1〜1.5 倍(基礎の下の土の動く範囲と同じ考え)。水の多い土ほど大きい"}
+  hole_rise:       {value: 2.0, unit: "", status: estimated, source: "履板の穴やすき間に土が上がる高さ ÷ 穴の半分の幅。4 mm のすき間で 4 mm、幅 36 mm の歯の穴で 36 mm まで。狭い穴では壁の摩擦で止まる"}
+  stands_firm:     {value: [80, 72, 65], unit: deg, status: estimated, source: "崩れていない土の壁が立っていられる傾き。粘着力からは 15 cm の壁は垂直でも立つ(4c/γ・tan(45°+φ/2) = 畑で 1.3 m)が、角は欠けるので少し寝かせた。SR 98-8 は「relatively steep rut sidewalls」"}
+  stands_loose:    {value: [38, 40, 45], unit: deg, status: estimated, source: "ほぐれた土の傾き。内部摩擦角に土の塊のかみ合いと湿りの分を足した"}
+  swell:           {value: [1.20, 1.15, 1.0], unit: "", status: estimated, source: "ほぐれて増える体積。乾いた土で 1.1〜1.3 が一般的。水で満ちた土は増えない"}
+  lip_share:       {value: 0.05, unit: "", status: estimated, source: "押し出された土のうち、わだちのすぐ脇に細い山になる分。残りは広くなだらかに持ち上がる。断面の計算は土が線状に裂ける所を表せないので足した。SR 98-8 の「10〜20 cm まで」は曲がった所も含む最大で、0.05 なら、縁が崩れて落ち着いた後の高さは畑 39 mm で 2〜3 cm、軟らかい土 153 mm で 1〜2 cm(広い盛り上がりは別)"}
+
+roll_off:                # 最後の転輪の後ろで履板が地面を離れる道
+  climb:           {value: 20.6, unit: deg, status: derived, source: "最後の転輪(中心の高さ 476、半径 400)と誘導輪(670、350、x は cad/params/layout.yaml の図面位置)の下側の接線"}
+
+# 裏面の別の形: Byrden の図と Bovington の写真から読んだもの。高さは棒の先から、横は車体側の端から
+drawing:
+  height:          {value: 100, unit: mm, status: confirmed, source: "Byrden の図の寸法: 転輪の走る面から棒の先まで 100(CAD は 76)"}
+  pin_up:          {value: 70, unit: mm, status: derived, source: "棒の先からピンの軸まで。ピンの深さは CAD と同じ 30 とした"}
+  bar_x:           {value: 32, unit: mm, status: estimated, source: "棒の中心。履板のまん中から、片方の継ぎ目の側へ。写真で棒の間隔 276 px に対し、棒から近い継ぎ目まで 71 px"}
+  bar_flat:        {value: 29, unit: mm, status: estimated, source: "棒の先の平らな幅。同じ写真で 62 / 276 × 130"}
+  bar_draft:       {value: 6, unit: mm, status: estimated, source: "棒の根元まで片側に広がる分。鋳物の抜き勾配として推定"}
+  bar_start:       {value: [0, 84.7], unit: mm, status: derived, source: "車体側の丸い端: 0 で高さ 44、84.7 から平ら(図 865 px = 725 mm)"}
+  bar_end:         {value: [612.7, 690.7], unit: mm, status: derived, source: "外側の丸い端: 612.7 まで平ら、690.7 で高さ 43"}
+  bar_end_height:  {value: [44, 43], unit: mm, status: derived, source: "同じ図"}
+  notches:         {value: [153, 189, 331, 367, 484, 522], unit: mm, status: derived, source: "棒の先の浅い切り欠き 3 つの始まりと終わり(図)。写真では 133-172、315-359、474-525"}
+  notch_depth:     {value: 4.6, unit: mm, status: derived, source: "同じ図で 5.5 px"}
+  web_height:      {value: 48, unit: mm, status: derived, source: "リブと継ぎ目の耳の下面。図で 57 px"}
+  eye_radius:      {value: 22, unit: mm, status: derived, source: "耳の下面がリブと同じ高さになる半径"}
+  pocket_height:   {value: 88, unit: mm, status: derived, source: "リブの間のくぼみの底。図の走行面の板の厚さ 10〜14"}
+  pocket_x:        {value: [-46, 6], unit: mm, status: estimated, source: "くぼみの前後の範囲。写真"}
+  pockets:         {value: [71, 122, 138, 200, 209, 300, 312, 379, 391, 450, 558, 620], unit: mm, status: estimated, source: "くぼみ 6 つの横の範囲。写真(端は台形なので平均の幅)"}
+  holes:           {value: [0, 41, 479, 517], unit: mm, status: derived, source: "起動輪の歯の穴 2 つ。写真と、中心の間隔 476(running_gear.yaml)"}
+  strap_y:         {value: [458, 546], unit: mm, status: derived, source: "外側の穴を渡る U 字の橋。図"}
+  strap_x:         {value: [-36, -13], unit: mm, status: estimated, source: "橋の前後の範囲。写真"}
+  strap_height:    {value: 12, unit: mm, status: derived, source: "橋の下面のまん中。図で 14 px"}
+  wing:            {value: [645, 717, 50, 85], unit: mm, status: derived, source: "外側の端の板。横 645 で高さ 50、717 で 85。図"}

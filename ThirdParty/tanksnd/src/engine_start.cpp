@@ -61,14 +61,15 @@ void EngineStartParams::load(const Json& root) {
     sePower = g("starter_electric.power"); seFree = g("starter_electric.free_speed"); seRatio = g("starter_electric.pinion_ratio");
     sePinion = int(g("starter_electric.pinion_teeth")); seSegments = int(g("starter_electric.commutator_segments"));
     siCrank = g("starter_inertia.crank_rpm"); siUp = g("starter_inertia.step_up_ratio"); siJ = g("starter_inertia.flywheel_inertia");
-    siRatio = g("starter_inertia.engage_ratio"); siTc = g("starter_inertia.clutch_torque"); siTup = g("starter_inertia.spin_up_time");
+    siRatio = g("starter_inertia.engage_ratio"); siTc = g("starter_inertia.clutch_torque");
+    siMenPower = g("starter_inertia.men_power"); siMenTorque = g("starter_inertia.men_torque"); siLoss = g("starter_inertia.loss_time");
     auto teeth = root.at("derived.inertia_gear_teeth").numArray();
     auto st = root.at("derived.inertia_stage_ratios").numArray();
     for (int i = 0; i < 3; ++i) { siTeeth[i] = int(teeth[i]); siStage[i] = st[i]; }
 }
 
 // ---------------------------------------------------------------- starter
-StarterModel::Out StarterModel::pre(int cmd, double w, double J, long long i) {
+StarterModel::Out StarterModel::pre(int cmd, double w, double J, double gas, double friction) {
     const EngineStartParams& p = *p_;
     Out o;
     o.jEff = J;
@@ -80,21 +81,27 @@ StarterModel::Out StarterModel::pre(int cmd, double w, double J, long long i) {
         o.starterRpm = std::max(wm, 0.0) * 60 / (2 * PI);
     }
     if (cmd == STARTER_INERTIA_SPIN) {
-        double target = p.siCrank * p.siUp * 2 * PI / 60 * (1 + 0.04 * std::sin(2 * PI * 2 * p.siCrank / 60 * double(i) * DT));
-        wf_ += (target - wf_) * DT / (p.siTup / 3.0);
+        // the men: as much torque as their arms give, then as much power, and no faster than siCrank
+        const double wc = wf_ / p.siUp;
+        const double hold = clip((1.0 - wc * 60.0 / (2 * PI) / p.siCrank) / 0.05, 0.0, 1.0);
+        const double men = std::min(p.siMenTorque, p.siMenPower / std::max(wc, 1e-3)) * hold * (1.0 + 0.3 * std::cos(2 * phi_));
+        wf_ += (men / p.siUp / p.siJ - wf_ / p.siLoss) * DT;
+        phi_ += wc * DT;
     } else if (cmd == STARTER_INERTIA_ENGAGE) {
         double we = w * p.siRatio;
         if (wf_ > we + 0.5) {
             o.torque = p.siTc;
-            wf_ -= p.siTc / p.siRatio / p.siJ * DT;
+            wf_ -= (p.siTc / p.siRatio / p.siJ + wf_ / p.siLoss) * DT;
             o.slipRpm = (wf_ - we) * 60 / (2 * PI);
-        } else if (wf_ > 1.0 && we <= wf_ + 0.5 && w * p.siRatio < wf_ + 5.0 && w * 60.0 / (2 * PI) < 260.0) {
+        } else if (wf_ > 1.0 && we <= wf_ + 0.5 && gas < friction) {
             o.jEff = J + p.siJ * p.siRatio * p.siRatio;
             o.locked = true;
             wf_ = w * p.siRatio;
+        } else {
+            wf_ -= wf_ / p.siLoss * DT;                     // the engine is faster: the clutch runs free
         }
     } else {
-        wf_ -= wf_ * DT / 40.0;
+        wf_ -= wf_ * DT / p.siLoss;
     }
     if ((cmd >= STARTER_INERTIA_SPIN || wf_ > 0) && cmd != STARTER_ELECTRIC) o.starterRpm = wf_ * 60 / (2 * PI);
     return o;
@@ -104,10 +111,15 @@ StarterModel::Out StarterModel::pre(int cmd, double w, double J, long long i) {
 void EngineStandin::init(const EngineStartParams& p, uint64_t seed, double omega0, double theta0, double warm,
                          const std::vector<double>* uniforms) {
     p_ = &p;
-    starter_.init(p);
-    th_ = theta0; w_ = omega0; warm_ = warm; integ_ = 0; pcMax_ = 0; i_ = 0; kU_ = 0; first_ = true;
     if (uniforms && !uniforms->empty()) u_ = *uniforms;
     else { Rng r(seed); u_.resize(5000); for (auto& v : u_) v = r.uniform(); }
+    restart(omega0, theta0, warm);
+}
+
+void EngineStandin::restart(double omega0, double theta0, double warm) {
+    const EngineStartParams& p = *p_;
+    starter_.init(p);
+    th_ = theta0; w_ = omega0; warm_ = warm; integ_ = 0; pcMax_ = 0; i_ = 0; kU_ = 0; first_ = true;
     const double Ap = PI * p.bore * p.bore / 4, Vd = Ap * p.stroke, Vc = Vd / (p.cr - 1.0);
     for (int c = 0; c < 12; ++c) {
         pC_[c] = P_AMB; mC_[c] = P_AMB * Vc * 2 / (R_AIR * T_AMB); Q_[c] = 0; prime_[c] = 0;
@@ -210,7 +222,7 @@ void EngineStandin::process(const double* thrCmd, const int* stCmd, const int* i
         }
         const double Tf = (p.tCold + (p.tWarm - p.tCold) * warm_) + p.tLin * rpm;
         const int cmd = stCmd[j];
-        StarterModel::Out so = starter_.pre(cmd, w_, p.J, i_);
+        StarterModel::Out so = starter_.pre(cmd, w_, p.J, Tgas, Tf);
         const double tf = w_ > 0.05 ? Tf : std::min(Tf, std::fabs(Tgas + so.torque));
         const double sgn = (w_ + 1e-9) > 0 ? 1.0 : ((w_ + 1e-9) < 0 ? -1.0 : 0.0);
         const double acc = (Tgas + so.torque - sgn * tf) / so.jEff;
@@ -363,9 +375,12 @@ void IntakeStartSound::process(const EngineFrame& f, float* const* out) {
             }
             const double rpmF = f.starterRpm[j];
             ph_ += rpmF / 60.0 / FS;
-            crank_ += p.siCrank / 60.0 / FS;
+            crank_ += rpmF / p.siUp / 60.0 / FS;
             double whine = 0;
-            for (int q = 0; q < 3; ++q) whine += std::sin(2 * PI * p.siTeeth[q] * p.siStage[q] * ph_) / (1 + 2 * p.siStage[q]);
+            for (int q = 0; q < 3; ++q) {
+                const double z = p.siTeeth[q] * p.siStage[q], fz = z * rpmF / 60.0;
+                whine += std::sin(2 * PI * z * ph_) * fz * fz / (fz * fz + 600.0 * 600.0);      // a case of 9 cm radius: ka = 1 at 600 Hz
+            }
             const double lvl = clip(rpmF / 10000.0, 0, 1.2);
             const double cc = std::cos(2 * PI * 2 * crank_);
             whine *= std::pow(lvl, 1.5) * (0.7 + 0.3 * cc * cc);

@@ -171,7 +171,7 @@ static int runEstart(const Args& a) {
     EngineStartParams P; P.load(root);
     double dur = 13.0, warm = 0.0, omega0 = 0.0; uint64_t seed = 4;
     IntakeStartSound::StarterKind kind = IntakeStartSound::Electric;
-    if (sc == "inertia") { dur = 24.0; seed = 7; kind = IntakeStartSound::Inertia; }
+    if (sc == "inertia") { dur = 56.0; seed = 7; kind = IntakeStartSound::Inertia; }
     else if (sc == "idle") { dur = 14.0; seed = 9; warm = 1.0; omega0 = 800 * 2 * PI / 60; }
     else if (sc == "blip") { dur = 9.0; seed = 9; warm = 1.0; omega0 = 800 * 2 * PI / 60; }
     dur = a.d("dur", dur);
@@ -205,10 +205,10 @@ static int runEstart(const Args& a) {
             } else if (sc == "inertia") {
                 thr[j] = (rel >= 0 && i >= rel + secs(2.0)) ? -1.0 : P.throttleStart;
                 st[j] = STARTER_OFF;
-                if (t >= 0.6 && t < 13.6) st[j] = STARTER_INERTIA_SPIN;
-                if (t >= 14.3) st[j] = STARTER_INERTIA_ENGAGE;
+                if (t >= 0.6 && t < 45.6) st[j] = STARTER_INERTIA_SPIN;
+                if (t >= 46.0) st[j] = STARTER_INERTIA_ENGAGE;
                 if (rel >= 0 && i >= rel) st[j] = STARTER_OFF;
-                ign[j] = t > 13.9 ? 1 : 0;
+                ign[j] = t > 45.6 ? 1 : 0;
             } else {
                 thr[j] = -1.0; st[j] = STARTER_OFF; ign[j] = 1;
                 if (sc == "blip" && t > 4.0 && t < 5.6) {

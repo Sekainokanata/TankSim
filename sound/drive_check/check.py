@@ -4,7 +4,7 @@
 
 Runs four scenes side by side and compares what the sound's drivetrain did with what the driving model gave;
 the others fire the main gun, twice while driving and once standing (what comes back from the hills), and each
-machine gun, and stop the engine, start it and drive off.
+machine gun, stop the engine, start it and drive off, and start it by hand.
 """
 import os
 import subprocess
@@ -21,6 +21,7 @@ SHOTS = (6.0, 12.0)
 STOP, START_AT = 2.0, 7.0
 SCENES = {
     "start": ("flat", f"gear=0 hold=1 t={STOP} engine=0 t={START_AT} engine=1 t=12 gear=1 auto=1 throttle=1 t=16 end=1"),
+    "hand": ("flat", "gear=0 hold=1 t=1 engine=0 t=3 crank=1 t=18 lever=1 t=28 crank=1 t=62 lever=1 t=74 end=1"),
     "gun": ("flat", "azimuth=20 elevation=3 " + START + "".join(f"t={t} fire=1 " for t in SHOTS) + "t=17 end=1"),
     "echo": ("flat", "gear=0 hold=1 t=3 fire=1 t=6 end=1"),
     "coax": ("flat", "gear=0 hold=1 t=2 coax=1 t=3 coax=0 t=5 end=1"),
@@ -105,6 +106,11 @@ def main() -> int:
             check(silent < 20 and silent < turning < idle < running,
                   f"start: idling {idle:.0f} dB, off {silent:.0f}, the starter turns {turning:.0f}, the engine catches {running:.0f}, idling again {level(10.5, 11.5):.0f}")
             check(abs(level(10.5, 11.5) - idle) < 3, "start: idles as before")
+        elif name == "hand":
+            def rpm(a: float, b: float) -> float:
+                return float(d["rpm"][(t > a) & (t < b)].max())
+            check(20 < rpm(18, 20) < 120 and rpm(21, 60) < 5, f"hand: {rpm(18, 20):.0f} rpm after 15 s at the crank, too little: the engine stands again")
+            check(rpm(62, 66) > 900 and abs(rpm(72.5, 73.5) - 800) < 60, f"hand: {rpm(62, 66):.0f} rpm after 34 s more, then it idles at {rpm(72.5, 73.5):.0f}")
         else:
             check(bool(np.isfinite(raw).all()) and 1 < np.abs(raw).max() < 100, f"{name}: highest pressure {np.abs(raw).max():.1f} Pa")
             check(np.abs(played[96:] - raw[:-96] / 50).max() < 1e-4 or np.abs(raw).max() > 37, f"{name}: played as it is")
@@ -135,7 +141,7 @@ def main() -> int:
         jumps = t[np.flatnonzero(np.abs(np.diff(d["x"])) > 1)]
         quiet = np.array([np.sqrt((raw[i:i + 480] ** 2).mean()) for i in range(48000 // 4, len(raw) - 480, 480)
                           if not any(-0.02 < i / 48000 - j < 0.1 for j in jumps)])
-        check(name == "start" or quiet.min() > 1e-3, f"{name}: no hole (quietest 10 ms: {20 * np.log10(quiet.min() / 2e-5):.0f} dB)")
+        check(name in ("start", "hand") or quiet.min() > 1e-3, f"{name}: no hole (quietest 10 ms: {20 * np.log10(quiet.min() / 2e-5):.0f} dB)")
         # while the clutch closes the engine pushes the vehicle, not the other way round (50 ms means: the
         # backlash lets the shaft swing back for some milliseconds)
         closing = (d["clutch"] > 0.2) & (d["clutch"] < 0.9) & (d["fuel"] > 0.95) & (d["gear"] == d["game_gear"]) & (d["gear"] > 0)

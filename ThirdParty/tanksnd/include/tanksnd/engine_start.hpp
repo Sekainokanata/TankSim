@@ -33,24 +33,24 @@ struct EngineStartParams {
     int cylPerCarb;
     // starters
     double sePower, seFree, seRatio; int sePinion, seSegments;
-    double siCrank, siUp, siJ, siRatio, siTc, siTup; int siTeeth[3]; double siStage[3];
+    double siCrank, siUp, siJ, siRatio, siTc, siMenPower, siMenTorque, siLoss; int siTeeth[3]; double siStage[3];
     void load(const Json& root);      // data/engine_start.json (whole file)
 };
 
 // Torque of the two starters (model.py simulate, starter part).
 class StarterModel {
 public:
-    void init(const EngineStartParams& p) { p_ = &p; wf_ = 0; }
+    void init(const EngineStartParams& p) { p_ = &p; wf_ = phi_ = 0; }
     struct Out { double torque = 0, jEff = 0, starterRpm = 0, slipRpm = 0; bool locked = false; };
-    // Before the crank update: w = crank speed (rad/s), J = engine inertia,
-    // i = running sample index (for the hand-crank modulation).
-    Out pre(int cmd, double w, double J, long long i);
+    // Before the crank update: w = crank speed (rad/s), J = engine inertia; torque of the gas and of the friction.
+    Out pre(int cmd, double w, double J, double gas, double friction);
     // After the crank update (the locked inertia starter follows the crank).
     void post(int cmd, const Out& o, double wNew) { if (o.locked && cmd == STARTER_INERTIA_ENGAGE) wf_ = wNew * p_->siRatio; }
     double flywheel() const { return wf_; }
+    void setFlywheel(double w) { wf_ = w; }
 private:
     const EngineStartParams* p_ = nullptr;
-    double wf_ = 0;
+    double wf_ = 0, phi_ = 0;         // flywheel (rad/s), angle of the hand crank
 };
 
 // Per-sample engine values for the sound (from v1 or EngineStandin), one block.
@@ -73,6 +73,9 @@ public:
     void process(const double* throttleCmd, const int* starterCmd, const int* ignition, const double* rpmTarget,
                  int n, EngineFrame& out);
     double rpm() const { return w_ * 60 / (2 * PI); }
+    StarterModel& starter() { return starter_; }
+    const StarterModel& starter() const { return starter_; }
+    void restart(double omega0 = 0, double theta0 = 0, double warm = 0);      // init again with the same seed, no allocation
     double maxCylPressure() const { return pcMax_; }
 private:
     const EngineStartParams* p_ = nullptr;
