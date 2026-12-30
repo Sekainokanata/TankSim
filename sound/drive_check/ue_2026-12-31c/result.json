@@ -1,0 +1,890 @@
+{
+ "about": "d75a89a (API 19, the squeal comes and goes), UE 5.9, play in the editor's viewport, Radeon RX 7800 XT, Ryzen 7 5700X, 2026-12-31; editor in the background at a lower priority (the last time: nobody at the PC, usual priority). Same places and controls as ue_2026-12-31b. dB re 20 uPa, 11 m behind.",
+ "squeal, 1st gear, left, 2.5 km/h, 2666 rpm": {
+  "before (bb7a857, 2 x 5 s)": {
+   "dB with, without": [
+    89.0,
+    87.2
+   ],
+   "dB(A) with, without, squeal alone": [
+    85.4,
+    77.9,
+    84.5
+   ],
+   "octaves with, without": {
+    "63": [
+     84.5,
+     84.6
+    ],
+    "125": [
+     82.2,
+     80.8
+    ],
+    "250": [
+     72.5,
+     71.8
+    ],
+    "500": [
+     77.2,
+     76.7
+    ],
+    "1000": [
+     75.6,
+     71.3
+    ],
+    "2000": [
+     81.1,
+     69.3
+    ],
+    "4000": [
+     79.0,
+     67.4
+    ],
+    "8000": [
+     64.8,
+     63.2
+    ]
+   },
+   "1 kHz octave": {
+    "with": {
+     "median, 5 %, 20 %, 95 % dB": [
+      75.1,
+      72.6,
+      73.8,
+      78.1
+     ],
+     "95 % - 20 % dB": 4.3,
+     "threshold dB": 74.2,
+     "share of time on": 0.73,
+     "on s (25, 50, 75 %, longest)": [
+      0.02,
+      0.04,
+      0.1,
+      0.32
+     ],
+     "off s (25, 50, 75 %, longest)": [
+      0.01,
+      0.02,
+      0.03,
+      0.09
+     ],
+     "times per s": 11.1,
+     "correlation halves after s": 0.02
+    }
+   },
+   "2 kHz octave": {
+    "with": {
+     "median, 5 %, 20 %, 95 % dB": [
+      80.9,
+      78.8,
+      79.9,
+      83.1
+     ],
+     "95 % - 20 % dB": 3.2,
+     "threshold dB": 72.1,
+     "share of time on": 1.0,
+     "on s (25, 50, 75 %, longest)": [
+      9.98,
+      9.98,
+      9.98,
+      9.98
+     ],
+     "off s (25, 50, 75 %, longest)": null,
+     "times per s": 0.1,
+     "correlation halves after s": 0.02
+    }
+   },
+   "700 Hz - 9 kHz, A": {
+    "with": {
+     "median, 5 %, 20 %, 95 % dB": [
+      84.8,
+      82.9,
+      83.9,
+      86.6
+     ],
+     "95 % - 20 % dB": 2.6,
+     "threshold dB": 78.1,
+     "share of time on": 1.0,
+     "on s (25, 50, 75 %, longest)": [
+      9.98,
+      9.98,
+      9.98,
+      9.98
+     ],
+     "off s (25, 50, 75 %, longest)": null,
+     "times per s": 0.1,
+     "correlation halves after s": 0.03
+    }
+   },
+   "peak Pa": 2.82
+  },
+  "now, 2 x 5 s": {
+   "dB with, without": [
+    87.7,
+    87.3
+   ],
+   "dB(A) with, without, squeal alone": [
+    80.3,
+    77.8,
+    76.7
+   ],
+   "octaves with, without": {
+    "63": [
+     84.6,
+     84.7
+    ],
+    "125": [
+     81.6,
+     81.0
+    ],
+    "250": [
+     72.0,
+     71.9
+    ],
+    "500": [
+     76.7,
+     76.6
+    ],
+    "1000": [
+     72.3,
+     71.4
+    ],
+    "2000": [
+     74.9,
+     69.4
+    ],
+    "4000": [
+     72.0,
+     67.4
+    ],
+    "8000": [
+     63.6,
+     63.2
+    ]
+   },
+   "1 kHz octave": {
+    "with": {
+     "median, 5 %, 20 %, 95 % dB": [
+      72.0,
+      69.6,
+      70.7,
+      74.7
+     ],
+     "95 % - 20 % dB": 4.0,
+     "threshold dB": 74.2,
+     "share of time on": 0.08,
+     "on s (25, 50, 75 %, longest)": [
+      0.01,
+      0.02,
+      0.03,
+      0.07
+     ],
+     "off s (25, 50, 75 %, longest)": [
+      0.06,
+      0.11,
+      0.23,
+      1.29
+     ],
+     "times per s": 3.2,
+     "correlation halves after s": 0.02
+    }
+   },
+   "2 kHz octave": {
+    "with": {
+     "median, 5 %, 20 %, 95 % dB": [
+      73.8,
+      69.1,
+      71.2,
+      78.8
+     ],
+     "95 % - 20 % dB": 7.6,
+     "threshold dB": 72.2,
+     "share of time on": 0.7,
+     "on s (25, 50, 75 %, longest)": [
+      0.02,
+      0.08,
+      0.17,
+      1.0
+     ],
+     "off s (25, 50, 75 %, longest)": [
+      0.02,
+      0.04,
+      0.05,
+      0.36
+     ],
+     "times per s": 4.3,
+     "correlation halves after s": 0.15
+    }
+   },
+   "700 Hz - 9 kHz, A": {
+    "with": {
+     "median, 5 %, 20 %, 95 % dB": [
+      78.3,
+      74.9,
+      76.3,
+      82.2
+     ],
+     "95 % - 20 % dB": 5.9,
+     "threshold dB": 78.1,
+     "share of time on": 0.51,
+     "on s (25, 50, 75 %, longest)": [
+      0.02,
+      0.04,
+      0.09,
+      0.74
+     ],
+     "off s (25, 50, 75 %, longest)": [
+      0.01,
+      0.04,
+      0.07,
+      0.66
+     ],
+     "times per s": 5.2,
+     "correlation halves after s": 0.13
+    }
+   },
+   "peak Pa": 1.98
+  },
+  "now, 24 s and 12 s": {
+   "dB with, without": [
+    87.6,
+    87.0
+   ],
+   "dB(A) with, without, squeal alone": [
+    80.5,
+    77.8,
+    77.1
+   ],
+   "octaves with, without": {
+    "63": [
+     84.5,
+     84.3
+    ],
+    "125": [
+     81.4,
+     80.6
+    ],
+    "250": [
+     72.0,
+     71.9
+    ],
+    "500": [
+     76.8,
+     76.6
+    ],
+    "1000": [
+     72.2,
+     71.4
+    ],
+    "2000": [
+     74.6,
+     69.4
+    ],
+    "4000": [
+     73.1,
+     67.5
+    ],
+    "8000": [
+     63.5,
+     63.2
+    ]
+   },
+   "1 kHz octave": {
+    "with": {
+     "median, 5 %, 20 %, 95 % dB": [
+      71.9,
+      69.3,
+      70.6,
+      74.6
+     ],
+     "95 % - 20 % dB": 4.0,
+     "threshold dB": 74.2,
+     "share of time on": 0.08,
+     "on s (25, 50, 75 %, longest)": [
+      0.01,
+      0.02,
+      0.03,
+      0.07
+     ],
+     "off s (25, 50, 75 %, longest)": [
+      0.03,
+      0.1,
+      0.35,
+      1.6
+     ],
+     "times per s": 3.5,
+     "correlation halves after s": 0.02
+    }
+   },
+   "2 kHz octave": {
+    "with": {
+     "median, 5 %, 20 %, 95 % dB": [
+      73.6,
+      68.6,
+      70.4,
+      78.7
+     ],
+     "95 % - 20 % dB": 8.3,
+     "threshold dB": 72.2,
+     "share of time on": 0.64,
+     "on s (25, 50, 75 %, longest)": [
+      0.02,
+      0.05,
+      0.17,
+      1.29
+     ],
+     "off s (25, 50, 75 %, longest)": [
+      0.02,
+      0.04,
+      0.08,
+      0.79
+     ],
+     "times per s": 4.1,
+     "correlation halves after s": 0.18
+    }
+   },
+   "700 Hz - 9 kHz, A": {
+    "with": {
+     "median, 5 %, 20 %, 95 % dB": [
+      78.5,
+      74.4,
+      75.7,
+      82.8
+     ],
+     "95 % - 20 % dB": 7.1,
+     "threshold dB": 78.1,
+     "share of time on": 0.54,
+     "on s (25, 50, 75 %, longest)": [
+      0.02,
+      0.05,
+      0.12,
+      1.04
+     ],
+     "off s (25, 50, 75 %, longest)": [
+      0.01,
+      0.02,
+      0.06,
+      1.28
+     ],
+     "times per s": 4.5,
+     "correlation halves after s": 0.18
+    }
+   },
+   "peak Pa": 1.95
+  }
+ },
+ "spells of the squeal, 50 ms mean; on over +4 dB, off under +2 dB against the median without the squeal": {
+  "before (bb7a857)": {
+   "1 kHz octave": {
+    "share of time": 0.83,
+    "on s (25, 50, 75 %)": [
+     0.22,
+     0.28,
+     0.84
+    ],
+    "off s (25, 50, 75 %)": [
+     0.06,
+     0.09,
+     0.11
+    ]
+   },
+   "2 kHz octave": {
+    "share of time": 1.0,
+    "on s (25, 50, 75 %)": [
+     9.95,
+     9.95,
+     9.95
+    ],
+    "off s (25, 50, 75 %)": null
+   },
+   "700 Hz - 9 kHz, A": {
+    "share of time": 1.0,
+    "on s (25, 50, 75 %)": [
+     9.95,
+     9.95,
+     9.95
+    ],
+    "off s (25, 50, 75 %)": null
+   }
+  },
+  "now, 24 s": {
+   "1 kHz octave": {
+    "share of time": 0.03,
+    "on s (25, 50, 75 %)": [
+     0.06,
+     0.07,
+     0.13
+    ],
+    "off s (25, 50, 75 %)": [
+     0.27,
+     3.99,
+     4.51
+    ]
+   },
+   "2 kHz octave": {
+    "share of time": 0.64,
+    "on s (25, 50, 75 %)": [
+     0.21,
+     0.59,
+     0.8
+    ],
+    "off s (25, 50, 75 %)": [
+     0.09,
+     0.25,
+     0.41
+    ]
+   },
+   "700 Hz - 9 kHz, A": {
+    "share of time": 0.56,
+    "on s (25, 50, 75 %)": [
+     0.13,
+     0.26,
+     0.54
+    ],
+    "off s (25, 50, 75 %)": [
+     0.09,
+     0.19,
+     0.49
+    ]
+   }
+  }
+ },
+ "recording": "squeal_turn_10s_fullscale_20Pa.m4a: the first 10 s of the 24 s, 79.8 dB(A)",
+ "flat field (s, [x, y], km/h, gear, dB, land)": {
+  "rows": [
+   [
+    2,
+    [
+     3.1,
+     -6.8
+    ],
+    1.2,
+    2,
+    86.5,
+    [
+     12.08,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    4,
+    [
+     3.1,
+     -8.5
+    ],
+    4.3,
+    4,
+    89.4,
+    [
+     12.06,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    6,
+    [
+     3.1,
+     -11.6
+    ],
+    5.9,
+    5,
+    90.9,
+    [
+     12.09,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    8,
+    [
+     3.1,
+     -16.8
+    ],
+    9.7,
+    6,
+    96.9,
+    [
+     12.07,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    10,
+    [
+     3.1,
+     -23.4
+    ],
+    14.0,
+    6,
+    99.6,
+    [
+     12.11,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    12,
+    [
+     3.1,
+     -32.0
+    ],
+    14.9,
+    7,
+    102.0,
+    [
+     12.07,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    14,
+    [
+     3.1,
+     -41.0
+    ],
+    17.3,
+    7,
+    104.1,
+    [
+     12.1,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    16,
+    [
+     3.1,
+     -51.2
+    ],
+    19.4,
+    7,
+    104.3,
+    [
+     12.1,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    18,
+    [
+     3.1,
+     -62.7
+    ],
+    21.5,
+    7,
+    105.5,
+    [
+     12.1,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    20,
+    [
+     3.1,
+     -75.2
+    ],
+    23.6,
+    7,
+    108.3,
+    [
+     12.1,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    22,
+    [
+     3.1,
+     -88.9
+    ],
+    25.6,
+    7,
+    108.8,
+    [
+     12.1,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    24,
+    [
+     3.1,
+     -103.5
+    ],
+    26.3,
+    7,
+    107.5,
+    [
+     12.09,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    26,
+    [
+     3.1,
+     -118.1
+    ],
+    26.3,
+    7,
+    108.5,
+    [
+     12.09,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    28,
+    [
+     3.1,
+     -132.9
+    ],
+    26.3,
+    7,
+    107.7,
+    [
+     12.09,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    30,
+    [
+     3.1,
+     -147.5
+    ],
+    26.3,
+    7,
+    108.5,
+    [
+     12.09,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    32,
+    [
+     3.1,
+     -162.2
+    ],
+    26.3,
+    7,
+    108.1,
+    [
+     12.09,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ],
+   [
+    34,
+    [
+     3.1,
+     -177.0
+    ],
+    26.1,
+    7,
+    108.7,
+    [
+     12.09,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ]
+  ],
+  "missing": 0
+ },
+ "flat field, dB against the last time": {
+  "each": [
+   -2.5,
+   -1.5,
+   0.4,
+   0.3,
+   -0.5,
+   0.3,
+   -0.5,
+   -0.7,
+   0.4,
+   0.4,
+   0.3,
+   -1.0,
+   0.9,
+   -0.5,
+   0.2,
+   -0.1,
+   0.2
+  ],
+  "mean": -0.23
+ },
+ "block ms (of 5.33), now": {
+  "turn": {
+   "median": 3.01,
+   "p99": 3.08,
+   "highest": 3.08
+  },
+  "flat field": {
+   "median": 2.99,
+   "p99": 3.11,
+   "highest": 3.11
+  }
+ },
+ "block ms, the last time": {
+  "turn": {
+   "median": 2.93,
+   "highest": 3.11
+  },
+  "flat field": {
+   "median": 2.95,
+   "highest": 3.1
+  }
+ },
+ "missing samples": {
+  "turn": 0,
+  "flat field": 0,
+  "Squeal Db changed, shot, guns": [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "Squeal Db changed with a notification while playing": [
+  {
+   "squeal_db": -10.0,
+   "dB before": 76.2,
+   "dB after 1.5 s": 75.3,
+   "lowest": [
+    1.37,
+    53.9,
+    true
+   ],
+   "back within 3 dB after s": 0.33,
+   "missing": 0,
+   "different levels": 47
+  },
+  {
+   "squeal_db": -20.0,
+   "dB before": 75.2,
+   "dB after 1.5 s": 76.3,
+   "lowest": [
+    2.03,
+    59.5,
+    true
+   ],
+   "back within 3 dB after s": 0.17,
+   "missing": 0,
+   "different levels": 43
+  },
+  {
+   "squeal_db": 0.0,
+   "dB before": 76.4,
+   "dB after 1.5 s": 75.5,
+   "lowest": [
+    0.0,
+    62.8,
+    true
+   ],
+   "back within 3 dB after s": 0.33,
+   "missing": 0,
+   "different levels": 40
+  }
+ ],
+ "after it: shot, drive, key M": {
+  "shot: before, highest": [
+   75.4,
+   156.3
+  ],
+  "driving dB, km/h": [
+   97.6,
+   10.0
+  ],
+  "M 1": [
+   "DRIVER: 1>",
+   74.8
+  ],
+  "M 2": [
+   "OFF: 2>",
+   -46.0
+  ],
+  "M 3": [
+   "OUTSIDE: 0>",
+   75.7
+  ]
+ },
+ "guns": {
+  "quiet": {
+   "dB": 75.1,
+   "missing": 0,
+   "block ms": {
+    "median": 2.33,
+    "p99": 2.44,
+    "highest": 2.44
+   }
+  },
+  "coax": {
+   "dB": 107.8,
+   "missing": 0,
+   "block ms": {
+    "median": 2.18,
+    "p99": 2.3,
+    "highest": 2.3
+   }
+  },
+  "hull": {
+   "dB": 108.1,
+   "missing": 0,
+   "block ms": {
+    "median": 1.68,
+    "p99": 1.74,
+    "highest": 1.74
+   }
+  },
+  "shot": {
+   "highest dB": 153.1,
+   "missing": 0,
+   "block ms": {
+    "median": 2.53,
+    "p99": 2.74,
+    "highest": 2.74
+   }
+  }
+ },
+ "terrain/build_terrain.py": "31 s; soil.r8 is the same as Content/TankSim/Terrain/tunisia_soil.r8 (SHA-256 00a612612b02...)",
+ "test_squeal": "passed"
+}
