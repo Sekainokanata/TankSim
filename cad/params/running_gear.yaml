@@ -40,7 +40,7 @@ track:
   notches:          {value: [153, 189, 331, 367, 484, 522], unit: mm, status: derived, source: "棒の先の浅い切り欠き 3 つ。同図"}
   notch_depth:      {value: 4.6, unit: mm, status: derived, source: "同図で 5.5 px"}
   pocket_plate:     {value: 10, unit: mm, status: derived, source: "くぼみの底に残る走行面の板。同図で 12 px"}
-  pocket_x:         {value: [-36, 9], unit: mm, status: estimated, source: "くぼみの前後の範囲。写真では -46〜6 に見えるが、-37 より後ろは耳"}
+  pocket_x:         {value: [-38, 9], unit: mm, status: estimated, source: "くぼみの前後の範囲。写真では -46〜6 に見えるが、-37 より後ろは耳。-37 の縁まで抜く(-36 では縁に 1 mm の膜が残った)"}
   pockets:          {value: [71, 122, 138, 200, 209, 300, 312, 379, 391, 450, 558, 620], unit: mm, status: estimated, source: "くぼみ 6 つの横の範囲。写真(端は台形なので平均の幅)"}
   sprocket_holes:   {value: [0, 41, 479, 517], unit: mm, status: derived, source: "起動輪の歯の穴 2 つ。写真と、歯付きリングの間隔 476"}
   tooth_room:       {value: 22, unit: mm, status: estimated, source: "穴の前の縁。歯と棒が当たらない位置(棒の位置の読み取りの誤差 ±10 の中)"}
