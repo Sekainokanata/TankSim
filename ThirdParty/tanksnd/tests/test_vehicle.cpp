@@ -330,6 +330,75 @@ int main() {
         CHECK(ahead > 250 && ahead < 700, "level of the bow gun");
     }
 
+    // by hand (API 16): the flywheel, the lever too early, the start; the listener stands 3 m behind the rear plate
+    {
+        tanksnd_vehicle* H = tanksnd_vehicle_create(D, 0, 0, 1, err, sizeof err);
+        std::vector<float> l;
+        int decided = 0, fired = 0;
+        tanksnd_vehicle_motion hm{};
+        for (int s = 0; s < 2; ++s) for (int i = 0; i < 8; ++i) hm.wheel_load[s][i] = 1;
+        auto play = [&](double seconds) {
+            l.clear();
+            tanksnd_vehicle_input vi{};
+            tanksnd_vehicle_listener L{};
+            L.pos[0] = -7.7; L.pos[2] = 1.6; L.left[1] = 1;
+            float zero[TANKSND_BLOCK] = {}, a[TANKSND_BLOCK], b[TANKSND_BLOCK];
+            for (int k = 0; k < int(seconds * TANKSND_SAMPLE_RATE / TANKSND_BLOCK); ++k) {
+                tanksnd_vehicle_follow(H, &hm);
+                tanksnd_vehicle_begin(H, 0, &vi);
+                const int* burns = nullptr;
+                decided = tanksnd_vehicle_ignition(H, 0, &burns);
+                for (int i = 0; i < decided; ++i) fired += burns[i];
+                tanksnd_vehicle_render(H, 0, zero, zero, zero, &L, a, b);
+                l.insert(l.end(), a, a + TANKSND_BLOCK);
+            }
+            double e = 0;
+            for (float x : l) e += double(x) * x;
+            return 10 * std::log10(e / double(l.size()) / 4e-10 + 1e-9);
+        };
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_LEVER);
+        play(0.1);
+        CHECK(decided == -1, "the lever does nothing while no flywheel turns");
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_STOP);
+        play(3.5);
+        const double off = play(0.5);
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_CRANK);
+        play(9.5);
+        const double slow = play(0.5), rpm10 = tanksnd_vehicle_hand_crank_rpm(H);
+        CHECK(decided == -2 && fired == 0, "nothing burns while the men turn the crank");
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_LEVER);
+        play(4);
+        CHECK(decided == -2 && fired == 0 && tanksnd_vehicle_hand_crank_rpm(H) < 1, "20 rpm of the crank do not start the engine");
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_CRANK);
+        play(45);
+        const double fast = play(0.5), rpm45 = tanksnd_vehicle_hand_crank_rpm(H);
+        CHECK(rpm10 > 18 && rpm10 < 23 && rpm45 > 62 && rpm45 < 70, "the men: %.1f rpm after 10 s, %.1f after 45 s", rpm10, rpm45);
+        CHECK(off < slow - 10 && slow < fast - 10 && fast > 25 && fast < 60, "the flywheel is heard: %.0f, %.0f, %.0f dB", off, slow, fast);
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_STOP);
+        const double coasting = play(2), left = tanksnd_vehicle_hand_crank_rpm(H);
+        CHECK(coasting > fast - 6 && left < rpm45 - 1 && left > rpm45 - 4, "it runs on when they let go: %.0f dB, %.1f rpm", coasting, left);
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_LEVER);
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_LEVER);                       // a second time changes nothing
+        play(5);
+        CHECK(fired > 20 && decided == -1, "%.0f rpm start it: %d cylinders burnt before it ran", left, fired);
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_STOP); play(1);
+        fired = 0;
+        tanksnd_vehicle_set_hand_crank(H, 60);
+        CHECK(std::fabs(tanksnd_vehicle_hand_crank_rpm(H) - 60) < 1e-9, "the speed of the host");
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_LEVER);
+        tanksnd_vehicle_set_hand_crank(H, 10);                                      // too late
+        play(5);
+        CHECK(fired > 20 && decided == -1, "60 rpm of the host start it: %d cylinders burnt", fired);
+        l.reserve(size_t(60) * TANKSND_SAMPLE_RATE);
+        const long taken = g_allocs.load();
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_STOP); play(0.2);
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_CRANK); play(0.5);
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_LEVER); play(0.5);
+        CHECK(g_allocs.load() == taken, "no allocation while it is started by hand");
+        REPORT("start by hand: %.0f dB 3 m behind the rear plate after 10 s, %.0f after 45 s", slow, fast);
+        tanksnd_vehicle_destroy(H);
+    }
+
     // the track on the ground (API 12), standing: sliding, blows and what presses on the hull
     {
         tanksnd_track* T = tanksnd_track_create(D, 0, 3);
@@ -415,6 +484,78 @@ int main() {
         CHECK(rms(l, 0) > 0, "no interior: the outdoor sound goes on");
         CHECK(tanksnd_vehicle_interior_dry(V, "arm1_L") && tanksnd_vehicle_interior_dry(V, "engine_mount_fw0")
               && !tanksnd_vehicle_interior_dry(V, "nonsense"), "interior points");
+    }
+    // heights of the ground (API 17): level ones change nothing, a hill in the way takes the engine, the tracks and the gun
+    {
+        const int n = 700;
+        std::vector<float> heights(200), none(200, 12.f);
+        for (size_t i = 0; i < heights.size(); ++i) { const double x = 300.0 * double(i) / 199 - 150; heights[i] = float(12 + 25 * std::exp(-x * x / 1600)); }
+        double run[3] = {}, bang[3] = {};
+        for (int q = 0; q < 3; ++q) {
+            tanksnd_vehicle* H = tanksnd_vehicle_create(D, 1, 1500, 7, err, sizeof err);
+            tanksnd_vehicle_input go{}; go.driver.throttle = 0.5;
+            tanksnd_vehicle_listener far{}; far.pos[1] = 300; far.pos[2] = 1.6; far.left[0] = 1;
+            tanksnd_vehicle_shot shot{}; shot.ammo = "Pzgr39";
+            std::vector<float> l(size_t(n * N)), r(l.size());
+            Host e;
+            const long before = g_allocs.load();
+            for (int b = 0; b < n; ++b) {
+                if (q) tanksnd_vehicle_set_terrain(H, q == 1 ? none.data() : heights.data(), 200);
+                if (b == 450) tanksnd_vehicle_fire(H, &shot);
+                tanksnd_vehicle_begin(H, 0, &go);
+                e.run(tanksnd_vehicle_engine_omega(H, 0));
+                tanksnd_vehicle_render(H, 0, e.a.data(), e.b.data(), e.c.data(), &far, &l[size_t(b * N)], &r[size_t(b * N)]);
+            }
+            CHECK(g_allocs.load() == before, "no allocation with heights");
+            l.resize(size_t(n * N));
+            for (float v : l) bang[q] = std::max(bang[q], double(std::fabs(v)));
+            l.resize(size_t(450 * N));
+            run[q] = rms(l, size_t(300 * N));
+            tanksnd_vehicle_destroy(H);
+        }
+        auto dB = [](double a, double b) { return 20 * std::log10(a / b); };
+        REPORT("300 m, level heights: %.2f dB running, %.2f dB main gun; a hill of 25 m between: %.1f and %.1f dB",
+               dB(run[1], run[0]), dB(bang[1], bang[0]), dB(run[2], run[0]), dB(bang[2], bang[0]));
+        CHECK(std::fabs(dB(run[1], run[0])) < 0.1 && std::fabs(dB(bang[1], bang[0])) < 0.3, "level heights change nothing");
+        CHECK(dB(run[2], run[0]) < -3 && dB(bang[2], bang[0]) < -8, "the hill is in the way");
+    }
+    // squeal of the tracks (API 18): only when it is asked for, in the turn, without allocations, and away again
+    {
+        tanksnd_vehicle* A = tanksnd_vehicle_create(D, 1, 1500, 7, err, sizeof err);
+        tanksnd_vehicle* B = tanksnd_vehicle_create(D, 1, 1500, 7, err, sizeof err);
+        tanksnd_vehicle_input go{}; go.driver.throttle = 0.6; go.driver.steer = TANKSND_STEER_LB;
+        tanksnd_vehicle_listener near{}; near.pos[1] = 10; near.pos[2] = 1.6; near.left[0] = 1;
+        for (tanksnd_vehicle* x : {A, B}) { tanksnd_vehicle_hold_pose(x, 1); tanksnd_vehicle_set_groups(x, TANKSND_GROUP_TRACK); }
+        std::vector<float> l(N), r(N), m(N), q(N);
+        Host e;
+        double off = 0, on = 0, plain = 0, after = 0;
+        long taken = 0;
+        for (int b = 0; b < 900; ++b) {
+            const long before = g_allocs.load();
+            if (b == 200) tanksnd_vehicle_set_squeal(B, TANKSND_SQUEAL_DRY, 0);
+            if (b == 700) tanksnd_vehicle_set_squeal(B, TANKSND_SQUEAL_OFF, 0);
+            tanksnd_vehicle_begin(A, 0, &go);
+            tanksnd_vehicle_begin(B, 0, &go);
+            e.run(tanksnd_vehicle_engine_omega(A, 0));
+            tanksnd_vehicle_render(A, 0, e.a.data(), e.b.data(), e.c.data(), &near, l.data(), r.data());
+            tanksnd_vehicle_render(B, 0, e.a.data(), e.b.data(), e.c.data(), &near, m.data(), q.data());
+            taken += g_allocs.load() - before;
+            for (size_t k = 0; k < size_t(N); ++k) {
+                const double d = double(m[k]) - l[k];
+                if (b < 200) off = std::max(off, std::fabs(d));
+                else if (b >= 400 && b < 700) { on += d * d; plain += double(l[k]) * l[k]; }
+                else if (b >= 850) after = std::max(after, std::fabs(d));
+            }
+        }
+        const double over = 10 * std::log10(on / plain);
+        REPORT("squeal in a turn, 10 m to the side: %.1f dB, %+.1f dB against the rest of the tracks", 10 * std::log10(on / (300 * N) / 4e-10), over);
+        CHECK(off == 0, "off: not one sample different");
+        CHECK(over > -20 && over < 25, "in the turn it can be heard");
+        CHECK(after < 1e-3, "gone again: %.1e Pa", after);
+        CHECK(taken == 0, "no allocation (%ld)", taken);
+        CHECK(std::fabs(tanksnd_drivetrain_track_pull(tanksnd_vehicle_drivetrain(A), 0)) < 4e5, "pull of the sprocket");
+        tanksnd_vehicle_destroy(A);
+        tanksnd_vehicle_destroy(B);
     }
     tanksnd_vehicle_destroy(V);
     tanksnd_vehicle_destroy(W);

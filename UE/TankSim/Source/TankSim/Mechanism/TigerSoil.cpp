@@ -412,7 +412,17 @@ void FTigerSoil::DrawTile(const TigerDrive::FRuts& Ruts, int32 K)
 
 // ------------------------------------------------------------- on land ----
 
-double FTigerSoil::LandHeight(int32 X, int32 Y) const
+bool FTigerSoil::LandAt(double X, double Y, double& Z) const
+{
+	if (!OnLand())
+	{
+		return false;
+	}
+	Z = LandHeight(X, Y);
+	return true;
+}
+
+double FTigerSoil::LandHeight(double X, double Y) const
 {
 	const UWorld* World = Owner.IsValid() ? Owner->GetWorld() : nullptr;
 	const AActor* Land = Floor.Get();
@@ -422,7 +432,7 @@ double FTigerSoil::LandHeight(int32 X, int32 Y) const
 	}
 	// a hair inside at the border, where the landscape ends
 	const double Limit = LandHalf - 0.001;
-	const double Px = FMath::Clamp(static_cast<double>(X), -Limit, Limit), Py = FMath::Clamp(static_cast<double>(Y), -Limit, Limit);
+	const double Px = FMath::Clamp(X, -Limit, Limit), Py = FMath::Clamp(Y, -Limit, Limit);
 	FHitResult Hit;
 	const FVector Top(Px * 100.0, -Py * 100.0, 200000.0), Bottom(Px * 100.0, -Py * 100.0, -100000.0);
 	// only the landscape: a stone that stands there does not lift the soil

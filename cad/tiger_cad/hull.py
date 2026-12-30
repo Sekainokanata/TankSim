@@ -381,7 +381,7 @@ def mg_bezel():
     """Dome in front of the ball, with one funnel for the barrel and the sight beside it (Heft 60 Tafel 75).
     The ball itself moves: controls.hullmg_ball."""
     r, h, c, side_ = FF.mg_bezel_radius, FF.mg_bezel_depth, CT.ball_depth, CT.sight_side
-    s = spin([(0, 0), (r, 0), (r, 0.3 * h), (0.93 * r, 0.55 * h), (0.75 * r, 0.8 * h), (0.5 * r, 0.95 * h), (0, h)])
+    s = spin([(0, 0), (r, 0), (r, 0.3 * h), (0.93 * r, 0.55 * h), (0.75 * r, 0.8 * h), (0.45 * r, h), (0, h)])         # flat in front: a cone there is not meshed whole
     s -= Pos(0, 0, c) * Sphere(CT.ball_radius + 1.5)
     rim = lambda z, wide, low, high: Face(Wire.make_polygon(                       # noqa: E731
         [Vector(x, y, z) for x, y in ((side_ / 2 - wide, low), (side_ / 2 + wide, low), (side_ / 2 + wide, high), (side_ / 2 - wide, high))], close=True))

@@ -46,6 +46,7 @@ const GunData* tanksnd::dataGun(const tanksnd_data* d) { return d && d->gun.load
 const MgData* tanksnd::dataCoax(const tanksnd_data* d) { return d && d->gun.loaded() && d->coax.loaded() ? &d->coax : nullptr; }
 const MgData* tanksnd::dataBowMg(const tanksnd_data* d) { return d && d->gun.loaded() && d->bowMg.loaded() ? &d->bowMg : nullptr; }
 const Json* tanksnd::dataSurroundings(const tanksnd_data* d) { return d && !d->surroundings.isNull() ? &d->surroundings : nullptr; }
+const Json& tanksnd::dataTrack(const tanksnd_data* d) { return d->track; }
 const Json* tanksnd::dataVehicleMix(const tanksnd_data* d) { return d && d->hasMix ? &d->mix : nullptr; }
 struct tanksnd_track { TrackSide t; Suspension ground; };     // ground: what tanksnd_track_on_ground gave
 struct tanksnd_engine_standin { EngineStandin e; EngineFrame f; };
@@ -257,6 +258,11 @@ const double* tanksnd_drivetrain_v1_load(const tanksnd_drivetrain* t) { return t
 const double* tanksnd_drivetrain_propshaft_torque(const tanksnd_drivetrain* t) { return t->blk.rec.v[dt::R_T_PS]; }
 const double* tanksnd_drivetrain_engine_torque(const tanksnd_drivetrain* t) { return t->blk.rec.v[dt::R_T_ENG]; }
 const double* tanksnd_drivetrain_mount_force(const tanksnd_drivetrain* t) { return t->snd.mountForce(); }
+double tanksnd_drivetrain_track_pull(const tanksnd_drivetrain* t, int side) {
+    double f = 0;
+    for (int k = 0; k < BLOCK; ++k) f += t->blk.rec.v[side ? dt::R_F_R : dt::R_F_L][k];
+    return f / BLOCK;
+}
 int tanksnd_drivetrain_event_count(const tanksnd_drivetrain* t) { return t->blk.nEv; }
 void tanksnd_drivetrain_event(const tanksnd_drivetrain* t, int i, int* sample, const char** name, double* value) {
     if (i < 0 || i >= t->blk.nEv) { if (sample) *sample = -1; if (name) *name = ""; if (value) *value = 0; return; }
@@ -325,6 +331,7 @@ void tanksnd_prop_set_env(tanksnd_prop* p, const tanksnd_prop_env* e) {
 }
 void tanksnd_prop_set_position(tanksnd_prop* p, const double q[3]) { p->p.setPosition({q[0], q[1], q[2]}); }
 void tanksnd_prop_set_front(tanksnd_prop* p, double x) { p->p.setHullFront(x); }
+void tanksnd_prop_set_terrain(tanksnd_prop* p, const float* heights, int n) { p->p.setTerrain(heights, n); }
 void tanksnd_prop_set_minimum_phase(tanksnd_prop* p, int on) { p->p.setMinimumPhase(on != 0); }
 void tanksnd_prop_reset(tanksnd_prop* p, const double pose[3], const double lis[3]) {
     VehiclePose v; v.x = pose[0]; v.y = pose[1]; v.yaw = pose[2];

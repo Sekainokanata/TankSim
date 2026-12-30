@@ -199,6 +199,9 @@ namespace TigerDrive
 		int FanStage = 1;
 		bool bIgnition = true;               // off: the engine runs out and the driver opens the clutch
 		double StartTime = -1;               // s since the starter's button while the engine starts (EngineStart.h), else < 0
+		int StartLevel = -1;                 // that start is by hand, with the flywheel this fast (FHandCrank::Level); < 0: the electric starter
+		bool bHandCranks = false;            // the men spin the flywheel, while the engine stands
+		double HandCrankRpm = 0;             // for the sound
 		FVec GunForce;                       // on the trunnions, vehicle frame
 		FVec GunPoint;
 		double Traverse = 0;                 // gunner's foot plate, -1..1, + = left
@@ -242,8 +245,10 @@ namespace TigerDrive
 		double Step(const FParams& P, double Dt, double Crank, const FInput& In, double Load);
 	};
 
-	/** How long a start takes (s); StartTime runs up to it. */
-	double StartSeconds();
+	/** How long a start takes (s); StartTime runs up to it. Level as in FInput. */
+	double StartSeconds(int Level = -1);
+	/** The engine runs then; else it stands again, the flywheel was too slow. */
+	bool StartCatches(int Level);
 
 	class FDrive
 	{

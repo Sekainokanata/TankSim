@@ -88,6 +88,12 @@
    "humidity_rh": 70.0,
    "pressure_kpa": 101.325
   },
+  "terrain": {
+   "plane_fit_hz": 300.0,
+   "round_share": 0.5,
+   "clear_factor": 2.0,
+   "steady_share": 0.8
+  },
   "listener_head_radius_m": 0.0875,
   "fft": 2048,
   "hop": 256,
@@ -344,6 +350,32 @@
     "value": 150,
     "status": "confirmed",
     "source": "Brown & Duda (1998)"
+   }
+  },
+  "terrain": {
+   "plane_fit_hz": {
+    "value": 300,
+    "unit": "Hz",
+    "status": "estimated",
+    "source": "見通しのある道で、反射する地面の面を決める範囲(この周波数のフレネル帯)。放物型方程式の計算(scripts/terrain_check.py)に合わせた"
+   },
+   "round_share": {
+    "value": 0.5,
+    "unit": "1",
+    "status": "estimated",
+    "source": "丸い尾根の減衰の追加分 T(m, n)(ITU-R P.526 の丸い障害物)に掛ける割合。電波の式は T をそのまま足す。0.3〜0.7 で差は 0.1 dB 以下。同じ計算に合わせた"
+   },
+   "clear_factor": {
+    "value": 2.0,
+    "unit": "1",
+    "status": "estimated",
+    "source": "尾根として数える度合い 1 - exp(-値·h²/(λ·d1·d2/d))。h は足元を結ぶ線からの高さ。値 2 はフレネル半径の 0.7 倍で半分を超える。同じ計算に合わせた(1〜4 で誤差は 3.5〜3.7 dB)"
+   },
+   "steady_share": {
+    "value": 0.8,
+    "unit": "1",
+    "status": "estimated",
+    "source": "尾根の手前と向こうの地面の反射のうち、位相がそろう割合。残りはエネルギーで足す。0.7〜1.0 で誤差は同じ。風と凹凸で乱れる分の見込み"
    }
   },
   "terrain_screen_example": {

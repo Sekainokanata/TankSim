@@ -37,6 +37,7 @@
 #include "GameFramework/Actor.h"
 #include "Antenna.h"
 #include "Controls.h"
+#include "HandCrank.h"
 #include "TigerDrive.h"
 #include "TigerMechanism.generated.h"
 
@@ -62,6 +63,8 @@ class UTankVehicleSoundComponent;
 class UTigerShots;
 struct FTigerGunPose;
 struct FTigerImpacts;
+struct FTigerSoundLand;
+namespace DriveSound { struct FMoment; }
 
 UCLASS()
 class TANKSIM_API ATigerMechanism : public AActor
@@ -229,9 +232,22 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetHullGunTrigger(bool bPulled) { bHullTrigger = bPulled; }
 
-	/** On the ground: stops the engine, or starts it with the electric starter (4 s, EngineStart.h). Neutral until it runs. */
+	/** On the ground: stops the engine, or starts it with the electric starter (4 s, EngineStart.h). Neutral until it runs. The men at the hand crank let go. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SwitchEngine();
+
+	/** On the ground, while the engine stands: two men begin to turn the hand crank of the inertia starter; the next call pulls the lever. The
+	 *  engine starts when they have turned it for half a minute, else it stands again (HandCrank.h). */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void StartByHand();
+
+	/** For tests: rpm of the hand crank; 1 while the men turn it; s since the lever or the button of the starter, or -1; 1 with the ignition on; rpm of the engine. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	TArray<double> GetStartState() const;
+
+	/** For tests: the ground on the way of the sound: its length, height at the vehicle, below the listener, and at the highest place (m); how many places; s for which the tracks stay wet. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	TArray<double> GetSoundLand() const;
 
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetCover(ETigerCover Cover);
@@ -346,7 +362,9 @@ private:
 	float EffectiveRpm() const;
 	void Bindings();
 	void ShowStatus() const;
+	FString EngineText() const;                       // starting, off, and the speed of the hand crank
 	void SendSound(float Seconds);
+	void ReadLand(const FVector& Ear, DriveSound::FMoment& M);      // the ground on the way of the sound
 	FTigerGunPose GunPose() const;
 	void BeginShots();
 	void StepTurret(double Dt, double WasShaft);
@@ -397,6 +415,9 @@ private:
 	double RecoilClock = -1.0;                        // since the shot, until the gun is loaded again
 	bool bIgnition = true;                            // on the ground
 	double StartClock = -1.0;                         // since the button of the starter, while the engine starts
+	int32 StartLevel = -1;                            // of a start by hand, as in TigerDrive::FInput
+	TigerDrive::FHandCrank HandCrank;
+	bool bHandCranks = false;
 	bool bCoaxTrigger = false, bHullTrigger = false;  // what comes of it: UTigerShots
 	float HullYawRate = 0.f, HullPitchRate = 0.f;     // deg/s, by the arrow keys
 	bool bSoundFire = false;                          // a shot the sound does not know of yet
@@ -427,6 +448,8 @@ private:
 	TUniquePtr<FTigerCrew> Crew;                  // only while playing
 	ETigerHearing HearingBefore = ETigerHearing::Outside;       // the views of the crew
 	double SoundClock = 0;
+	TUniquePtr<FTigerSoundLand> SoundLand;        // what ReadLand has found last
+	double WetTracks = 0;                         // s until the soil from the stream has dried off the pins
 	bool bSoundJump = true;
 
 	UPROPERTY(VisibleAnywhere, Category = "Tiger")
