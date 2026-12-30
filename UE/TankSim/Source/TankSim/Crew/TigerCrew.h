@@ -27,6 +27,7 @@ struct FTigerSightState
 {
 	Sight::FSight Optic;
 	double Turn = 0;                              // deg, of the range plate
+	bool bPicture = false;                        // the sight is looked through; otherwise only the text is there
 	FString Text;
 };
 
@@ -54,6 +55,8 @@ public:
 	void Clip(FMinimalViewInfo& Info) const;
 
 	/** The knob of the range, in clicks of 50 m. */
+	/** Deg to the left and up. */
+	void LookTo(double Left, double Up);
 	void Click(int32 Clicks);
 	void SetRange(Sight::EScale Scale, double Range);
 	/** From the scale of the gun to that of the machine gun and back. */
@@ -71,26 +74,30 @@ private:
 		FVector Pivot = FVector::ZeroVector;
 		double Forward = 0, Stoop = 0;
 		double Yaw[2] = {}, Pitch[2] = {}, Look[2] = {};
+		double Lamp[2] = {}, White = 6500;        // lumens and K of each lamp; K of the light the eyes are used to
+		// The driver takes his head back from the visor to look at what is around him: so far from it (yaw, pitch) he stays, and then to there.
+		bool bBack = false;
+		double Slit[2] = {}, BackForward = 0;
+		FVector Back = FVector::ZeroVector;
 	};
 
-	/** The eyes are used to the daylight in front of a slit or a visor. */
-	static bool AtSlit(ETigerCrewView View) { return View == ETigerCrewView::Commander || View == ETigerCrewView::Driver; }
-	void Light(double Each);
-	void ShowSight(bool bOn);
+	void Light(ETigerCrewView For);
+	void ShowCorner(bool bOn);
+	/** 0 at the slit or the visor .. 1 the head is back. */
+	double Away(const FSeat& Seat) const;
 	FVector2D Screen() const;
 
 	TWeakObjectPtr<AActor> Owner;
 	TWeakObjectPtr<UCameraComponent> Camera;
 	TArray<TWeakObjectPtr<UPointLightComponent>> Lamps;
-	TArray<FVector> LampPlaces;                   // m, vehicle frame with the turret forward
+	TArray<FVector> LampPlaces;                   // m, vehicle frame with the turret forward: four in the turret, then that of the driver
 	TSharedPtr<FTigerSightState> Shown;
 	TSharedPtr<SWidget> Widget;
 	Sight::FWheels Hands;
 	FSeat Seats[static_cast<int32>(ETigerCrewView::Count)];
 	FVector Objective = FVector::ZeroVector;      // m, from the trunnion
 	double ClipSight = 17, ClipNear = 2;          // cm
-	double Pupil = 0.0075, Glare = 0, Wide = 80, HatchSeconds = 1, Lumens = 0, SlitLumens = 0, SlitExposure = 0;
-	double White[2] = {6500, 6500};               // K that looks white: inside, and at a slit or a visor
+	double Pupil = 0.0075, Glare = 0, Wide = 80, HatchSeconds = 1, SlitExposure = 0, BackExposure = 0;
 	ETigerCrewView Now = ETigerCrewView::None;
 	double Yaw = 0, Pitch = 0;                    // of the look, deg, + = left, up
 	double Ranges[2] = {1000, 400};               // m, set on each scale

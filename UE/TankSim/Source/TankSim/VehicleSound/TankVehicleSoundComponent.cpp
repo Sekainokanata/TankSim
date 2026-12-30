@@ -364,8 +364,8 @@ public:
 				{
 					Sound->Fire(Moment.Shot);
 				}
-				Sound->SetCoax(Moment.bCoax, Moment.Shot.elevation);
-				Sound->SetCoaxBelt(Moment.BeltChange);
+				Sound->SetCoax(Moment.Coax.bFires, Moment.Coax.BeltChange, Moment.Shot.elevation);
+				Sound->SetHullGun(Moment.Hull.bFires, Moment.Hull.BeltChange, Moment.HullAim[0], Moment.HullAim[1]);
 				for (int32 K = 0; K < Moment.NumImpacts; ++K)
 				{
 					Sound->Impact(Moment.Impacts[K]);
@@ -381,8 +381,8 @@ public:
 			else
 			{
 				Apply(*Sound, Now);
-				Sound->SetCoax(false, 0.0);
-				Sound->SetCoaxBelt(0.0);
+				Sound->SetCoax(false, 0.0, 0.0);
+				Sound->SetHullGun(false, 0.0, 0.0, 0.0);
 				Input = Now.Input;
 				Smooth(Listener, Now.Listener);
 			}

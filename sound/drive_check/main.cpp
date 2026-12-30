@@ -189,7 +189,7 @@ int main(int Argc, char** Argv)
 			else if (Key == "lever") { ByHand = TANKSND_ENGINE_HAND_LEVER; }
 			else if (Key == "fire") { bFires = X != 0; }
 			else if (Key == "coax") { bCoax = X != 0; }
-			else if (Key == "bow") { bBow = X != 0; }          // without the timeline: UE does not know it yet
+			else if (Key == "bow") { bBow = X != 0; }
 			else if (Key == "belt") { Belt = X; }
 			else if (Key == "hit")
 			{
@@ -236,8 +236,9 @@ int main(int Argc, char** Argv)
 		bJump = false;
 		M.bFires = bFires;
 		M.Shot = Shot;
-		M.bCoax = bCoax;
-		M.BeltChange = Belt = std::fmax(Belt - Dt, 0);
+		Belt = std::fmax(Belt - Dt, 0);
+		M.Coax = {bCoax, Belt};
+		M.Hull = {bBow, 0};
 		for (int K = 0; K < Arrived.NumImpacts; ++K) { M.AddImpact(Arrived.Impacts[K], 0); }
 		Arrived.NumImpacts = 0;
 		bFires = false;
@@ -287,9 +288,8 @@ int main(int Argc, char** Argv)
 			const auto T0 = std::chrono::steady_clock::now();
 			if (Engine != Now.Engine) { Sound->SetEngine(Now.Engine); Engine = Now.Engine; }
 			if (Now.bFires && !Sound->Fire(Now.Shot)) { std::fprintf(stderr, "no data of the gun\n"); return 1; }
-			Sound->SetCoax(Now.bCoax, Now.Shot.elevation);
-			Sound->SetCoaxBelt(Now.BeltChange);
-			if (tanksnd_vehicle_bow_mg(Sound->Get(), bBow ? 1 : 0, 0, 0) != 0) { std::fprintf(stderr, "no data of the bow gun\n"); return 1; }
+			if (!Sound->SetCoax(Now.Coax.bFires, Now.Coax.BeltChange, Now.Shot.elevation)
+				|| !Sound->SetHullGun(Now.Hull.bFires, Now.Hull.BeltChange, Now.HullAim[0], Now.HullAim[1])) { std::fprintf(stderr, "no data of the machine guns\n"); return 1; }
 			for (int K = 0; K < Now.NumImpacts; ++K)
 			{
 				if (!Sound->Impact(Now.Impacts[K])) { std::fprintf(stderr, "impact not taken\n"); return 1; }

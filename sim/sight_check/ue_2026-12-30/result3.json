@@ -1,0 +1,389 @@
+{
+ "tour": {
+  "done": true,
+  "views": [
+   {
+    "view": "sight",
+    "state": [
+     1.0,
+     0.0,
+     1000.0,
+     9.019,
+     8923.939,
+     -30701.625,
+     17062.045,
+     -0.726,
+     0.68,
+     0.105
+    ]
+   },
+   {
+    "view": "gunner",
+    "state": [
+     2.0,
+     0.0,
+     1000.0,
+     9.019,
+     8994.87,
+     -30764.401,
+     17061.667,
+     -0.911,
+     0.386,
+     -0.147
+    ]
+   },
+   {
+    "view": "commander",
+    "state": [
+     3.0,
+     0.0,
+     1000.0,
+     9.019,
+     9044.213,
+     -30797.541,
+     17088.766,
+     -0.725,
+     0.681,
+     0.105
+    ]
+   },
+   {
+    "view": "hatch",
+    "state": [
+     4.0,
+     0.0,
+     1000.0,
+     9.019,
+     9060.38,
+     -30810.038,
+     17129.675,
+     -0.729,
+     0.683,
+     0.053
+    ]
+   },
+   {
+    "view": "loader",
+    "state": [
+     5.0,
+     0.0,
+     1000.0,
+     9.019,
+     8944.876,
+     -30855.845,
+     17057.378,
+     0.81,
+     0.281,
+     -0.515
+    ]
+   },
+   {
+    "view": "driver",
+    "state": [
+     6.0,
+     0.0,
+     1000.0,
+     9.019,
+     8876.856,
+     -30640.433,
+     16998.357,
+     -0.729,
+     0.679,
+     0.088
+    ]
+   },
+   {
+    "view": "driver_wheel",
+    "state": [
+     6.0,
+     0.0,
+     1000.0,
+     9.019,
+     8892.417,
+     -30655.279,
+     16990.643,
+     -0.627,
+     0.544,
+     -0.558
+    ]
+   },
+   {
+    "view": "driver_panel",
+    "state": [
+     6.0,
+     0.0,
+     1000.0,
+     9.019,
+     8891.721,
+     -30662.546,
+     16990.403,
+     -0.829,
+     -0.484,
+     -0.278
+    ]
+   },
+   {
+    "view": "driver_panel_right",
+    "state": [
+     6.0,
+     0.0,
+     1000.0,
+     9.019,
+     8895.233,
+     -30665.142,
+     16989.883,
+     -0.282,
+     -0.853,
+     -0.439
+    ]
+   },
+   {
+    "view": "driver_left",
+    "state": [
+     6.0,
+     0.0,
+     1000.0,
+     9.019,
+     8899.107,
+     -30653.815,
+     16989.933,
+     0.323,
+     0.878,
+     -0.352
+    ]
+   }
+  ],
+  "fps": {
+   "sight": 45.0,
+   "gunner": 51.5,
+   "commander": 47.6,
+   "hatch": 50.5,
+   "loader": 49.2,
+   "driver": 49.3,
+   "driver_wheel": 49.0,
+   "driver_panel": 47.5,
+   "driver_panel_right": 46.0,
+   "driver_left": 49.3
+  }
+ },
+ "tour batch": [
+  1.741602086689797e-05,
+  2030.0,
+  713.0
+ ],
+ "check": {
+  "done": true,
+  "shots": [
+   {
+    "gun": "8.8 cm",
+    "right_deg": -45,
+    "wanted_m": 940,
+    "set_m": 962.9,
+    "ground_m": 962.9,
+    "hit": true,
+    "hit_m": 965.1,
+    "spike_down_mil": 8.66,
+    "up_m": 0.15,
+    "right_m": -0.49,
+    "up_mil": 0.16,
+    "right_mil": -0.52
+   },
+   {
+    "gun": "8.8 cm",
+    "right_deg": -40,
+    "wanted_m": 1190,
+    "set_m": 1186.2,
+    "ground_m": 1189.7,
+    "hit": true,
+    "hit_m": 1189.8,
+    "spike_down_mil": 10.86,
+    "up_m": 0.02,
+    "right_m": -1.11,
+    "up_mil": 0.02,
+    "right_mil": -0.95
+   },
+   {
+    "gun": "8.8 cm",
+    "right_deg": -31,
+    "wanted_m": 1600,
+    "set_m": 1678.7,
+    "ground_m": 1700.9,
+    "hit": true,
+    "hit_m": 1701.0,
+    "spike_down_mil": 15.98,
+    "up_m": 0.17,
+    "right_m": -2.85,
+    "up_mil": 0.1,
+    "right_mil": -1.71
+   },
+   {
+    "gun": "8.8 cm",
+    "right_deg": 65,
+    "wanted_m": 2460,
+    "set_m": 2463.1,
+    "ground_m": 2461.3,
+    "hit": true,
+    "hit_m": 2459.5,
+    "spike_down_mil": 24.98,
+    "up_m": 0.07,
+    "right_m": 5.77,
+    "up_mil": 0.03,
+    "right_mil": 2.39
+   },
+   {
+    "gun": "mg",
+    "right_deg": -45,
+    "wanted_m": 480,
+    "set_m": 506.2,
+    "ground_m": 506.2,
+    "hit": true,
+    "hit_m": 541.6,
+    "spike_down_mil": 5.8,
+    "up_m": 0.44,
+    "right_m": -0.2,
+    "up_mil": 0.83,
+    "right_mil": -0.38
+   }
+  ]
+ },
+ "check_seconds": 364.6,
+ "lamp c69 back -1.0 lamp 15": [
+  [
+   "visor",
+   [
+    "ScreenShot00105.png"
+   ]
+  ],
+  [
+   "wheel",
+   [
+    "ScreenShot00106.png"
+   ]
+  ],
+  [
+   "panel",
+   [
+    "ScreenShot00107.png"
+   ]
+  ],
+  [
+   "panel_right",
+   [
+    "ScreenShot00108.png"
+   ]
+  ],
+  [
+   "half",
+   [
+    "ScreenShot00109.png"
+   ]
+  ]
+ ],
+ "lamp d69 back -1.5 lamp 15": [
+  [
+   "visor",
+   [
+    "ScreenShot00110.png"
+   ]
+  ],
+  [
+   "wheel",
+   [
+    "ScreenShot00111.png"
+   ]
+  ],
+  [
+   "panel",
+   [
+    "ScreenShot00112.png"
+   ]
+  ],
+  [
+   "panel_right",
+   [
+    "ScreenShot00113.png"
+   ]
+  ],
+  [
+   "half",
+   [
+    "ScreenShot00114.png"
+   ]
+  ]
+ ],
+ "check mg 6 times": {
+  "done": false,
+  "shots": [
+   {
+    "gun": "mg",
+    "right_deg": -45,
+    "wanted_m": 480,
+    "set_m": 536.0,
+    "ground_m": 536.0,
+    "hit": true,
+    "hit_m": 541.0,
+    "spike_down_mil": 6.25,
+    "up_m": 0.17,
+    "right_m": 0.23,
+    "up_mil": 0.31,
+    "right_mil": 0.44
+   },
+   {
+    "gun": "mg",
+    "right_deg": -45,
+    "wanted_m": 480,
+    "set_m": 536.0,
+    "ground_m": 536.0,
+    "hit": true,
+    "hit_m": 541.2,
+    "spike_down_mil": 6.25,
+    "up_m": 0.18,
+    "right_m": 0.15,
+    "up_mil": 0.33,
+    "right_mil": 0.28
+   },
+   {
+    "gun": "mg",
+    "right_deg": -45,
+    "wanted_m": 480,
+    "set_m": 536.0,
+    "ground_m": 536.0,
+    "hit": true,
+    "hit_m": 532.5,
+    "spike_down_mil": 6.25,
+    "up_m": -0.05,
+    "right_m": -0.3,
+    "up_mil": -0.1,
+    "right_mil": -0.58
+   },
+   {
+    "gun": "mg",
+    "right_deg": -45,
+    "wanted_m": 480,
+    "set_m": 536.0,
+    "ground_m": 536.0,
+    "hit": true,
+    "hit_m": 509.9,
+    "spike_down_mil": 6.25,
+    "up_m": -0.09,
+    "right_m": -0.23,
+    "up_mil": -0.19,
+    "right_mil": -0.46
+   },
+   {
+    "gun": "mg",
+    "right_deg": -45,
+    "wanted_m": 480,
+    "set_m": 536.0,
+    "ground_m": 536.0,
+    "hit": true,
+    "hit_m": 504.7,
+    "spike_down_mil": 6.25,
+    "up_m": -0.31,
+    "right_m": 0.33,
+    "up_mil": -0.63,
+    "right_mil": 0.67
+   }
+  ]
+ }
+}
