@@ -2,7 +2,7 @@
 
 クラウドで作成(2026-12-16)。Python の試作(tank_track_sound、tank_drivetrain_sound、tank_aux_sound)を
 C++17 に移したもの。UE にも外部ライブラリにも依存しない。GitHub には push していない。
-2026-12-17(本拠のレビュー v2 の T6)で伝搬・車体の前計算・車内音・武装を足した。C の窓口の版は 17(`TANKSND_API_VERSION`、2026-12-30。車両 1 両をまとめて鳴らすなら §13 だけ読めばよい)。
+2026-12-17(本拠のレビュー v2 の T6)で伝搬・車体の前計算・車内音・武装を足した。C の窓口の版は 18(`TANKSND_API_VERSION`、2026-12-30。車両 1 両をまとめて鳴らすなら §13 だけ読めばよい)。
 
 ## 1. 中身
 
@@ -434,3 +434,9 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   - 毎ブロックでなくてよい。50 ms ごとで十分(中で 50 ms ほどかけてなめらかに移る)。点の数 0 で平地に戻る。入り切りの瞬間は音が段になるので、カメラが飛ぶときに合わせる。
   - エンジン、履帯、補機、主砲、機銃の全部に効く。着弾(`tanksnd_vehicle_hit`)には効かない。山びこは `data/surroundings.json` の地形をもう使っている。
   - `data/propagation.json` に `terrain` が増えた。古いデータでも既定の同じ値で動く。`data/interior` は焼き直さなくてよい。
+- 2026-12-30(API 18): 履帯のきしみ(`tools/tank_track_sound/作業メモ_2026-12-30_きしみ.md`)。`tanksnd_vehicle_set_squeal(v, 状態, dB)` を 1 回呼ぶ。
+  - 状態は `TANKSND_SQUEAL_DRY`(乾いた土ぼこりとさび)、`WET`(ぬれた土)、`MUD`(泥が詰まった)、`OFF`。何も呼ばなければ `OFF` で、1 標本も違わない。1943-04-24 は `DRY`。
+  - dB は `track_sound.yaml` の `squeal.gain_db`(-10)に足す。動画と比べて決めたら yaml に移して `bake_track.py` で焼き直す。
+  - ホストが足して渡す値はない。張力は音の駆動系の起動輪の力、横の力は `tanksnd_vehicle_follow` の向き・速さ・輪の荷重から出す。
+  - 音は今ある音源(起動輪、誘導輪、転輪の前・中・後ろ)に足すので、置き場所は増えない。計算は両側で 1 ブロック約 0.5 ms。
+  - `data/track.json` に `squeal` が増えた。ライブラリと data を同じコミットでそろえる(古い `track.json` では読み込みに失敗する)。`data/interior` は焼き直さなくてよい。

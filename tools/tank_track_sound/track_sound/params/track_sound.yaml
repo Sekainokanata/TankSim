@@ -136,6 +136,28 @@ ground_slide:   # 2026-12-24 追加。履帯が地面に対して滑るときの
     soil:             {value: 2500, unit: Hz, status: estimated, source: "推定"}
     mud:              {value: 1000, unit: Hz, status: estimated, source: "推定"}
 
+squeal:   # 2026-12-30 追加(W8)。履帯のきしみ: 滑りが速いほど摩擦が下がるので、リンクと転輪の固有振動が自分で育つ(くっついて滑る振動)。式と根拠は ../作業メモ_2026-12-30_きしみ.md
+  gain_db:            {value: -10, unit: dB, status: provisional, source: "全体の大きさ。0 dB は、ピン1本・歯1枚が全部の幅で一緒に滑るときの計算どおり(1 m で 90〜115 dB)。実物は耳の一部だけが当たるので下げた。ありうる範囲は 0〜-20 dB。動画と比べて本拠が決める"}
+  pin_radius:         {value: 0.014, unit: m, status: confirmed, source: "running_gear.yaml pin_diameter 28 mm(Hamby 1.1 in)"}
+  bend_radius:        {value: [0.4155, 0.41, 0.43], unit: m, status: derived, source: "ピンの列が曲がる半径: 起動輪(rig の sprocket_radius)、誘導輪(半径 0.38 + ピンまで 0.03)、第1・第8転輪(0.40 + 0.03)。ピンの滑る速さ = pin_radius × 速さ ÷ この半径"}
+  rest_tension:       {value: 6150, unit: N, status: derived, source: "止まっているときの上の履帯の水平の張力 = 重さ ÷ たるみの曲率 = 30.1 kg × 9.81 ÷ 0.13 m ÷ 0.369 1/m(CAD の rest_sag)。リンクの質量(CAD 26.76 kg + ピン)に比例する"}
+  static_friction:    {dry: 0.5, wet: 0.35, mud: 0.25, unit: "", status: estimated, source: "鋳鋼どうし、さびと土ぼこりのある乾いた面 0.5(乾いた鋼 0.4〜0.8 の低め)。ぬれた土と、泥が詰まったときは推定"}
+  fall:               {dry: 1.0, wet: 0.3, mud: 0.0, unit: "", status: estimated, source: "滑ると摩擦が下がる度合い。μ = μs·(1 - fall·(0.5·exp(-0.138/v) + 0.5·exp(-6.9/v)))。式と 0.138・6.9 m/s は乾いた鋼の車輪とレール(Kraft。https://core.ac.uk/download/86630307.pdf の式3、Thompson ほかの総説 https://eprints.soton.ac.uk/421407/)。水や泥で下がらなくなるのは同じ総説と、重機の使用者の話(乾いた現場で鳴き、ぬらすと止まる)"}
+  viscous:            {dry: 0.0, wet: 0.1, mud: 0.5, unit: s/m, status: estimated, source: "水や泥の膜で、速いほど増える分(摩擦係数/速さ)"}
+  extra_loss:         {dry: 0.0, wet: 0.01, mud: 0.06, unit: "", status: estimated, source: "ついた土と泥が振動を吸う分。リンクと車輪の損失係数に足す"}
+  link_spread:        {value: 0.4, unit: "", status: estimated, source: "リンクごとの fall のばらつき(標準偏差)。さび、減り、入った砂の違い。1 周 96 枚ごとに同じ並びが繰り返す"}
+  tune_spread:        {value: 0.02, unit: "", status: estimated, source: "リンクごとの固有振動数のばらつき(標準偏差)。鋳造と減りの差"}
+  load_wobble:        {value: 0.15, unit: "", status: estimated, source: "当たる力の細かい揺れ(標準偏差)。面のでこぼこと履帯の振れ"}
+  wobble_way:         {value: 0.015, unit: m, status: estimated, source: "その揺れが変わる長さ(履帯の進み)"}
+  guide_height:       {value: 0.07, unit: m, status: estimated, source: "ガイド歯が転輪の鋼のリムに当たる高さ(走行面から)。歯 95 mm、ゴム 45 mm の間の中ほど。滑る速さ = 速さ × 高さ ÷ 転輪の半径"}
+  wheel_radius:       {value: 0.4, unit: m, status: confirmed, source: "転輪の直径 800 mm(running_gear.yaml)"}
+  guide_along:        {value: 0.5, unit: "", status: estimated, source: "歯先の固有振動の量は横向きだけが計算済み(fem/out)。摩擦は前後・上下に働くので、その向きの動きやすさを横向きの半分とした(歯の長さ 66 mm、厚さ 30 mm)"}
+  guide_touch:        {value: 0.03, unit: "", status: estimated, source: "まっすぐ走るときに歯がときどき転輪の縁に触れる力 ÷ 輪の荷重(「時々触れる程度の隙間」Byrden Tracks)"}
+  side_friction:      {value: [0.55, 0.5, 0.5, 0.3], unit: "", status: estimated, source: "横すべりの摩擦(コンクリート、砂利、土、泥)。前の 3 つは cad/params/drive.yaml friction_lat と同じ、泥は推定"}
+  side_shear:         {value: [0.01, 0.02, 0.025, 0.05], unit: m, status: estimated, source: "横の力が 63 % 出るまでのずれ。drive.yaml shear_length と同じ、砂利と泥は推定"}
+  modes_per_part:     {value: 8, unit: "", status: estimated, source: "1 か所で解く固有振動の数(動きやすい順)。24 に増やすと旋回で +2 dB、10 km/h で +2 dB"}
+  highest_mode:       {value: 6000, unit: Hz, status: estimated, source: "これより上は解かない(48 kHz での計算の精度)"}
+
 positions:   # 2026-12-17 追加。共通座標(tank_common/vehicle_frame.yaml: X 前・Y 左・Z 上、原点 第1転輪軸・車体中心線・地面)。
   # 起動輪・誘導輪・転輪の軸、履帯の中心 Y は vehicle_frame.yaml から読む。ここはそこに無い点だけ。
   touchdown_dx:       {value: 0.25, unit: m, status: estimated, source: "接地点 = 第1転輪軸の 0.25 m 前(履帯が地面に下りる所)"}

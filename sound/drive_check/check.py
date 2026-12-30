@@ -32,6 +32,8 @@ SCENES = {
     "brake": ("flat", START + "t=9 throttle=0 t=9.5 brake=1 t=12 brake=0 throttle=1 t=16 home=1 t=18 end=1"),
     "turn": ("flat", "gear=1 hold=1 t=1 throttle=1 t=4 steer=1 t=6 steer=4 t=8 steer=0 throttle=0 brake=1 t=10 gear=-1 brake=0 throttle=1 "
              "t=13 steer=2 t=15 steer=0 gear=-2 t=18 gear=-3 t=21 end=1"),
+    "squeal": ("flat", "squeal=dry gear=1 hold=1 t=0.5 hold=0 cruise=5 t=4 steer=2 t=8 steer=0 cruise=0 throttle=0 brake=0.3 t=11 end=1"),
+    "plain": ("flat", "gear=1 hold=1 t=0.5 hold=0 cruise=5 t=4 steer=2 t=8 steer=0 cruise=0 throttle=0 brake=0.3 t=11 end=1"),      # the same without
     "uneven": ("flat", "fps=30 jitter=0.8 " + START + "t=12 end=1"),       # frames of 7 to 60 ms
 }
 
@@ -126,6 +128,11 @@ def main() -> int:
             step = 48000 * t[i] + np.arange(-2400, 9600)
             low = np.convolve(raw[step.astype(int)].mean(1), np.ones(240) / 240, "same")       # below 100 Hz
             check(d["accel_x"][i] < -8 and 55 < d["x"][i] < 57.5, f"course: runs into the step at {d['x'][i]:.1f} m with {-d['accel_x'][i]:.0f} m/s2 ({np.abs(low).max():.1f} Pa of thump)")
+        if name == "plain":
+            ours = np.fromfile(out / "squeal.wav", "<f4", offset=44).reshape(-1, 2)
+            more = [10 * np.log10(((ours - raw)[int(a * 48000):int(b * 48000)] ** 2).mean() / (raw[int(a * 48000):int(b * 48000)] ** 2).mean() + 1e-9) for a, b in ((5, 8), (10, 11))]
+            check(-10 < more[0] < 15, f"squeal: {more[0]:+.0f} dB against the rest in the tight turn")
+            check(more[1] < -20, f"squeal: gone when it stands ({more[1]:+.0f} dB)")
         if name == "turn":
             curve, straight = (d["slide"][(t > a) & (t < b)].mean() for a, b in ((4.8, 5.9), (2.5, 3.9)))
             check(curve > 0.03 > 0.005 > straight, f"turn: the tracks slide over the ground at {curve:.3f} m/s in the curve, {straight:.3f} straight on")
