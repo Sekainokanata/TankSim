@@ -378,7 +378,7 @@ def gear_drum():
     for g in range(1, 9):
         a = radians(gear_angle(g))
         p = np.array([x - r * cos(a), z + r * sin(a)])
-        s -= rod((p[0], y + 26, p[1]), (p[0], y + 39, p[1]), 5)
+        s -= rod((p[0], y + 26, p[1]), (p[0], y + 39, p[1]), 4.6)      # not down to the inner wall: it would only touch it
     s += side([(x - 120, BOX_TOP - 40), (x - 60, z + 34), (x + 40, z + 34), (x + 70, BOX_TOP - 60), (x + 70, BOX_TOP - 90), (x - 120, BOX_TOP - 90)], BOX_SIDE + GAP, BOX_SIDE + 7)
     s += rod((x, BOX_SIDE + 6, z), (x, y + 1, z), 24)
     for dx in (-100, 52):
