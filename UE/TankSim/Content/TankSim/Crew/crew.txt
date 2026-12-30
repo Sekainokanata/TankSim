@@ -66,6 +66,9 @@ view.wide 80
 view.near 2
 view.hatch_time 1.2
 view.lamp 40
+view.lamp_slit 5
+view.white 3600 5500
+view.slit_exposure 2
 sight.hole_radius 0.007 0.012 0.0185 0.026
 sight.hole_front 0.022 0.044 0.071 0.103
 sight.hole_rear 0.135

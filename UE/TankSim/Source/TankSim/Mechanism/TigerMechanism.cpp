@@ -1259,7 +1259,7 @@ void ATigerMechanism::Tick(float DeltaSeconds)
 	Advance(DeltaSeconds);
 	MoveCamera(DeltaSeconds);
 	SendSound(DeltaSeconds);
-	if (bShowStatus)
+	if (bShowStatus && !InSight())                     // the sight has its own lines in the corner
 	{
 		ShowStatus();
 	}
