@@ -272,8 +272,10 @@ def build(nanite: bool = True) -> dict:
         editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
         for mesh in meshes.values():
             settings = editor.get_nanite_settings(mesh)
-            if not settings.enabled:
-                settings.enabled = True
+            # Nanite draws no translucent material: the glass of the visor goes without
+            want = not any("glass" in str(s.get_editor_property("material_slot_name")) for s in mesh.get_editor_property("static_materials"))
+            if settings.enabled != want:
+                settings.enabled = want
                 editor.set_nanite_settings(mesh, settings, True)
     # the glb brings plain materials: put the paint back before saving
     out = {"actors": len(new), "meshes": len(meshes)} | _looks().looks(save=False)

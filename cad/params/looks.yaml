@@ -136,6 +136,8 @@ looks:
   tool_steel:    {colour_a: steel_dark, metal: 0.75, rough: 0.58, rough_var: 0.2, fine: 0.4, cast: 0.3, dust: 0.25, wear: 0, grime: 0.30, rust: 0.25, atlas: 0, status: estimated, source: "シャベルの刃など、塗らない鋼の道具"}
   rope:          {colour_a: steel_dark, metal: 0.6, rough: 0.72, rough_var: 0.15, fine: 0.9, cast: 0.6, dust: 0.30, wear: 0, grime: 0.55, rust: 0.40, atlas: 0, status: estimated, source: "油と土の付いた鋼のロープ"}
   canvas:        {colour_a: [118, 108, 74], colour_b: [100, 92, 64], metal: 0, rough: 0.9, rough_var: 0.08, fine: 0.8, cast: 0.1, dust: 0.12, wear: 0, grime: 0.25, atlas: 0, status: estimated, source: "弾帯の袋の布"}
+  dial_white:    {colour_a: [224, 218, 200], metal: 0, rough: 0.45, rough_var: 0.08, fine: 0.1, cast: 0, dust: 0.04, wear: 0, grime: 0.08, atlas: 0, status: estimated, source: "計器の明るい文字盤と札。形ごと別の部品(controls.py の panel_light)"}
+  glass:         {colour_a: [205, 226, 214], metal: 0, rough: 0.06, rough_var: 0, fine: 0, cast: 0, dust: 0, wear: 0, grime: 0, atlas: 0, opacity: 0.10, status: estimated, source: "視察口の厚い防弾ガラス。わずかに緑。透ける材質(opacity)は ue_tiger131_looks.py の M_TigerGlass"}
   leather:       {colour_a: [38, 32, 28], colour_b: [52, 43, 36], metal: 0, rough: 0.55, rough_var: 0.18, fine: 0.5, cast: 0.3, dust: 0.08, wear: 0, grime: 0.2, atlas: 0, status: estimated, source: "座席の黒い革"}
   seat_grey:     {colour_a: [86, 92, 94], chip_a: steel_dark, metal: 0, rough: 0.5, rough_var: 0.15, fine: 0.35, cast: 0.1, dust: 0.08, wear: 0.06, grime: 0.2, atlas: 0, status: estimated, source: "座席の骨組みと電気の箱の灰色"}
   gunmetal:      {colour_a: [44, 45, 48], colour_b: steel_dark, metal: 0.7, rough: 0.38, rough_var: 0.15, fine: 0.25, cast: 0.05, dust: 0.03, wear: 0, grime: 0.1, atlas: 0, status: estimated, source: "MG 34 の黒染めの鋼"}

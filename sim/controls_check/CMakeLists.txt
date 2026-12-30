@@ -1,0 +1,17 @@
+# Stand-alone run of the driver's controls and gauges (UE/TankSim/Source/TankSim/Mechanism/Controls).
+#   cmake -S sim/controls_check -B sim/out/controls_check && cmake --build sim/out/controls_check --config Release
+cmake_minimum_required(VERSION 3.16)
+project(controls_check CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+set(TANKSIM ${CMAKE_CURRENT_SOURCE_DIR}/../../UE/TankSim/Source/TankSim)
+add_executable(controls_check main.cpp ${TANKSIM}/Mechanism/Controls.cpp)
+target_include_directories(controls_check PRIVATE ${TANKSIM}/Mechanism)
+if(MSVC)
+  target_compile_options(controls_check PRIVATE /W4 /utf-8)
+else()
+  target_compile_options(controls_check PRIVATE -Wall -Wextra -Wshadow)
+endif()
