@@ -17,6 +17,8 @@ sight.stroke 0.5
 sight.objective 0.117 0.438 0.07
 sight.pupil 0.0075
 sight.glare 0.145
+sight.air_density 1.225
+sight.air_temperature 288.15
 sight.traverse_turn 0.5
 sight.elevation_turn 0.97
 sight.turns 2
