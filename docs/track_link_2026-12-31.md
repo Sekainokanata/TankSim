@@ -4,7 +4,7 @@
 **UE ではまだ確かめていない**(取り込みは Main-PC の順番待ち)。
 
 - まとめて直すことは、プロジェクトの調整役(Claude)の判断。ユーザーの選択ではない。
-- **戻し方**: 直す前の main は `5b4d89a`(2026-12-31 0時台)。このブランチの取り込み(マージ)を `git revert -m 1 <マージのコミット>` で取り消し、CAD と UE の取り込みをやり直す。
+- **戻し方**: 直す前の main は `5b4d89a`(2026-12-31 0時台)。main は `git revert -m 1 77125ea`、duet は `git revert -m 1 b75a96b` で取り消し、CAD と UE の取り込みをやり直す。
 - 根拠の図と写真の比較: [track_link_before_after.png](images/track_link_2026-12-31/track_link_before_after.png)(比較図は直す前の検討のもの)
 
 ## 1. 変えた寸法
