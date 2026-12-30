@@ -1,0 +1,69 @@
+# Tiger 131 最終減速機(Seitenvorgelege / Kettenantrieb 021 B 2711)
+#
+# 単位 mm。値の形式は running_gear.yaml と同じ(value / unit / status / source)。
+#   status: confirmed = 史料に記載、conflict = 史料どうしで差異、estimated = 推定(根拠を source に)
+# 軸方向の位置 z_* は車体側面(hull_side_y)の外面を 0 とし、外側を + とする。
+# 出典の略号:
+#   D21  = D 656/21(1943-03)。頁は PDF の頁。https://bushmakow.com/library-cat/tiger-1-henschel
+#   H60  = Heft 60 部品表(本文の頁は PDF、Tafel は図版の番号)。軸受と重量はここに記載
+#   H60P = Heft 60 図版の写真。同じ写真に写る軸受の外径(DIN で決まる)を物差しにして測った値
+
+teeth:
+  pinion:           {value: 19,   unit: "", status: confirmed, source: "D21 p.112: 平歯車 19:42。H60P Tafel 18 #9"}
+  gear:             {value: 42,   unit: "", status: confirmed, source: "同上。H60P Tafel 18 #4"}
+  sun:              {value: 14,   unit: "", status: confirmed, source: "D21 p.112: 遊星段 14:68(= 太陽 14、太陽 14 + 内歯 54)"}
+  planet:           {value: 20,   unit: "", status: estimated, source: "(54 - 14) / 2。H60P Tafel 17 #7 の写真で数えて 20"}
+  ring:             {value: 54,   unit: "", status: estimated, source: "68 - 14。内歯固定・キャリア出力なので比は 1 + 54/14 = 68/14"}
+  planets:          {value: 4,    unit: "", status: confirmed, source: "D21 p.112、H60 p.48: 4 Laufräder。(14 + 54)/4 は整数で組める"}
+
+gear_data:
+  module:           {value: 8,    unit: mm, status: estimated, source: "H60P: 6308(外径 90)を物差しに 42 歯の外径 347・太陽 123、NUP215(130)から 19 歯 164、20310(110)から遊星 171。m 8 の計算値 352/128/168/176 に対し 1〜4 % 小さい(歯が真横に来ないと必ず小さく写る)。m 7.5 では計算値より大きく写ることになり合わない。両段とも DIN 780 の 8"}
+  pressure_angle:   {value: 20,   unit: deg, status: estimated, source: "DIN 867 の標準"}
+  input_angle:      {value: 45.8, unit: deg, status: confirmed, source: "tiger1.info Final-reduction-gearbox(Byrden): 入力軸は起動輪軸の後ろ上 45.8°"}
+  pinion_width:     {value: 62,   unit: mm, status: estimated, source: "H60P Tafel 18 #8"}
+  gear_width:       {value: 66,   unit: mm, status: estimated, source: "H60P Tafel 18 #1"}
+  sun_width:        {value: 60,   unit: mm, status: estimated, source: "同上"}
+  planet_width:     {value: 60,   unit: mm, status: estimated, source: "H60P Tafel 17。20310 を2個(27 × 2)収める幅"}
+  ring_width:       {value: 68,   unit: mm, status: estimated, source: "遊星の幅に余裕"}
+  ring_outer_diameter: {value: 493, unit: mm, status: estimated, source: "H60 p.47: Zahnkranz 21 kg になる外径"}
+
+bearings:  # 内径 x 外径 x 幅。DIN の主要寸法
+  gear_shaft_inner: {value: "110x200x38", unit: mm, status: confirmed, source: "H60 p.48: NUPL 110 DIN 5412"}
+  gear_shaft_outer: {value: "40x90x23",   unit: mm, status: confirmed, source: "H60 p.49: 6308 DIN 625"}
+  pinion_inner:     {value: "75x130x25",  unit: mm, status: confirmed, source: "H60 p.49: NUPL 75 DIN 5412"}
+  pinion_outer:     {value: "55x120x29",  unit: mm, status: confirmed, source: "H60 p.49: 20311 DIN 635"}
+  planet:           {value: "50x110x27",  unit: mm, status: confirmed, source: "H60 p.48: 20310 DIN 635、1輪に2個"}
+  carrier_outer:    {value: "170x260x67", unit: mm, status: estimated, source: "H60 p.47: Pendelrollenlager 230534 DIN 635、14 kg。重量が合うのは 230 系の内径 170"}
+  carrier_inner:    {value: "150x225x35", unit: mm, status: estimated, source: "H60 p.48: NUE 150 DIN 5413。写真(Tafel 17 #19)の内外径比 1.46 と合う 10 系とした"}
+
+stations:  # 車体側面の外面からの距離
+  cover_thickness:  {value: 16,   unit: mm, status: estimated, source: "H60P Tafel 16 #2, Tafel 18 #7"}
+  gear_centre:      {value: 55,   unit: mm, status: estimated, source: "起動輪の内側の歯付きリング(側面から 96.5)とふたの間に入力側の歯車が入る唯一の範囲"}
+  planet_centre:    {value: 200,  unit: mm, status: estimated, source: "Tafel 17 #1、Tafel 18 #1 の軸の比率"}
+  carrier_start:    {value: 115,  unit: mm, status: estimated, source: "Tafel 17 #1: 遊星中心から内端まで約 85"}
+  carrier_end:      {value: 494,  unit: mm, status: estimated, source: "Tafel 17 #1: 全長 約 379"}
+  sleeve_length:    {value: 169,  unit: mm, status: estimated, source: "Tafel 16 #1: 車体の中へ入る入力軸の筒"}
+
+output_spline:
+  teeth:            {value: 24,   unit: "", status: estimated, source: "D21 p.107 Abb.19 と Tafel 17 #1 の写真から約 24(隠れた側は数えられない)"}
+  outer_diameter:   {value: 155,  unit: mm, status: estimated, source: "Tafel 17 #1"}
+  length:           {value: 125,  unit: mm, status: estimated, source: "Tafel 17 #1"}
+
+housing:
+  flange_radius:    {value: 290,  unit: mm, status: estimated, source: "Tafel 16 の輪郭"}
+  pinion_lobe_radius: {value: 106, unit: mm, status: estimated, source: "同上"}
+  ring_stage_radius: {value: 262, unit: mm, status: estimated, source: "内歯車の外径に壁を足す"}
+  nose_radius:      {value: 150,  unit: mm, status: estimated, source: "軸受 170x260 の外径に壁を足す。Tafel 16 #1"}
+  sleeve_diameter:  {value: 188,  unit: mm, status: estimated, source: "Tafel 16 #1"}
+  hull_bolts:       {value: 15,   unit: "", status: conflict, source: "D21 p.113: 15 kräftige Schraubenbolzen。Byrden は左 16・右 17 本"}
+  oil_volume:       {value: 8,    unit: L, status: confirmed, source: "D21 p.113、Hamby"}
+
+reference_mass:  # 部品表の重量(H60 p.47〜49)。形の確かめに使う
+  fd_ring_gear:     {value: 21,   unit: kg, status: confirmed, source: "K 600 743 Zahnkranz"}
+  fd_carrier:       {value: 56,   unit: kg, status: confirmed, source: "K 600 746 Laufradkäfig"}
+  fd_planet:        {value: 4,    unit: kg, status: confirmed, source: "K 600 754 Zahnrad"}
+  fd_sun_shaft:     {value: 10,   unit: kg, status: confirmed, source: "K 600 776 Zahnradwelle"}
+  fd_gear:          {value: 24,   unit: kg, status: confirmed, source: "K 600 778 Zahnrad"}
+  fd_pinion:        {value: 14,   unit: kg, status: confirmed, source: "K 600 786 Zahnradwelle"}
+  fd_cover:         {value: 49,   unit: kg, status: confirmed, source: "K 600 783 Deckel(Winkel 込み)"}
+  fd_housing:       {value: 151,  unit: kg, status: estimated, source: "K 600 727 Gehäuse 200 kg から Deckel 49 kg を引いた値"}

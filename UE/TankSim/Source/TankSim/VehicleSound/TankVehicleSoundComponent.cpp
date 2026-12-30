@@ -696,6 +696,17 @@ void UTankVehicleSoundComponent::EndPlay(const EEndPlayReason::Type EndPlayReaso
 	Super::EndPlay(EndPlayReason);
 }
 
+/** A value changed in the Details panel during play registers the component anew: the engine stops the
+ *  sound then, and only BeginPlay would start it. The worker lives on, so TickComponent starts it again. */
+void UTankVehicleSoundComponent::OnUnregister()
+{
+	Super::OnUnregister();
+	if (Worker)      // EndPlay takes the worker away first
+	{
+		RestartIn = 0.1f;      // the old generator has let go of the ring by then
+	}
+}
+
 void UTankVehicleSoundComponent::FollowVehicle(const DriveSound::FMoment& Moment)
 {
 	if (Worker)
@@ -748,6 +759,11 @@ void UTankVehicleSoundComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	if (!Worker)
 	{
 		return;
+	}
+	if (RestartIn >= 0.f && (RestartIn -= DeltaTime) < 0.f)
+	{
+		Stop();
+		Start();
 	}
 	using namespace VehicleSoundConsole;
 	FVehicleSoundWorker::FControls C;

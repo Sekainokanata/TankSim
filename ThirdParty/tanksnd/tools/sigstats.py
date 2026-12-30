@@ -29,11 +29,12 @@ def stats(sig):
     return out
 
 
-def compare(ref, got, tol_rms, tol_band, band_window_db=25.0):
-    """Returns (ok, rms_diff, worst_band_diff, worst_band_fc)."""
+def compare(ref, got, tol_rms, tol_band, band_window_db=25.0, quiet=(0.0, 0.0)):
+    """Returns (ok, rms_diff, worst_band_diff, worst_band_fc).
+    quiet = (dB under the loudest band, extra dB): bands further down than the first get the second more."""
     d = got["rms_db"] - ref["rms_db"]
     rb, gb = ref["bands_db"], got["bands_db"]
-    worst, wfc = 0.0, None
+    worst, wfc, fine = 0.0, None, True
     if rb[0] is not None and gb[0] is not None:
         top = max(rb)
         for fc, a, b in zip(THIRD, rb, gb):
@@ -41,5 +42,6 @@ def compare(ref, got, tol_rms, tol_band, band_window_db=25.0):
                 continue
             if abs(b - a) > abs(worst):
                 worst, wfc = b - a, fc
-    ok = abs(d) <= tol_rms and abs(worst) <= tol_band
+            fine &= abs(b - a) <= tol_band + (quiet[1] if a < top - quiet[0] else 0.0)
+    ok = abs(d) <= tol_rms and fine
     return ok, d, worst, wfc

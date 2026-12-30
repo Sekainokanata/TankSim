@@ -170,6 +170,7 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void OnUnregister() override;
 	virtual bool Init(int32& SampleRate) override;
 	virtual ISoundGeneratorPtr CreateSoundGenerator(const FSoundGeneratorInitParams& InParams) override;
 
@@ -178,6 +179,7 @@ private:
 	bool bInsideNow = false;
 	FVector StartLocation = FVector::ZeroVector;
 	float StatTime = 0.f, PeakTime = 0.f;
+	float RestartIn = -1.f;      // s until the sound starts again after a new registration, below 0: not waiting
 };
 
 /** A tank to place in a level: origin at the first road wheels' axle on the ground, on the centreline

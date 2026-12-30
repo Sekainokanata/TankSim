@@ -6,11 +6,14 @@ Judged:
   * engine stand-in traces (rpm, starter rpm) every 48 samples: max abs error
     < 0.5 rpm, and the same cylinder events (count and first firing sample);
   * sample-exact windows of the deterministic stems (carb1, carb3, exhaust
-    stand-in), relative RMS error < 1e-3 (the library output is one sample
+    stand-in): late by less than 0.25 samples (5 us), relative RMS error after
+    that < 1e-3 (the library output is one sample
     late: central difference of the radiation done in a stream). The idle,
     blip and inertia scenes agree to float precision (1e-7); the electric
     start drifts to 4e-5, because the firing / misfire chain amplifies the
-    last-bit differences of libm (rpm differs by < 0.01 rpm after 13 s);
+    last-bit differences of libm (rpm differs by < 0.01 rpm after 13 s).
+    2026-12-31: MSVC, and g++ with FMA and -ffast-math, round otherwise; both
+    starts then differ by less than 0.01 rpm, which is a small shift in time;
   * per stem RMS / third-octave levels: carburettors and exhaust within
     0.05 dB (they are deterministic), noisy stems (hiss, starter, ticks)
     within 1.0 dB RMS and 3 dB per band (different random streams); the
@@ -60,10 +63,13 @@ def run(binary, scene):
     for k, w in ref["windows"].items():
         w = np.array(w)
         g = got[k][w0 + 1:w0 + 1 + len(w)]
-        e = float(np.sqrt(np.mean((g - w) ** 2)) / max(np.sqrt(np.mean(w ** 2)), 1e-30))
-        ok = e < 1e-3
+        # late by "shift" samples (first order), and what is left then
+        slope = np.gradient(w)
+        shift = -float((g - w) @ slope / max(slope @ slope, 1e-30))
+        e = float(np.sqrt(np.mean((g - w + shift * slope) ** 2)) / max(np.sqrt(np.mean(w ** 2)), 1e-30))
+        ok = e < 1e-3 and abs(shift) < 0.25
         bad += not ok
-        print(f"  window {k:18s} rel err {e:.2e} {'ok' if ok else 'OUT'}")
+        print(f"  window {k:18s} late by {shift:+.1e} samples, rel err then {e:.2e} {'ok' if ok else 'OUT'}")
     for stem, rs in ref["stems"].items():
         if stem not in got:
             continue

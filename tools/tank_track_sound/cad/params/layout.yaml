@@ -30,9 +30,10 @@ suspension:
 
 sprocket:
   x:                {value: 690,  unit: mm, status: confirmed, source: "Byrden 図面: 起動輪軸から第1転輪軸まで 690"}
-  z:                {value: 699,  unit: mm, status: conflict,  source: "running_gear.yaml sprocket.center_height を参照(計算はそちらを使う)"}
+  z:                {value: 797,  unit: mm, status: confirmed, source: "running_gear.yaml sprocket.center_height を参照(計算はそちらを使う)"}
 
 idler:
-  z:                {value: 670,  unit: mm, status: estimated, source: "Byrden 図面: トーションバー軸線の 75 mm 上(軸線は地面から約 595)"}
-  x_drawing:        {value: -4265, unit: mm, status: estimated, source: "Byrden 図面: S+4955(左の最終アーム軸 +290、290 は実測で不確か)"}
-  x_initial:        {value: -4265, unit: mm, status: estimated, source: "解の探索の初期値。実際の位置は履帯96枚がぴったり一周する点を計算(誘導輪は張り調整機構)"}
+  z:                {value: 560,  unit: mm, status: estimated, source: "軸の高さ。履帯の上側が、転輪の上端(900)から誘導輪の上端(910)まで約 10 mm しか上がらない(Byrden AH-suspension-setting)ことから。D 656/21 Abb.38 の側面写真では転輪の軸より 60〜100 上(560〜600)。D 656/21 S.71 の「最後の転輪との間も手のひら幅」とは合わない。2026-12-31 に 670 から変更"}
+  pivot_x:          {value: -4265, unit: mm, status: derived, source: "誘導輪のアーム(Leitradkurbel)の車体側の軸。Byrden 図面 Suspension-6: S+4955(左の最終アーム軸 +290。290 は実測で不確か)。前は誘導輪の軸と読んでいた"}
+  pivot_z:          {value: 670,  unit: mm, status: derived, source: "同図: 底板の下面から 200。車体の写真から読んだ軸の高さ 640〜670 とも合う"}
+  first_wheel_gap:  {value: 85, unit: mm, status: estimated, source: "正しい張りで上側の履帯と第1転輪の間は手のひらの幅(D 656/21 S.71)。誘導輪の実際の位置は、履帯96枚が一周し、このすき間になる点を計算する(誘導輪は張り調整機構)"}
