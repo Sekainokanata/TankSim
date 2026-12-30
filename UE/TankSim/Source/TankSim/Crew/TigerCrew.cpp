@@ -52,7 +52,7 @@ public:
 		int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const override
 	{
 		const FSlateResourceHandle Handle = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*FCoreStyle::Get().GetBrush("GenericWhiteBox"));
-		if (!State || !Handle.IsValid())
+		if (!State || !State->bPicture || !Handle.IsValid())
 		{
 			return Layer;
 		}
@@ -221,7 +221,8 @@ bool FTigerCrew::Load(const Shot::FParams& Shots)
 	TSharedPtr<FTigerSightState> Fresh = MakeShared<FTigerSightState>();
 	bool bGood = Fresh->Optic.Init(V, Shots) && Hands.Init(V);
 	bGood = bGood && V.Has("sight.objective", 3) && V.Has("sight.hole_front", 4) && V.Has("sight.hole_rear", 1) && V.Has("sight.glare", 1);
-	bGood = bGood && V.Has("view.wide", 1) && V.Has("view.near", 1) && V.Has("view.hatch_time", 1) && V.Has("view.lamp", 1) && V.Has("view.lamp_slit", 1) && V.Has("view.white", 2) && V.Has("view.slit_exposure", 1) && V.Has("view.lamps", 12);
+	bGood = bGood && V.Has("view.wide", 1) && V.Has("view.near", 1) && V.Has("view.hatch_time", 1) && V.Has("driver.lamp_at", 3) && V.Has("driver.slit", 2) && V.Has("driver.back", 3) && V.Has("driver.back_forward", 1) && V.Has("driver.back_exposure", 1)
+		&& V.Has("view.slit_exposure", 1) && V.Has("view.lamps", 12);
 	if (bGood)
 	{
 		const std::vector<double>& O = V.List("sight.objective");
@@ -233,20 +234,27 @@ bool FTigerCrew::Load(const Shot::FParams& Shots)
 		Wide = V.One("view.wide");
 		ClipNear = V.One("view.near");
 		HatchSeconds = FMath::Max(V.One("view.hatch_time"), 0.01);
-		Lumens = V.One("view.lamp");
-		SlitLumens = V.One("view.lamp_slit");
 		SlitExposure = V.One("view.slit_exposure");
-		for (size_t K = 0; K < 2; ++K) { White[K] = V.List("view.white")[K]; }
+		BackExposure = V.One("driver.back_exposure");
 		const std::vector<double>& L = V.List("view.lamps");
 		LampPlaces.Reset();
-		for (int32 K = 0; K < 4; ++K) { LampPlaces.Add(FVector(L[3 * K], L[3 * K + 1], L[3 * K + 2])); }
+		for (size_t K = 0; K < 4; ++K) { LampPlaces.Add(FVector(L[3 * K], L[3 * K + 1], L[3 * K + 2])); }
+		const std::vector<double>& D = V.List("driver.lamp_at");
+		LampPlaces.Add(FVector(D[0], D[1], D[2]));
+		FSeat& Driver = Seats[static_cast<int32>(ETigerCrewView::Driver)];
+		const std::vector<double>& B = V.List("driver.back");
+		Driver.bBack = true;
+		Driver.Back = FVector(B[0], B[1], B[2]);
+		Driver.BackForward = V.One("driver.back_forward");
+		for (size_t K = 0; K < 2; ++K) { Driver.Slit[K] = V.List("driver.slit")[K]; }
 	}
 	static const char* const Names[] = {"", "", "gunner", "commander", "hatch", "loader", "driver"};
 	for (int32 K = static_cast<int32>(ETigerCrewView::Gunner); K < static_cast<int32>(ETigerCrewView::Count) && bGood; ++K)
 	{
 		const std::string Name = std::string(Names[K]) + ".";
 		bGood = V.Has(Name + "frame", 1) && V.Has(Name + "pivot", 3) && V.Has(Name + "forward", 1) && V.Has(Name + "stoop", 1)
-			&& V.Has(Name + "yaw", 2) && V.Has(Name + "pitch", 2) && V.Has(Name + "look", 2);
+			&& V.Has(Name + "yaw", 2) && V.Has(Name + "pitch", 2) && V.Has(Name + "look", 2)
+			&& V.Has(Name + "lamp", 2) && V.Has(Name + "white", 1);
 		if (bGood)
 		{
 			FSeat& S = Seats[K];
@@ -255,11 +263,13 @@ bool FTigerCrew::Load(const Shot::FParams& Shots)
 			S.Pivot = FVector(P[0], P[1], P[2]);
 			S.Forward = V.One(Name + "forward");
 			S.Stoop = V.One(Name + "stoop");
+			S.White = V.One(Name + "white");
 			for (size_t Q = 0; Q < 2; ++Q)
 			{
 				S.Yaw[Q] = V.List(Name + "yaw")[Q];
 				S.Pitch[Q] = V.List(Name + "pitch")[Q];
 				S.Look[Q] = V.List(Name + "look")[Q];
+				S.Lamp[Q] = V.List(Name + "lamp")[Q];
 			}
 		}
 	}
@@ -305,26 +315,21 @@ void FTigerCrew::Go(ETigerCrewView To)
 		Look.DepthOfFieldSensorWidth = 24.576f;
 		Look.bOverride_DepthOfFieldFstop = true;
 	}
-	const bool bInside = To != ETigerCrewView::None && To != ETigerCrewView::Sight && To != ETigerCrewView::Hatch;
-	if (bInside)
+	if (To != ETigerCrewView::None && To != ETigerCrewView::Sight)
 	{
 		// eyes get used to the yellow light of the lamps, as far as they see nothing else
 		Look.bOverride_WhiteTemp = true;
-		Look.WhiteTemp = static_cast<float>(White[AtSlit(To) ? 1 : 0]);
-	}
-	if (AtSlit(To))
-	{
-		// the dark wall fills most of the picture; without a limit the land in the slit would burn out
-		Look.bOverride_AutoExposureMinBrightness = true;
-		Look.AutoExposureMinBrightness = static_cast<float>(SlitExposure);
+		Look.WhiteTemp = static_cast<float>(S.White);
 	}
 	Cam->PostProcessSettings = Look;
 	if (To == ETigerCrewView::None)
 	{
 		Cam->SetFieldOfView(OutsideFov);
 	}
-	Light(!bInside ? 0.0 : AtSlit(To) ? SlitLumens : Lumens);
-	ShowSight(To == ETigerCrewView::Sight);
+	Light(To);
+	Shown->bPicture = To == ETigerCrewView::Sight;
+	Shown->Text.Reset();
+	ShowCorner(To != ETigerCrewView::None);
 	const UWorld* World = Cam->GetWorld();
 	const APlayerController* Player = World ? World->GetFirstPlayerController() : nullptr;
 	if (Player && Player->PlayerCameraManager)
@@ -333,10 +338,11 @@ void FTigerCrew::Go(ETigerCrewView To)
 	}
 }
 
-/** Lumens of each lamp; 0: off. */
-void FTigerCrew::Light(double Each)
+/** The lamps around him as this one of the crew needs them. */
+void FTigerCrew::Light(ETigerCrewView For)
 {
-	const bool bOn = Each > 0.0;
+	const FSeat& Seat = Seats[static_cast<int32>(For)];
+	const bool bOn = Seat.Lamp[0] > 0.0;
 	AActor* Actor = Owner.Get();
 	if (bOn && Lamps.IsEmpty() && Actor)
 	{
@@ -350,23 +356,25 @@ void FTigerCrew::Light(double Each)
 			Lamp->SetAttenuationRadius(400.f);
 			Lamp->SetSourceRadius(2.f);
 			Lamp->SetUseTemperature(true);
-			Lamp->SetTemperature(2600.f);
 			Lamp->RegisterComponent();
 			Actor->AddInstanceComponent(Lamp);
 			Lamps.Add(Lamp);
 		}
 	}
-	for (const TWeakObjectPtr<UPointLightComponent>& Lamp : Lamps)
+	for (int32 K = 0; K < Lamps.Num(); ++K)
 	{
-		if (Lamp.IsValid())
+		if (UPointLightComponent* Lamp = Lamps[K].Get())
 		{
-			Lamp->SetIntensity(static_cast<float>(Each));
-			Lamp->SetVisibility(bOn);
+			const bool bNear = (K == LampPlaces.Num() - 1) == (For == ETigerCrewView::Driver);
+			Lamp->SetIntensity(static_cast<float>(Seat.Lamp[0]));
+			Lamp->SetTemperature(static_cast<float>(Seat.Lamp[1]));
+			Lamp->SetVisibility(bOn && bNear);
 		}
 	}
 }
 
-void FTigerCrew::ShowSight(bool bOn)
+/** The text in the corner, and the picture of the sight behind it. */
+void FTigerCrew::ShowCorner(bool bOn)
 {
 	const UWorld* World = Camera.IsValid() ? Camera->GetWorld() : nullptr;
 	UGameViewportClient* Viewport = World ? World->GetGameViewport() : nullptr;
@@ -454,21 +462,26 @@ void FTigerCrew::Move(double Seconds, const FTigerGunPose& Gun, APlayerControlle
 		return;
 	}
 
+	Shown->Text = Below;
 	const FSeat& S = Seats[static_cast<int32>(Now)];
 	Yaw -= 2.0 * MouseX;
 	Yaw = S.Yaw[1] - S.Yaw[0] >= 360.0 ? FMath::UnwindDegrees(Yaw) : FMath::Clamp(Yaw, S.Yaw[0], S.Yaw[1]);
 	Pitch = FMath::Clamp(Pitch + 2.0 * MouseY, S.Pitch[0], S.Pitch[1]);
-	auto EyeOf = [this](const FSeat& Seat)
+	const FVector Aside(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw)), 0.0);
+	// Forward < 0, for the driver: the head goes to the other side, so that he goes on looking through the visor.
+	const double Nod = S.bBack ? FMath::Clamp(Pitch, -S.Slit[1], S.Slit[1]) : Pitch;
+	const double Part = Away(S);
+	FVector Eye = FMath::Lerp(S.Pivot + Aside * S.Forward + FVector(0.0, 0.0, -S.Stoop * FMath::Tan(FMath::DegreesToRadians(Nod))), S.Back + Aside * S.BackForward, Part);
+	if (Now == ETigerCrewView::Commander || Now == ETigerCrewView::Driver)
 	{
-		return Seat.Pivot + FVector(Seat.Forward * FMath::Cos(FMath::DegreesToRadians(Yaw)), Seat.Forward * FMath::Sin(FMath::DegreesToRadians(Yaw)),
-			-Seat.Stoop * FMath::Tan(FMath::DegreesToRadians(Pitch)));
-	};
-	// Forward < 0, for the driver: the head goes to the other side, so that he always looks through the visor.
-	FVector Eye = EyeOf(S);
+		// The dark wall fills most of the picture; without a limit the land in the slit would burn out. With the head back the eyes get used to the dark.
+		Cam->PostProcessSettings.bOverride_AutoExposureMinBrightness = true;
+		Cam->PostProcessSettings.AutoExposureMinBrightness = static_cast<float>(FMath::Lerp(SlitExposure, S.bBack ? BackExposure : SlitExposure, Part));
+	}
 	if (Now == ETigerCrewView::Hatch)
 	{
 		// up through the hole when the lid is out of the way
-		FVector Low = Seats[static_cast<int32>(ETigerCrewView::Commander)].Pivot;
+		const FVector Low = Seats[static_cast<int32>(ETigerCrewView::Commander)].Pivot;
 		Eye = FMath::Lerp(Low, Eye, FMath::SmoothStep(0.55, 1.0, Open));
 	}
 	const FQuat Frame = S.bTurret ? Traverse : FQuat::Identity;
@@ -480,9 +493,22 @@ void FTigerCrew::Move(double Seconds, const FTigerGunPose& Gun, APlayerControlle
 	{
 		if (Lamps[K].IsValid())
 		{
-			Lamps[K]->SetWorldLocation(Gun.Vehicle.TransformPosition(ToUE(Axis) + Traverse.RotateVector(ToUE(LampPlaces[K] - Axis))));
+			const bool bTurret = K < Lamps.Num() - 1;
+			Lamps[K]->SetWorldLocation(Gun.Vehicle.TransformPosition(bTurret ? ToUE(Axis) + Traverse.RotateVector(ToUE(LampPlaces[K] - Axis)) : ToUE(LampPlaces[K])));
 		}
 	}
+}
+
+void FTigerCrew::LookTo(double Left, double Up)
+{
+	Yaw = Left;
+	Pitch = Up;                                     // Move() keeps them in the limits
+}
+
+double FTigerCrew::Away(const FSeat& Seat) const
+{
+	const double Over = FMath::Max(FMath::Abs(Yaw) - Seat.Slit[0], FMath::Abs(Pitch) - Seat.Slit[1]);
+	return Seat.bBack ? FMath::SmoothStep(0.0, 15.0, Over) : 0.0;
 }
 
 void FTigerCrew::Clip(FMinimalViewInfo& Info) const
