@@ -26,7 +26,8 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 15  /* 15 (2026-12-30): the machine gun in the hull's front plate (tanksnd_vehicle_bow_mg);
+#define TANKSND_API_VERSION 16  /* 16 (2026-12-30): the start by hand (tanksnd_vehicle_engine);
+                                 * 15 (2026-12-30): the machine gun in the hull's front plate (tanksnd_vehicle_bow_mg);
                                  * 14 (2026-12-24): where the projectiles arrive (tanksnd_vehicle_hit) and the change of the
                                       machine gun's belt (tanksnd_vehicle_coax_belt);
                                  * 13 (2026-12-24): the auxiliaries as a step of their own (tanksnd_vehicle_auxiliaries);
@@ -506,8 +507,16 @@ int tanksnd_vehicle_hit(tanksnd_vehicle* v, const tanksnd_hit* h);
  * follows a host: the crank speed stays the host's (motion.drive.crank, fuel 0 while the ignition is off or
  * the starter turns); a start takes about 4 s, its crank speed is in the output of apps/start_trace.cpp.
  * The starter sounds from the engine bay, as the engine block. */
-enum { TANKSND_ENGINE_STOP = 0, TANKSND_ENGINE_RUN = 1, TANKSND_ENGINE_START = 2 };
+enum { TANKSND_ENGINE_STOP = 0, TANKSND_ENGINE_RUN = 1, TANKSND_ENGINE_START = 2,
+/* API 16: by hand, with the inertia starter. HAND_CRANK: two men turn the crank at the rear plate and the flywheel gets
+ * faster, 45 s to nearly its full speed; the engine stands. STOP lets the flywheel run down (it is still heard),
+ * HAND_CRANK goes on from there. HAND_LEVER, once: the pinion goes into the ring gear and the flywheel turns the engine
+ * until it runs by itself (then it is RUN), or, if the flywheel was too slow, until both stand (then it is STOP). What the
+ * crankshaft does meanwhile depends only on the speed of the hand crank at the lever; the tables for the host come from
+ * apps/start_trace.cpp (hand). Heard from the engine bay, as the electric starter. */
+       TANKSND_ENGINE_HAND_CRANK = 3, TANKSND_ENGINE_HAND_LEVER = 4 };
 void tanksnd_vehicle_engine(tanksnd_vehicle* v, int what);
+double tanksnd_vehicle_hand_crank_rpm(const tanksnd_vehicle* v);     /* the flywheel turns 143 times as fast */
 /* After begin: which of the coming cylinders burn, for the host's exhaust. Returns how many were decided in
  * this block, in their order (fired[i] = 1 burns, 0 only pumps); -1 = all of them burn, -2 = none. */
 int tanksnd_vehicle_ignition(const tanksnd_vehicle* v, int frame, const int** fired);

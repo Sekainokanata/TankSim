@@ -113,7 +113,8 @@ def simulate(n, throttle_cmd, starter_cmd, ignition, rng_u, warm,
     se_P, se_free, se_ratio = se
     se_wfree = se_free * 2 * np.pi / 60
     se_Tstall = se_P * 6.75 / se_wfree     # series motor: T = Ts (1 - w/wf)^2, P max at wf/3
-    si_crank, si_up, si_J, si_ratio, si_Tc, si_tup = si
+    si_crank, si_up, si_J, si_ratio, si_Tc, si_P, si_T, si_loss = si
+    phi = 0.0                       # hand crank, rad
     V_m, A_th_max, th_idle, gov_p, gov_i = inp
 
     dt = 1.0 / FS
@@ -266,21 +267,26 @@ def simulate(n, throttle_cmd, starter_cmd, ignition, rng_u, warm,
         else:
             out_wst[i] = 0.0
         if cmd == INERTIA_SPIN:
-            target = si_crank * si_up * 2 * np.pi / 60 * (1 + 0.04 * np.sin(2 * np.pi * 2 * si_crank / 60 * i * dt))
-            wf += (target - wf) * dt / (si_tup / 3.0)
+            # the men: as much torque as their arms give, then as much power, and no faster than si_crank
+            wc = wf / si_up
+            hold = min(max((1.0 - wc * 60.0 / (2 * np.pi) / si_crank) / 0.05, 0.0), 1.0)
+            T_men = min(si_T, si_P / max(wc, 1e-3)) * hold * (1.0 + 0.3 * np.cos(2 * phi))
+            wf += (T_men / si_up / si_J - wf / si_loss) * dt
+            phi += wc * dt
         elif cmd == INERTIA_ENGAGE:
             we = w * si_ratio
             if wf > we + 0.5:
                 T_st = si_Tc
-                wf -= si_Tc / si_ratio / si_J * dt
+                wf -= (si_Tc / si_ratio / si_J + wf / si_loss) * dt
                 slip = (wf - we) * 60 / (2 * np.pi)
-            elif wf > 1.0 and we <= wf + 0.5 and w * si_ratio < wf + 5.0 and rpm < 260.0:
-                # locked: flywheel and engine turn together
+            elif wf > 1.0 and we <= wf + 0.5 and T_gas < T_f:
+                # locked: flywheel and engine turn together, as long as the engine is the one that is pulled
                 J_eff = J + si_J * si_ratio * si_ratio
                 wf = w * si_ratio
-            # engine faster than the flywheel: overrun, nothing transmitted
+            else:                           # the engine is faster: the clutch runs free
+                wf -= wf / si_loss * dt
         else:
-            wf -= wf * dt / 40.0            # coasting flywheel
+            wf -= wf * dt / si_loss         # coasting flywheel
         if cmd >= INERTIA_SPIN or wf > 0:
             if cmd != ELECTRIC:
                 out_wst[i] = wf * 60 / (2 * np.pi)
@@ -320,7 +326,7 @@ def run(throttle_cmd, starter_cmd, ignition, warm=0.0, seed=1, omega0=0.0, theta
     fric = np.array([EN["friction_torque_cold"], EN["friction_torque_warm"], EN["friction_speed_coeff"]])
     se = np.array([SE["power"], SE["free_speed"], SE["pinion_ratio"]])
     si = np.array([SI["crank_rpm"], SI["step_up_ratio"], SI["flywheel_inertia"], SI["engage_ratio"],
-                   SI["clutch_torque"], SI["spin_up_time"]])
+                   SI["clutch_torque"], SI["men_power"], SI["men_torque"], SI["loss_time"]])
     inp = np.array([IN["plenum_volume"], IN["throttle_area_max"], IN["throttle_idle"],
                     IN["idle_gov_p"], IN["idle_gov_i"]])
     if rpm_target is None:

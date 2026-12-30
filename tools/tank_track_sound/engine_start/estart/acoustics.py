@@ -124,6 +124,13 @@ def electric_starter_sound(res, events, dist=8.0):
     return sig * 0.08 / dist * 8.0
 
 
+def stage_ratios():
+    """Speed of the planet carriers over the flywheel's; a fixed ring gear of Z teeth meshes Z times a turn
+    of its carrier. Two equal stages of the step-up behind the chain (24:18), and the reduction to the pinion."""
+    i = (SI["step_up_ratio"] / (24 / 18)) ** 0.5
+    return [1 / i, 1 / i ** 2, 1 / (SI["engage_ratio"] / (113 / 12))]
+
+
 def inertia_starter_sound(res, events, dist=8.0):
     n = len(res["rpm"])
     rng = np.random.default_rng(31)
@@ -131,12 +138,13 @@ def inertia_starter_sound(res, events, dist=8.0):
     ph = np.cumsum(rpm_f / 60.0) / FS
     teeth = [int(t) for t in str(SI["gear_teeth"]).split(",")]
     whine = np.zeros(n)
-    ratios = [1.0, 1 / 5.3, 1 / 27.0]          # planetary stages of the 1:143 step-up (estimated)
+    ratios = stage_ratios()
     for t, rr in zip(teeth, ratios):
-        whine += np.sin(2 * np.pi * t * rr * ph) / (1 + 2 * rr)
+        f = t * rr * rpm_f / 60.0
+        whine += np.sin(2 * np.pi * t * rr * ph) * f ** 2 / (f ** 2 + 600.0 ** 2)   # a case of 9 cm radius: ka = 1 at 600 Hz
     lvl = np.clip(rpm_f / 10000.0, 0, 1.2)
     # the hand crank pulses the load: two pushes per crank turn
-    crank = np.cumsum(np.full(n, SI["crank_rpm"] / 60.0)) / FS
+    crank = np.cumsum(rpm_f / SI["step_up_ratio"] / 60.0) / FS
     push = 0.7 + 0.3 * np.cos(2 * np.pi * 2 * crank) ** 2
     whine *= lvl ** 1.5 * push
     hum = bp(rng.standard_normal(n), 300, 3000) * 0.08 * lvl

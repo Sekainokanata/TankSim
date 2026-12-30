@@ -58,10 +58,12 @@ starter_electric:
   commutator_segments: {value: 27, unit: "", status: estimated, source: "推定"}
 
 starter_inertia:
-  crank_rpm:        {value: 70, unit: rpm, status: estimated, source: "史実調査報告書: 手回し 約 70 rpm"}
-  step_up_ratio:    {value: 143, unit: "", status: estimated, source: "史実調査報告書: クランク 約 70 rpm → はずみ車 約 10,000 rpm(遊星歯車、約 1:143)"}
-  flywheel_inertia: {value: 0.028, unit: kg m2, status: estimated, source: "10,000 rpm で約 15 kJ を蓄え、150 rpm 前後で 3 秒ほど回せる量"}
-  engage_ratio:     {value: 55, unit: "", status: estimated, source: "はずみ車からリングギアまでの減速比。はずみ車 10,000 rpm でエンジン約 180 rpm"}
-  clutch_torque:    {value: 650, unit: N m, status: estimated, source: "多板クラッチの滑りトルク(クランク軸換算)"}
-  spin_up_time:     {value: 12.0, unit: s, status: estimated, source: "二人で回して約 10〜15 秒(写真・回想からの推定)"}
-  gear_teeth:       {value: "17,23,41", unit: "", status: provisional, source: "増速歯車列の歯数(音の高さを決める)。資料なし"}
+  crank_rpm:        {value: 70, unit: rpm, status: confirmed, source: "D 656/21 p.15: Das Schwungrad des Anlassers hat bei etwa 70 U/Min. der Handkurbel eine Drehzahl von ungefähr 10 000 U/Min."}
+  step_up_ratio:    {value: 143, unit: "", status: derived, source: "同: 10,000 / 70。鎖(24:18)も含む、手回しの棒からはずみ車まで"}
+  flywheel_inertia: {value: 0.0285, unit: kg m2, status: derived, source: "本拠の CAD のはずみ車(cad/tiger_cad/engine_aux.py inertia_wheel: 外径 158、幅 74、縁の厚さ 24、鋼)の形から計算。外形は D 655/31c p.143 の写真の比率で、中の形は CAD の推定。10,000 rpm で 15.6 kJ。D 656/21 p.15「エンジンを数回(einige Male)回せるだけの量」にも合う(計算では点火なしで約 5 回転)。前の版 0.028"}
+  men_power:        {value: 780, unit: W, status: derived, source: "二人分。ふつうの兵士 13 人が腕で 30 秒全力で回した平均 390 ± 40 W(DTIC ADA167636、Table 2)× 2"}
+  men_torque:       {value: 125, unit: N m, status: estimated, source: "回し始めの力。一人 250 N × 棒の腕 0.25 m × 2 人"}
+  loss_time:        {value: 60, unit: s, status: estimated, source: "回すのをやめたはずみ車が 1/e に落ちるまで(軸受・歯車・風)。Bf 109 の Bosch 製(161:1、約 14,000 rpm)を回した人の話で、手回し 90 rpm 相当から 60 rpm 相当まで約 15 秒 = 37 秒(ww2aircraft.net の投稿)。風の損は回転の 1.8 乗なので 10,000 rpm では長くなる。前の版 40"}
+  engage_ratio:     {value: 55, unit: "", status: estimated, source: "はずみ車からリングギアまでの減速比 = 遊星 5.84 × 歯輪 113 / ピニオン 12(歯数は本拠の CAD の engine_aux.yaml)。はずみ車 10,000 rpm でエンジン約 180 rpm"}
+  clutch_torque:    {value: 650, unit: N m, status: estimated, source: "多板クラッチが滑り始めるトルク(クランク軸換算)。調整できる(D 656/21 p.16)が値は書かれていない"}
+  gear_teeth:       {value: "84,84,58", unit: "", status: estimated, source: "鳴る 3 つのかみ合い: 増速の遊星 2 段(内歯 84、太陽 9 → 1 段 10.36、2 段と鎖 24:18 で 143)と、減速の遊星(内歯 58、太陽 12 → 5.84)。遊星であることは D 656/21 p.15 で確定、歯数は資料なし。直径 90 の箱に入るモジュール 1.5 で選んだ"}
