@@ -463,13 +463,16 @@ def plant_materials() -> list[str]:
     return [m.get_name() for m in made]
 
 
-def assets() -> dict:
-    """All that is not in a level."""
+def assets(new: bool = False) -> dict:
+    """All that is not in a level. new: terrain/out was just made anew and is to replace the soil that is in the project."""
     info = _info()
+    soil = FILES / f"{NAME}_soil.r8"
+    if not new and soil.exists() and soil.read_bytes() != (OUT / "soil.r8").read_bytes():
+        raise RuntimeError(f"{OUT} is not of the same version as {soil.name}: run terrain/build_terrain.py; if the ground was changed on purpose, then assets(new=True) or land(new=True)")
     _wind(_kind()[1])
     half = float(info["half"])
     FILES.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(OUT / "soil.r8", FILES / f"{NAME}_soil.r8")
+    shutil.copyfile(OUT / "soil.r8", soil)
     tex = {n: _texture(OUT / f"{n}.png", f"T_{n}", False, True, whole=True) for n in ("ground", "fields")}
     tex |= {n: _texture(OUT / f"{n}.png", f"T_{n}", True, True) for n in ("outside_near", "outside_far")}
     for kind in GROUND:
@@ -636,10 +639,10 @@ def _landscape(info: dict, material):
     return land
 
 
-def land() -> dict:
-    """The level with the ground, the hills outside and the sky, made anew."""
+def land(new: bool = False) -> dict:
+    """The level with the ground, the hills outside and the sky, made anew. new: as in assets()."""
     info = _info()
-    made = assets()
+    made = assets(new)
     if _assets.does_asset_exist(LAND):
         _levels().load_level(LAND)
         for a in _actors().get_all_level_actors():
