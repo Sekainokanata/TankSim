@@ -68,20 +68,25 @@ public:
     };
     void init(const Json& trackJson, int side, uint64_t seed);
     void set(State state, double gainDb);        // gainDb on top of squeal.gain_db
+    // Dust, rust and wear debris in a contact come and go while it slides, so a dry contact squeals only in patches
+    // (API 19). false: every contact squeals all the time, sample for sample as API 18
+    void setPatches(bool on) { patches_ = on; }
     State state() const { return state_; }
     // adds to out[place], n <= BLOCK; no allocation
     void process(const Input& in, int n, float* const* out);
 private:
     enum { SPR_IN, SPR_OUT, IDL_IN, IDL_OUT, FIRST, LAST, GUIDE1, GUIDE_IDL = GUIDE1 + 8, GUIDE_SPR, COUNT };
-    struct Spot { SquealContact c; double offset = 0, force = 0, last = 0, wobble = 0, fall = 0; long long link = -1; Place at = Sprocket; };
+    struct Spot { SquealContact c; double offset = 0, force = 0, last = 0, wobble = 0, fall = 0, patch = 0; long long link = -1; Place at = Sprocket; };
     std::array<Spot, COUNT> spots_;
     std::array<FallingFriction, 4> friction_;
     double extraLoss_[4] = {}, fallShare_[4] = {}, sideMu_[4] = {}, sideShear_[4] = {};
     std::vector<double> squeaky_, tune_, x_;
     double pitch_ = 0.13, pin_ = 0.014, bend_[3] = {0.4155, 0.41, 0.43}, rest_ = 6150, wobble_ = 0, wobbleWay_ = 0.015, slide_ = 0.175, touch_ = 0, wheelLoad_ = 34950;
     double base_ = 1, gain_ = 1, pull_ = 0, yaw_ = 0, s_ = 0, wander_[8] = {}, level_ = 0;
+    double patchFrom_ = 0, patchSoft_ = 1, patchWay_ = 0.3, patchCommon_ = 0, common_ = 0;
+    bool patches_ = true;
     State state_ = Off, now_ = Dry;
-    Rng rng_;
+    Rng rng_, patchRng_;
     std::array<double, BLOCK> N_{}, V_{};
     std::array<std::array<double, BLOCK>, PLACES> sum_{};
 };

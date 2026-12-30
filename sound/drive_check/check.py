@@ -138,7 +138,7 @@ def main() -> int:
         if name == "plain":
             ours = np.fromfile(out / "squeal.wav", "<f4", offset=44).reshape(-1, 2)
             more = [10 * np.log10(((ours - raw)[int(a * 48000):int(b * 48000)] ** 2).mean() / (raw[int(a * 48000):int(b * 48000)] ** 2).mean() + 1e-9) for a, b in ((5, 8), (10, 11))]
-            check(-10 < more[0] < 15, f"squeal: {more[0]:+.0f} dB against the rest in the tight turn")
+            check(-15 < more[0] < 10, f"squeal: {more[0]:+.0f} dB against the rest in the tight turn")
             check(more[1] < -20, f"squeal: gone when it stands ({more[1]:+.0f} dB)")
         if name == "turn":
             curve, straight = (d["slide"][(t > a) & (t < b)].mean() for a, b in ((4.8, 5.9), (2.5, 3.9)))

@@ -26,7 +26,8 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 18  /* 18 (2026-12-30): the squeal of the tracks (tanksnd_vehicle_set_squeal);
+#define TANKSND_API_VERSION 19  /* 19 (2026-12-31): the squeal comes and goes (tanksnd_vehicle_set_squeal_steady);
+                                 * 18 (2026-12-30): the squeal of the tracks (tanksnd_vehicle_set_squeal);
                                  * 17 (2026-12-30): slopes and hills between source and listener (tanksnd_*_set_terrain);
                                  * 16 (2026-12-30): the start by hand (tanksnd_vehicle_engine);
                                  * 15 (2026-12-30): the machine gun in the hull's front plate (tanksnd_vehicle_bow_mg);
@@ -546,6 +547,9 @@ void tanksnd_vehicle_set_terrain(tanksnd_vehicle* v, const float* heights, int n
  * host has to give nothing else. OFF (default): not one sample different. Before begin, on its thread; fades in 50 ms. */
 enum { TANKSND_SQUEAL_OFF = 0, TANKSND_SQUEAL_DRY = 1, TANKSND_SQUEAL_WET = 2, TANKSND_SQUEAL_MUD = 3 };
 void tanksnd_vehicle_set_squeal(tanksnd_vehicle* v, int state, double gain_db);
+/* API 19: dust, rust and debris in the contacts come and go while they slide, so each one squeals only now and then, as in the
+ * recordings (squeal.patch_* of the data). steady = 1: all of them all the time, as API 18. Default 0; before begin, on its thread. */
+void tanksnd_vehicle_set_squeal_steady(tanksnd_vehicle* v, int steady);
 void tanksnd_vehicle_render(tanksnd_vehicle* v, int frame, const float* exhaust_l, const float* exhaust_r,
                             const float* intake, const tanksnd_vehicle_listener* listener, float* left, float* right);
 const tanksnd_drivetrain* tanksnd_vehicle_drivetrain(const tanksnd_vehicle* v);   /* gear, speed, events ... */

@@ -88,6 +88,7 @@ namespace TankVehicleSound
 		}
 		/** TANKSND_SQUEAL_*, dB on top of the data's squeal.gain_db. */
 		void SetSqueal(int State, double GainDb) { tanksnd_vehicle_set_squeal(Vehicle, State, GainDb); }
+		void SetSquealSteady(bool bSteady) { tanksnd_vehicle_set_squeal_steady(Vehicle, bSteady ? 1 : 0); }
 		/** A projectile arrives. False without the data or when there are too many at a time. */
 		bool Impact(const tanksnd_hit& Hit) { return tanksnd_vehicle_hit(Vehicle, &Hit) == 0; }
 		void SetFanStage(int Stage) { tanksnd_vehicle_set_fan_stage(Vehicle, Stage); }

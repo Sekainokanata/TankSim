@@ -109,6 +109,7 @@ void TrackSqueal::init(const Json& J, int side, uint64_t seed) {
     slide_ = S("guide_height") / S("wheel_radius");
     touch_ = S("guide_touch"); wobble_ = S("load_wobble"); wobbleWay_ = S("wobble_way");
     wheelLoad_ = P.get("ground_slide.rest_load_n");
+    patchFrom_ = S("patch_from"); patchSoft_ = S("patch_soft"); patchWay_ = S("patch_way"); patchCommon_ = S("patch_common");
     base_ = std::pow(10.0, S("gain_db") / 20);
     const char* names[4] = {"", "dry", "wet", "mud"};
     for (int k = Dry; k <= Mud; ++k) {
@@ -146,6 +147,9 @@ void TrackSqueal::init(const Json& J, int side, uint64_t seed) {
              : i == FIRST || i < GUIDE1 + 3 ? WheelsFront : i < GUIDE1 + 6 ? WheelsMid : WheelsRear;
         if (i == LAST) s.at = WheelsRear;
     }
+    patchRng_.reseed(seed * 10 + 5 + uint64_t(side));      // a stream of its own: the rest stays as it was
+    common_ = patchRng_.normal();
+    for (Spot& s : spots_) s.patch = patchRng_.normal();
     s_ = pull_ = yaw_ = level_ = 0;
     for (double& w : wander_) w = 0;
 }
@@ -197,8 +201,11 @@ void TrackSqueal::process(const Input& in, int n, float* const* out) {
     const FallingFriction& mu = friction_[size_t(now_)];
     for (auto& s : sum_) std::fill_n(s.begin(), n, 0.0);
     const double links = double(squeaky_.size());
+    const double keep = std::exp(-travelled / patchWay_), renew = std::sqrt(1 - keep * keep);
+    if (patches_) common_ = keep * common_ + renew * patchRng_.normal();
     for (int i = 0; i < COUNT; ++i) {
         Spot& s = spots_[size_t(i)];
+        if (patches_) s.patch = keep * s.patch + renew * patchRng_.normal();
         if (!rests) s.force += 0.3 * (target[i] - s.force);
         if (((s.force < 1 && s.last < 1) || rests) && s.c.quiet()) { s.last = 0; continue; }
         const bool pin = i < GUIDE1;
@@ -224,7 +231,12 @@ void TrackSqueal::process(const Input& in, int n, float* const* out) {
             s.fall = std::min(fallShare_[now_] * squeaky_[w], 1.0);
             s.c.tune(tune_[w], extraLoss_[now_]);
         }
-        s.c.process(mu, s.fall, N_.data(), V_.data(), n, base_ * gain_, sum_[size_t(s.at)].data());
+        double fall = s.fall;
+        if (patches_) {
+            const double z = patchCommon_ * common_ + std::sqrt(1 - patchCommon_ * patchCommon_) * s.patch;
+            fall *= std::clamp((z - patchFrom_) / patchSoft_, 0.0, 1.0);
+        }
+        s.c.process(mu, fall, N_.data(), V_.data(), n, base_ * gain_, sum_[size_t(s.at)].data());
     }
     s_ += travelled;
     if (s_ > 1e4 * pitch_ * links) s_ -= 1e4 * pitch_ * links;
