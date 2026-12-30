@@ -76,8 +76,17 @@ namespace TigerDrive
 		struct FTile
 		{
 			int I = 0, J = 0;                        // covers the points I * Cells .. I * Cells + Cells - 1
-			bool bChanged = false;                   // for whoever draws it
+			bool bChanged = false;                   // for whoever draws it, who also sets it back with Drawn
+			int From[2] = {Cells, Cells}, To[2] = {-1, -1};   // the points that changed since then lie between these
+			void Touch(int A, int B)
+			{
+				bChanged = true;
+				From[0] = A < From[0] ? A : From[0]; From[1] = B < From[1] ? B : From[1];
+				To[0] = A > To[0] ? A : To[0]; To[1] = B > To[1] ? B : To[1];
+			}
+			void Drawn() { bChanged = false; From[0] = From[1] = Cells; To[0] = To[1] = -1; }
 			float Depth[Cells][Cells] = {};
+			unsigned char Print[Cells][Cells][4] = {};   // of the links there, see TigerPrint.h
 		};
 
 		FRuts() = default;
@@ -88,8 +97,16 @@ namespace TigerDrive
 		void Clear();
 		double Depth(double X, double Y) const;
 		double PointDepth(int I, int J) const;
-		/** Press a line across the track down to this depth: Half to each side of (X, Y) along the unit (Lx, Ly). */
-		void Press(double X, double Y, double Lx, double Ly, double Half, double To);
+		/** The print at a point; null where no tile is. */
+		const unsigned char* PointPrint(int I, int J) const;
+		bool Has(int TileI, int TileJ) const { return Find(TileI, TileJ) >= 0; }
+		/** Press a line across the track down to this depth: Half to each side of (X, Y) along the unit (Lx, Ly). Track: 0 left, 1 right, -1 something else. */
+		void Press(double X, double Y, double Lx, double Ly, double Half, double To, int Track = -1);
+		/**
+		 * The links that leave the ground on this line keep their print: (Ax, Ay) forward, Phase the place of the line
+		 * in a link (0 rear pin .. 1 front pin), Period the length of a print (m), Slip as in TigerPrint.h. Only where it is pressed.
+		 */
+		void Mark(double X, double Y, double Ax, double Ay, double Half, double Phase, double Period, double Slip, bool bScraped, int Sd);
 		int Num() const { return Count < Most ? Count : Most; }
 		FTile& Tile(int K) { return Tiles[K]; }
 
@@ -290,8 +307,9 @@ namespace TigerDrive
 		double Curve(double Rpm) const;
 		double Contact(IGround& Ground, const FVec& Centre, double Radius, double Reach, FVec& Normal, FVec& Point) const;
 		void TightTrack(const FWheel* Row, double* Fx, double* Fz, double* Lift) const;
-		double Settle(IGround& Ground, const FVec& Foot, const FVec& Ahead, double Load, double Dt, double& Sink, int& Soil, FVec& Hold);
+		double Settle(IGround& Ground, int Sd, const FVec& Foot, const FVec& Ahead, double Load, double Dt, double& Sink, int& Soil, FVec& Hold);
 		void Push(const FVec& Force, const FVec& Point);
+		double LinkPhase(int Sd, double X) const;       // place of a point of the lower run in its link, in pitches, X in the vehicle frame
 
 		FParams P;
 		FVec Position, Velocity;             // centre of gravity, world
