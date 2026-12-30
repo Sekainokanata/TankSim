@@ -93,6 +93,6 @@ view:
   hatch_time:  {value: 1.2, unit: s, status: estimated, source: "車長ハッチを開け閉めする時間"}
   lamp:        {value: 40, unit: lm, status: estimated, source: "天井の灯1つ。12 V 5 W の電球(約 8 lm/W)"}
   # レベルの太陽は 8 lx で、実際(約 10 万 lx)よりずっと暗い。灯を実際の明るさの比にすると車内が見えないので、灯は見やすさで決める
-  lamp_slit:   {value: 5, unit: lm, status: estimated, source: "のぞき孔・視察口の前にいるときの、灯1つ。壁が外の景色より暗く見える明るさ"}
-  white:       {value: [3600, 5500], unit: K, status: estimated, source: "目が慣れて白く見える色。車内、のぞき孔の前。灯は 2,600 K、昼の光は 6,500 K"}
+  lamp_slit:   {value: 15, unit: lm, status: estimated, source: "のぞき孔・視察口の前にいるときの、灯1つ。壁が外の景色より暗く見える明るさ"}
+  white:       {value: [3000, 5500], unit: K, status: estimated, source: "目が慣れて白く見える色。車内、のぞき孔の前。灯は 2,600 K、昼の光は 6,500 K"}
   slit_exposure: {value: 2.0, unit: EV100, status: estimated, source: "のぞき孔の前で、目が暗さに慣れる限り。レベルの明るい地面が約 2.6"}
