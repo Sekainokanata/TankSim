@@ -700,6 +700,12 @@ def turret(rig: Rig, vehicle: dict) -> None:
 
     sight_and_balancer(rig, je)
 
+    # the hatch of the commander, by hand
+    rig.channel("commander_hatch")
+    m = np.array(rig.inst["turret_cupola_hatch"]["matrix"])
+    at, axis = tu.hatch_hinge()
+    rig.move("turret_cupola_hatch", rig.joint("rotate", {"commander_hatch": 1.0}, (m @ [*at, 1])[:3], m[:3, :3] @ axis))
+
     # oil pump and motor: rotors, and vanes that follow the eccentric casing ring
     motor = rig.movers["turret_motor_rotor"][0]
     ax = np.array(rig.inst["turret_pump_rotor"]["matrix"])
@@ -836,7 +842,7 @@ def covers(rig: Rig) -> dict:
     fixed = [n for n in rig.inst if still(n)]
     shell = [n for n in fixed if n.startswith(tuple(f"hull_{s}" for s in skin)) or
              rig.inst[n]["node"] in ("Turret", "Turret_carried", "Hull_carried", "Drivetrain_cases")]
-    shell += [n for n in rig.inst if n not in fixed and rig.inst[n]["node"] == "Hull_carried"]      # the antenna, which moves
+    shell += [n for n in rig.inst if n not in fixed and (rig.inst[n]["node"] == "Hull_carried" or n == "turret_cupola_hatch")]      # the antenna and the hatch, which move
     return {"shell": shell, "fixed": fixed}
 
 
@@ -910,7 +916,7 @@ def main(out: Path) -> None:
         "channels": ch,
         "gears": GEARS, "steers": STEERS, "fan_stages": FAN_STAGES,
         "limits": {"elevation": [tu.EL.min, tu.EL.max], "recoil": [0, tu.GU.recoil_max],
-                   "traverse_deg_per_s": tu.TV.power_deg_per_s},
+                   "traverse_deg_per_s": tu.TV.power_deg_per_s, "commander_hatch": [0, tu.CU.hatch_open]},
         "track_mm_per_sprocket_deg": rg.TR.pitch * rg.SP.teeth / 360, "track_gauge": dt.TRACK_GAUGE,
         # row per gear and steering position (gears first); three numbers per body channel
         "motion_channels": bodies,

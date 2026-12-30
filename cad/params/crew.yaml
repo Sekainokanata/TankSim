@@ -1,0 +1,92 @@
+# 乗員の目: 砲手の照準器 TZF 9b の見え方と、砲手・車長・装填手・操縦手の目の位置。cad/build_crew.py が UE/TankSim/Content/TankSim/Crew/crew.txt に書き出す。
+# 計算は UE/TankSim/Source/TankSim/Crew/SightPicture(UE に依存しない)、検査は sim/sight_check/check.py。
+# status: confirmed = 一次資料 / derived = 資料から計算、または図の計測 / estimated = 推定
+#
+# 主な資料
+#   D 656/22   Tiger E 砲塔の整備書(1943-03)。TZF 9b の倍率・視野・目盛りの説明。文は https://sites.google.com/view/panzerfibel/study-of-tzf-9b-gun-sight の引用
+#   目盛りの図  ボービントンの Tiger 131 の照準器の写真を写し取った図(同じ頁)。円と三角の位置を画素で測った。図そのものはリポジトリに入れない
+#   TM-E 30-451 米陸軍省 1945。https://lonesentry.com/blog/german-tank-and-armored-car-sights.html
+#   TTT 8      TZF 5b の光学の実測(米陸軍省 1942-09-24)。https://lonesentry.com/articles/ttt08/coaxial-sighting-telescope.html
+#   B:<名前>   David Byrden, tiger1.info の頁(Tiger 131 の実測)
+
+sight:
+  power:       {value: 2.5, unit: "", status: confirmed, source: "D 656/22(TM-E 30-451 は 2.4)"}
+  field:       {value: 436, unit: m at 1000 m, status: confirmed, source: "D 656/22。角度で 24.6°(TM-E 30-451 は 26°)"}
+  # 目盛りの板: 上の指針が今の距離を指す。角は指針から右回り、距離 100 m ごと
+  gun_marks:   {value: [0.0, 2.7, 5.6, 8.6, 11.7, 14.9, 18.2, 21.6, 25.1, 28.8, 32.5, 36.3, 40.2, 44.2, 48.3, 52.4, 56.7, 61.0, 65.4, 69.9, 74.4, 79.0, 83.7, 88.4, 93.2, 98.1, 103.0, 108.0, 113.0, 118.1, 123.2, 128.3, 133.5, 138.7, 144.0, 149.3, 154.6, 160.0, 165.3, 170.7, 176.1], unit: deg at 100 m, status: derived, source: "目盛りの図の 8,8 cm の円 0〜40(41 個)に3次式を合わせた(差は平均 1.1°、最大 3°。写真の傾きの分)"}
+  mg_marks:    {value: [210.8, 215.3, 220.8, 227.1, 234.4, 242.8, 252.2, 262.9, 274.7, 287.8, 302.3, 318.2, 335.6], unit: deg at 100 m, status: derived, source: "同 M.G. の円 1〜12。0 は図にないので式の先。D 656/22 は円 13 個"}
+  ring:        {value: 128, unit: mil, status: derived, source: "円の並ぶ半径。三角の間隔(4 mil)と比べた"}
+  dot:         {value: 2.0, unit: mil, status: derived, source: "円の半径。同"}
+  digits:      {value: 116, unit: mil, status: derived, source: "数字の中心の半径。同"}
+  digit_high:  {value: 7.0, unit: mil, status: derived, source: "数字の高さ。同"}
+  names:       {value: 140, unit: mil, status: derived, source: "8,8 cm と M.G. の文字の半径。同"}
+  name_angles: {value: [97.5, 274.8], unit: deg on the plate, status: derived, source: "同 向き。8,8 cm、M.G."}
+  pointer:     {value: [136, 6.0], unit: mil, status: derived, source: "指針の先の半径と、縁での幅の半分。同"}
+  spacing:     {value: 4, unit: mil, status: confirmed, source: "三角の間隔(D 656/22)"}
+  main_spike:  {value: 4, unit: mil, status: derived, source: "中央の三角の幅と高さ。目盛りの図で 4.4 と 4.2"}
+  side_spike:  {value: 2, unit: mil, status: derived, source: "左右の山形の幅と高さ。同 2.6 と 2.2"}
+  line_top:    {value: 8, unit: mil, status: derived, source: "縦の線の上端。三角の頂点から下へ。同 7.8"}
+  stroke:      {value: 0.5, unit: mil, status: derived, source: "線の太さ。同 0.4〜0.7"}
+  # 対物レンズ(右の筒)。防盾の段付きの孔は turret.yaml の mantlet
+  objective:   {value: [117, 438, 70], unit: mm, status: derived, source: "砲耳から前・左・上。左右は孔の中央 480(B:TurretProfileDimensions)から 42 右。前は D 656/22 Bild 34"}
+  pupil:       {value: 7.5, unit: mm, status: confirmed, source: "入射瞳の半径。TM-E 30-451: 直径 15 mm"}
+  glare:       {value: 0.145, unit: "", status: estimated, source: "明るい視野の中の黒い所の明るさ。TZF 5b の実測(TTT 8)。同じ Leitz の、同じような枚数のレンズなので使う"}
+  # 照準のハンドル。1回転の角は D 656/22(旋回 0.5°、俯仰 0.97°)
+  traverse_turn: {value: 0.5, unit: deg, status: confirmed, source: "旋回ハンドル1回転。turret.yaml と同じ"}
+  elevation_turn: {value: 0.97, unit: deg, status: confirmed, source: "俯仰ハンドル1回転。turret.yaml と同じ"}
+  turns:       {value: 2.0, unit: 1/s, status: estimated, source: "片手で速く回せる限り"}
+
+# 目の位置。pivot は首の軸(砲塔の人は砲塔の座標 u 前・v 左・w 底から上、車体の人は車両座標 X・Y・Z)。
+# 目は pivot から、見る向きへ forward だけ水平に離れる。stoop: 上を見るとき頭を下げ、下を見るとき上げる(細い孔からのぞくため)。目の高さは -tan(上向きの角) × stoop だけ動く。
+# yaw は左が +、look は初めの向き(yaw, pitch)
+gunner:
+  frame:       {value: 1, unit: 0 hull 1 turret, status: confirmed, source: "砲塔と回る"}
+  pivot:       {value: [300, 480, 560], unit: mm, status: derived, source: "接眼部の端(砲耳の 756 後ろ、122 上。interior.yaml)の約 120 後ろ、少し上"}
+  forward:     {value: 60, unit: mm, status: estimated, source: "首から目まで"}
+  stoop:       {value: 0, unit: mm, status: estimated, source: "推定"}
+  yaw:         {value: [-120, 100], unit: deg, status: estimated, source: "座ったまま向ける範囲"}
+  pitch:       {value: [-70, 45], unit: deg, status: estimated, source: "同"}
+  look:        {value: [-20, -15], unit: deg, status: estimated, source: "砲とハンドルが見える向き"}
+  outside:     {value: 0, unit: "", status: confirmed, source: "頭は車内"}
+commander:
+  frame:       {value: 1, unit: 0 hull 1 turret, status: confirmed, source: "同"}
+  pivot:       {value: [-420, 540, 900], unit: mm, status: confirmed, source: "キューポラの中心、のぞき孔の高さ(turret.yaml cupola)。座面から孔まで約 790(B:Commanders-seat)"}
+  forward:     {value: 225, unit: mm, status: estimated, source: "孔の裏の厚いガラス(まだ形はない)に額を近づけた所"}
+  stoop:       {value: 160, unit: mm, status: derived, source: "目から孔の中央まで(壁の中ほどの半径 385 − 225)"}
+  yaw:         {value: [-180, 180], unit: deg, status: estimated, source: "座席で体を回す"}
+  pitch:       {value: [-9, 9], unit: deg, status: derived, source: "高さ 15 mm、厚さ 75〜95 mm の孔を通る角"}
+  look:        {value: [0, 0], unit: deg, status: confirmed, source: "前の孔"}
+  outside:     {value: 0, unit: "", status: confirmed, source: "同"}
+hatch:
+  frame:       {value: 1, unit: 0 hull 1 turret, status: confirmed, source: "同"}
+  pivot:       {value: [-420, 540, 1330], unit: mm, status: estimated, source: "上の座に座り、頭を出した高さ。キューポラの上面 1080 の 250 上"}
+  forward:     {value: 70, unit: mm, status: estimated, source: "首から目まで"}
+  stoop:       {value: 0, unit: mm, status: estimated, source: "推定"}
+  yaw:         {value: [-180, 180], unit: deg, status: estimated, source: "推定"}
+  pitch:       {value: [-60, 60], unit: deg, status: estimated, source: "推定"}
+  look:        {value: [0, -3], unit: deg, status: estimated, source: "推定"}
+  outside:     {value: 1, unit: "", status: confirmed, source: "ハッチを開けて頭は車外。音も車外"}
+loader:
+  frame:       {value: 1, unit: 0 hull 1 turret, status: confirmed, source: "同"}
+  pivot:       {value: [120, -600, 500], unit: mm, status: estimated, source: "後ろ向きの席(座面 -257、管 u 352)から約 750 上"}
+  forward:     {value: 60, unit: mm, status: estimated, source: "推定"}
+  stoop:       {value: 0, unit: mm, status: estimated, source: "推定"}
+  yaw:         {value: [-30, 260], unit: deg, status: estimated, source: "推定"}
+  pitch:       {value: [-75, 45], unit: deg, status: estimated, source: "推定"}
+  look:        {value: [120, -25], unit: deg, status: estimated, source: "砲尾が見える向き"}
+  outside:     {value: 0, unit: "", status: confirmed, source: "推定"}
+driver:
+  frame:       {value: 0, unit: 0 hull 1 turret, status: confirmed, source: "車体"}
+  pivot:       {value: [0, 600, 1547], unit: mm, status: derived, source: "視察口の中心(hull.yaml visor)。X は build_crew.py が前面板の内側の面から入れる"}
+  forward:     {value: -210, unit: mm, status: estimated, source: "目は孔の内側の面から 210 後ろ(厚いガラスと枠の分)"}
+  stoop:       {value: 300, unit: mm, status: derived, source: "目から、孔のいちばん狭い所(前面板の外の盾)まで"}
+  yaw:         {value: [-35, 35], unit: deg, status: estimated, source: "推定"}
+  pitch:       {value: [-12, 8], unit: deg, status: estimated, source: "推定"}
+  look:        {value: [0, -1], unit: deg, status: estimated, source: "推定"}
+  outside:     {value: 0, unit: "", status: confirmed, source: "推定"}
+
+view:
+  wide:        {value: 80, unit: deg, status: estimated, source: "肉眼の視点の、画面の横の角"}
+  near:        {value: 2, unit: cm, status: estimated, source: "目のすぐ前の物が切れない距離"}
+  hatch_time:  {value: 1.2, unit: s, status: estimated, source: "車長ハッチを開け閉めする時間"}
+  lamp:        {value: 40, unit: lm, status: estimated, source: "天井の灯1つ。12 V 5 W の電球(約 8 lm/W)"}

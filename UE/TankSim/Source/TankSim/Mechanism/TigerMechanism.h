@@ -26,6 +26,9 @@
 //   I / K           gun up / down     F  fire     Y  Pzgr. 39 / Sprgr. for the next loading     Space  machine gun     B  fan stage
 //   T               time 1, 1/10, 1/100               H  show all, without shell, moving parts only
 //   M               sound: outside at the camera / at the driver's seat / off
+//   C               eyes of the crew: sight, gunner, commander at the slits, commander out of the hatch, loader, driver; Shift+C: back
+//   in the sight:   mouse  hand wheels of turret and gun     wheel  range     Z  scale of the gun / of the machine gun
+//                   left button  fire     right button  machine gun
 //   Home            back to the start
 
 #pragma once
@@ -45,6 +48,7 @@ enum class ETigerCover : uint8 { All, NoShell, MovingOnly };
 
 class UCameraComponent;
 class FTigerBatch;
+class FTigerCrew;
 class FTigerGround;
 class FTigerSoil;
 class UMaterialInterface;
@@ -221,6 +225,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetCover(ETigerCover Cover);
 
+	/** While playing: 0 from outside, 1 sight, 2 gunner, 3 commander at the slits, 4 commander out of the hatch, 5 loader, 6 driver (Crew/TigerCrew.h). */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void SetCrewView(int32 View);
+
+	/** The knob of the sight: scale of the machine gun or of the gun, range in m. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void SetSight(bool bMachineGun, double Range);
+
+	/** View, scale, range (m), mil that the spikes are down, place of the eye (cm) and the direction from it over the middle spike. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	TArray<double> GetCrewState() const;
+
 	/** While playing: see bBatch. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetBatched(bool bTogether);
@@ -236,6 +252,7 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual bool ShouldTickIfViewportsOnly() const override { return bPreviewInEditor; }
+	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
 #if WITH_EDITOR
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& Event) override;
 #endif
@@ -322,6 +339,9 @@ private:
 	bool TurretDriveIn() const;
 
 	void KeySteer(bool bLeft);
+	/** The next view of the crew, or the last one before. */
+	void StepCrewView(int32 By);
+	bool InSight() const;
 
 	bool bLoaded = false;
 	TArray<FName> ChannelNames;
@@ -340,6 +360,8 @@ private:
 	double MmPerSprocketDeg = 0;
 	double ElevationMin = 0, ElevationMax = 0, RecoilMax = 0, TraverseMax = 0;
 	int32 ChCrank = 0, ChFan = 0, ChOil = 0, ChHand = 0, ChElevation = 0, ChRecoil = 0, ChShaft = 0, ChBilge = 0, ChSelector = 0, ChAntennaRoll = 0, ChAntennaTilt = 0;
+	int32 ChHatch = INDEX_NONE;                   // of the commander; not in a rig file from before 2026-12-30
+	double HatchMax = 0;                          // deg
 
 	double ConeOpen[2] = {}, ClawsEnter = 0;          // of the lever: the cone is wide open from .. to; the claws of the pump begin
 	double PumpPitch = 0, PumpRate = 0;               // of its claws, deg of the crank; pump over crank
@@ -379,6 +401,8 @@ private:
 	FVector Trunnion = FVector::ZeroVector;       // m, right-handed
 	double TurretAxisX = 0;
 	double SinceShift = 0;
+	TUniquePtr<FTigerCrew> Crew;                  // only while playing
+	ETigerHearing HearingBefore = ETigerHearing::Outside;       // the views of the crew
 	double SoundClock = 0;
 	bool bSoundJump = true;
 
