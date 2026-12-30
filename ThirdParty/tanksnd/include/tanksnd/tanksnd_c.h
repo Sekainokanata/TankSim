@@ -517,6 +517,8 @@ enum { TANKSND_ENGINE_STOP = 0, TANKSND_ENGINE_RUN = 1, TANKSND_ENGINE_START = 2
        TANKSND_ENGINE_HAND_CRANK = 3, TANKSND_ENGINE_HAND_LEVER = 4 };
 void tanksnd_vehicle_engine(tanksnd_vehicle* v, int what);
 double tanksnd_vehicle_hand_crank_rpm(const tanksnd_vehicle* v);     /* the flywheel turns 143 times as fast */
+/* The speed that the host has, before HAND_CRANK and HAND_LEVER: both then take the same curve. Nothing while the lever is in. */
+void tanksnd_vehicle_set_hand_crank(tanksnd_vehicle* v, double rpm);
 /* After begin: which of the coming cylinders burn, for the host's exhaust. Returns how many were decided in
  * this block, in their order (fired[i] = 1 burns, 0 only pumps); -1 = all of them burn, -2 = none. */
 int tanksnd_vehicle_ignition(const tanksnd_vehicle* v, int frame, const int** fired);

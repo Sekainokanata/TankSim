@@ -1234,6 +1234,7 @@ void tanksnd_vehicle_engine(tanksnd_vehicle* v, int what) {
     v->engine = what;
 }
 double tanksnd_vehicle_hand_crank_rpm(const tanksnd_vehicle* v) { return v->hand.handleRpm(); }
+void tanksnd_vehicle_set_hand_crank(tanksnd_vehicle* v, double rpm) { v->hand.set(rpm); }
 int tanksnd_vehicle_ignition(const tanksnd_vehicle* v, int frame, const int** fired) {
     if (fired) *fired = v->frames[frame].fired.data();
     return v->frames[frame].decided;

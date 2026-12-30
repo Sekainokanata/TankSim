@@ -752,6 +752,9 @@ TigerDrive::FInput ATigerMechanism::Pedals() const
 	In.FanStage = FanStage;
 	In.bIgnition = bIgnition;
 	In.StartTime = StartClock;
+	In.StartLevel = StartLevel;
+	In.bHandCranks = bHandCranks;
+	In.HandCrankRpm = HandCrank.Rpm;
 	In.Traverse = TraverseRate / TraverseMax;
 	In.HandAngle = FMath::DegreesToRadians(Channels[ChHand]);
 	In.Elevation = FMath::DegreesToRadians(Channels[ChElevation]);
@@ -854,10 +857,17 @@ void ATigerMechanism::Advance(float Seconds)
 	{
 		const double Was[3] = {Drive.CrankAngle, Drive.SideAngle[0], Drive.SideAngle[1]};
 		StepDrive(Dt);
-		if (StartClock >= 0.0 && (StartClock += Dt) >= TigerDrive::StartSeconds())
+		if (StartClock < 0.0)
 		{
+			HandCrank.Step(Dt, bHandCranks);
+		}
+		else if ((StartClock += Dt) >= TigerDrive::StartSeconds(StartLevel))
+		{
+			bIgnition = TigerDrive::StartCatches(StartLevel);
+			Gear = bIgnition && bAutoShift ? 1 : 0;
 			StartClock = -1.0;
-			Gear = bAutoShift ? 1 : 0;
+			StartLevel = -1;
+			HandCrank.Rpm = 0.0;                    // the engine has taken what was in the flywheel
 		}
 		Crank = FMath::RadiansToDegrees(Drive.CrankAngle - Was[0]);
 		Turned = FVector2D(FMath::RadiansToDegrees(Drive.SideAngle[0] - Was[1]), FMath::RadiansToDegrees(Drive.SideAngle[1] - Was[2]));
@@ -1043,6 +1053,9 @@ void ATigerMechanism::ResetPose()
 	bCoaxTrigger = bHullTrigger = false;
 	bIgnition = true;
 	StartClock = -1.0;
+	StartLevel = -1;
+	HandCrank = TigerDrive::FHandCrank();
+	bHandCranks = false;
 	TurretLever = 0;
 	StandTurret = TigerDrive::FTurret();
 	Antenna = TigerDrive::FAntenna();
@@ -1089,7 +1102,11 @@ void ATigerMechanism::SwitchEngine()
 	{
 		return;
 	}
-	if (bIgnition)
+	if (bHandCranks)
+	{
+		bHandCranks = false;
+	}
+	else if (bIgnition)
 	{
 		bIgnition = false;
 		Gear = 0;
@@ -1100,6 +1117,28 @@ void ATigerMechanism::SwitchEngine()
 		bIgnition = true;
 		StartClock = 0.0;
 	}
+}
+
+void ATigerMechanism::StartByHand()
+{
+	if (!bOnGround || StartClock >= 0.0 || bIgnition || Drive.Crank >= 1.0)
+	{
+		return;
+	}
+	if (!bHandCranks)
+	{
+		bHandCranks = true;
+		return;
+	}
+	bHandCranks = false;
+	bIgnition = true;
+	StartLevel = HandCrank.Level();
+	StartClock = 0.0;
+}
+
+TArray<double> ATigerMechanism::GetStartState() const
+{
+	return {HandCrank.Rpm, bHandCranks ? 1.0 : 0.0, StartClock, bIgnition ? 1.0 : 0.0, bOnGround ? Drive.Crank * 30.0 / UE_DOUBLE_PI : EffectiveRpm()};
 }
 
 void ATigerMechanism::SetCover(ETigerCover Cover)
@@ -1583,12 +1622,12 @@ void ATigerMechanism::Bindings()
 		On(Digits[K], IE_Pressed, [this, K] { Gear = K + 1; });
 	}
 	On(EKeys::V, IE_Pressed, [this] { SetView(!bVehicleView || (Crew && Crew->View() != ETigerCrewView::None)); });
-	On(EKeys::C, IE_Pressed, [this]
+	auto Shifted = [this]
 	{
 		const APlayerController* Now = GetWorld()->GetFirstPlayerController();
-		const bool bBack = Now && (Now->IsInputKeyDown(EKeys::LeftShift) || Now->IsInputKeyDown(EKeys::RightShift));
-		StepCrewView(bBack ? -1 : 1);
-	});
+		return Now && (Now->IsInputKeyDown(EKeys::LeftShift) || Now->IsInputKeyDown(EKeys::RightShift));
+	};
+	On(EKeys::C, IE_Pressed, [this, Shifted] { StepCrewView(Shifted() ? -1 : 1); });
 	On(EKeys::Z, IE_Pressed, [this] { if (InSight()) { Crew->NextScale(); } });
 	On(EKeys::LeftMouseButton, IE_Pressed, [this] { if (InSight()) { Fire(); } });
 	On(EKeys::RightMouseButton, IE_Pressed, [this] { if (InSight()) { bCoaxTrigger = true; } });
@@ -1652,7 +1691,7 @@ void ATigerMechanism::Bindings()
 	Hold(EKeys::Right, HullYawRate, -10.f);
 	Hold(EKeys::Up, HullPitchRate, 10.f);
 	Hold(EKeys::Down, HullPitchRate, -10.f);
-	On(EKeys::X, IE_Pressed, [this] { SwitchEngine(); });
+	On(EKeys::X, IE_Pressed, [this, Shifted] { if (Shifted()) { StartByHand(); } else { SwitchEngine(); } });
 	On(EKeys::P, IE_Pressed, [this] { TurretLever = (TurretLever + 1) % 3; });
 	On(EKeys::B, IE_Pressed, [this] { FanStage = FanStage == 1 ? 2 : 1; });
 	On(EKeys::M, IE_Pressed, [this]
@@ -1683,9 +1722,12 @@ void ATigerMechanism::ShowStatus() const
 	const FString Heard = Hearing == ETigerHearing::Off ? FString(TEXT("off")) : TimeScale < 0.999f ? FString(TEXT("off in slow motion"))
 		: !Sound->bReady ? FString(TEXT("loading"))
 		: FString::Printf(TEXT("%s %.0f dB"), Hearing == ETigerHearing::Driver ? TEXT("driver's seat") : TEXT("outside"), Sound->LevelDb);
+	const FString Engine = StartClock >= 0.0 ? FString(TEXT(" (starting)")) : bIgnition ? FString()
+		: HandCrank.Rpm > 0.5 ? FString::Printf(TEXT(" (off, hand crank %.0f rpm%s)"), HandCrank.Rpm, HandCrank.Enough() ? TEXT(", fast enough: pull the lever") : TEXT(""))
+		: FString(TEXT(" (off)"));
 	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 0.f, FColor::Yellow, FString::Printf(
 		TEXT("engine %.0f rpm%s   gear %s   %s   %.1f km/h   sprockets L %.1f  R %.1f rpm   %s   turret %.1f deg   gun %.1f deg%s   fan stage %d   time x%g   sound %s"),
-		Rpm, !bIgnition ? TEXT(" (off)") : StartClock >= 0.0 ? TEXT(" (starting)") : TEXT(""), *GearText, SteerText[static_cast<int32>(ShownSteer)], GetSpeedKmh(), Left, Right, *Pedals,
+		Rpm, *Engine, *GearText, SteerText[static_cast<int32>(ShownSteer)], GetSpeedKmh(), Left, Right, *Pedals,
 		Channels[ChOil] + Channels[ChHand], Channels[ChElevation], RecoilClock >= 0.0 ? TEXT(", loading") : TEXT(""), FMath::Clamp(FanStage, 1, 2), TimeScale, *Heard));
 
 	const TigerDrive::FTurret& T = Turret();

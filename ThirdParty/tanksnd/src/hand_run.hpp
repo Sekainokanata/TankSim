@@ -29,6 +29,8 @@ public:
         phase_ = CRANK;
     }
     void rest() { if (phase_ == CRANK) phase_ = COAST; else if (phase_ >= LEVER) { renew(); phase_ = COAST; } }
+    // the speed the host has: the same level then, also where the sound has not heard them turn it
+    void set(double handleRpm) { if (phase_ < LEVER) engine_.starter().setFlywheel(std::max(handleRpm, 0.0) * p_->siUp * 2 * PI / 60); }
     void lever() { lever(level(handleRpm())); }
     void lever(int l) {
         if (phase_ >= LEVER || engine_.starter().flywheel() < 1) return;

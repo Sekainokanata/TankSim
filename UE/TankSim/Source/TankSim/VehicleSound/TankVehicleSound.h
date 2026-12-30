@@ -83,7 +83,14 @@ namespace TankVehicleSound
 		bool SetHatches(const char* State, double FadeSeconds = 0.3);
 		void SetHeadset(bool bOn);
 		/** TANKSND_ENGINE_*: only while the host moves the vehicle (tanksnd_vehicle_follow). */
-		void SetEngine(int What) { tanksnd_vehicle_engine(Vehicle, What); }
+		void SetEngine(int What, double HandCrankRpm = 0)
+		{
+			if (What == TANKSND_ENGINE_HAND_CRANK || What == TANKSND_ENGINE_HAND_LEVER)
+			{
+				tanksnd_vehicle_set_hand_crank(Vehicle, HandCrankRpm);
+			}
+			tanksnd_vehicle_engine(Vehicle, What);
+		}
 		tanksnd_vehicle* Get() const { return Vehicle; }
 
 		/** The state at the end of the block that was heard last. */

@@ -421,6 +421,7 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   - `TANKSND_ENGINE_HAND_CRANK`: 二人が後ろで回す。はずみ車が速くなり、約 45 秒でほぼいっぱい。`TANKSND_ENGINE_STOP` で手を離す(惰性で回り続け、鳴る)。
   - `TANKSND_ENGINE_HAND_LEVER`: レバーを入れる。1 回だけ。掛かれば自分で RUN、力が足りなければ自分で STOP に戻る。はずみ車が止まっていれば何もしない。
   - `tanksnd_vehicle_hand_crank_rpm(v)`: 手回しの回転数(はずみ車はその 143 倍)。
+  - `tanksnd_vehicle_set_hand_crank(v, rpm)`: ホストの手回しの回転数を渡す。`HAND_CRANK` と `HAND_LEVER` の直前に呼ぶと、画面と音が必ず同じ段を選ぶ(音を切っている間に回した場合も)。
   - ホストが渡すクランクの回転は `UE/.../Mechanism/EngineStartHand.h`(`tanksnd_start_trace data hand <EngineStartHand.h>` が書く)。手回しの速さを 2.5 rpm 刻みの 28 段に丸め、
     段ごとに 1 本の回転の線がある。音も同じ段に丸めて同じ計算を回す。燃える気筒は `tanksnd_vehicle_ignition` で、電動と同じ。
   - `data/engine_start.json` と `data/vehicle_mix.json`(音源 1 つ `hand_crank_port`)が変わったので、ライブラリと一緒に入れ替える。`data/interior` は焼き直さなくてよい。

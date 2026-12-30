@@ -381,6 +381,14 @@ int main() {
         tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_LEVER);                       // a second time changes nothing
         play(5);
         CHECK(fired > 20 && decided == -1, "%.0f rpm start it: %d cylinders burnt before it ran", left, fired);
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_STOP); play(1);
+        fired = 0;
+        tanksnd_vehicle_set_hand_crank(H, 60);
+        CHECK(std::fabs(tanksnd_vehicle_hand_crank_rpm(H) - 60) < 1e-9, "the speed of the host");
+        tanksnd_vehicle_engine(H, TANKSND_ENGINE_HAND_LEVER);
+        tanksnd_vehicle_set_hand_crank(H, 10);                                      // too late
+        play(5);
+        CHECK(fired > 20 && decided == -1, "60 rpm of the host start it: %d cylinders burnt", fired);
         l.reserve(size_t(60) * TANKSND_SAMPLE_RATE);
         const long taken = g_allocs.load();
         tanksnd_vehicle_engine(H, TANKSND_ENGINE_STOP); play(0.2);

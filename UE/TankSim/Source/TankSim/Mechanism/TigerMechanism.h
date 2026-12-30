@@ -37,6 +37,7 @@
 #include "GameFramework/Actor.h"
 #include "Antenna.h"
 #include "Controls.h"
+#include "HandCrank.h"
 #include "TigerDrive.h"
 #include "TigerMechanism.generated.h"
 
@@ -229,9 +230,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetHullGunTrigger(bool bPulled) { bHullTrigger = bPulled; }
 
-	/** On the ground: stops the engine, or starts it with the electric starter (4 s, EngineStart.h). Neutral until it runs. */
+	/** On the ground: stops the engine, or starts it with the electric starter (4 s, EngineStart.h). Neutral until it runs. The men at the hand crank let go. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SwitchEngine();
+
+	/** On the ground, while the engine stands: two men begin to turn the hand crank of the inertia starter; the next call pulls the lever. The
+	 *  engine starts when they have turned it for half a minute, else it stands again (HandCrank.h). */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void StartByHand();
+
+	/** For tests: rpm of the hand crank; 1 while the men turn it; s since the lever or the button of the starter, or -1; 1 with the ignition on; rpm of the engine. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	TArray<double> GetStartState() const;
 
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetCover(ETigerCover Cover);
@@ -393,6 +403,9 @@ private:
 	double RecoilClock = -1.0;                        // since the shot, until the gun is loaded again
 	bool bIgnition = true;                            // on the ground
 	double StartClock = -1.0;                         // since the button of the starter, while the engine starts
+	int32 StartLevel = -1;                            // of a start by hand, as in TigerDrive::FInput
+	TigerDrive::FHandCrank HandCrank;
+	bool bHandCranks = false;
 	bool bCoaxTrigger = false, bHullTrigger = false;  // what comes of it: UTigerShots
 	float HullYawRate = 0.f, HullPitchRate = 0.f;     // deg/s, by the arrow keys
 	bool bSoundFire = false;                          // a shot the sound does not know of yet
