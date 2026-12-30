@@ -200,6 +200,36 @@ bool ATigerMechanism::Load()
 	ChAntennaTilt = Index.FindChecked(TEXT("antenna_tilt"));
 	const int32* const Hatch = Index.Find(TEXT("commander_hatch"));
 	ChHatch = Hatch ? *Hatch : INDEX_NONE;
+	bHasControls = Root->HasField(TEXT("controls"));
+	if (bHasControls)
+	{
+		for (int32 K = 0; K < TigerDrive::FControls::Channels; ++K)
+		{
+			ChControls[K] = Index.FindChecked(FString(UTF8_TO_TCHAR(TigerDrive::FControls::Names[K])));
+		}
+		ChHullGun[0] = Index.FindChecked(TEXT("hullmg_yaw"));
+		ChHullGun[1] = Index.FindChecked(TEXT("hullmg_pitch"));
+		Controls = TigerDrive::FControls();
+		for (const auto& Pair : Root->GetObjectField(TEXT("controls"))->Values)
+		{
+			TArray<double> Numbers;
+			for (const TSharedPtr<FJsonValue>& V : Pair.Value->AsArray())
+			{
+				Numbers.Add(V->AsNumber());
+			}
+			const FString Name(Pair.Key);
+			if (!Controls.Set(TCHAR_TO_UTF8(*Name), Numbers.GetData(), Numbers.Num()))
+			{
+				UE_LOG(LogTigerMechanism, Error, TEXT("the rig file has a value for the controls that the program does not know: %s"), *Name);
+				return false;
+			}
+		}
+		if (const char* Missing = Controls.Missing())
+		{
+			UE_LOG(LogTigerMechanism, Error, TEXT("the rig file lacks the value %s of the controls"), UTF8_TO_TCHAR(Missing));
+			return false;
+		}
+	}
 	{
 		const TSharedPtr<FJsonObject> Lever = Root->GetObjectField(TEXT("turret_lever"));
 		ConeOpen[0] = Lever->GetArrayField(TEXT("open"))[0]->AsNumber();
@@ -384,6 +414,11 @@ bool ATigerMechanism::Load()
 	ElevationMax = Limits->GetArrayField(TEXT("elevation"))[1]->AsNumber();
 	RecoilMax = Limits->GetArrayField(TEXT("recoil"))[1]->AsNumber();
 	TraverseMax = Limits->GetNumberField(TEXT("traverse_deg_per_s"));
+	for (int32 K = 0; K < 2 && bHasControls; ++K)
+	{
+		const TArray<TSharedPtr<FJsonValue>>& P = Limits->GetArrayField(K == 0 ? TEXT("hullmg_yaw") : TEXT("hullmg_pitch"));
+		HullGunLimits[K] = FVector2D(P[0]->AsNumber(), P[1]->AsNumber());
+	}
 	HatchMax = ChHatch != INDEX_NONE ? Limits->GetArrayField(TEXT("commander_hatch"))[1]->AsNumber() : 0.0;
 
 	Channels.Init(0.0, ChannelNames.Num());
@@ -867,6 +902,7 @@ void ATigerMechanism::Advance(float Seconds)
 	{
 		Channels[ChHatch] = HatchMax * Smooth(Crew->HatchOpen());
 	}
+	StepControls(Dt);
 	// the gun stops at what stands on the hull: a hand wheel does not move it further in (the oil motor: TigerDrive.cpp)
 	const double Low = FMath::DegreesToRadians(Channels[ChElevation]);
 	auto Blocked = [&](double Hand) { return FMath::Abs(Values.WayOut(FMath::DegreesToRadians(Channels[ChOil] + Hand), Low)); };
@@ -897,6 +933,45 @@ void ATigerMechanism::Advance(float Seconds)
 	if (Soil && bOnGround)
 	{
 		Soil->Update(Drive.Ruts);
+	}
+}
+
+/** Wheel, pedals, levers and gauges of the driver as he drives; the machine gun in the front plate. */
+void ATigerMechanism::StepControls(double Dt)
+{
+	if (!bHasControls)
+	{
+		return;
+	}
+	const TigerDrive::FInput In = Pedals();
+	TigerDrive::FSeen Seen;
+	Seen.Gear = ShownGear;
+	Seen.Steer = static_cast<int32>(Steer);                    // the wheel goes first, the clutches of the steering follow
+	Seen.bShifting = In.bShifting;
+	Seen.bRuns = bIgnition && StartClock < 0.0;
+	Seen.Throttle = In.Throttle;
+	Seen.HandThrottle = bOnGround ? HandThrottle : 0.0;
+	Seen.Brake = In.Brake;
+	Seen.Clutch = bOnGround ? Drive.Clutch : 1.0;
+	Seen.Rpm = bOnGround ? Drive.Crank * 30.0 / UE_DOUBLE_PI : EffectiveRpm();
+	Seen.Kmh = GetSpeedKmh();
+	if (bControlsPlaced)
+	{
+		Controls.Step(Dt, Seen);
+	}
+	else
+	{
+		Controls.Place(Seen);
+		bControlsPlaced = true;
+	}
+	for (int32 K = 0; K < TigerDrive::FControls::Channels; ++K)
+	{
+		Channels[ChControls[K]] = Controls.Value[K];
+	}
+	const double Aim[2] = {HullGunYaw, HullGunPitch};
+	for (int32 K = 0; K < 2; ++K)
+	{
+		Channels[ChHullGun[K]] = FMath::Clamp(Aim[K], HullGunLimits[K].X, HullGunLimits[K].Y);
 	}
 }
 
@@ -972,6 +1047,7 @@ void ATigerMechanism::ResetPose()
 	TurretLever = 0;
 	StandTurret = TigerDrive::FTurret();
 	Antenna = TigerDrive::FAntenna();
+	bControlsPlaced = false;
 	StandTurret.Shaft = EffectiveRpm() * UE_DOUBLE_PI / 30.0;
 	BilgeSpeed = 0.0;
 	Shots->Clear();
