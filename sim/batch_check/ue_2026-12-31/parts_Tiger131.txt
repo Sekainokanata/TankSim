@@ -1,0 +1,44 @@
+{'priority': 'normal', 'in_front': False}
+                                            on 1     no status          on 2  no sun shade          on 3      pool 400          on 4   not batched          on 5
+fps                                        75.57         79.61         79.16         77.33         76.99         75.94         74.54         69.78         76.51
+FrameTime                                  13.23         12.56         12.63         12.93         12.99         13.17         13.42         14.33         13.07
+GameThreadTime                             13.23         12.55         12.63         12.93         12.98         13.16         13.41         14.32         13.06
+GPUTime                                     4.12          4.11          4.11          4.11          4.12          4.12          4.13          4.13          4.12
+UI                                          4.98          5.10          5.05          5.18          5.17          5.24          5.32          5.54          5.21
+TickActors                                  2.48          2.59          2.62          2.63          2.61          2.63          2.71          3.46          2.70
+EndOfFrameUpdates                           1.05          1.03          1.05          1.08          1.08          1.10          1.08          1.84          1.03
+DeferredTickTime                            0.79          0.19          0.19          0.19          0.20          0.20          0.20          0.19          0.20
+Landscape                                   0.02          0.02          0.03          0.03          0.02          0.03          0.02          0.03          0.02
+DrawCall/SlateUI                          198.00        197.00        198.00        198.00        198.00        198.00        198.00        198.00        198.00
+RHI/DrawCalls                             296.16        295.17        296.14        295.11        296.20        296.17        296.13        303.71        295.92
+ViewportMisc                                0.21          0.20          0.20          0.20          0.21          0.22          0.23          0.24          0.21
+DebugHUD                                    0.19          0.09          0.18          0.18          0.19          0.19          0.20          0.20          0.19
+Tickables                                   0.14          0.14          0.14          0.15          0.15          0.15          0.15          0.16          0.15
+WorldTickMisc                               0.14          0.14          0.14          0.14          0.15          0.14          0.15          0.13          0.15
+EventWait/EndPhysics                        0.10          0.10          0.10          0.10          0.10          0.11          0.10          0.13          0.10
+saved, ms: {
+ "no status": {
+  "FrameTime": 0.373,
+  "Exclusive/GameThread/UI": -0.089,
+  "Exclusive/GameThread/TickActors": -0.036,
+  "Exclusive/GameThread/EndOfFrameUpdates": 0.013
+ },
+ "no sun shade": {
+  "FrameTime": -0.121,
+  "Exclusive/GameThread/UI": -0.069,
+  "Exclusive/GameThread/TickActors": -0.018,
+  "Exclusive/GameThread/EndOfFrameUpdates": -0.016
+ },
+ "pool 400": {
+  "FrameTime": 0.035,
+  "Exclusive/GameThread/UI": 0.004,
+  "Exclusive/GameThread/TickActors": 0.033,
+  "Exclusive/GameThread/EndOfFrameUpdates": -0.019
+ },
+ "not batched": {
+  "FrameTime": -1.088,
+  "Exclusive/GameThread/UI": -0.274,
+  "Exclusive/GameThread/TickActors": -0.755,
+  "Exclusive/GameThread/EndOfFrameUpdates": -0.783
+ }
+}
