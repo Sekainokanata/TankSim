@@ -270,6 +270,22 @@ namespace TigerDrive
 		return N < 0 ? 0.0 : static_cast<double>(Tiles[N].Heap[I - A * Cells][J - B * Cells]);
 	}
 
+	double FRuts::SeenHeap(int I, int J) const
+	{
+		double Sum = 0, Of = 0;
+		for (int A = -1; A <= 1; ++A)
+		{
+			for (int B = -1; B <= 1; ++B)
+			{
+				const double Part = (A ? 1 : 2) * (B ? 1 : 2);
+				if (PointDepth(I + A, J + B) > 0.002) { continue; }
+				Sum += Part * PointHeap(I + A, J + B);
+				Of += Part;
+			}
+		}
+		return Of > 0 ? Sum / Of : 0;
+	}
+
 	void FRuts::Shove(double X, double Y, double Ax, double Ay, double Half, double Long, int Out, double Volume, double Slope)
 	{
 		constexpr int Far = 10;                       // points outwards

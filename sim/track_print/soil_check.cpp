@@ -299,8 +299,8 @@ int main(int Argc, char** Argv)
 				for (int J = 0; J < Row; ++J)
 				{
 					const std::size_t At = static_cast<std::size_t>((A - I0) * Cells + I) * Ny + (B - J0) * Cells + J;
-					if ((I == 0 && A > I0) || (J == 0 && B > J0)) { Seam = std::max(Seam, std::fabs(High[At] - (Out[I * Row + J] < 0 ? Out[I * Row + J] : Out[I * Row + J] + Ruts.PointHeap(A * Cells + I, B * Cells + J)))); }
-					High[At] = Out[I * Row + J] < 0 ? Out[I * Row + J] : Out[I * Row + J] + Ruts.PointHeap(A * Cells + I, B * Cells + J);
+					if ((I == 0 && A > I0) || (J == 0 && B > J0)) { Seam = std::max(Seam, std::fabs(High[At] - (Out[I * Row + J] < 0 ? Out[I * Row + J] : Out[I * Row + J] + Ruts.SeenHeap(A * Cells + I, B * Cells + J)))); }
+					High[At] = Out[I * Row + J] < 0 ? Out[I * Row + J] : Out[I * Row + J] + Ruts.SeenHeap(A * Cells + I, B * Cells + J);
 					Pressed[At] = Ruts.PointDepth(A * Cells + I, B * Cells + J);
 				}
 			}

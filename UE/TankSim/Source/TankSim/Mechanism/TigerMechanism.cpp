@@ -9,6 +9,7 @@
 #include "../VehicleSound/TankVehicleSoundComponent.h"
 
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/InputComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Dom/JsonObject.h"
@@ -21,6 +22,7 @@
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "TimerManager.h"
 
 #include <algorithm>
 
@@ -1362,6 +1364,17 @@ void ATigerMechanism::BeginPlay()
 	{
 		Bindings();
 		SetView(bOnGround);
+	}
+	// a game that starts by itself: dark until the light of the sky knows the clouds (0.8 s) and the plants have grown (about 2 s)
+	const APlayerController* Player = GetWorld()->WorldType == EWorldType::Game ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (Player && Player->PlayerCameraManager)
+	{
+		Player->PlayerCameraManager->StartCameraFade(1.f, 1.f, 2.5f, FLinearColor::Black, false, true);
+		FTimerHandle Open;
+		GetWorldTimerManager().SetTimer(Open, FTimerDelegate::CreateWeakLambda(Player->PlayerCameraManager.Get(), [Eyes = Player->PlayerCameraManager.Get()]
+		{
+			Eyes->StartCameraFade(1.f, 0.f, 0.8f, FLinearColor::Black);
+		}), 2.5f, false);
 	}
 }
 
