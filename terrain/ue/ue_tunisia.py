@@ -401,7 +401,9 @@ def _overcast(clouds: dict):
 # name: meshes, plants per 100 m2, seen until m, (smallest, largest), turned at random, on the slope, shadow
 # The stones are half a metre across at size 1. They have no collision, so none is larger than a track presses into the soil.
 GROW = {
-    "Crop": [("crop_near", 2, 400, 45, (1.0, 1.0), False, False, True), ("crop_far", 2, 110, 260, (0.95, 1.05), True, False, False)],
+    # near and mid: the density that gives a grid of 0.7 and of 1.4 m, on which their drilled rows meet (make_plants.py)
+    "Crop": [("crop_near", 2, 400, 45, (1.0, 1.0), False, False, True), ("crop_mid", 2, 100, 110, (1.0, 1.0), False, False, False),
+             ("crop_far", 2, 110, 260, (0.95, 1.05), True, False, False)],
     "Grass": [("grass_near", 2, 300, 40, (0.7, 1.15), True, True, True), ("grass_photo", 2, 150, 35, (0.8, 1.4), True, True, True), ("grass_far", 2, 90, 170, (0.8, 1.2), True, True, False)],
     "Flowers": [("flowers", 2, 55, 60, (0.8, 1.2), True, True, True), ("bush", 2, 2.2, 260, (0.6, 1.5), True, False, True)],
     "Stones": [("stone_small", 3, 60, 70, (0.12, 0.55), True, True, True), ("stone_large", 2, 1.6, 400, (0.5, 1.1), True, True, True)],
@@ -429,7 +431,7 @@ def _grass(meshes: dict) -> dict:
                 size.set_editor_property("min", small)
                 size.set_editor_property("max", large)
                 for key, value in {"grass_mesh": meshes[f"{family}_{k}"], "grass_density": share, "use_grid": True,
-                                   "placement_jitter": 0.0 if family == "crop_near" else 1.0, "start_cull_distance": ends[0],
+                                   "placement_jitter": 0.0 if family in ("crop_near", "crop_mid") else 1.0, "start_cull_distance": ends[0],
                                    "end_cull_distance": ends[1], "scaling": unreal.GrassScaling.UNIFORM, "scale_x": size,
                                    "random_rotation": turned, "align_to_surface": sloped, "cast_dynamic_shadow": shadow,
                                    "receives_decals": False, "affect_distance_field_lighting": False,
@@ -445,7 +447,8 @@ def _grass(meshes: dict) -> dict:
 def _plants(tex: dict, half: float, pressed) -> dict:
     ends = {family: far for rows in GROW.values() for family, _, _, far, *_ in rows}
     out = {n: _plant(f"M_{n.capitalize()}", k, tex, half, pressed) for k, n in enumerate(("crop", "grass", "flowers", "bush"))}
-    return out | {f"{n}_far": _plant(f"M_{n.capitalize()}Far", k, tex, half, pressed, ends[f"{n}_near"]) for k, n in enumerate(("crop", "grass"))}
+    before = {"crop_mid": "crop_near", "crop_far": "crop_mid", "grass_far": "grass_near"}      # each begins where the finer one ends
+    return out | {n: _plant("M_" + n.title().replace("_", ""), 0 if n.startswith("crop") else 1, tex, half, pressed, ends[finer]) for n, finer in before.items()}
 
 
 def _photo_plant(picture: str, tex: dict, half: float, pressed):
@@ -741,7 +744,7 @@ def check(points: int = 400) -> dict:
     edge = max(abs(_hit(world, half + d, y)[0] - _hit(world, half - d, y)[0]) for y in range(-1000, 1001, 100) for d in (0.05,))
     pixel = {}
     photo = [p.split(".")[0].rsplit("/", 1)[1] for p in _assets.list_assets(CONTENT, recursive=False)]
-    for name in (*(n for n in photo if n.startswith("M_") and (n.endswith("Photo") or n.startswith("M_Stone") and n != "M_Stone")), "M_Land", "M_LandTile", "M_Crop", "M_CropFar", "M_Grass", "M_GrassFar", "M_Flowers", "M_Bush", "M_Stone", "M_OutsideNear", "M_OutsideFar"):
+    for name in (*(n for n in photo if n.startswith("M_") and (n.endswith("Photo") or n.startswith("M_Stone") and n != "M_Stone")), "M_Land", "M_LandTile", "M_Crop", "M_CropMid", "M_CropFar", "M_Grass", "M_GrassFar", "M_Flowers", "M_Bush", "M_Stone", "M_OutsideNear", "M_OutsideFar"):
         pixel[name] = _lib.get_statistics(unreal.load_asset(f"{CONTENT}/{name}")).get_editor_property("num_pixel_shader_instructions")
     out = {"on_points_cm": round(100 * on, 2), "between_cm": round(100 * between, 2), "missed": missed, "step_at_the_border_cm": round(100 * edge, 1),
            "pixel_instructions": pixel}

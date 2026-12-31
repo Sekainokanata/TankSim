@@ -23,9 +23,10 @@ namespace
 	constexpr int32 PerFrame = 8;                     // tiles
 
 	/** What the material reads: red soft, green pressed, blue hard, alpha depth over 0.3 m. */
-	FLinearColor Tint(int32 Kind, double Depth)
+	FLinearColor Tint(int32 Kind, double Depth, double Heap = 0.0)
 	{
-		return FLinearColor(Kind == 2 ? 1.f : 0.f, static_cast<float>(FMath::Clamp(Depth / 0.12, 0.0, 1.0)), Kind == 0 ? 1.f : 0.f, static_cast<float>(FMath::Clamp(Depth / 0.3, 0.0, 1.0)));
+		// loose soil is as bare as pressed soil, but not as dark
+		return FLinearColor(Kind == 2 ? 1.f : 0.f, static_cast<float>(FMath::Max(FMath::Clamp(Depth / 0.12, 0.0, 1.0), FMath::Clamp(Heap / 0.05, 0.0, 0.5))), Kind == 0 ? 1.f : 0.f, static_cast<float>(FMath::Clamp(Depth / 0.3, 0.0, 1.0)));
 	}
 
 	// ---- on land
@@ -288,7 +289,7 @@ void FTigerSoil::Update(TigerDrive::FRuts& Ruts)
 }
 
 /** Kinds of ground, depths and prints from the ruts, the soil beside them (TigerPrint.h), and the way back to the flat ground where no tile follows. */
-void FTigerSoil::ShapeTile(const TigerDrive::FRuts& Ruts, int32 K, TArray<double>& Shape) const
+void FTigerSoil::ShapeTile(const TigerDrive::FRuts& Ruts, int32 K, TArray<double>& Shape, TArray<float>& Heap) const
 {
 	constexpr int32 Row = Cells + 1, Out = Row + 2, Wide = Out + 2 * TigerPrint::Reach;
 	const int32 I0 = Places[K].X * Cells, J0 = Places[K].Y * Cells;
@@ -310,6 +311,21 @@ void FTigerSoil::ShapeTile(const TigerDrive::FRuts& Ruts, int32 K, TArray<double
 	}
 	Shape.SetNumUninitialized(Out * Out);
 	TigerPrint::Shape(Depth.GetData(), Code.GetData(), Kinds.GetData(), Wide, Shape.GetData());
+
+	// the loose soil that a track pushed there in a turn
+	Heap.SetNumZeroed(Out * Out);
+	for (int32 I = 0; I < Out; ++I)
+	{
+		for (int32 J = 0; J < Out; ++J)
+		{
+			const int32 At = I * Out + J;
+			if (Shape[At] >= 0.0)
+			{
+				Heap[At] = static_cast<float>(Ruts.PointHeap(I0 + I - 1, J0 + J - 1));
+				Shape[At] += Heap[At];
+			}
+		}
+	}
 
 	bool bThere[3][3];
 	for (int32 A = 0; A < 3; ++A)
@@ -376,7 +392,8 @@ void FTigerSoil::DrawTile(const TigerDrive::FRuts& Ruts, int32 K)
 	constexpr int32 Row = Cells + 1;
 	const int32 I0 = Places[K].X * Cells, J0 = Places[K].Y * Cells, Ground = KindOfTile(Places[K].X, Places[K].Y);
 	TArray<double> Shape;
-	ShapeTile(Ruts, K, Shape);
+	TArray<float> Heap;
+	ShapeTile(Ruts, K, Shape, Heap);
 	TArray<FVector> Points, Normals;
 	TArray<FLinearColor> Colors;
 	TArray<FVector2D> UV, Slot;
@@ -392,7 +409,7 @@ void FTigerSoil::DrawTile(const TigerDrive::FRuts& Ruts, int32 K)
 			const int32 At = (I + 1) * (Row + 2) + J + 1;
 			Points.Add(FVector(I * Grid, -J * Grid, Shape[At]) * 100.0);
 			Normals.Add(FVector(-(Shape[At + Row + 2] - Shape[At - Row - 2]) / (2 * Grid), (Shape[At + 1] - Shape[At - 1]) / (2 * Grid), 1.0).GetSafeNormal());
-			Colors.Add(Tint(Ground, FMath::Max(0.0, -Shape[At])));
+			Colors.Add(Tint(Ground, FMath::Max(0.0, -Shape[At]), Heap[At]));
 			UV.Add(FVector2D(I * Grid, J * Grid));
 		}
 	}
@@ -489,7 +506,8 @@ void FTigerSoil::DrawTileOnLand(const TigerDrive::FRuts& Ruts, int32 K)
 
 	constexpr int32 Row = Cells + 1;
 	TArray<double> Shape;
-	ShapeTile(Ruts, K, Shape);
+	TArray<float> Heap;
+	ShapeTile(Ruts, K, Shape, Heap);
 
 	TArray<FVector> Points, Normals;
 	TArray<FLinearColor> Colors;
@@ -516,7 +534,7 @@ void FTigerSoil::DrawTileOnLand(const TigerDrive::FRuts& Ruts, int32 K)
 		const double Gy = Mix(false) + (Shape[At + 1] - Shape[At - 1]) / (2 * Grid);
 		Points.Add(FVector(I * Grid, -J * Grid, H - Base + Shape[At] - Lower) * 100.0);
 		Normals.Add(FVector(-Gx, Gy, 1.0).GetSafeNormal());
-		Colors.Add(Tint(KindOnLand((I0 + I) * Grid, (J0 + J) * Grid), FMath::Max(0.0, -Shape[At])));
+		Colors.Add(Tint(KindOnLand((I0 + I) * Grid, (J0 + J) * Grid), FMath::Max(0.0, -Shape[At]), Heap[At]));
 		UV.Add(FVector2D(I * Grid, J * Grid));
 	};
 	for (int32 I = 0; I < Row; ++I)
@@ -572,7 +590,8 @@ void FTigerSoil::DrawTileOnLand(const TigerDrive::FRuts& Ruts, int32 K)
 	{
 		for (int32 J = 0; J < Cells; ++J)
 		{
-			if (Shape[(I + 1) * (Row + 2) + J + 1] < 0.0)
+			const int32 At = (I + 1) * (Row + 2) + J + 1;
+			if (Shape[At] < 0.0 || Heap[At] > 0.03f)      // or under the soil that was pushed there
 			{
 				uint8& Value = Flat[(PressedPerTile - 1 - J / Each) * PressedPerTile + I / Each];
 				Value = static_cast<uint8>(FMath::Min(255, Value + 2 * 255 / (Each * Each)));      // full from half the points on

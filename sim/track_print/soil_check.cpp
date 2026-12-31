@@ -204,6 +204,35 @@ int main(int Argc, char** Argv)
 	}
 	Say("bytes", Worst[0] < 0.0123 && Worst[1] < 0.002 && Worst[2] < 0.0018 && Worst[3] < 0.0037, Format("heading within %.2f deg, along %.2f mm, across %.2f mm", Worst[0] * 180 / Pi, Worst[1] * 130, Worst[2] * 1000));
 
+	// a pile by itself: what is pushed there lies there, as steep as it may
+	{
+		auto Alone = std::make_unique<TigerDrive::FRuts>();
+		const double C = std::cos(0.4), Sn = std::sin(0.4);
+		for (int K = 0; K < 20; ++K) { Alone->Shove(1.3, -0.7, C, Sn, 0.36, 1.0, 1, 0.003, TigerPrint::HeapSlope[1]); }
+		double Sum = 0, High = 0;
+		for (int I = -60; I < 60; ++I) { for (int J = -60; J < 60; ++J) { const double H = Alone->PointHeap(I, J); Sum += H * Grid * Grid; High = std::max(High, H); } }
+		const double Top = std::sqrt(2 * TigerPrint::HeapSlope[1] * 0.06);
+		Say("a pile", std::fabs(Sum / 0.06 - 1) < 0.03 && High > 0.6 * Top && High < 1.2 * Top, Format("%.1f l of 60, %.0f mm high, as a wedge %.0f", 1000 * Sum, 1000 * High, 1000 * Top));
+	}
+	{
+		double Sum = 0, High = 0, Inside = 0;
+		for (int K = 0; K < Ruts.Num(); ++K)
+		{
+			for (int I = 0; I < Cells; ++I)
+			{
+				for (int J = 0; J < Cells; ++J)
+				{
+					const double H = Ruts.Tile(K).Heap[I][J];
+					Sum += H * Grid * Grid;
+					High = std::max(High, H);
+					Inside += Ruts.Tile(K).Depth[I][J] > 0.002f ? H * Grid * Grid : 0;
+				}
+			}
+		}
+		const bool bTurned = SteerAt < Seconds;
+		Say("soil pushed aside", Inside < 1e-3 + 0.01 * Sum && High < 0.45 && (bTurned ? High > 0.02 : High < 0.01), Format("%.0f l of loose soil, %.0f mm at most, %.2f l in the ruts", 1000 * Sum, 1000 * High, 1000 * Inside));
+	}
+
 	// along the ruts the phase of each point against the next one
 	if (SteerAt > Seconds)
 	{
@@ -270,8 +299,8 @@ int main(int Argc, char** Argv)
 				for (int J = 0; J < Row; ++J)
 				{
 					const std::size_t At = static_cast<std::size_t>((A - I0) * Cells + I) * Ny + (B - J0) * Cells + J;
-					if ((I == 0 && A > I0) || (J == 0 && B > J0)) { Seam = std::max(Seam, std::fabs(High[At] - Out[I * Row + J])); }
-					High[At] = Out[I * Row + J];
+					if ((I == 0 && A > I0) || (J == 0 && B > J0)) { Seam = std::max(Seam, std::fabs(High[At] - (Out[I * Row + J] < 0 ? Out[I * Row + J] : Out[I * Row + J] + Ruts.PointHeap(A * Cells + I, B * Cells + J)))); }
+					High[At] = Out[I * Row + J] < 0 ? Out[I * Row + J] : Out[I * Row + J] + Ruts.PointHeap(A * Cells + I, B * Cells + J);
 					Pressed[At] = Ruts.PointDepth(A * Cells + I, B * Cells + J);
 				}
 			}
