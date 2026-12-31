@@ -26,15 +26,17 @@ for (int K = 0; K < 130 && T < To; ++K)
 {
 	float3 X = O + D * min(T + Shift * Fine, To);
 	float4 V = 0;
-	if (Blend < 1)
+	// one of the two states, by the noise: they are at most a tenth of a second apart, and the frames before smooth it
+	bool bB = frac(Shift + 0.618034 * K) < Blend;
+	if (!bB)
 	{
 		float3 U = (X - CornerA) / (SideA * Count);
-		if (all(U == saturate(U))) { V += (1 - Blend) * Texture3DSampleLevel(VolA, VolASampler, U, 0); }
+		if (all(U == saturate(U))) { V = Texture3DSampleLevel(VolA, VolASampler, U, 0); }
 	}
-	if (Blend > 0)
+	else
 	{
 		float3 U = (X - CornerB) / (SideB * Count);
-		if (all(U == saturate(U))) { V += Blend * Texture3DSampleLevel(VolB, VolBSampler, U, 0); }
+		if (all(U == saturate(U))) { V = Texture3DSampleLevel(VolB, VolBSampler, U, 0); }
 	}
 	float Takes = (V.x + V.y) * Dense * Fade;
 	if (Takes < 1e-5)
@@ -42,8 +44,9 @@ for (int K = 0; K < 130 && T < To; ++K)
 		T += 2 * Fine;
 		continue;
 	}
-	float Step = min(Fine, To - T);
-	T += Fine;
+	// behind what covers it already, three times as far
+	float Step = min(Fine * (3 - 2 * Rest), To - T);
+	T += Step;
 	float Covered = 1 - exp(-Takes * Step);
 	float3 Light = ShotLight.Source(V.x, V.y, White, V.z, Cos, Sun, SunWay.z, Sky) + 0.2 * V.x / (V.x + V.y) * ShotLight.Glow(V.w * Dense);
 	Sum += Rest * Covered * Light;

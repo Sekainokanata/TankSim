@@ -83,12 +83,13 @@ struct FView
 };
 
 /** Of the pictures. */
-static FVec Eye(-6, 17, 2.6), LookTo(0.5, 0, 2.2);
+static FVec Eye(-6, 17, 2.6), LookTo(0.5, 0, 2.2), SunWay = FVec(-0.35, 0.55, 0.62).Unit();
+static double Zoom = 1;
 
 static void Draw(const FView& C, const std::vector<FBox>& Tank, const std::string& Name)
 {
 	constexpr int W = 480, H = 270;
-	const FVec Sun = FVec(-0.35, 0.55, 0.62).Unit();
+	const FVec Sun = SunWay;
 	const FVec Ahead = (LookTo - Eye).Unit(), Side = Ahead.Cross(FVec(0, 0, 1)).Unit(), Up = Side.Cross(Ahead);
 	std::vector<unsigned char> Image(W * H * 3);
 	const auto& Look = C.Look();
@@ -96,7 +97,7 @@ static void Draw(const FView& C, const std::vector<FBox>& Tank, const std::strin
 	{
 		for (int Col = 0; Col < W; ++Col)
 		{
-			const FVec D = (Ahead + Side * ((Col - W / 2) / 360.0) + Up * ((H / 2 - Row) / 360.0)).Unit();
+			const FVec D = (Ahead + Side * ((Col - W / 2) / (360.0 * Zoom)) + Up * ((H / 2 - Row) / (360.0 * Zoom))).Unit();
 			double Far = D.Z < 0 ? -Eye.Z / D.Z : 1e3;
 			FVec Behind = D.Z < 0 ? FVec(0.40, 0.33, 0.22) : FVec(0.42, 0.55, 0.75) + FVec(0.3, 0.25, 0.15) * (1 - D.Z);
 			for (const FBox& B : Tank)
@@ -160,7 +161,7 @@ static void Watch(FCloud& C, const std::vector<FBox>& Tank, double Seconds, cons
 		int Steps = 0;
 		while (C.Time() < Was + Go - 1e-6 && !C.Over()) { C.Run(Was + Go - C.Time(), 1, TwoCores); ++Steps; }
 		const auto T1 = std::chrono::steady_clock::now();
-		C.Shine(FVec(-0.35, 0.55, 0.62).Unit());
+		C.Shine(SunWay);
 		const auto T2 = std::chrono::steady_clock::now();
 		T = C.Time();
 		double Deep = 0, Top = 0;
@@ -266,7 +267,7 @@ static void Compare(const FParams& P, bool bImpact, double Seconds, double Cell,
 {
 	std::vector<FBox> Tank;
 	FCloud C = Scene(P, bImpact, Cell, Tank);
-	const FVec Sun = FVec(-0.35, 0.55, 0.62).Unit();
+	const FVec Sun = SunWay;
 	std::printf("begin cell %.3f corner %.2f %.2f %.2f smoke %.4f dust %.3f\n", C.Cell(), C.Corner().X, C.Corner().Y, C.Corner().Z, C.SmokeMass(), C.DustMass());
 	FCloudPlan Plan;
 	FCloudStart Start;
@@ -339,7 +340,7 @@ static void Stream(FParams P, double Fires, double Seconds, double Cell, const s
 {
 	constexpr int Fine = FCloudPlan::Finer;
 	P.Wind[0] = P.Wind[1] = 0;
-	const FVec Tip(0, 0, 2.27), Bore(1, 0, 0), Sun = FVec(-0.35, 0.55, 0.62).Unit();
+	const FVec Tip(0, 0, 2.27), Bore(1, 0, 0), Sun = SunWay;
 	FDice Dice(3);
 	FPuff Gas[MachineParts];
 	MachinePuffs(P, Tip, Bore, Dice, Gas);
@@ -422,7 +423,7 @@ static int Nonsense(const FParams& P)
 {
 	std::vector<FBox> Tank;
 	const FCloud C = Scene(P, true, 0.16, Tank);
-	const FVec Sun = FVec(-0.35, 0.55, 0.62).Unit();
+	const FVec Sun = SunWay;
 	FCloudPlan Plan;
 	FCloudStart Start;
 	Plan.Begin(C, Start);
@@ -673,7 +674,12 @@ int main(int Count, char** Words)
 		}
 		else if (Word == "eye")
 		{
-			In >> Eye.X >> Eye.Y >> Eye.Z >> LookTo.X >> LookTo.Y >> LookTo.Z;
+			In >> Eye.X >> Eye.Y >> Eye.Z >> LookTo.X >> LookTo.Y >> LookTo.Z >> Zoom;
+		}
+		else if (Word == "sun")
+		{
+			In >> SunWay.X >> SunWay.Y >> SunWay.Z;
+			SunWay = SunWay.Unit();
 		}
 		else if (Word == "nonsense")
 		{

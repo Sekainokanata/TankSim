@@ -68,7 +68,7 @@ void FFakeCard::Run(const std::vector<Shot::FCloudPass>& Passes)
 	static void (*const Kernels[])(int3) = {ScPassFloor, ScPassSolid, ScPassOpen, ScPassShare, ScPassCurl, ScPassTurn, ScPassPush, ScPassDiverge, ScPassSmooth,
 		ScPassZero, ScPassRestrict, ScPassProlong, ScPassProject, ScPassForth, ScPassCarry, ScPassRegrid, ScPassColumns, ScPassRows, ScPassTotal, ScPassScale,
 		ScPassLook, ScPassSoft, ScPassSun, ScPassPicture, ScPassGive, ScPassFineBegin, ScPassStir, ScPassFineGive, ScPassFinePush,
-		ScPassFineForth, ScPassFineCarry, ScPassFineDown, ScPassFineRegrid};
+		ScPassFineForth, ScPassFineCarry, ScPassFineDown, ScPassFineRegrid, ScPassFineSun};
 	static_assert(sizeof(Kernels) / sizeof(Kernels[0]) == Shot::CloudKernels);
 	for (const Shot::FCloudPass& Q : Passes)
 	{

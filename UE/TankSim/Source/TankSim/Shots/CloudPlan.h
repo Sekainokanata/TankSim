@@ -16,7 +16,7 @@ namespace Shot
 	{
 		CloudFloor, CloudSolid, CloudOpen, CloudShare, CloudCurl, CloudTurn, CloudPush, CloudDiverge, CloudSmooth, CloudZero, CloudRestrict, CloudProlong,
 		CloudProject, CloudForth, CloudCarry, CloudRegrid, CloudColumns, CloudRows, CloudTotal, CloudScale, CloudLook, CloudSoft, CloudSun, CloudPicture, CloudGive,
-		CloudFineBegin, CloudStir, CloudFineGive, CloudFinePush, CloudFineForth, CloudFineCarry, CloudFineDown, CloudFineRegrid, CloudKernels
+		CloudFineBegin, CloudStir, CloudFineGive, CloudFinePush, CloudFineForth, CloudFineCarry, CloudFineDown, CloudFineRegrid, CloudFineSun, CloudKernels
 	};
 
 	struct FCloudPass

@@ -394,6 +394,7 @@ namespace Shot
 		for (int A = 0; A < 3; ++A) { Turn(CloudSoft, A); }
 		Turn(CloudSun, 0);
 		for (int A = 3; A < 6; ++A) { Turn(CloudSoft, A); }
+		if (bFine) { AddFine(Out, CloudFineSun, Side, Half, 1); }
 		AddFine(Out, CloudPicture, Side, Half, bFine ? 1 : 0);
 		return Done;
 	}

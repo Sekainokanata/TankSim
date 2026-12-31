@@ -781,39 +781,77 @@ float4 ScReadLook(float3 X)
 		lerp(lerp(CloudLook[N + Z], CloudLook[N + Z + 1], A), lerp(CloudLook[N + Z + Y], CloudLook[N + Z + Y + 1], A), B), C);
 }
 
-/** Half of the fine cubes (CloudC[10].y), or only what the cubes of the air know (CloudC[10].w = 0). */
+/** Light that a small cube takes out by its smoke and by its dust, 1/m, but no more than two times exp(-1) on the way through it: nobody sees the
+ *  difference, and between cubes that differ by more than that their edges would show. */
+float2 ScSeen(int N)
+{
+	const float2 M = CloudFine[N];
+	const float Smoke = CloudC[6].z * M.x, Dust = CloudC[6].w * M.y, Less = 1.f / (1.f + 0.25f * ScSide() * (Smoke + Dust));
+	return float2(Smoke * Less, Dust * Less);
+}
+
+float ScTakesFine(float3 X, int First)
+{
+	const int I = int(X.x), J = int(X.y), K = int(X.z), N = First + ScTiny(I, J, K), Y = ScFx, Z = ScFx * ScFy;
+	const float A = X.x - float(I), B = X.y - float(J), C = X.z - float(K);
+	const float2 Sum = lerp(lerp(lerp(ScSeen(N), ScSeen(N + 1), A), lerp(ScSeen(N + Y), ScSeen(N + Y + 1), A), B),
+		lerp(lerp(ScSeen(N + Z), ScSeen(N + Z + 1), A), lerp(ScSeen(N + Z + Y), ScSeen(N + Z + Y + 1), A), B), C);
+	return Sum.x + Sum.y;
+}
+
+/** Part of the sun that arrives, into CloudFineForth: through the small cubes for a while, then what the cubes of the air know. */
+void ScPassFineSun(int3 Id)
+{
+	if (Id.x >= ScFx || Id.y >= ScFy || Id.z >= ScFz) { return; }
+	const int First = ScTo() * ScFine, N = ScTiny(Id.x, Id.y, Id.z);
+	const float4 Rough = ScReadLook(ScWithin(ScOfFine(Id)));
+	float Arrives = Rough.z;
+	if (Rough.x + Rough.y > 1e-5f)
+	{
+		const float2 Own = ScSeen(First + N);
+		const float3 Sun = float3(CloudC[11].x, CloudC[11].y, CloudC[11].z), Step = Sun * (1.f / max(abs(Sun.x), max(abs(Sun.y), abs(Sun.z))));
+		float3 P = float3(float(Id.x), float(Id.y), float(Id.z));
+		float Tau = 0.5f * (Own.x + Own.y);
+		bool bOut = false;
+		for (int Row = 0; Row < 10; ++Row)
+		{
+			P = P + Step;
+			if (P.x < 0.f || P.y < 0.f || P.z < 0.f || P.x > float(ScFx) - 1.001f || P.y > float(ScFy) - 1.001f || P.z > float(ScFz) - 1.001f)
+			{
+				bOut = true;
+				break;
+			}
+			Tau += ScTakesFine(P, First);
+		}
+		const float Beyond = bOut ? 1.f : ScReadLook(ScWithin(float3(0.5f * P.x - 0.25f, 0.5f * P.y - 0.25f, 0.5f * P.z - 0.25f))).z;
+		Arrives = exp(-0.5f * ScSide() * length(Step) * Tau) * Beyond;
+	}
+	CloudFineForth[N] = float2(Arrives, 0.f);
+}
+
+/** Half of the fine cubes (CloudC[10].y), or only what the cubes of the air know (CloudC[10].w = 0). In thick smoke all changes from one
+ *  cube to the next: without the mean over the neighbours their layers show as stripes. */
 void ScPassPicture(int3 Id)
 {
 	if (Id.x >= ScFx || Id.y >= ScFy || Id.z >= ScFz) { return; }
-	const float3 X = ScOfFine(Id);
-	float4 Out = ScReadLook(ScWithin(X));
+	float4 Out = ScReadLook(ScWithin(ScOfFine(Id)));
 	if (CloudC[10].w > 0.f)
 	{
-		const int First = ScTo() * ScFine, N = First + ScTiny(Id.x, Id.y, Id.z), Y = ScFx, Z = ScFx * ScFy;
+		const int Own = ScTiny(Id.x, Id.y, Id.z), N = ScTo() * ScFine + Own, Y = ScFx, Z = ScFx * ScFy;
 		const bool bInside = Id.x > 0 && Id.y > 0 && Id.z > 0 && Id.x < ScFx - 1 && Id.y < ScFy - 1 && Id.z < ScFz - 1;
 		if (Out.x + Out.y > 1e-5f && bInside)
 		{
 			const float2 Due = ScDue();
-			float2 M = CloudFine[N] * 0.4f + (CloudFine[N - 1] + CloudFine[N + 1] + CloudFine[N - Y] + CloudFine[N + Y] + CloudFine[N - Z] + CloudFine[N + Z]) * 0.1f;
-			// towards the sun through the small cubes for a while, then what the cubes of the air know
-			const float3 Sun = float3(CloudC[11].x, CloudC[11].y, CloudC[11].z);
-			float Tau = 0.5f * (CloudC[6].z * M.x + CloudC[6].w * M.y);
-			float3 P = float3(float(Id.x), float(Id.y), float(Id.z));
-			const float3 Step = Sun * (1.f / max(abs(Sun.x), max(abs(Sun.y), abs(Sun.z))));
-			bool bOut = false;
-			for (int Row = 0; Row < 10; ++Row)
+			const float2 M = ScSeen(N) * 0.4f + (ScSeen(N - 1) + ScSeen(N + 1) + ScSeen(N - Y) + ScSeen(N + Y) + ScSeen(N - Z) + ScSeen(N + Z)) * 0.1f;
+			float Sun = 0.f;
+			for (int L = 0; L < 27; ++L)
 			{
-				P = P + Step;
-				if (P.x < 0.f || P.y < 0.f || P.z < 0.f || P.x > float(ScFx) - 1.001f || P.y > float(ScFy) - 1.001f || P.z > float(ScFz) - 1.001f)
-				{
-					bOut = true;
-					break;
-				}
-				const float2 Here = ScReadFine(P, First);
-				Tau += CloudC[6].z * Here.x + CloudC[6].w * Here.y;
+				const int Dx = L % 3 - 1, Dy = L / 3 % 3 - 1, Dz = L / 9 - 1;
+				const float Part = (Dx == 0 ? 0.5f : 0.25f) * (Dy == 0 ? 0.5f : 0.25f) * (Dz == 0 ? 0.5f : 0.25f);
+				const int Off = Dx + Dy * Y + Dz * Z;
+				Sun += Part * CloudFineForth[Own + Off].x;
 			}
-			const float Beyond = bOut ? 1.f : ScReadLook(ScWithin(float3(0.5f * P.x - 0.25f, 0.5f * P.y - 0.25f, 0.5f * P.z - 0.25f))).z;
-			Out = float4(CloudC[6].z * M.x * Due.x, CloudC[6].w * M.y * Due.y, exp(-0.5f * ScSide() * length(Step) * Tau) * Beyond, Out.w);
+			Out = float4(M.x * Due.x, M.y * Due.y, Sun, Out.w);
 		}
 		else { Out = float4(0.f, 0.f, Out.z, Out.w); }
 	}

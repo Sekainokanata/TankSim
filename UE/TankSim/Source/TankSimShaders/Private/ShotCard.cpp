@@ -13,7 +13,7 @@
 
 namespace
 {
-	constexpr int32 Kernels = 33;                 // ShotCloud.usf
+	constexpr int32 Kernels = 34;                 // ShotCloud.usf
 	constexpr int32 Group = 4;                    // cubes each way that go together, ShotCloud.usf
 	constexpr int32 MostOnTheWay = 8;
 }
