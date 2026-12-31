@@ -1,0 +1,276 @@
+{
+ "level": "Tunisia",
+ "viewport": [
+  2035.0,
+  711.0
+ ],
+ "stand_unit": {
+  "frameMs": 16.83,
+  "gameThreadMs": 17.02,
+  "renderThreadMs": 0.0,
+  "rhiThreadMs": 0.08,
+  "gpuMs": 10.64
+ },
+ "drive_stats": [
+  {
+   "t": 10,
+   "at": [
+    70.9906,
+    290.8479
+   ],
+   "kmh": 18.4,
+   "counters": {
+    "STAT_RayTracingGeometryResidentMemory": 364830720,
+    "STAT_RayTracingGeometryRequestedMemory": 345966720,
+    "STAT_RayTracingGeometryReferencedMemory": 332645120,
+    "STAT_RayTracingGeometryAlwaysResidentMemory": 53715072,
+    "STAT_RayTracingGeometryCount": 1735,
+    "STAT_RayTracingGeometryGroupCount": 780
+   }
+  },
+  {
+   "t": 21,
+   "at": [
+    2.6099,
+    227.7321
+   ],
+   "kmh": 39.3,
+   "counters": {
+    "STAT_RayTracingGeometryResidentMemory": 403701248,
+    "STAT_RayTracingGeometryRequestedMemory": 351365248,
+    "STAT_RayTracingGeometryReferencedMemory": 338043648,
+    "STAT_RayTracingGeometryAlwaysResidentMemory": 53715072,
+    "STAT_RayTracingGeometryCount": 1774,
+    "STAT_RayTracingGeometryGroupCount": 780
+   }
+  },
+  {
+   "t": 33,
+   "at": [
+    -61.9365,
+    108.6367
+   ],
+   "kmh": 39.4,
+   "counters": {
+    "STAT_RayTracingGeometryResidentMemory": 457575424,
+    "STAT_RayTracingGeometryRequestedMemory": 329789824,
+    "STAT_RayTracingGeometryReferencedMemory": 316471296,
+    "STAT_RayTracingGeometryAlwaysResidentMemory": 53715072,
+    "STAT_RayTracingGeometryCount": 1837,
+    "STAT_RayTracingGeometryGroupCount": 780
+   }
+  },
+  {
+   "t": 44,
+   "at": [
+    -83.4944,
+    -3.6965
+   ],
+   "kmh": 38.9,
+   "counters": {
+    "STAT_RayTracingGeometryResidentMemory": 521452032,
+    "STAT_RayTracingGeometryRequestedMemory": 329650560,
+    "STAT_RayTracingGeometryReferencedMemory": 316315904,
+    "STAT_RayTracingGeometryAlwaysResidentMemory": 53715072,
+    "STAT_RayTracingGeometryCount": 1916,
+    "STAT_RayTracingGeometryGroupCount": 780
+   }
+  },
+  {
+   "t": 54,
+   "at": [
+    -132.5569,
+    -105.5671
+   ],
+   "kmh": 40.1,
+   "counters": {
+    "STAT_RayTracingGeometryResidentMemory": 605275136,
+    "STAT_RayTracingGeometryRequestedMemory": 351383936,
+    "STAT_RayTracingGeometryReferencedMemory": 338065408,
+    "STAT_RayTracingGeometryAlwaysResidentMemory": 53715072,
+    "STAT_RayTracingGeometryCount": 2013,
+    "STAT_RayTracingGeometryGroupCount": 780
+   }
+  },
+  {
+   "t": 65,
+   "at": [
+    -204.5883,
+    -189.4581
+   ],
+   "kmh": 32.6,
+   "counters": {
+    "STAT_RayTracingGeometryResidentMemory": 660230144,
+    "STAT_RayTracingGeometryRequestedMemory": 324249344,
+    "STAT_RayTracingGeometryReferencedMemory": 310917120,
+    "STAT_RayTracingGeometryAlwaysResidentMemory": 53715072,
+    "STAT_RayTracingGeometryCount": 2087,
+    "STAT_RayTracingGeometryGroupCount": 780
+   }
+  },
+  {
+   "t": 75,
+   "at": [
+    -251.8633,
+    -244.1691
+   ],
+   "kmh": 16.8,
+   "counters": {
+    "STAT_RayTracingGeometryResidentMemory": 730299904,
+    "STAT_RayTracingGeometryRequestedMemory": 362136064,
+    "STAT_RayTracingGeometryReferencedMemory": 348808960,
+    "STAT_RayTracingGeometryAlwaysResidentMemory": 53715072,
+    "STAT_RayTracingGeometryCount": 2162,
+    "STAT_RayTracingGeometryGroupCount": 780
+   }
+  },
+  {
+   "t": 86,
+   "at": [
+    -278.5309,
+    -274.9771
+   ],
+   "kmh": 11.4,
+   "counters": {
+    "STAT_RayTracingGeometryResidentMemory": 744053248,
+    "STAT_RayTracingGeometryRequestedMemory": 351241984,
+    "STAT_RayTracingGeometryReferencedMemory": 337909760,
+    "STAT_RayTracingGeometryAlwaysResidentMemory": 53715072,
+    "STAT_RayTracingGeometryCount": 2184,
+    "STAT_RayTracingGeometryGroupCount": 780
+   }
+  },
+  {
+   "t": 96,
+   "at": [
+    -296.5008,
+    -308.4753
+   ],
+   "kmh": 11.5,
+   "counters": {
+    "STAT_RayTracingGeometryResidentMemory": 763830272,
+    "STAT_RayTracingGeometryRequestedMemory": 345940480,
+    "STAT_RayTracingGeometryReferencedMemory": 332613376,
+    "STAT_RayTracingGeometryAlwaysResidentMemory": 53715072,
+    "STAT_RayTracingGeometryCount": 2211,
+    "STAT_RayTracingGeometryGroupCount": 780
+   }
+  },
+  {
+   "t": 107,
+   "at": [
+    -300.8852,
+    -325.3473
+   ],
+   "kmh": 5.4,
+   "counters": {
+    "STAT_RayTracingGeometryResidentMemory": 770081792,
+    "STAT_RayTracingGeometryRequestedMemory": 340444928,
+    "STAT_RayTracingGeometryReferencedMemory": 327112704,
+    "STAT_RayTracingGeometryAlwaysResidentMemory": 53715072,
+    "STAT_RayTracingGeometryCount": 2221,
+    "STAT_RayTracingGeometryGroupCount": 780
+   }
+  },
+  {
+   "t": 117,
+   "at": [
+    -309.2338,
+    -338.1265
+   ],
+   "kmh": 5.4,
+   "counters": {
+    "STAT_RayTracingGeometryResidentMemory": 785880064,
+    "STAT_RayTracingGeometryRequestedMemory": 340563072,
+    "STAT_RayTracingGeometryReferencedMemory": 327241472,
+    "STAT_RayTracingGeometryAlwaysResidentMemory": 53715072,
+    "STAT_RayTracingGeometryCount": 2237,
+    "STAT_RayTracingGeometryGroupCount": 780
+   }
+  },
+  {
+   "t": 128,
+   "at": [
+    -320.7213,
+    -348.5908
+   ],
+   "kmh": 5.3,
+   "counters": {
+    "STAT_RayTracingGeometryResidentMemory": 796279808,
+    "STAT_RayTracingGeometryRequestedMemory": 340563072,
+    "STAT_RayTracingGeometryReferencedMemory": 327241472,
+    "STAT_RayTracingGeometryAlwaysResidentMemory": 53715072,
+    "STAT_RayTracingGeometryCount": 2249,
+    "STAT_RayTracingGeometryGroupCount": 780
+   }
+  }
+ ],
+ "drive_unit": {
+  "frameMs": 21.45,
+  "gameThreadMs": 21.5,
+  "renderThreadMs": 0.0,
+  "rhiThreadMs": 0.1,
+  "gpuMs": 15.18
+ },
+ "drive_first_20s": {
+  "s": 20.0,
+  "fps": 54.3,
+  "longest_ms": 30.1,
+  "p99_ms": 24.3,
+  "over_33": 0,
+  "over_100": 0,
+  "missing_samples": 0,
+  "top_kmh": 40.5
+ },
+ "drive": {
+  "s": 127.7,
+  "fps": 47.0,
+  "longest_ms": 74.7,
+  "p99_ms": 28.9,
+  "over_33": 19,
+  "over_100": 0,
+  "missing_samples": 256,
+  "top_kmh": 42.3
+ },
+ "longest": [
+  [
+   74.7,
+   114.4
+  ],
+  [
+   57.1,
+   114.9
+  ],
+  [
+   48.9,
+   53.8
+  ],
+  [
+   46.3,
+   117.3
+  ],
+  [
+   43.5,
+   118.3
+  ],
+  [
+   43.3,
+   114.5
+  ],
+  [
+   43.3,
+   93.7
+  ],
+  [
+   39.8,
+   42.6
+  ]
+ ],
+ "cvars": {
+  "r.Lumen.HardwareRayTracing": "1",
+  "r.RayTracing.ResidentGeometryMemoryPoolSizeInMB": "1024",
+  "r.RayTracing": "1"
+ },
+ "soil_meshes": 367,
+ "note": "the frame of 150 ms at the start is the first call of the measuring itself (it moved with that call in b1_small_pool)"
+}

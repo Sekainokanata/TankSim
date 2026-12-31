@@ -1,0 +1,151 @@
+{
+ "level": "Tunisia",
+ "viewport": [
+  2035.0,
+  711.0
+ ],
+ "ground_seen": [
+  [
+   -180,
+   1
+  ],
+  [
+   -170,
+   1
+  ],
+  [
+   -160,
+   3
+  ],
+  [
+   -150,
+   3
+  ],
+  [
+   -140,
+   3
+  ],
+  [
+   -130,
+   2
+  ],
+  [
+   -120,
+   2
+  ],
+  [
+   -110,
+   1
+  ],
+  [
+   -100,
+   2
+  ],
+  [
+   -90,
+   1
+  ],
+  [
+   -80,
+   1
+  ],
+  [
+   -70,
+   1
+  ],
+  [
+   160,
+   1
+  ],
+  [
+   170,
+   1
+  ]
+ ],
+ "turned_0": [
+  -136.0,
+  18.93
+ ],
+ "hull_0": {
+  "done": true,
+  "bursts": [
+   {
+    "spike_m": 188.5,
+    "hit_m": 189.4,
+    "up": 0.22,
+    "expected_up": 0.11,
+    "up_less_expected": 0.11,
+    "right": 1.59
+   },
+   {
+    "spike_m": 188.5,
+    "hit_m": 189.9,
+    "up": 0.45,
+    "expected_up": 0.1,
+    "up_less_expected": 0.34,
+    "right": 1.01
+   },
+   {
+    "spike_m": 188.5,
+    "hit_m": 188.8,
+    "up": 0.05,
+    "expected_up": 0.12,
+    "up_less_expected": -0.07,
+    "right": 1.42
+   },
+   {
+    "spike_m": 188.6,
+    "hit_m": 476.1,
+    "up": 36.15,
+    "expected_up": -3.44,
+    "up_less_expected": 39.58,
+    "right": 53.5
+   },
+   {
+    "spike_m": 188.6,
+    "hit_m": 188.2,
+    "up": -0.15,
+    "expected_up": 0.12,
+    "up_less_expected": -0.27,
+    "right": 1.64
+   },
+   {
+    "spike_m": 188.6,
+    "hit_m": 487.3,
+    "up": 34.76,
+    "expected_up": -3.59,
+    "up_less_expected": 38.35,
+    "right": 74.81
+   }
+  ],
+  "gun_left_deg": -2,
+  "gun_up_deg": 3.0,
+  "mean_mil": {
+   "up_less_expected": 13.01,
+   "right": 22.33
+  }
+ },
+ "mouse": {
+  "before": {
+   "hullmg_yaw": -2.0,
+   "hullmg_pitch": 3.0
+  },
+  "MouseX": {
+   "hullmg_yaw": -2.064,
+   "hullmg_pitch": 3.0
+  },
+  "MouseY": {
+   "hullmg_yaw": -2.064,
+   "hullmg_pitch": 3.064
+  }
+ },
+ "cams": [
+  "Camera"
+ ],
+ "cvars": {
+  "r.Lumen.HardwareRayTracing": "1",
+  "r.RayTracing.ResidentGeometryMemoryPoolSizeInMB": "1024",
+  "r.RayTracing": "1"
+ },
+ "soil_meshes": 17
+}

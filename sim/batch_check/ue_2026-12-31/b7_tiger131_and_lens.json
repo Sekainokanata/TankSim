@@ -1,0 +1,57 @@
+{
+ "level": "Tiger131",
+ "viewport": [
+  2035.0,
+  711.0
+ ],
+ "stand": {
+  "s": 10.0,
+  "fps": 63.0,
+  "longest_ms": 43.2,
+  "p99_ms": 21.4,
+  "over_33": 1,
+  "over_100": 0,
+  "missing_samples": 0,
+  "top_kmh": 0.0
+ },
+ "stand_unit": {
+  "frameMs": 16.44,
+  "gameThreadMs": 16.12,
+  "renderThreadMs": 0.0,
+  "rhiThreadMs": 0.09,
+  "gpuMs": 4.22
+ },
+ "drive": {
+  "s": 12.0,
+  "fps": 51.6,
+  "longest_ms": 30.8,
+  "p99_ms": 26.7,
+  "over_33": 0,
+  "over_100": 0,
+  "missing_samples": 0,
+  "top_kmh": 19.9
+ },
+ "drive_unit": {
+  "frameMs": 16.98,
+  "gameThreadMs": 17.71,
+  "renderThreadMs": 0.0,
+  "rhiThreadMs": 0.09,
+  "gpuMs": 4.57
+ },
+ "lens": {
+  "state": [
+   7.0,
+   1.0,
+   200.0,
+   1.9345,
+   29.59,
+   39.0,
+   162.04,
+   1.0,
+   0.0003,
+   -0.0019
+  ],
+  "fov": 85.75342559814453
+ },
+ "log_error": "Exception('TigerMechanism: Internal Error - ObjectInstance is null!')"
+}

@@ -1,0 +1,46 @@
+{
+ "check_drive_60": {
+  "standing_parts": 1728,
+  "standing_cm": [
+   0.0,
+   "bay_bearing_input_1_L"
+  ],
+  "x_after_8_s": 4.6596,
+  "ms_per_frame": 4.434,
+  "course": {
+   "x": 105.72,
+   "y": 1.087,
+   "highest": 4.412,
+   "pitch_deg": [
+    -22.5,
+    38.1
+   ],
+   "roll_deg": [
+    -1.3,
+    1.4
+   ],
+   "fastest_kmh": 18.9
+  },
+  "field": {
+   "x_after_8_s": 4.8336,
+   "sunk_mm": 38.8,
+   "ruts_kN": 6.18,
+   "tiles": 6
+  },
+  "turret": {
+   "deg_per_s_idling": 2.456,
+   "deg_per_s_lever_off": 0.0,
+   "lever": 2.0,
+   "pump_over_shaft": 1.0
+  },
+  "home_cm": [
+   0.0,
+   "bay_bearing_input_1_L"
+  ],
+  "felt_the_course": true,
+  "ok": true
+ },
+ "dirty": [
+  "/Game/TankSim/Maps/Tiger131"
+ ]
+}

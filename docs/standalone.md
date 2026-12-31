@@ -35,7 +35,7 @@ UnrealEditor.exe TankSim.uproject /Game/TankSim/Maps/Tunisia -game -TankBench -w
 
 `over_100_ms` が 0 なら、起動後の停止も含めて長い停止はない。
 
-## UE で確かめること(まだ)
+## UE で確かめること(1〜3 は確認済み、`docs/batch_2026-12-31.md`。4〜6 はまだ)
 エンジンは PC の `D:\Epic Games\UE_5.9`。C++ は通常ビルド(新しいフォルダ `Standalone/`)。lib、材質、レベルの作り直しは不要。
 
 1. **止まらないこと**: UE を起動し直し、Tunisia を再生して 2 分走る(前は 30〜60 秒で出た)。ログに `IsEvicted` と `Handled ensure` がなく、いちばん長い 1 フレームが 100 ms 未満。

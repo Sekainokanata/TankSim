@@ -1,0 +1,761 @@
+{
+ "level": "Tiger131",
+ "viewport": [
+  2035.0,
+  711.0
+ ],
+ "shadow": {
+  "done": true,
+  "aim": {
+   "hand": -10.0,
+   "elevation": 0.0
+  },
+  "draw": true,
+  "cores": 64,
+  "solve": true,
+  "card": true,
+  "shadow": true,
+  "sound": true,
+  "impacts": [
+   {
+    "at": 1.44,
+    "in_the_air": 1.0,
+    "impacts": 1.0,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "shell": 0.0,
+    "distance": 614.582,
+    "time": 0.822,
+    "speed": 722.847,
+    "bounced": 1.0,
+    "burst": 0.0,
+    "x": 608.53,
+    "y": -107.612,
+    "z": 0.0,
+    "slowest_ms": 0.076,
+    "game_ms": 0.196,
+    "step_ms": 0.035,
+    "pictures_ms": 0.0,
+    "steps": 27.0,
+    "balls": 0.0,
+    "on_card": 1.0,
+    "coax_rounds": 0.0,
+    "hull_rounds": 0.0
+   },
+   {
+    "at": 5.16,
+    "in_the_air": 1.0,
+    "impacts": 2.0,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "shell": 0.0,
+    "distance": 1860.386,
+    "time": 4.54,
+    "speed": 184.842,
+    "bounced": 1.0,
+    "burst": 0.0,
+    "x": 1834.916,
+    "y": -326.734,
+    "z": 0.0,
+    "slowest_ms": 0.39,
+    "game_ms": 0.173,
+    "step_ms": 0.036,
+    "pictures_ms": 0.0,
+    "steps": 180.0,
+    "balls": 12.0,
+    "on_card": 1.0,
+    "coax_rounds": 0.0,
+    "hull_rounds": 0.0
+   },
+   {
+    "at": 9.02,
+    "in_the_air": 1.0,
+    "impacts": 3.0,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "shell": 1.0,
+    "distance": 767.695,
+    "time": 0.984,
+    "speed": 742.741,
+    "bounced": 0.0,
+    "burst": 1.0,
+    "x": 759.303,
+    "y": -134.261,
+    "z": 0.0,
+    "slowest_ms": 0.39,
+    "game_ms": 0.289,
+    "step_ms": 0.035,
+    "pictures_ms": 0.0,
+    "steps": 311.0,
+    "balls": 12.0,
+    "on_card": 1.0,
+    "coax_rounds": 0.0,
+    "hull_rounds": 0.0
+   },
+   {
+    "at": 9.6,
+    "in_the_air": 1.0,
+    "impacts": 4.0,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "shell": 0.0,
+    "distance": 2389.293,
+    "time": 8.985,
+    "speed": 93.875,
+    "bounced": 1.0,
+    "burst": 0.0,
+    "x": 2354.984,
+    "y": -423.082,
+    "z": 0.0,
+    "slowest_ms": 0.39,
+    "game_ms": 0.235,
+    "step_ms": 0.034,
+    "pictures_ms": 0.0,
+    "steps": 368.0,
+    "balls": 24.0,
+    "on_card": 1.0,
+    "coax_rounds": 0.0,
+    "hull_rounds": 0.0
+   }
+  ],
+  "each_second": [
+   {
+    "to": 1,
+    "fps": 54.9,
+    "longest_ms": 21.2,
+    "clouds": 1.0,
+    "clods_flying": 0.0,
+    "balls": 0.0,
+    "game_ms": 0.12
+   },
+   {
+    "to": 2,
+    "fps": 51.8,
+    "longest_ms": 24.0,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "balls": 0.0,
+    "game_ms": 0.16
+   },
+   {
+    "to": 3,
+    "fps": 55.1,
+    "longest_ms": 21.4,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "balls": 0.0,
+    "game_ms": 0.16
+   },
+   {
+    "to": 4,
+    "fps": 56.6,
+    "longest_ms": 21.3,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "balls": 0.0,
+    "game_ms": 0.13
+   },
+   {
+    "to": 5,
+    "fps": 59.7,
+    "longest_ms": 20.2,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "balls": 0.0,
+    "game_ms": 0.11
+   },
+   {
+    "to": 6,
+    "fps": 54.7,
+    "longest_ms": 26.7,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "balls": 12.0,
+    "game_ms": 0.15
+   },
+   {
+    "to": 7,
+    "fps": 59.3,
+    "longest_ms": 21.3,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "balls": 12.0,
+    "game_ms": 0.13
+   },
+   {
+    "to": 8,
+    "fps": 58.8,
+    "longest_ms": 24.1,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "balls": 12.0,
+    "game_ms": 0.16
+   },
+   {
+    "to": 9,
+    "fps": 48.7,
+    "longest_ms": 28.6,
+    "clouds": 3.0,
+    "clods_flying": 0.0,
+    "balls": 12.0,
+    "game_ms": 0.18
+   },
+   {
+    "to": 10,
+    "fps": 57.5,
+    "longest_ms": 23.7,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "balls": 24.0,
+    "game_ms": 0.19
+   },
+   {
+    "to": 11,
+    "fps": 55.3,
+    "longest_ms": 24.1,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "balls": 24.0,
+    "game_ms": 0.2
+   },
+   {
+    "to": 12,
+    "fps": 58.0,
+    "longest_ms": 22.5,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "balls": 24.0,
+    "game_ms": 0.18
+   },
+   {
+    "to": 13,
+    "fps": 58.9,
+    "longest_ms": 21.8,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "balls": 24.0,
+    "game_ms": 0.16
+   },
+   {
+    "to": 14,
+    "fps": 59.8,
+    "longest_ms": 21.6,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "balls": 24.0,
+    "game_ms": 0.15
+   },
+   {
+    "to": 15,
+    "fps": 62.5,
+    "longest_ms": 20.7,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "balls": 24.0,
+    "game_ms": 0.16
+   },
+   {
+    "to": 16,
+    "fps": 62.6,
+    "longest_ms": 19.4,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "balls": 24.0,
+    "game_ms": 0.15
+   },
+   {
+    "to": 17,
+    "fps": 61.4,
+    "longest_ms": 19.4,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 26.0,
+    "game_ms": 0.27
+   },
+   {
+    "to": 18,
+    "fps": 61.3,
+    "longest_ms": 20.1,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 74.0,
+    "game_ms": 0.54
+   },
+   {
+    "to": 19,
+    "fps": 60.6,
+    "longest_ms": 21.7,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 131.0,
+    "game_ms": 0.6
+   },
+   {
+    "to": 20,
+    "fps": 59.7,
+    "longest_ms": 23.9,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 159.0,
+    "game_ms": 0.38
+   },
+   {
+    "to": 21,
+    "fps": 62.7,
+    "longest_ms": 20.9,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 185.0,
+    "game_ms": 0.36
+   },
+   {
+    "to": 22,
+    "fps": 63.0,
+    "longest_ms": 21.5,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 167.0,
+    "game_ms": 0.37
+   },
+   {
+    "to": 23,
+    "fps": 57.3,
+    "longest_ms": 33.9,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 157.0,
+    "game_ms": 0.32
+   },
+   {
+    "to": 24,
+    "fps": 64.2,
+    "longest_ms": 17.9,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 163.0,
+    "game_ms": 0.34
+   },
+   {
+    "to": 25,
+    "fps": 60.1,
+    "longest_ms": 21.1,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 184.0,
+    "game_ms": 0.38
+   },
+   {
+    "to": 26,
+    "fps": 60.0,
+    "longest_ms": 38.8,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "balls": 249.0,
+    "game_ms": 0.38
+   }
+  ],
+  "frames": 1525,
+  "longest_frame_ms": 38.83899748325348,
+  "points": {
+   "hand": -9.98,
+   "elevation": 0.0
+  },
+  "rounds": {
+   "coax_rounds": 31.0,
+   "hull_rounds": 0.0
+  },
+  "mean_fps": 58.6,
+  "slowest_cloud_state_ms": 0.40080025792121887,
+  "cloud_step_ms": 0.031294643094057634,
+  "cloud_steps": 1291.0,
+  "cloud_pictures_ms": 0.0,
+  "missing": 256,
+  "all_frames": {
+   "s": 28.8,
+   "fps": 58.2,
+   "longest_ms": 39.1,
+   "p99_ms": 23.9,
+   "over_33": 3,
+   "over_100": 0,
+   "missing_samples": 256,
+   "top_kmh": 0.2
+  }
+ },
+ "no_shadow": {
+  "done": true,
+  "aim": {
+   "hand": -10.0,
+   "elevation": 0.0
+  },
+  "draw": true,
+  "cores": 64,
+  "solve": true,
+  "card": true,
+  "shadow": false,
+  "sound": true,
+  "impacts": [
+   {
+    "at": 1.45,
+    "in_the_air": 1.0,
+    "impacts": 1.0,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "shell": 0.0,
+    "distance": 630.638,
+    "time": 0.844,
+    "speed": 721.574,
+    "bounced": 1.0,
+    "burst": 0.0,
+    "x": 624.361,
+    "y": -110.293,
+    "z": 0.0,
+    "slowest_ms": 0.165,
+    "game_ms": 0.187,
+    "step_ms": 0.031,
+    "pictures_ms": 0.0,
+    "steps": 1319.0,
+    "balls": 0.0,
+    "on_card": 1.0,
+    "coax_rounds": 0.0,
+    "hull_rounds": 0.0
+   },
+   {
+    "at": 5.18,
+    "in_the_air": 1.0,
+    "impacts": 2.0,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "shell": 0.0,
+    "distance": 1875.79,
+    "time": 4.566,
+    "speed": 184.645,
+    "bounced": 1.0,
+    "burst": 0.0,
+    "x": 1850.141,
+    "y": -329.101,
+    "z": 0.0,
+    "slowest_ms": 0.165,
+    "game_ms": 0.175,
+    "step_ms": 0.032,
+    "pictures_ms": 0.0,
+    "steps": 1477.0,
+    "balls": 12.0,
+    "on_card": 1.0,
+    "coax_rounds": 0.0,
+    "hull_rounds": 0.0
+   },
+   {
+    "at": 9.09,
+    "in_the_air": 1.0,
+    "impacts": 3.0,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "shell": 1.0,
+    "distance": 828.026,
+    "time": 1.065,
+    "speed": 736.897,
+    "bounced": 0.0,
+    "burst": 1.0,
+    "x": 818.728,
+    "y": -144.674,
+    "z": 0.0,
+    "slowest_ms": 0.151,
+    "game_ms": 0.21,
+    "step_ms": 0.032,
+    "pictures_ms": 0.0,
+    "steps": 1609.0,
+    "balls": 12.0,
+    "on_card": 1.0,
+    "coax_rounds": 0.0,
+    "hull_rounds": 0.0
+   },
+   {
+    "at": 9.63,
+    "in_the_air": 1.0,
+    "impacts": 4.0,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "shell": 0.0,
+    "distance": 2404.284,
+    "time": 9.012,
+    "speed": 93.791,
+    "bounced": 1.0,
+    "burst": 0.0,
+    "x": 2369.818,
+    "y": -425.295,
+    "z": 0.0,
+    "slowest_ms": 0.151,
+    "game_ms": 0.261,
+    "step_ms": 0.032,
+    "pictures_ms": 0.0,
+    "steps": 1659.0,
+    "balls": 24.0,
+    "on_card": 1.0,
+    "coax_rounds": 0.0,
+    "hull_rounds": 0.0
+   }
+  ],
+  "each_second": [
+   {
+    "to": 1,
+    "fps": 57.4,
+    "longest_ms": 25.4,
+    "clouds": 1.0,
+    "clods_flying": 0.0,
+    "balls": 0.0,
+    "game_ms": 0.13
+   },
+   {
+    "to": 2,
+    "fps": 57.0,
+    "longest_ms": 22.3,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "balls": 0.0,
+    "game_ms": 0.16
+   },
+   {
+    "to": 3,
+    "fps": 59.8,
+    "longest_ms": 21.3,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "balls": 0.0,
+    "game_ms": 0.14
+   },
+   {
+    "to": 4,
+    "fps": 61.5,
+    "longest_ms": 20.1,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "balls": 0.0,
+    "game_ms": 0.12
+   },
+   {
+    "to": 5,
+    "fps": 57.7,
+    "longest_ms": 21.3,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "balls": 0.0,
+    "game_ms": 0.13
+   },
+   {
+    "to": 6,
+    "fps": 60.1,
+    "longest_ms": 23.5,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "balls": 12.0,
+    "game_ms": 0.13
+   },
+   {
+    "to": 7,
+    "fps": 60.0,
+    "longest_ms": 20.9,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "balls": 12.0,
+    "game_ms": 0.12
+   },
+   {
+    "to": 8,
+    "fps": 63.1,
+    "longest_ms": 20.7,
+    "clouds": 2.0,
+    "clods_flying": 0.0,
+    "balls": 12.0,
+    "game_ms": 0.12
+   },
+   {
+    "to": 9,
+    "fps": 54.2,
+    "longest_ms": 23.8,
+    "clouds": 3.0,
+    "clods_flying": 0.0,
+    "balls": 12.0,
+    "game_ms": 0.15
+   },
+   {
+    "to": 10,
+    "fps": 46.1,
+    "longest_ms": 38.1,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "balls": 24.0,
+    "game_ms": 0.26
+   },
+   {
+    "to": 11,
+    "fps": 54.6,
+    "longest_ms": 28.7,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "balls": 24.0,
+    "game_ms": 0.19
+   },
+   {
+    "to": 12,
+    "fps": 46.6,
+    "longest_ms": 48.5,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "balls": 24.0,
+    "game_ms": 0.21
+   },
+   {
+    "to": 13,
+    "fps": 48.8,
+    "longest_ms": 24.6,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "balls": 24.0,
+    "game_ms": 0.2
+   },
+   {
+    "to": 14,
+    "fps": 50.9,
+    "longest_ms": 25.1,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "balls": 24.0,
+    "game_ms": 0.2
+   },
+   {
+    "to": 15,
+    "fps": 53.0,
+    "longest_ms": 22.4,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "balls": 24.0,
+    "game_ms": 0.19
+   },
+   {
+    "to": 16,
+    "fps": 54.1,
+    "longest_ms": 25.0,
+    "clouds": 4.0,
+    "clods_flying": 0.0,
+    "balls": 24.0,
+    "game_ms": 0.19
+   },
+   {
+    "to": 17,
+    "fps": 54.5,
+    "longest_ms": 23.2,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 24.0,
+    "game_ms": 0.22
+   },
+   {
+    "to": 18,
+    "fps": 62.0,
+    "longest_ms": 19.9,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 72.0,
+    "game_ms": 0.48
+   },
+   {
+    "to": 19,
+    "fps": 61.6,
+    "longest_ms": 22.8,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 122.0,
+    "game_ms": 0.52
+   },
+   {
+    "to": 20,
+    "fps": 60.1,
+    "longest_ms": 23.0,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 157.0,
+    "game_ms": 0.4
+   },
+   {
+    "to": 21,
+    "fps": 59.3,
+    "longest_ms": 26.1,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 167.0,
+    "game_ms": 0.43
+   },
+   {
+    "to": 22,
+    "fps": 61.9,
+    "longest_ms": 19.9,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 142.0,
+    "game_ms": 0.32
+   },
+   {
+    "to": 23,
+    "fps": 57.2,
+    "longest_ms": 30.9,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 135.0,
+    "game_ms": 0.36
+   },
+   {
+    "to": 24,
+    "fps": 61.6,
+    "longest_ms": 19.5,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 141.0,
+    "game_ms": 0.32
+   },
+   {
+    "to": 25,
+    "fps": 62.1,
+    "longest_ms": 21.0,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 160.0,
+    "game_ms": 0.36
+   },
+   {
+    "to": 26,
+    "fps": 61.6,
+    "longest_ms": 20.6,
+    "clouds": 5.0,
+    "clods_flying": 0.0,
+    "balls": 228.0,
+    "game_ms": 0.39
+   }
+  ],
+  "frames": 1488,
+  "longest_frame_ms": 48.494696617126465,
+  "points": {
+   "hand": -9.98,
+   "elevation": 0.0
+  },
+  "rounds": {
+   "coax_rounds": 31.0,
+   "hull_rounds": 0.0
+  },
+  "mean_fps": 57.2,
+  "slowest_cloud_state_ms": 0.4503987729549408,
+  "cloud_step_ms": 0.030744047496413,
+  "cloud_steps": 2582.0,
+  "cloud_pictures_ms": 0.0,
+  "missing": 1792,
+  "all_frames": {
+   "s": 28.8,
+   "fps": 57.1,
+   "longest_ms": 50.8,
+   "p99_ms": 25.9,
+   "over_33": 7,
+   "over_100": 0,
+   "missing_samples": 1792,
+   "top_kmh": 0.2
+  }
+ }
+}
