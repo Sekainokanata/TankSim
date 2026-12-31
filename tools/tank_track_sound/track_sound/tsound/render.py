@@ -67,12 +67,12 @@ class Geometry:
 
 
 def geometry() -> Geometry:
-    ix, pins, gap = LO.solve_track()
+    ix = LO.solve_track()[0]
     zc = LO.wheel_centre_height()
     t2 = LO.pin_line_offset()
     rw = RG.RW.diameter / 2 + t2
     spr = (np.array([LO.SPL.x, RG.SP.center_height]), RG.sprocket_pitch_radius())
-    idl = (np.array([ix, LO.IDL.z]), RG.P["idler"].diameter / 2 + t2)
+    idl = (np.array([ix, LO.IDL.z]), LO.idler_pin_radius())
     first = (np.array([LO.station_x(0), zc]), rw)
     last = (np.array([LO.station_x(int(LO.ST.count) - 1), zc]), rw)
     f_out, s_in = LO._ext_tangent(*first, *spr)

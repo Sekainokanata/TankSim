@@ -4,9 +4,10 @@
     import ue_tunisia as t
     t.land()          # pictures, plants, materials, and the level TunisiaLand: ground, far hills, sun, sky (some minutes)
     t.vehicle()       # the level Tunisia: Tiger 131 of the level Tiger131, on that land
+    t.weather("clear")            # another sky and wind of terrain/tunisia.yaml (sky); t.weather() goes back to the one in use there
     t.check()         # heights against terrain/out, kinds of ground, materials; t.check_drive() drives there
 
-First terrain/fetch.py, build_terrain.py, make_ground.py, make_plants.py. After a new import of the vehicle
+First terrain/fetch.py, build_terrain.py, make_ground.py, make_plants.py, make_sky.py. After a new import of the vehicle
 (ue_tiger131.build()) only vehicle() is needed. To play, open /Game/TankSim/Maps/Tunisia.
 
 World: X east, Y south, cm; the origin is the centre of the square, Z above the sea.
@@ -27,6 +28,8 @@ CONTENT = "/Game/TankSim/Terrain"
 FILES = ROOT / "UE" / "TankSim" / "Content" / "TankSim" / "Terrain"          # what TigerSoil.cpp reads
 MAPS = "/Game/TankSim/Maps"
 LAND, LEVEL, VEHICLE_LEVEL = f"{MAPS}/TunisiaLand", f"{MAPS}/Tunisia", f"{MAPS}/Tiger131"
+WEATHER = f"{CONTENT}/MPC_Weather"                                           # the wind, for all plants
+SHOTS = ROOT / "UE" / "TankSim" / "Content" / "TankSim" / "Shots" / "shots.txt"       # the air for shells and smoke (cad/build_shots.py)
 NAME = "tunisia"
 GROUND = ("crop", "rough", "bare", "track")
 START = ("tiger_left", -137.0)       # a place of terrain.json, heading in deg from east to north: along the track to Point 151
@@ -49,6 +52,13 @@ def _levels():
 
 def _info() -> dict:
     return json.loads((OUT / "terrain.json").read_text(encoding="utf-8"))
+
+
+def _kind(name: str | None = None) -> tuple[str, dict]:
+    """A kind of weather of terrain/make_sky.py."""
+    sky = json.loads((OUT / "sky.json").read_text(encoding="utf-8"))
+    name = name or sky["use"]
+    return name, sky["kinds"][name]
 
 
 def _tool():
@@ -81,20 +91,38 @@ def _texture(file: Path, name: str, srgb: bool, clamp: bool, leaf: bool = False,
     return tex
 
 
-def _target(name: str, size: int, smooth: bool):
+def _target(name: str, size, smooth: bool, colours: bool = False):
+    """size: points, or (wide, high). colours: four bytes for each point instead of one."""
+    wide, high = size if isinstance(size, tuple) else (size, size)
     path = f"{CONTENT}/{name}"
     rt = unreal.load_asset(path) if _assets.does_asset_exist(path) else _tool().create_asset(
         name, CONTENT, unreal.TextureRenderTarget2D, unreal.TextureRenderTargetFactoryNew())
-    for key, value in {"render_target_format": unreal.TextureRenderTargetFormat.RTF_R8, "clear_color": unreal.LinearColor(0, 0, 0, 0), "auto_generate_mips": False,
+    for key, value in {"render_target_format": unreal.TextureRenderTargetFormat.RTF_RGBA8 if colours else unreal.TextureRenderTargetFormat.RTF_R8, "clear_color": unreal.LinearColor(0, 0, 0, 0), "auto_generate_mips": False,
                        "address_x": unreal.TextureAddress.TA_CLAMP, "address_y": unreal.TextureAddress.TA_CLAMP,
                        "filter": unreal.TextureFilter.TF_BILINEAR if smooth else unreal.TextureFilter.TF_NEAREST}.items():
         rt.set_editor_property(key, value)
     # through the property a size above 2048 asks "are you sure?", and a script is answered with no
-    unreal.RenderingLibrary.resize_render_target2d(rt, size, size)
-    if rt.get_editor_property("size_x") != size or rt.get_editor_property("size_y") != size:
-        raise RuntimeError(f"{path} has not the size {size}")
+    unreal.RenderingLibrary.resize_render_target2d(rt, wide, high)
+    if rt.get_editor_property("size_x") != wide or rt.get_editor_property("size_y") != high:
+        raise RuntimeError(f"{path} has not the size {wide} x {high}")
     _assets.save_asset(path, only_if_is_dirty=False)          # the new size alone does not mark it as changed
     return rt
+
+
+def print_textures() -> tuple:
+    """What the tracks leave (TigerPrint.h): which print lies where, written by TigerSoil.cpp while it runs, and the pictures of sim/track_print."""
+    where = _target("RT_Prints", (32 * 41, 16 * 41), False, True)
+    sheet = _texture(ROOT / "sim/track_print/prints.png", "T_prints", False, True, whole=True)
+    # heights in 16 bits: no compression, and no smaller pictures, which would mix neighbouring prints
+    for key, value in {"compression_settings": unreal.TextureCompressionSettings.TC_GRAYSCALE, "mip_gen_settings": unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS}.items():
+        sheet.set_editor_property(key, value)
+    _assets.save_asset(f"{CONTENT}/Textures/T_prints")
+    return where, sheet
+
+
+def print_code() -> str:
+    """The shader of the prints, for a Custom node with the inputs of print_node."""
+    return "".join((CODE / f).read_text(encoding="utf-8") for f in ("print_table.hlsl", "print.hlsl")) + "\nreturn Result;\n"
 
 
 def _mesh(file: Path, material, collide: bool = False):
@@ -128,14 +156,14 @@ def _mesh(file: Path, material, collide: bool = False):
 class _Graph:
     """A material that is made anew: ordinary nodes round Custom nodes with the code of this folder."""
 
-    def __init__(self, name: str, **settings):
-        self.name, path = name, f"{CONTENT}/{name}"
+    def __init__(self, name: str, content: str = CONTENT, **settings):
+        self.name, path = name, f"{content}/{name}"
         self.path = path
         if _assets.does_asset_exist(path):
             self.mat = unreal.load_asset(path)
             _lib.delete_all_material_expressions(self.mat)
         else:
-            self.mat = _tool().create_asset(name, CONTENT, unreal.Material, unreal.MaterialFactoryNew())
+            self.mat = _tool().create_asset(name, content, unreal.Material, unreal.MaterialFactoryNew())
         for key, value in settings.items():
             self.mat.set_editor_property(key, value)
         self.y = 0
@@ -181,7 +209,7 @@ class _Graph:
             outs.append(unreal.CustomOutput())
             outs[-1].set_editor_property("output_name", name)
             outs[-1].set_editor_property("output_type", kinds[n])
-        code = head + (CODE / file).read_text(encoding="utf-8") + tail
+        code = print_code() if file == "print.hlsl" else head + (CODE / file).read_text(encoding="utf-8") + tail
         e = self.node(unreal.MaterialExpressionCustom, code=code, description=file, output_type=kinds[width], inputs=pins, additional_outputs=outs)
         for name, source in sources.items():
             source, out = source if isinstance(source, tuple) else (source, "")
@@ -203,7 +231,19 @@ def _sides() -> list[float]:
     return [float(json.loads((OUT / "ground" / f"{kind}.json").read_text(encoding="utf-8"))["side"]) for kind in GROUND]
 
 
-def _ground(name: str, tex: dict, half: float, tile: bool, tiles=None, grass=None):
+def print_node(g: _Graph, pos, near, vertex, prints: tuple):
+    """Slope of the print of the links and the light left in it, on a tile of TigerSoil.cpp; vertex: its colours."""
+    where, sheet = prints
+    deep = g.node(unreal.MaterialExpressionMultiply, const_b=0.3)
+    g.join(vertex, deep, "A", "A")
+    heights = g.node(unreal.MaterialExpressionTextureObject, texture=sheet, sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE)
+    return g.custom("print.hlsl", {
+        "Pos": pos, "Local": g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=0), "Slot": g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1),
+        "Sight": g.node(unreal.MaterialExpressionCameraVectorWS), "Up": g.node(unreal.MaterialExpressionVertexNormalWS), "Near": near, "Deep": deep, "Soft": (vertex, "R"),
+        "Prints": g.picture(where, True), "Sheet": heights}, 3, {})
+
+
+def _ground(name: str, tex: dict, half: float, tile: bool, tiles=None, grass=None, prints=None):
     """The landscape (with holes where a fine tile lies, and the plants that grow on it) or the fine tiles themselves."""
     g = _Graph(name, tangent_space_normal=False,
                blend_mode=unreal.BlendMode.BLEND_OPAQUE if tile else unreal.BlendMode.BLEND_MASKED)
@@ -214,9 +254,9 @@ def _ground(name: str, tex: dict, half: float, tile: bool, tiles=None, grass=Non
     sources = {"Pos": pos, "Half": g.number(half), "Near": near, "Up": g.node(unreal.MaterialExpressionVertexNormalWS)}
     if tile:
         vertex = g.node(unreal.MaterialExpressionVertexColor)
-        sources |= {"Trod": (vertex, "G"), "Wet": (vertex, "R")}
+        sources |= {"Trod": (vertex, "G"), "Wet": (vertex, "R"), "Print": print_node(g, pos, near, vertex, prints)}
     else:
-        sources |= {"Trod": g.number(0), "Wet": g.number(0)}
+        sources |= {"Trod": g.number(0), "Wet": g.number(0), "Print": g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(0, 0, 1))}
     sources |= {"Ground": g.picture(tex["ground"], True), "Fields": g.picture(tex["fields"], True)}
     sources["Sides"] = g.node(unreal.MaterialExpressionConstant4Vector, constant=unreal.LinearColor(*_sides()))
     for kind in GROUND:
@@ -251,11 +291,26 @@ def _ground(name: str, tex: dict, half: float, tile: bool, tiles=None, grass=Non
     return g.done()
 
 
+def course_soil(name: str, content: str, dark, light):
+    """The ground of the test course (cad/ue/ue_tiger131.py) as TigerSoil.cpp draws it: squares of 5 m, kinds of ground, prints."""
+    g = _Graph(name, content, tangent_space_normal=False)
+    pos, vertex = g.metres(), g.node(unreal.MaterialExpressionVertexColor)
+    near = g.node(unreal.MaterialExpressionMultiply, const_b=0.01)
+    g.join(g.node(unreal.MaterialExpressionPixelDepth), near, "A")
+    shades = [g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(*rgb)) for rgb in (dark, light)]
+    e = g.custom("course_soil.hlsl", {"Pos": pos, "Dark": shades[0], "Light": shades[1], "Up": g.node(unreal.MaterialExpressionVertexNormalWS), "Wet": (vertex, "R"),
+                                      "Trod": (vertex, "G"), "Road": (vertex, "B"), "Print": print_node(g, pos, near, vertex, print_textures())}, 3,
+                 {"oNormal": 3}, "float3 oColour;\n", "\nreturn oColour;\n")
+    g.out(e, _prop.MP_BASE_COLOR)
+    g.out(e, _prop.MP_NORMAL, "oNormal")
+    g.out(g.number(0.95), _prop.MP_ROUGHNESS)
+    return g.done()
+
+
 def _plant(name: str, kind: int, tex: dict, half: float, pressed, beyond: float = 0.0, photo=None, dry: float = 0.0):
     """beyond: m; the coarse plants for far away begin where the fine ones end. photo: colour and, as alpha, the outline of the leaves."""
     more = {"blend_mode": unreal.BlendMode.BLEND_MASKED, "opacity_mask_clip_value": 0.35} if photo else {}
     g = _Graph(name, two_sided=True, **more, shading_model=unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE, used_with_instanced_static_meshes=True)
-    broad = beyond > 0 and kind == 0
     vertex = g.node(unreal.MaterialExpressionVertexColor)
     size, fields, what = g.number(half), g.picture(tex["fields"], True), g.number(kind)
     if photo:
@@ -264,25 +319,23 @@ def _plant(name: str, kind: int, tex: dict, half: float, pressed, beyond: float 
                      {"oThrough": 3, "oRough": 1}, "float3 oColour;\n", "\nreturn oColour;\n")
         g.out(look, _prop.MP_OPACITY_MASK, "A")
     else:
-        # the broad sheets of the crop have no shadow side (below): as dark together as the fine stalks with theirs
-        shade = "\noColour *= float3(0.72, 0.71, 0.64); oThrough *= float3(0.72, 0.71, 0.64);" if broad else ""
+        # no leaf has a shadow side (below), but a field of crop is darker than one stalk: measured in clear weather
+        shade = "\noColour *= float3(0.72, 0.71, 0.64); oThrough *= float3(0.72, 0.71, 0.64);" if kind == 0 else ""
         e = g.custom("plants.hlsl", {"Pos": g.metres(), "Half": size, "Kind": what, "V": (vertex, ""), "Fields": fields}, 3,
                      {"oThrough": 3, "oRough": 1}, "float3 oColour;\n", shade + "\nreturn oColour;\n")
     g.out(e, _prop.MP_BASE_COLOR)
     g.out(e, _prop.MP_SUBSURFACE_COLOR, "oThrough")
     g.out(e, _prop.MP_ROUGHNESS, "oRough")
     g.out(g.number(0.25), _prop.MP_SPECULAR)
-    if broad:                                                 # light from above on both sides of the broad sheets: Unreal turns the back downwards, and half of them were dark
-        side = g.node(unreal.MaterialExpressionTwoSidedSign)
-        up = g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(0, 0, 1))
-        turned = g.node(unreal.MaterialExpressionMultiply)
-        g.join(up, turned, "A")
-        g.join(side, turned, "B")
-        g.out(turned, _prop.MP_NORMAL)
+    # light from above on both sides of the leaves, as the normals of the models say: Unreal turns the back downwards, and under a grey sky it was black
+    turned = g.node(unreal.MaterialExpressionMultiply)
+    g.join(g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(0, 0, 1)), turned, "A")
+    g.join(g.node(unreal.MaterialExpressionTwoSidedSign), turned, "B")
+    g.out(turned, _prop.MP_NORMAL)
     local = g.node(unreal.MaterialExpressionLocalPosition)
     metres = g.node(unreal.MaterialExpressionMultiply, const_b=0.01)
     g.join(local, metres, "A")
-    wind = g.node(unreal.MaterialExpressionScalarParameter, parameter_name="Wind", default_value=3.0)
+    wind = g.node(unreal.MaterialExpressionCollectionParameter, collection=unreal.load_asset(WEATHER), parameter_name="Wind")
     eye = g.node(unreal.MaterialExpressionMultiply, const_b=0.01)
     plain = g.node(unreal.MaterialExpressionTruncateLWC)
     g.join(g.node(unreal.MaterialExpressionCameraPositionWS), plain)
@@ -323,6 +376,25 @@ def _outside(name: str, picture, tex: dict):
     g.out(e, _prop.MP_BASE_COLOR)
     g.out(g.number(0.95), _prop.MP_ROUGHNESS)
     g.out(g.number(0.15), _prop.MP_SPECULAR)
+    return g.done()
+
+
+def _overcast(clouds: dict):
+    """The low clouds as a volume. The numbers are those of terrain/make_sky.py."""
+    picture = _texture(OUT / "clouds.png", "T_clouds", False, False, whole=True)
+    g = _Graph("M_Overcast", blend_mode=unreal.BlendMode.BLEND_ADDITIVE, material_domain=unreal.MaterialDomain.MD_VOLUME, used_with_volumetric_cloud=True)
+    place = g.node(unreal.MaterialExpressionCloudSampleAttribute)
+    east, north = clouds["drift"]
+    drift = g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(east, -north, 0))
+    # the place with all offsets: the one without them stays the same along the whole ray in clouds
+    e = g.custom("clouds.hlsl", {"Pos": g.metres(), "High": (place, "NormAltitudeInLayer"), "Side": g.number(clouds["side_m"]), "Deep": g.number(clouds["depth_most"]),
+                                 "Tall": g.number(clouds["height_m"]), "Drift": drift, "Clock": g.node(unreal.MaterialExpressionTime), "Clouds": g.picture(picture, True)}, 1, {})
+    g.out(e, _prop.MP_SUBSURFACE_COLOR)                       # of a volume: the extinction, 1/m
+    g.out(g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(1, 1, 1)), _prop.MP_BASE_COLOR)      # water drops swallow no light
+    # light that is scattered many times is what makes such a cloud bright from below
+    g.node(unreal.MaterialExpressionVolumetricAdvancedMaterialOutput, const_phase_g=0.85, const_phase_g2=-0.2, const_phase_blend=0.3,
+           multi_scattering_approximation_octave_count=2, const_multi_scattering_contribution=0.7, const_multi_scattering_occlusion=0.2,
+           const_multi_scattering_eccentricity=0.3, ground_contribution=True, gray_scale_material=True)
     return g.done()
 
 
@@ -370,21 +442,44 @@ def _grass(meshes: dict) -> dict:
     return out
 
 
-def assets() -> dict:
-    """All that is not in a level."""
+def _plants(tex: dict, half: float, pressed) -> dict:
+    ends = {family: far for rows in GROW.values() for family, _, _, far, *_ in rows}
+    out = {n: _plant(f"M_{n.capitalize()}", k, tex, half, pressed) for k, n in enumerate(("crop", "grass", "flowers", "bush"))}
+    return out | {f"{n}_far": _plant(f"M_{n.capitalize()}Far", k, tex, half, pressed, ends[f"{n}_near"]) for k, n in enumerate(("crop", "grass"))}
+
+
+def _photo_plant(picture: str, tex: dict, half: float, pressed):
+    return _plant(f"M_{picture.title().replace('_', '')}Photo", 3 if picture == "bush" else 1, tex, half, pressed,
+                  photo=tex[f"{picture}_color"], dry=0.3 if picture == "bush" else 0.9)
+
+
+def plant_materials() -> list[str]:
+    """Only the materials that bend in the wind, from the pictures that are in Unreal already: after a change of bend.hlsl, plants.hlsl or leaf.hlsl."""
+    _wind(_kind()[1])
+    half, pressed = float(_info()["half"]), unreal.load_asset(f"{CONTENT}/RT_Pressed")
+    photos = [n for n in ("grass_a", "grass_b", "bush") if _assets.does_asset_exist(f"{CONTENT}/Textures/T_{n}_color")]
+    tex = {n: unreal.load_asset(f"{CONTENT}/Textures/T_{n}") for n in ("fields", *(f"{n}_color" for n in photos))}
+    made = [*_plants(tex, half, pressed).values(), *(_photo_plant(n, tex, half, pressed) for n in photos)]
+    return [m.get_name() for m in made]
+
+
+def assets(new: bool = False) -> dict:
+    """All that is not in a level. new: terrain/out was just made anew and is to replace the soil that is in the project."""
     info = _info()
+    soil = FILES / f"{NAME}_soil.r8"
+    if not new and soil.exists() and soil.read_bytes() != (OUT / "soil.r8").read_bytes():
+        raise RuntimeError(f"{OUT} is not of the same version as {soil.name}: run terrain/build_terrain.py; if the ground was changed on purpose, then assets(new=True) or land(new=True)")
+    _wind(_kind()[1])
     half = float(info["half"])
     FILES.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(OUT / "soil.r8", FILES / f"{NAME}_soil.r8")
+    shutil.copyfile(OUT / "soil.r8", soil)
     tex = {n: _texture(OUT / f"{n}.png", f"T_{n}", False, True, whole=True) for n in ("ground", "fields")}
     tex |= {n: _texture(OUT / f"{n}.png", f"T_{n}", True, True) for n in ("outside_near", "outside_far")}
     for kind in GROUND:
         tex[f"{kind}_color"] = _texture(OUT / "ground" / f"{kind}_color.png", f"T_{kind}_color", True, False, whole=True)
         tex[f"{kind}_shape"] = _texture(OUT / "ground" / f"{kind}_shape.png", f"T_{kind}_shape", False, False)
     tiles, pressed = _target("RT_Tiles", int(2 * half) // 4, False), _target("RT_Pressed", int(4 * half), True)
-    plants = {n: _plant(f"M_{n.capitalize()}", k, tex, half, pressed) for k, n in enumerate(("crop", "grass", "flowers", "bush"))}
-    ends = {family: far for rows in GROW.values() for family, _, _, far, *_ in rows}
-    plants |= {f"{n}_far": _plant(f"M_{n.capitalize()}Far", k, tex, half, pressed, ends[f"{n}_near"]) for k, n in enumerate(("crop", "grass"))}
+    plants = _plants(tex, half, pressed)
     # the photographed plants and stones of use_materials.py, if they are there
     listed = OUT / "photo/models.json"
     photos = json.loads(listed.read_text(encoding="utf-8")) if listed.exists() else {}
@@ -396,8 +491,7 @@ def assets() -> dict:
         if f"{picture}_normal" in tex:
             looks[picture] = _stone(tex, half, pressed, picture)
         else:
-            looks[picture] = _plant(f"M_{picture.title().replace('_', '')}Photo", 3 if picture == "bush" else 1, tex, half, pressed,
-                                    photo=tex[f"{picture}_color"], dry=0.3 if picture == "bush" else 0.9)
+            looks[picture] = _photo_plant(picture, tex, half, pressed)
     stone = _stone(tex, half, pressed)
     meshes = {}
     for file in sorted((OUT / "plants").glob("*.glb")):
@@ -407,7 +501,7 @@ def assets() -> dict:
             k = int(file.stem.split("_")[1])
             key = f"stone_small_{k}" if k < 3 else f"stone_large_{k - 3}"
         meshes[key] = _mesh(file, looks[photos[file.stem]] if file.stem in photos else plants.get(family, stone))
-    out = {"land": _ground("M_Land", tex, half, False, tiles, _grass(meshes)), "tile": _ground("M_LandTile", tex, half, True),
+    out = {"land": _ground("M_Land", tex, half, False, tiles, _grass(meshes)), "tile": _ground("M_LandTile", tex, half, True, prints=print_textures()),
            "near": _outside("M_OutsideNear", tex["outside_near"], tex), "far": _outside("M_OutsideFar", tex["outside_far"], tex)}
     unreal.log(f"[tunisia] {len(tex)} pictures, {len(meshes)} plants and stones")
     return out
@@ -424,8 +518,64 @@ def sun() -> tuple[float, float]:
     return math.degrees(high), (180 + math.degrees(south)) % 360
 
 
-def _sky(ground: float) -> None:
+SKY = ("Sun", "SkyAtmosphere", "SkyLight", "Clouds", "Exposure")
+
+
+def _wind(kind: dict) -> None:
+    """The wind for the plants, kept where all their materials read it."""
+    if _assets.does_asset_exist(WEATHER):
+        values = unreal.load_asset(WEATHER)
+    else:
+        folder, name = WEATHER.rsplit("/", 1)
+        values = _tool().create_asset(name, folder, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    rows = list(values.get_editor_property("vector_parameters"))       # the same entry again: the materials know it by its number
+    row = rows[0] if rows else unreal.CollectionVectorParameter()
+    east, north = kind["wind"]
+    row.set_editor_property("parameter_name", "Wind")
+    row.set_editor_property("default_value", unreal.LinearColor(east, -north, math.hypot(east, north), kind["gust"]))
+    values.set_editor_property("vector_parameters", [row])
+    _assets.save_asset(WEATHER, only_if_is_dirty=False)
+
+
+def _air(kind: dict) -> None:
+    """The same wind and air for shells, smoke and dust."""
+    new = {"air.density": [kind["density"]], "air.temperature": [kind["temperature"]], "air.wind": kind["wind"]}
+    lines = SHOTS.read_text(encoding="utf-8").splitlines()
+    for k, line in enumerate(lines):
+        name = line.split(" ", 1)[0]
+        if name in new:
+            lines[k] = " ".join([name, *(f"{float(v):.9g}" for v in new.pop(name))])
+    if new:
+        raise RuntimeError(f"{SHOTS} has no {list(new)}")
+    SHOTS.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def weather(name: str | None = None) -> str:
+    """Sky, light and wind of another kind of weather (terrain/tunisia.yaml, sky); the ground and the vehicle stay. Then Tunisia is open."""
+    if _levels().is_in_play_in_editor():
+        raise RuntimeError("stop playing first")
+    files = unreal.EditorLoadingAndSavingUtils
+    if files.get_dirty_map_packages() or files.get_dirty_content_packages():
+        raise RuntimeError("save or discard the changes in the editor first")
+    name, kind = _kind(name)
+    _wind(kind)
+    _air(kind)
+    if not _levels().load_level(LAND):
+        raise RuntimeError(f"cannot open {LAND}")
+    for a in _actors().get_all_level_actors():
+        if a.get_actor_label() in SKY:
+            _actors().destroy_actor(a)
+    _sky(_info()["highest"], kind)
+    _levels().save_current_level()
+    if _assets.does_asset_exist(LEVEL):
+        _levels().load_level(LEVEL)
+    unreal.log(f"[tunisia] weather {name}")
+    return name
+
+
+def _sky(ground: float, kind: dict) -> None:
     s = _actors()
+    low = kind.get("clouds")
     high, azimuth = sun()
     a = math.radians(azimuth + 180)                              # where the light goes to
     light = s.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 100 * ground + 5000),
@@ -434,26 +584,41 @@ def _sky(ground: float) -> None:
     c = light.light_component
     c.set_mobility(unreal.ComponentMobility.MOVABLE)
     for key, value in {"intensity": 8.0, "atmosphere_sun_light": True, "light_source_angle": 0.53, "dynamic_shadow_distance_movable_light": 40000.0,
-                       "cast_cloud_shadows": False}.items():
+                       "cast_cloud_shadows": bool(low)}.items():
         c.set_editor_property(key, value)
+    if low:
+        # the ground sees the sun only through the thin places; half of the haze below the clouds still has light, that of the clouds
+        for key, value in {"cloud_shadow_strength": 1.0, "cloud_shadow_on_surface_strength": 1.0, "cloud_shadow_on_atmosphere_strength": 0.5,
+                           "cloud_shadow_extent": 45.0, "cloud_shadow_map_resolution_scale": 2.0,
+                           "cloud_scattered_luminance_scale": unreal.LinearColor(*(3 * [kind["cloud_light"]]))}.items():
+            c.set_editor_property(key, value)
     air = s.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0))
     air.set_actor_label("SkyAtmosphere")
     # the photographs show hills 15 km away as a pale edge: dust and haze of a warm spring day
     c = air.get_component_by_class(unreal.SkyAtmosphereComponent)
-    c.set_editor_property("mie_scattering_scale", 0.012)
-    c.set_editor_property("mie_absorption_scale", 0.0012)
+    c.set_editor_property("mie_scattering_scale", kind["haze"])
+    c.set_editor_property("mie_absorption_scale", 0.1 * kind["haze"])
     sky = s.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 100 * ground + 3000))
     sky.set_actor_label("SkyLight")
     sky.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
     sky.light_component.set_editor_property("real_time_capture", True)
     clouds = s.spawn_actor_from_class(unreal.VolumetricCloud, unreal.Vector(0, 0, 0))
     clouds.set_actor_label("Clouds")
+    if low:                                                      # otherwise the fair-weather clouds that come with Unreal
+        c = clouds.get_component_by_class(unreal.VolumetricCloudComponent)
+        for key, value in {"layer_bottom_altitude": low["base_m"] / 1000, "layer_height": low["height_m"] / 1000, "tracing_start_max_distance": 150.0,
+                           "tracing_max_distance": 25.0, "material": _overcast(low),
+                           # samples every 40 m, or a layer this thin gets three of them overhead; towards the sun only as far as the layer reaches
+                           "view_sample_count_scale": 4.0, "shadow_tracing_distance": 1.5,
+                           # the blue sky lights the tops, not the base: water drops are grey from below
+                           "sky_light_cloud_bottom_occlusion": 0.9}.items():
+            c.set_editor_property(key, value)
     look = s.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
     look.set_actor_label("Exposure")
     look.set_editor_property("unbound", True)
     settings = look.get_editor_property("settings")
     settings.set_editor_property("override_auto_exposure_bias", True)
-    settings.set_editor_property("auto_exposure_bias", 0.4)
+    settings.set_editor_property("auto_exposure_bias", kind["exposure"])
     look.set_editor_property("settings", settings)
 
 
@@ -474,10 +639,10 @@ def _landscape(info: dict, material):
     return land
 
 
-def land() -> dict:
-    """The level with the ground, the hills outside and the sky, made anew."""
+def land(new: bool = False) -> dict:
+    """The level with the ground, the hills outside and the sky, made anew. new: as in assets()."""
     info = _info()
-    made = assets()
+    made = assets(new)
     if _assets.does_asset_exist(LAND):
         _levels().load_level(LAND)
         for a in _actors().get_all_level_actors():
@@ -495,7 +660,8 @@ def land() -> dict:
         c.set_static_mesh(mesh)
         c.set_collision_profile_name("BlockAll" if k == 0 else "NoCollision")
         c.set_editor_property("cast_shadow", False)
-    _sky(info["highest"])
+    _sky(info["highest"], _kind()[1])
+    _air(_kind()[1])
     _levels().save_current_level()
     out = {"actors": len(_actors().get_all_level_actors()), "sun_deg": [round(v, 1) for v in sun()]}
     unreal.log(f"[tunisia] land {out}")
@@ -579,8 +745,52 @@ def check(points: int = 400) -> dict:
         pixel[name] = _lib.get_statistics(unreal.load_asset(f"{CONTENT}/{name}")).get_editor_property("num_pixel_shader_instructions")
     out = {"on_points_cm": round(100 * on, 2), "between_cm": round(100 * between, 2), "missed": missed, "step_at_the_border_cm": round(100 * edge, 1),
            "pixel_instructions": pixel}
-    out["ok"] = on < 0.01 and between < 0.01 and not missed and edge < 0.10 and all(v > 0 for v in pixel.values())
+    grass = unreal.load_asset(WEATHER).get_editor_property("vector_parameters")[0].get_editor_property("default_value")
+    smoke = next([float(v) for v in line.split()[1:]] for line in SHOTS.read_text(encoding="utf-8").splitlines() if line.startswith("air.wind "))
+    out["wind_grass_smoke"] = [[round(grass.r, 2), round(-grass.g, 2)], smoke]
+    out["ok"] = (on < 0.01 and between < 0.01 and not missed and edge < 0.10 and all(v > 0 for v in pixel.values())
+                 and math.dist([grass.r, -grass.g], smoke) < 0.01)
     (unreal.log if out["ok"] else unreal.log_error)(f"[tunisia] check {out}")
+    return out
+
+
+def light(frames: int = 40) -> dict:
+    """Light on a level plate above the hill, with and without the direct sun, in the units of the picture. Not in the same call as weather():
+    the light of the sky needs some frames. From the two kinds of weather: terrain/tunisia.yaml, cloud_light."""
+    s, world = _actors(), unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+    at = unreal.Vector(0, 0, 100 * _info()["highest"] + 6000)
+    plate = s.spawn_actor_from_class(unreal.StaticMeshActor, at)
+    camera = s.spawn_actor_from_class(unreal.SceneCapture2D, at + unreal.Vector(0, 0, 300), unreal.Rotator(0, -90, 0))
+    try:
+        body = plate.static_mesh_component
+        body.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Plane"))
+        body.set_material(0, unreal.load_asset("/Engine/BasicShapes/BasicShapeMaterial"))
+        plate.set_actor_scale3d(unreal.Vector(20, 20, 1))
+        target = unreal.RenderingLibrary.create_render_target2d(world, 32, 32, unreal.TextureRenderTargetFormat.RTF_RGBA32F)
+        c = camera.capture_component2d
+        # a capture has the light of the sky only with Lumen, which needs what it knew of the frames before
+        lumen = c.get_editor_property("post_process_settings")
+        lumen.set_editor_property("override_dynamic_global_illumination_method", True)
+        lumen.set_editor_property("dynamic_global_illumination_method", unreal.DynamicGlobalIlluminationMethod.LUMEN)
+        for key, value in {"texture_target": target, "capture_source": unreal.SceneCaptureSource.SCS_SCENE_COLOR_HDR, "fov_angle": 30.0,
+                           "capture_every_frame": False, "capture_on_movement": False, "always_persist_rendering_state": True,
+                           "post_process_settings": lumen, "post_process_blend_weight": 1.0}.items():
+            c.set_editor_property(key, value)
+
+        def look() -> float:
+            for _ in range(frames):
+                c.capture_scene()
+            seen = unreal.RenderingLibrary.read_render_target_raw(world, target, False)      # normalized it would end at 1
+            return sum(0.2126 * v.r + 0.7152 * v.g + 0.0722 * v.b for v in seen) / len(seen)
+        whole = look()
+        # the sun lights only what shares a channel with it. To hide it would make the sky dark as well
+        body.set_lighting_channels(False, True, False)
+        sky = look()
+    finally:
+        s.destroy_actor(camera)
+        s.destroy_actor(plate)
+    out = {"whole": whole, "sky": sky, "sun": whole - sky}
+    unreal.log(f"[tunisia] light {out}")
     return out
 
 

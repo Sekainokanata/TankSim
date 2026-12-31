@@ -49,8 +49,8 @@ CHARTS = {
     "idler_in":     ("idler", -_Z, _X, -_Y, (-355, -355), (710, 710), (10350, 8140), 2.3),
     "link_inside":  ("link", _Z, _Y, -_X, (-367, -100), (734, 200), (0, 10320), 4),
     "link_ground":  ("link", -_Z, _Y, _X, (-367, -100), (734, 200), (0, 11180), 4),
-    "link_front":   ("link", _X, _Y, _Z, (-367, -80), (734, 180), (3000, 10320), 4),
-    "link_rear":    ("link", -_X, -_Y, _Z, (-367, -80), (734, 180), (3000, 11180), 4),
+    "link_front":   ("link", _X, _Y, _Z, (-367, -102), (734, 202), (3000, 10320), 4),
+    "link_rear":    ("link", -_X, -_Y, _Z, (-367, -102), (734, 202), (3000, 11180), 4),
     "arm_632_out":  ("arm_632", _Y, -_X, _Z, (-450, -70), (520, 140), (6000, 10320), 2.3),
     "arm_632_side": ("arm_632", _Z, _X, _Y, (-70, -10), (520, 850), (6000, 10700), 1),
     "arm_749_out":  ("arm_749", _Y, -_X, _Z, (-450, -70), (520, 140), (7300, 10320), 2.3),
@@ -91,6 +91,9 @@ INTERIOR_PART = {"tool_bin": "primer", "round_bin": "primer"}
 INTERIOR_MATERIAL = {"black": "enamel_black", "gun": "gunmetal", "ivory": "ivory", "grey": "seat_grey", "leather": "leather", "canvas": "canvas",
                      "steel": "machined", "rubber": "rubber", "wood": "wood", "case": "shell_case", "shot_ap": "shot_black", "shot_he": "shot_olive",
                      "steel_painted": "primer", "battery": "engine_black", "outside": "fitting"}
+# Controls, radio and hull machine gun: as inside, and the light faces of dials and plates, the armoured glass of the visor,
+# levers of blackened steel. The ball of the machine gun is painted with the hull.
+CONTROL_MATERIAL = INTERIOR_MATERIAL | {"marks": "dial_white", "glass": "glass", "steel_dark": "tool_steel"}
 # Inside colours of the hull (mm): ivory in front of the firewall and above the floor of the sponsons, primer
 # elsewhere (D. Byrden in params/looks.yaml). The turret is ivory.
 INSIDE = {"firewall_x": -2932.0, "ivory_above_z": 1100.0}
@@ -114,6 +117,10 @@ def fitting_look(part: str, material: str) -> str:
 
 def interior_look(part: str, material: str) -> str:
     return INTERIOR_PART.get(part) or INTERIOR_MATERIAL[material]
+
+
+def control_look(part: str, material: str) -> str:
+    return CONTROL_MATERIAL[material]
 
 
 def family(mesh: str) -> str | None:
@@ -159,6 +166,8 @@ def resolved() -> dict:
         pick = lambda c: colours[c] if isinstance(c, str) else linear(c)  # noqa: E731
         looks[name] = {"vectors": {k: pick(s[k]) for k in ("colour_a", "colour_b", "chip_a", "chip_b")},
                        "scalars": {k: float(s[k]) for k in SCALARS}}
+        if "opacity" in s:                                    # one sees through it: a material of its own in Unreal
+            looks[name]["opacity"] = float(s["opacity"])
     common = {"dust_colour": colours["dust"], "mud_colour": colours["mud"], "rust_colour": colours["rust"],
               "mark_red": colours["marking_red"], "mark_white": colours["marking_white"], "mark_black": colours["marking_black"]}
     size = ATLAS_PX * MM_PER_PX

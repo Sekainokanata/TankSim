@@ -188,8 +188,8 @@ int main() {
     // ---- interior: the test bank of tools/ref_interior.py, driver, closed -> open
     {
         char e2[256] = {0};
-        const std::string dir = std::string(TANKSND_ROOT) + "/tests/ref/interior";
-        tanksnd_interior_bank* IB = tanksnd_interior_bank_load(dir.c_str(), "driver", nullptr, 0, e2, sizeof e2);
+        const std::string bank = std::string(TANKSND_ROOT) + "/tests/ref/interior";
+        tanksnd_interior_bank* IB = tanksnd_interior_bank_load(bank.c_str(), "driver", nullptr, 0, e2, sizeof e2);
         CHECK(IB != nullptr, "interior bank: %s", e2);
         if (IB) {
             CHECK(tanksnd_interior_rep_count(IB) == 5, "interior reps");
@@ -200,7 +200,7 @@ int main() {
             const int BLK = TANKSND_BLOCK;
             std::vector<float> x(BLK), l(BLK), r(BLK);
             tanksnd::Rng g(5);
-            double en = 0; long al = 0; bool fin = true;
+            double en = 0; long al = 0; bool finite = true;
             for (int k = 0; k < 400; ++k) {
                 for (auto& v : x) v = float(g.normal());
                 const long a0 = g_allocs.load();
@@ -209,10 +209,10 @@ int main() {
                 for (int i = 0; i < 5; ++i) tanksnd_interior_add_input(IL, i, x.data(), 1.f);
                 tanksnd_interior_render(IL, l.data(), r.data());
                 al += g_allocs.load() - a0;
-                for (int t = 0; t < BLK; ++t) { fin &= std::isfinite(l[t]) && std::isfinite(r[t]); en += double(l[t]) * l[t]; }
+                for (int t = 0; t < BLK; ++t) { finite &= std::isfinite(l[t]) && std::isfinite(r[t]); en += double(l[t]) * l[t]; }
             }
             REPORT("interior: energy %.3g, fading %d, allocations %ld", en, tanksnd_interior_fading(IL), al);
-            CHECK(fin && en > 0, "interior output finite and not silent");
+            CHECK(finite && en > 0, "interior output finite and not silent");
             CHECK(al == 0, "interior: no allocation (%ld)", al);
             CHECK(!tanksnd_interior_fading(IL), "interior fade done");
             tanksnd_interior_destroy(IL);

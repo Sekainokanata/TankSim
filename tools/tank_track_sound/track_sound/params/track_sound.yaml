@@ -8,7 +8,7 @@
 radiation:
   directivity_q:      {value: 2.0, unit: "", status: estimated, source: "2026-12-17 追加。音源は地面のすぐ上にあり、地面の反射を別に計算していないので、半自由空間(Q = 2)とする。1 m の音圧 = ρc·√σ·√∫v_n²dA·√(Q/4π)。初版はこの √(Q/4π) = 0.399(−8.0 dB)が抜けていた。あわせて σ を √σ に直した(音のパワーが σ に比例するので音圧は √σ)"}
   compact_radius:     # 2026-12-17 追加。部品が波長より小さい低い音では、板の式 σ = 1/(1+(fc/f)²) より放射が弱い。脈動球の係数 (ka)²/(1+(ka)²) を σ に掛ける。a は表面積 A から a = √(A/4π)(STEP の表面積を gmsh で計算)。√σ への修正で 100〜500 Hz の放射が初版より 10 dB 前後大きくなりすぎるのを抑えるため
-    link:     {value: 0.193, unit: m, status: derived, source: "表面積 0.468 m²(track_link_detail.step)"}
+    link:     {value: 0.194, unit: m, status: derived, source: "2026-12-31 履板と誘導輪の寸法の直し(docs/track_link_2026-12-31.md)で 0.193 から(新しい形の表面積 0.472 m²)。前: 表面積 0.468 m²(track_link_detail.step)"}
     wheel:    {value: 0.337, unit: m, status: derived, source: "表面積 1.423 m²(road_wheel_detail.step、ゴムタイヤを除く)"}
     sprocket: {value: 0.504, unit: m, status: derived, source: "表面積 3.194 m²(sprocket_detail.step)"}
     idler:    {value: 0.393, unit: m, status: derived, source: "表面積 1.939 m²(idler_detail.step)"}
@@ -23,7 +23,7 @@ vehicle:
 
 contact:
   # 起動輪の歯と履帯リンク(鋼どうし、Hertz + 減衰 = Hunt-Crossley)
-  impact_link_mass:   {value: 30.1, unit: kg, status: provisional, source: "2026-12-17 本拠の回答 1-3(仮置き): 衝撃の質量にはリンク 26.76 kg + ピン 約 3.3 kg = 30.1 kg を使う(26.76 はピン抜き、Hamby の 30.11 はピン込みと解釈)。部品表 Heft 60 で確かめる予定。起動輪・誘導輪・接地の衝撃の有効質量はこれに係数を掛ける。FEM のリンク(26.75 kg)はピン抜きの形のまま"}
+  impact_link_mass:   {value: 30.1, unit: kg, status: provisional, source: "2026-12-31: 直した CAD の形からは 31.2 kg(ピンなし)だが、資料の重さ(ピンなし 26.8、ピン込み 30.1)のままにする。 2026-12-17 本拠の回答 1-3(仮置き): 衝撃の質量にはリンク 26.76 kg + ピン 約 3.3 kg = 30.1 kg を使う(26.76 はピン抜き、Hamby の 30.11 はピン込みと解釈)。部品表 Heft 60 で確かめる予定。起動輪・誘導輪・接地の衝撃の有効質量はこれに係数を掛ける。FEM のリンク(26.75 kg)はピン抜きの形のまま"}
   sprocket_eff_mass_factor: {value: 0.6667, unit: "× リンク質量", status: estimated, source: "2026-12-17 見直し(初版 14 kg 固定)。リンクを剛体の棒とみなし、先に座ったピンのまわりに回って来る。歯が当たるのは後ろ端のピン(窓)で、その点の有効質量は棒の端 m/3。そこにピンでつながる次のリンク(上部履帯側、遠い端が張力で押さえられる)の端 m/3 が加わり 2m/3(m = impact_link_mass 30.1 kg で 20.1 kg)"}
   sprocket_radius:    {value: 0.036, unit: m, status: estimated, source: "歯底の座の半径(running_gear_detail.yaml sprocket.seat_radius)を接触曲率半径とする"}
   sprocket_impact_factor: {value: 0.309, unit: "", status: estimated, source: "チェーン駆動の着座衝撃速度 v_I = v·sin(360°/N)(Binder の式の簡略形、ローラーチェーンの騒音理論)。N = 20 → sin18° = 0.309"}
@@ -80,7 +80,7 @@ grounds:   # 接地(グローサーと地面)と路面の雑音
     drive_cushion:    {value: 0.6, unit: "", status: estimated, source: "泥が歯底と誘導輪リムに詰まり衝撃をやわらげる(推定 −4.4 dB)。起動輪と誘導輪の衝撃力に掛ける"}
 
 suspension:
-  torsion_wheel_rate: {value: 2.5e5, unit: N/m, status: estimated, source: "トーションバー φ55・長さ 1,890(running_gear.yaml)、G = 80 GPa: GJ/L ≈ 3.8e4 N·m/rad、アーム 0.389 m → 3.8e4/0.389² ≈ 2.5e5 N/m(1軸)。静荷重 35 kN でたわみ 0.14 m となり、可動範囲と矛盾しない"}
+  torsion_wheel_rate: {value: 2.6e5, unit: N/m, status: estimated, source: "2026-12-31 履板と誘導輪の寸法の直し(docs/track_link_2026-12-31.md)で 2.5e5 から(アーム 0.382 m)。前: トーションバー φ55・長さ 1,890(running_gear.yaml)、G = 80 GPa: GJ/L ≈ 3.8e4 N·m/rad、アーム 0.389 m → 3.8e4/0.389² ≈ 2.5e5 N/m(1軸)。静荷重 35 kN でたわみ 0.14 m となり、可動範囲と矛盾しない"}
   travel_to_bump_stop: {value: 0.16, unit: m, status: estimated, source: "HT90 のストローク 160 mm(running_gear.yaml)に合わせ、静的位置から上へ同程度で当たると仮定"}
   bump_stop_eff_mass: {value: 120.0, unit: kg, status: estimated, source: "アーム + 転輪3枚の一部"}
   bump_stop_stiffness: {value: 3.0e9, unit: N/m^1.5, status: provisional, source: "金属のストッパー(Hertz、R 約 20 mm)。実車のストッパーの材質(ゴム緩衝の有無)は未確認"}
@@ -102,7 +102,7 @@ hull_side_plate:   # 解析モード(単純支持の長方形板)。仮
   transmissibility:   {value: 0.3, unit: "", status: provisional, source: "初版 0.02 では車体側板の低い響きが聞こえないほど小さかったため、全体の約 −20 dB を目標に 0.3 へ上げた(未試聴)。転輪の接触力のうち、アーム・トーションバーを通って側板を揺らす割合(低域は通り、高域は減る: 2 kHz の 1 次ローパスを併用)"}
 
 swing_arm:   # 解析モード(片持ち梁)。仮
-  length:             {value: 0.389, unit: m, status: estimated, source: "running_gear.yaml suspension.arm_length"}
+  length:             {value: 0.382, unit: m, status: estimated, source: "2026-12-31 履板と誘導輪の寸法の直し(docs/track_link_2026-12-31.md)で 0.389 から。 running_gear.yaml suspension.arm_length"}
   section_height:     {value: 0.10, unit: m, status: estimated, source: "running_gear.yaml suspension.arm_thickness"}
   section_width:      {value: 0.08, unit: m, status: provisional, source: "写真から推定"}
   loss_factor:        {value: 0.004, unit: "", status: estimated, source: "鍛造鋼 + 軸受け"}
@@ -136,13 +136,39 @@ ground_slide:   # 2026-12-24 追加。履帯が地面に対して滑るときの
     soil:             {value: 2500, unit: Hz, status: estimated, source: "推定"}
     mud:              {value: 1000, unit: Hz, status: estimated, source: "推定"}
 
+squeal:   # 2026-12-30 追加(W8)。履帯のきしみ: 滑りが速いほど摩擦が下がるので、リンクと転輪の固有振動が自分で育つ(くっついて滑る振動)。式と根拠は ../作業メモ_2026-12-30_きしみ.md
+  gain_db:            {value: -10, unit: dB, status: estimated, source: "全体の大きさ。0 dB は、ピン1本・歯1枚が全部の幅で一緒に滑るときの計算どおり(1 m で 90〜115 dB)。実物は耳の一部だけが当たるので下げた。ありうる範囲は 0〜-20 dB。2026-12-31 に戦車と重機の録音3本と比べ、patch_* を入れたうえで -10 のままにした(docs/hills_squeal_2026-12-30.md)"}
+  pin_radius:         {value: 0.014, unit: m, status: confirmed, source: "running_gear.yaml pin_diameter 28 mm(Hamby 1.1 in)"}
+  bend_radius:        {value: [0.4155, 0.3816, 0.426], unit: m, status: derived, source: "2026-12-31 履板と誘導輪の寸法の直し(docs/track_link_2026-12-31.md)で 直した。誘導輪はリムの半径 0.350 + ピンの深さ 0.026 + 平らな履板の分 0.0056(前の 0.41 はピンの深さを二重に足していた)、転輪は 0.400 + 0.026。前 [0.4155, 0.41, 0.43]: ピンの列が曲がる半径: 起動輪(rig の sprocket_radius)、誘導輪(半径 0.38 + ピンまで 0.03)、第1・第8転輪(0.40 + 0.03)。ピンの滑る速さ = pin_radius × 速さ ÷ この半径"}
+  rest_tension:       {value: 7460, unit: N, status: derived, source: "2026-12-31 履板と誘導輪の寸法の直し(docs/track_link_2026-12-31.md)で 6150 から(たるみ 0.3043 1/m)。前: 止まっているときの上の履帯の水平の張力 = 重さ ÷ たるみの曲率 = 30.1 kg × 9.81 ÷ 0.13 m ÷ 0.369 1/m(CAD の rest_sag)。リンクの質量(CAD 26.76 kg + ピン)に比例する"}
+  static_friction:    {dry: 0.5, wet: 0.35, mud: 0.25, unit: "", status: estimated, source: "鋳鋼どうし、さびと土ぼこりのある乾いた面 0.5(乾いた鋼 0.4〜0.8 の低め)。ぬれた土と、泥が詰まったときは推定"}
+  fall:               {dry: 1.0, wet: 0.3, mud: 0.0, unit: "", status: estimated, source: "滑ると摩擦が下がる度合い。μ = μs·(1 - fall·(0.5·exp(-0.138/v) + 0.5·exp(-6.9/v)))。式と 0.138・6.9 m/s は乾いた鋼の車輪とレール(Kraft。https://core.ac.uk/download/86630307.pdf の式3、Thompson ほかの総説 https://eprints.soton.ac.uk/421407/)。水や泥で下がらなくなるのは同じ総説と、重機の使用者の話(乾いた現場で鳴き、ぬらすと止まる)"}
+  viscous:            {dry: 0.0, wet: 0.1, mud: 0.5, unit: s/m, status: estimated, source: "水や泥の膜で、速いほど増える分(摩擦係数/速さ)"}
+  extra_loss:         {dry: 0.0, wet: 0.01, mud: 0.06, unit: "", status: estimated, source: "ついた土と泥が振動を吸う分。リンクと車輪の損失係数に足す"}
+  link_spread:        {value: 0.4, unit: "", status: estimated, source: "リンクごとの fall のばらつき(標準偏差)。さび、減り、入った砂の違い。1 周 96 枚ごとに同じ並びが繰り返す"}
+  tune_spread:        {value: 0.02, unit: "", status: estimated, source: "リンクごとの固有振動数のばらつき(標準偏差)。鋳造と減りの差"}
+  load_wobble:        {value: 0.15, unit: "", status: estimated, source: "当たる力の細かい揺れ(標準偏差)。面のでこぼこと履帯の振れ"}
+  wobble_way:         {value: 0.015, unit: m, status: estimated, source: "その揺れが変わる長さ(履帯の進み)"}
+  guide_height:       {value: 0.07, unit: m, status: estimated, source: "ガイド歯が転輪の鋼のリムに当たる高さ(走行面から)。歯 95 mm、ゴム 45 mm の間の中ほど。滑る速さ = 速さ × 高さ ÷ 転輪の半径"}
+  wheel_radius:       {value: 0.4, unit: m, status: confirmed, source: "転輪の直径 800 mm(running_gear.yaml)"}
+  guide_along:        {value: 0.5, unit: "", status: estimated, source: "歯先の固有振動の量は横向きだけが計算済み(fem/out)。摩擦は前後・上下に働くので、その向きの動きやすさを横向きの半分とした(歯の長さ 66 mm、厚さ 30 mm)"}
+  guide_touch:        {value: 0.03, unit: "", status: estimated, source: "まっすぐ走るときに歯がときどき転輪の縁に触れる力 ÷ 輪の荷重(「時々触れる程度の隙間」Byrden Tracks)"}
+  side_friction:      {value: [0.55, 0.5, 0.5, 0.3], unit: "", status: estimated, source: "横すべりの摩擦(コンクリート、砂利、土、泥)。前の 3 つは cad/params/drive.yaml friction_lat と同じ、泥は推定"}
+  side_shear:         {value: [0.01, 0.02, 0.025, 0.05], unit: m, status: estimated, source: "横の力が 63 % 出るまでのずれ。drive.yaml shear_length と同じ、砂利と泥は推定"}
+  patch_from:         {value: 0.8, unit: "", status: estimated, source: "2026-12-31 追加。すべる面の土ぼこり・さび・削りかすは、たまったり落ちたりする。その具合を平均 0・標準偏差 1 のゆっくりした揺れで表し、この値を超えた所だけで摩擦が滑りとともに下がる(きしむ)。1 か所が鳴くのは進んだ道のりの約 2 割。録音 2 本(T-26、ブルドーザー)のきしみの出入りに合わせた(docs/hills_squeal_2026-12-30.md)。鳴いている瞬間の大きさは入れる前と同じで、旋回中の平均は約 6 dB(A) 小さい"}
+  patch_soft:         {value: 0.4, unit: "", status: estimated, source: "鳴き始めから、摩擦の下がり方がいっぱいになるまでの幅(同じ単位)"}
+  patch_way:          {value: 0.3, unit: m, status: estimated, source: "その具合が入れ替わる履帯の進み。録音のきしみ 0.1〜0.3 秒に合わせた"}
+  patch_common:       {value: 0.5, unit: "", status: estimated, source: "片側の全部の場所に共通する分(同じ地面の土を拾う)"}
+  modes_per_part:     {value: 8, unit: "", status: estimated, source: "1 か所で解く固有振動の数(動きやすい順)。24 に増やすと旋回で +2 dB、10 km/h で +2 dB"}
+  highest_mode:       {value: 6000, unit: Hz, status: estimated, source: "これより上は解かない(48 kHz での計算の精度)"}
+
 positions:   # 2026-12-17 追加。共通座標(tank_common/vehicle_frame.yaml: X 前・Y 左・Z 上、原点 第1転輪軸・車体中心線・地面)。
   # 起動輪・誘導輪・転輪の軸、履帯の中心 Y は vehicle_frame.yaml から読む。ここはそこに無い点だけ。
   touchdown_dx:       {value: 0.25, unit: m, status: estimated, source: "接地点 = 第1転輪軸の 0.25 m 前(履帯が地面に下りる所)"}
   touchdown_z:        {value: 0.05, unit: m, status: estimated, source: "グローサーが地面に当たる高さ"}
-  bottom_run_z:       {value: 0.48, unit: m, status: estimated, source: "転輪の継ぎ目越えの代表点 = 転輪軸の高さ(vehicle_frame wheel_centre_z 0.476 の丸め)"}
-  top_run_z:          {value: 0.95, unit: m, status: estimated, source: "上部履帯 = 転輪の上端 0.876 + 履帯の厚み"}
-  rub_z:              {value: 0.5, unit: m, status: estimated, source: "ガイド歯の擦れ(第4転輪)"}
+  bottom_run_z:       {value: 0.50, unit: m, status: estimated, source: "2026-12-31 履板と誘導輪の寸法の直し(docs/track_link_2026-12-31.md)で 0.48 から。 転輪の継ぎ目越えの代表点 = 転輪軸の高さ(vehicle_frame wheel_centre_z 0.476 の丸め)"}
+  top_run_z:          {value: 0.974, unit: m, status: estimated, source: "2026-12-31 履板と誘導輪の寸法の直し(docs/track_link_2026-12-31.md)で 0.95 から。前: 上部履帯 = 転輪の上端 0.876 + 履帯の厚み"}
+  rub_z:              {value: 0.524, unit: m, status: estimated, source: "2026-12-31 履板と誘導輪の寸法の直し(docs/track_link_2026-12-31.md)で 0.5 から。 ガイド歯の擦れ(第4転輪)"}
   hull_plate:         {value: [-1.8, 0.8], unit: m, status: estimated, source: "車体側板の放射の代表点(X, Z)。Y は履帯の中心と同じとした"}
   bump_z:             {value: 0.7, unit: m, status: estimated, source: "バンプストッパー(アームの上)"}
   ht90_z:             {value: 0.6, unit: m, status: estimated, source: "HT90 ダンパー"}

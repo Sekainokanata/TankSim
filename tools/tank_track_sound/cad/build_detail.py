@@ -45,8 +45,6 @@ def main(out_dir: Path) -> None:
                        "bbox_mm": [round(bb.size.X, 1), round(bb.size.Y, 1), round(bb.size.Z, 1)],
                        "valid": shape.is_valid, "solids": len(shape.solids())}
         print(f"{name:24s} {table[name]}", flush=True)
-    table["track_link_detail"]["plate_thickness_mm"] = round(
-        float(link.label.split("=")[1][:-2]), 2)
     (out_dir / "masses.json").write_text(json.dumps(table, indent=1, ensure_ascii=False), encoding="utf-8")
 
 

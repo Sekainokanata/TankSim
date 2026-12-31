@@ -1,7 +1,9 @@
 #include "TigerMechanism.h"
 
+#include "TigerBatch.h"
 #include "TigerSoil.h"
 
+#include "../Crew/TigerCrew.h"
 #include "../Shots/TigerShots.h"
 #include "../VehicleSound/DriveSound.h"
 #include "../VehicleSound/TankVehicleSoundComponent.h"
@@ -19,6 +21,8 @@
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+
+#include <algorithm>
 
 DEFINE_LOG_CATEGORY_STATIC(LogTigerMechanism, Log, All);
 
@@ -118,6 +122,12 @@ struct FTigerImpacts
 	TArray<FTigerImpact> List;                     // of this frame
 };
 
+struct FTigerSoundLand
+{
+	DriveSound::FLand Land;
+	double Time = -1;
+};
+
 ATigerMechanism::~ATigerMechanism() = default;
 
 ATigerMechanism::ATigerMechanism(FVTableHelper& Helper) : Super(Helper) {}
@@ -196,6 +206,38 @@ bool ATigerMechanism::Load()
 	ChSelector = Index.FindChecked(TEXT("selector"));
 	ChAntennaRoll = Index.FindChecked(TEXT("antenna_roll"));
 	ChAntennaTilt = Index.FindChecked(TEXT("antenna_tilt"));
+	const int32* const Hatch = Index.Find(TEXT("commander_hatch"));
+	ChHatch = Hatch ? *Hatch : INDEX_NONE;
+	bHasControls = Root->HasField(TEXT("controls"));
+	if (bHasControls)
+	{
+		for (int32 K = 0; K < TigerDrive::FControls::Channels; ++K)
+		{
+			ChControls[K] = Index.FindChecked(FString(UTF8_TO_TCHAR(TigerDrive::FControls::Names[K])));
+		}
+		ChHullGun[0] = Index.FindChecked(TEXT("hullmg_yaw"));
+		ChHullGun[1] = Index.FindChecked(TEXT("hullmg_pitch"));
+		Controls = TigerDrive::FControls();
+		for (const auto& Pair : Root->GetObjectField(TEXT("controls"))->Values)
+		{
+			TArray<double> Numbers;
+			for (const TSharedPtr<FJsonValue>& V : Pair.Value->AsArray())
+			{
+				Numbers.Add(V->AsNumber());
+			}
+			const FString Name(Pair.Key);
+			if (!Controls.Set(TCHAR_TO_UTF8(*Name), Numbers.GetData(), Numbers.Num()))
+			{
+				UE_LOG(LogTigerMechanism, Error, TEXT("the rig file has a value for the controls that the program does not know: %s"), *Name);
+				return false;
+			}
+		}
+		if (const char* Missing = Controls.Missing())
+		{
+			UE_LOG(LogTigerMechanism, Error, TEXT("the rig file lacks the value %s of the controls"), UTF8_TO_TCHAR(Missing));
+			return false;
+		}
+	}
 	{
 		const TSharedPtr<FJsonObject> Lever = Root->GetObjectField(TEXT("turret_lever"));
 		ConeOpen[0] = Lever->GetArrayField(TEXT("open"))[0]->AsNumber();
@@ -380,6 +422,12 @@ bool ATigerMechanism::Load()
 	ElevationMax = Limits->GetArrayField(TEXT("elevation"))[1]->AsNumber();
 	RecoilMax = Limits->GetArrayField(TEXT("recoil"))[1]->AsNumber();
 	TraverseMax = Limits->GetNumberField(TEXT("traverse_deg_per_s"));
+	for (int32 K = 0; K < 2 && bHasControls; ++K)
+	{
+		const TArray<TSharedPtr<FJsonValue>>& P = Limits->GetArrayField(K == 0 ? TEXT("hullmg_yaw") : TEXT("hullmg_pitch"));
+		HullGunLimits[K] = FVector2D(P[0]->AsNumber(), P[1]->AsNumber());
+	}
+	HatchMax = ChHatch != INDEX_NONE ? Limits->GetArrayField(TEXT("commander_hatch"))[1]->AsNumber() : 0.0;
 
 	Channels.Init(0.0, ChannelNames.Num());
 	ShownGear = 0;
@@ -558,19 +606,35 @@ void ATigerMechanism::Pose(bool bAll)
 	}
 	if (bOnGround && Vehicle)
 	{
-		// moves everything below as well, once
-		const FTransform Now = VehicleStart * ToTransform(Drive.Origin(), Drive.Rotation());
+		const FTransform Now = VehiclePlace();
 		USceneComponent* Top = Vehicle->GetRootComponent();
 		Top->SetRelativeLocation_Direct(Now.GetLocation());
 		Top->SetRelativeRotation_Direct(Now.Rotator());
-		Top->UpdateComponentToWorld();
+		if (!Batch)
+		{
+			// moves everything below as well, once
+			Top->UpdateComponentToWorld();
+		}
+	}
+	if (Batch)
+	{
+		Batch->Draw(VehiclePlace());
 	}
 }
 
-/** On the ground the whole vehicle moves afterwards, so the parts do not need to be brought up to date one by one. */
-void ATigerMechanism::Place(USceneComponent& Component, const FQuat& Rotation, const FVector& Location, const FVector& Scale) const
+FTransform ATigerMechanism::VehiclePlace() const
 {
-	if (bOnGround)
+	return bOnGround ? VehicleStart * ToTransform(Drive.Origin(), Drive.Rotation()) : Vehicle ? Vehicle->GetActorTransform() : FTransform::Identity;
+}
+
+/** On the ground the whole vehicle moves afterwards, so the parts do not need to be brought up to date one by one; drawn together, not at all. */
+void ATigerMechanism::Place(USceneComponent& Component, const FQuat& Rotation, const FVector& Location, const FVector& Scale)
+{
+	if (Batch)
+	{
+		Batch->Move(Component, FTransform(Rotation, Location, Scale));
+	}
+	if (bOnGround || Batch)
 	{
 		Component.SetRelativeLocation_Direct(Location);
 		Component.SetRelativeRotation_Direct(Rotation.Rotator());
@@ -696,6 +760,9 @@ TigerDrive::FInput ATigerMechanism::Pedals() const
 	In.FanStage = FanStage;
 	In.bIgnition = bIgnition;
 	In.StartTime = StartClock;
+	In.StartLevel = StartLevel;
+	In.bHandCranks = bHandCranks;
+	In.HandCrankRpm = HandCrank.Rpm;
 	In.Traverse = TraverseRate / TraverseMax;
 	In.HandAngle = FMath::DegreesToRadians(Channels[ChHand]);
 	In.Elevation = FMath::DegreesToRadians(Channels[ChElevation]);
@@ -798,10 +865,17 @@ void ATigerMechanism::Advance(float Seconds)
 	{
 		const double Was[3] = {Drive.CrankAngle, Drive.SideAngle[0], Drive.SideAngle[1]};
 		StepDrive(Dt);
-		if (StartClock >= 0.0 && (StartClock += Dt) >= TigerDrive::StartSeconds())
+		if (StartClock < 0.0)
 		{
+			HandCrank.Step(Dt, bHandCranks);
+		}
+		else if ((StartClock += Dt) >= TigerDrive::StartSeconds(StartLevel))
+		{
+			bIgnition = TigerDrive::StartCatches(StartLevel);
+			Gear = bIgnition && bAutoShift ? 1 : 0;
 			StartClock = -1.0;
-			Gear = bAutoShift ? 1 : 0;
+			StartLevel = -1;
+			HandCrank.Rpm = 0.0;                    // the engine has taken what was in the flywheel
 		}
 		Crank = FMath::RadiansToDegrees(Drive.CrankAngle - Was[0]);
 		Turned = FVector2D(FMath::RadiansToDegrees(Drive.SideAngle[0] - Was[1]), FMath::RadiansToDegrees(Drive.SideAngle[1] - Was[2]));
@@ -841,17 +915,23 @@ void ATigerMechanism::Advance(float Seconds)
 	Channels[ChFan] += Crank * FanStages[FMath::Clamp(FanStage, 1, 2) - 1];
 
 	StepTurret(Dt, WasShaft);
+	const FVector2D Hands = Crew ? Crew->Turn(Dt) : FVector2D::ZeroVector;       // of the gunner at the sight
+	if (Crew && ChHatch != INDEX_NONE)
+	{
+		Channels[ChHatch] = HatchMax * Smooth(Crew->HatchOpen());
+	}
+	StepControls(Dt);
 	// the gun stops at what stands on the hull: a hand wheel does not move it further in (the oil motor: TigerDrive.cpp)
 	const double Low = FMath::DegreesToRadians(Channels[ChElevation]);
 	auto Blocked = [&](double Hand) { return FMath::Abs(Values.WayOut(FMath::DegreesToRadians(Channels[ChOil] + Hand), Low)); };
-	const double Hand = Channels[ChHand] + HandTraverseRate * Dt;
+	const double Hand = Channels[ChHand] + (HandTraverseRate + Hands.X) * Dt;
 	if (Blocked(Hand) <= Blocked(Channels[ChHand]))
 	{
 		Channels[ChHand] = Hand;
 	}
 	const double Floor = FMath::RadiansToDegrees(Values.FloorAt(FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand])));
 	const double Lowest = FMath::Max(ElevationMin, FMath::Min(Floor, Channels[ChElevation]));       // where it lies already, it stays
-	Channels[ChElevation] = FMath::Clamp(Channels[ChElevation] + ElevationRate * Dt, Lowest, ElevationMax);
+	Channels[ChElevation] = FMath::Clamp(Channels[ChElevation] + (ElevationRate + Hands.Y) * Dt, Lowest, ElevationMax);
 	// the antenna swings with the hull; the gun and the turret push it over
 	const TigerDrive::FVec Foot(Values.AntennaFoot[0], Values.AntennaFoot[1], Values.AntennaFoot[2]);
 	Antenna.Step(Values, Dt, FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand]), FMath::DegreesToRadians(Channels[ChElevation]),
@@ -867,11 +947,49 @@ void ATigerMechanism::Advance(float Seconds)
 		RecoilClock = Back >= 1.0 && RecoilClock >= ReloadSeconds ? -1.0 : RecoilClock;
 	}
 	Pose(false);
-	Shots->Move(Dt, GunPose(), bCoaxTrigger);
+	Shots->Move(Dt, GunPose(), bCoaxTrigger, bHullTrigger && bHasControls);
 	if (Soil && bOnGround)
 	{
 		Soil->Update(Drive.Ruts);
 	}
+}
+
+/** Wheel, pedals, levers and gauges of the driver as he drives; the machine gun in the front plate. */
+void ATigerMechanism::StepControls(double Dt)
+{
+	if (!bHasControls)
+	{
+		return;
+	}
+	const TigerDrive::FInput In = Pedals();
+	TigerDrive::FSeen Seen;
+	Seen.Gear = ShownGear;
+	Seen.Steer = static_cast<int32>(Steer);                    // the wheel goes first, the clutches of the steering follow
+	Seen.bShifting = In.bShifting;
+	Seen.bRuns = bIgnition && StartClock < 0.0;
+	Seen.Throttle = In.Throttle;
+	Seen.HandThrottle = bOnGround ? HandThrottle : 0.0;
+	Seen.Brake = In.Brake;
+	Seen.Clutch = bOnGround ? Drive.Clutch : 1.0;
+	Seen.Rpm = bOnGround ? Drive.Crank * 30.0 / UE_DOUBLE_PI : EffectiveRpm();
+	Seen.Kmh = GetSpeedKmh();
+	if (bControlsPlaced)
+	{
+		Controls.Step(Dt, Seen);
+	}
+	else
+	{
+		Controls.Place(Seen);
+		bControlsPlaced = true;
+	}
+	for (int32 K = 0; K < TigerDrive::FControls::Channels; ++K)
+	{
+		Channels[ChControls[K]] = Controls.Value[K];
+	}
+	HullGunYaw = FMath::Clamp(HullGunYaw + HullYawRate * static_cast<float>(Dt), static_cast<float>(HullGunLimits[0].X), static_cast<float>(HullGunLimits[0].Y));
+	HullGunPitch = FMath::Clamp(HullGunPitch + HullPitchRate * static_cast<float>(Dt), static_cast<float>(HullGunLimits[1].X), static_cast<float>(HullGunLimits[1].Y));
+	Channels[ChHullGun[0]] = HullGunYaw;
+	Channels[ChHullGun[1]] = HullGunPitch;
 }
 
 bool ATigerMechanism::TurretDriveIn() const
@@ -940,12 +1058,22 @@ void ATigerMechanism::ResetPose()
 	Shift = 1.0;
 	RecoilClock = -1.0;
 	bSoundFire = false;
-	bCoaxTrigger = false;
+	bCoaxTrigger = bHullTrigger = false;
+	HullGunYaw = HullGunPitch = 0.f;
 	bIgnition = true;
 	StartClock = -1.0;
+	StartLevel = -1;
+	HandCrank = TigerDrive::FHandCrank();
+	bHandCranks = false;
+	WetTracks = 0.0;
 	TurretLever = 0;
 	StandTurret = TigerDrive::FTurret();
 	Antenna = TigerDrive::FAntenna();
+	bControlsPlaced = false;
+	for (double& Value : Controls.Value)
+	{
+		Value = 0.0;                                    // the selector too, that stays where it is in neutral
+	}
 	StandTurret.Shaft = EffectiveRpm() * UE_DOUBLE_PI / 30.0;
 	BilgeSpeed = 0.0;
 	Shots->Clear();
@@ -961,6 +1089,7 @@ void ATigerMechanism::ResetPose()
 		VehicleStart = VehicleHome;
 		if (Vehicle)
 		{
+			Vehicle->GetRootComponent()->UpdateComponentToWorld();         // or it seems to stand there already
 			Vehicle->SetActorTransform(VehicleStart);
 		}
 	}
@@ -977,13 +1106,27 @@ void ATigerMechanism::Fire()
 	}
 }
 
+TArray<double> ATigerMechanism::GetSoundLand() const
+{
+	if (!SoundLand || SoundLand->Land.Num < 2)
+	{
+		return {};
+	}
+	const DriveSound::FLand& Land = SoundLand->Land;
+	return {Land.Length, Land.High[0], Land.High[Land.Num - 1], *std::max_element(Land.High, Land.High + Land.Num), static_cast<double>(Land.Num), WetTracks};
+}
+
 void ATigerMechanism::SwitchEngine()
 {
 	if (!bOnGround || StartClock >= 0.0)
 	{
 		return;
 	}
-	if (bIgnition)
+	if (bHandCranks)
+	{
+		bHandCranks = false;
+	}
+	else if (bIgnition)
 	{
 		bIgnition = false;
 		Gear = 0;
@@ -996,6 +1139,28 @@ void ATigerMechanism::SwitchEngine()
 	}
 }
 
+void ATigerMechanism::StartByHand()
+{
+	if (!bOnGround || StartClock >= 0.0 || bIgnition || Drive.Crank >= 1.0)
+	{
+		return;
+	}
+	if (!bHandCranks)
+	{
+		bHandCranks = true;
+		return;
+	}
+	bHandCranks = false;
+	bIgnition = true;
+	StartLevel = HandCrank.Level();
+	StartClock = 0.0;
+}
+
+TArray<double> ATigerMechanism::GetStartState() const
+{
+	return {HandCrank.Rpm, bHandCranks ? 1.0 : 0.0, StartClock, bIgnition ? 1.0 : 0.0, bOnGround ? Drive.Crank * 30.0 / UE_DOUBLE_PI : EffectiveRpm()};
+}
+
 void ATigerMechanism::SetCover(ETigerCover Cover)
 {
 	if (!Load())
@@ -1003,6 +1168,11 @@ void ATigerMechanism::SetCover(ETigerCover Cover)
 		return;
 	}
 	CoverNow = Cover;
+	if (Batch)
+	{
+		Batch->Cover(Cover == ETigerCover::All ? 0 : Cover == ETigerCover::NoShell ? 1 : 2);
+		return;
+	}
 	TSet<FName> Hidden;
 	if (Cover != ETigerCover::All)
 	{
@@ -1019,6 +1189,59 @@ void ATigerMechanism::SetCover(ETigerCover Cover)
 			}
 		}
 	}
+}
+
+void ATigerMechanism::SetBatched(bool bTogether)
+{
+	if (bTogether == Batch.IsValid() || !GetWorld()->IsGameWorld() || !Load() || !Vehicle)
+	{
+		return;
+	}
+	const ETigerCover Cover = CoverNow;
+	SetCover(ETigerCover::All);
+	if (bTogether)
+	{
+		TSet<const USceneComponent*> Moving;
+		for (const FMover& M : Movers)
+		{
+			Moving.Add(M.Component.Get());
+		}
+		for (const FTrack& T : Tracks)
+		{
+			for (const TWeakObjectPtr<USceneComponent>& Link : T.Links)
+			{
+				Moving.Add(Link.Get());
+			}
+		}
+		TMap<const AActor*, int32> Bits;
+		for (int32 K = 0; K < 2; ++K)
+		{
+			for (const FName Name : Covers[K])
+			{
+				if (const TObjectPtr<AActor>* Actor = Parts.Find(Name))
+				{
+					Bits.FindOrAdd(Actor->Get()) |= 1 << K;
+				}
+			}
+		}
+		Batch = MakeUnique<FTigerBatch>(*this, *Vehicle->GetRootComponent(), Moving, [&Bits](const AActor* Actor) { return Bits.FindRef(Actor); }, BatchComponents);
+	}
+	else
+	{
+		Batch.Reset();
+		Vehicle->GetRootComponent()->UpdateComponentToWorld();
+	}
+	SetCover(Cover);
+}
+
+TArray<double> ATigerMechanism::CheckBatch()
+{
+	if (!Batch || !Vehicle)
+	{
+		return {};
+	}
+	Vehicle->GetRootComponent()->UpdateComponentToWorld();
+	return {Batch->Error(), static_cast<double>(Batch->Num()), static_cast<double>(Batch->NumComponents())};
 }
 
 float ATigerMechanism::GetSpeedKmh() const
@@ -1045,8 +1268,15 @@ void ATigerMechanism::BeginPlay()
 		Gear = 1;
 	}
 	SoundImpacts = MakeUnique<FTigerImpacts>();
+	SoundLand = MakeUnique<FTigerSoundLand>();
 	Shots->OnImpact.AddWeakLambda(this, [this](const FTigerImpact& Impact) { SoundImpacts->List.Add(Impact); });
 	BeginShots();
+	Crew = MakeUnique<FTigerCrew>(*this, *Camera);
+	if (!Shots->Values() || !Crew->Load(*Shots->Values()))
+	{
+		Crew.Reset();
+	}
+	SetBatched(bBatch);
 	if (bKeys)
 	{
 		Bindings();
@@ -1062,6 +1292,11 @@ FTigerGunPose ATigerMechanism::GunPose() const
 	Gun.Elevation = FMath::DegreesToRadians(Channels[ChElevation]);
 	Gun.Trunnion = Trunnion;
 	Gun.AxisX = TurretAxisX;
+	if (bHasControls)
+	{
+		Gun.HullYaw = FMath::DegreesToRadians(Channels[ChHullGun[0]]);
+		Gun.HullPitch = FMath::DegreesToRadians(Channels[ChHullGun[1]]);
+	}
 	return Gun;
 }
 
@@ -1073,6 +1308,8 @@ void ATigerMechanism::BeginShots()
 void ATigerMechanism::EndPlay(const EEndPlayReason::Type Reason)
 {
 	Shots->Clear();
+	Crew.Reset();
+	Batch.Reset();
 	if (Soil)
 	{
 		Soil->End();
@@ -1090,13 +1327,44 @@ void ATigerMechanism::Tick(float DeltaSeconds)
 	Advance(DeltaSeconds);
 	MoveCamera(DeltaSeconds);
 	SendSound(DeltaSeconds);
-	if (bShowStatus)
+	if (bShowStatus && (!Crew || Crew->View() == ETigerCrewView::None))       // the views of the crew have their own lines in the corner
 	{
 		ShowStatus();
 	}
 }
 
 /** The state of this frame for the sound; without it the sound fades out. */
+void ATigerMechanism::ReadLand(const FVector& Ear, DriveSound::FMoment& M)
+{
+	DriveSound::FLand& Land = SoundLand->Land;
+	const FVector2D From(M.Motion.pose[0], M.Motion.pose[1]), To(Ear.X / 100.0, -Ear.Y / 100.0);
+	const double Length = FVector2D::Distance(From, To);
+	// every 0.5 m, further away as many places as the sound works with, and then not in each frame
+	if (Land.Num < 2 || Length < 64.0 || SoundClock - SoundLand->Time >= 0.05)
+	{
+		SoundLand->Time = SoundClock;
+		Land.Num = FMath::Clamp(FMath::CeilToInt32(Length / 0.5), 2, DriveSound::FLand::Most - 1) + 1;
+		Land.Length = Length;
+		double Z = M.Floor;                                          // stays where there is no ground
+		for (int32 K = 0; K < Land.Num; ++K)
+		{
+			const FVector2D At = From + (To - From) * K / (Land.Num - 1);
+			if (!Soil || !Soil->LandAt(At.X, At.Y, Z))
+			{
+				const FVector Top(At.X * 100.0, -At.Y * 100.0, FMath::Max(Drive.Origin().Z + 5.0, Ear.Z / 100.0) * 100.0);
+				FHitResult Hit;
+				if (GetWorld()->LineTraceSingleByObjectType(Hit, Top, Top - FVector(0, 0, 100000.0), FCollisionObjectQueryParams(ECC_WorldStatic),
+					FCollisionQueryParams(SCENE_QUERY_STAT(TigerSoundLand), true)))
+				{
+					Z = Hit.ImpactPoint.Z / 100.0;
+				}
+			}
+			Land.High[K] = static_cast<float>(Z);
+		}
+	}
+	M.Land = Land;
+}
+
 void ATigerMechanism::SendSound(float Seconds)
 {
 	SoundClock += Seconds;
@@ -1119,6 +1387,17 @@ void ATigerMechanism::SendSound(float Seconds)
 	if (bOnGround)
 	{
 		DriveSound::Read(Drive, Pedals(), M);
+		// wet loam on pins and teeth; estimated: it stays for three minutes
+		int32 Soft = 0;
+		for (const auto& Side : Drive.Wheels)
+		{
+			for (const TigerDrive::FWheel& Wheel : Side)
+			{
+				Soft += Wheel.Soil == 2 && Wheel.Load > 0.0 ? 1 : 0;
+			}
+		}
+		WetTracks = Soft >= TigerDrive::Stations ? 180.0 : FMath::Max(WetTracks - Seconds, 0.0);
+		M.Squeal = WetTracks > 0.0 ? TANKSND_SQUEAL_WET : TANKSND_SQUEAL_DRY;
 		Floor = ToTransform(Drive.Origin(), Drive.Rotation()).TransformPosition(FVector(-160.0, 0.0, 0.0)).Z;
 	}
 	else
@@ -1145,8 +1424,13 @@ void ATigerMechanism::SendSound(float Seconds)
 	M.Input.traverse_pedal = TurretDriveIn() && (!bOnGround || (bIgnition && StartClock < 0.0)) ? TraverseRate / TraverseMax : 0.0;
 	M.Input.turret_azimuth = FMath::DegreesToRadians(Channels[ChOil] + Channels[ChHand]);
 	M.bFires = bFires;
-	M.bCoax = Shots->CoaxFires();
-	M.BeltChange = Shots->CoaxChange();
+	M.Coax = {Shots->Fires(ETigerMachineGun::Coaxial), Shots->BeltChange(ETigerMachineGun::Coaxial)};
+	M.Hull = {Shots->Fires(ETigerMachineGun::Hull), Shots->BeltChange(ETigerMachineGun::Hull)};
+	if (bHasControls)
+	{
+		M.HullAim[0] = FMath::DegreesToRadians(Channels[ChHullGun[0]]);
+		M.HullAim[1] = FMath::DegreesToRadians(Channels[ChHullGun[1]]);
+	}
 	for (const FTigerImpact& Impact : Impacts)
 	{
 		static const char* const Names[] = {"Pzgr39", "Sprgr", "sS", "sS"};
@@ -1186,6 +1470,11 @@ void ATigerMechanism::SendSound(float Seconds)
 	M.Listener.pos[0] = Ear.X / 100.0;
 	M.Listener.pos[1] = -Ear.Y / 100.0;
 	M.Listener.pos[2] = (Ear.Z - Floor) / 100.0;
+	M.Floor = Floor / 100.0;
+	if (bOnGround && M.Listener.inside == 0)
+	{
+		ReadLand(Ear, M);
+	}
 	M.Listener.left[0] = -Right.X;
 	M.Listener.left[1] = Right.Y;
 	M.Listener.left[2] = -Right.Z;
@@ -1245,6 +1534,7 @@ void ATigerMechanism::SetView(bool bAtVehicle)
 		Player->SetControlRotation(Camera->GetComponentRotation());
 	}
 	bVehicleView = bAtVehicle;
+	SetCrewView(0);
 	ViewCentre = FVector::ZeroVector;
 	MoveCamera(0.f);                                   // also takes the view
 	if (!bAtVehicle && Pawn)
@@ -1272,6 +1562,13 @@ void ATigerMechanism::MoveCamera(float Seconds)
 	}
 	float X = 0.f, Y = 0.f;
 	Player->GetInputMouseDelta(X, Y);
+	if (Crew && Crew->View() != ETigerCrewView::None)
+	{
+		Crew->Move(Seconds, GunPose(), *Player, X, Y, FString::Printf(TEXT("%s%s\nturret %.1f deg   gun %.1f deg   gear %d   %.0f km/h   %.0f rpm%s"), *Shots->Status(),
+			RecoilClock >= 0.0 ? TEXT("   loading") : TEXT(""), Channels[ChOil] + Channels[ChHand], Channels[ChElevation], ShownGear, GetSpeedKmh(),
+			bOnGround ? Drive.Crank * 30.0 / UE_DOUBLE_PI : static_cast<double>(EffectiveRpm()), *EngineText()));
+		return;
+	}
 	ViewYaw += 2.0 * X;
 	ViewPitch = FMath::Clamp(ViewPitch + 2.0 * Y, -80.0, 5.0);
 	// follows heading and place, but not every nod of the hull
@@ -1288,6 +1585,79 @@ void ATigerMechanism::MoveCamera(float Seconds)
 		Eye = Hit.ImpactPoint + Hit.ImpactNormal * 20.0;
 	}
 	Camera->SetWorldLocationAndRotation(Eye, Look);
+}
+
+void ATigerMechanism::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+	Super::CalcCamera(DeltaTime, OutResult);
+	if (Crew)
+	{
+		Crew->Clip(OutResult);
+	}
+}
+
+void ATigerMechanism::SetCrewLook(double Right, double Up)
+{
+	if (Crew)
+	{
+		Crew->LookTo(-Right, Up);
+	}
+}
+
+void ATigerMechanism::SetCrewView(int32 View)
+{
+	if (!Crew)
+	{
+		return;
+	}
+	const ETigerCrewView To = static_cast<ETigerCrewView>(FMath::Clamp(View, 0, static_cast<int32>(ETigerCrewView::Count) - 1));
+	if (To != ETigerCrewView::None && !bVehicleView)
+	{
+		SetView(true);
+	}
+	const ETigerCrewView Was = Crew->View();
+	if (To == Was)
+	{
+		return;
+	}
+	if (Was == ETigerCrewView::None)
+	{
+		HearingBefore = Hearing;
+	}
+	Crew->Go(To);
+	bCoaxTrigger = false;                              // the button may come up in another view
+	if (Hearing != ETigerHearing::Off)
+	{
+		Hearing = To == ETigerCrewView::None ? HearingBefore
+			: Crew->Outside() || !Sound->bHasInterior ? ETigerHearing::Outside : ETigerHearing::Driver;
+	}
+	ViewCentre = FVector::ZeroVector;
+	MoveCamera(0.f);
+}
+
+void ATigerMechanism::StepCrewView(int32 By)
+{
+	constexpr int32 Views = static_cast<int32>(ETigerCrewView::Count) - 1;
+	const int32 Now = Crew ? static_cast<int32>(Crew->View()) : 0;
+	SetCrewView(Now == 0 ? 1 : (Now - 1 + By + Views) % Views + 1);
+}
+
+bool ATigerMechanism::InSight() const
+{
+	return Crew && Crew->View() == ETigerCrewView::Sight;
+}
+
+void ATigerMechanism::SetSight(bool bMachineGun, double Range)
+{
+	if (Crew)
+	{
+		Crew->SetRange(bMachineGun ? Sight::MachineGun : Sight::Gun, Range);
+	}
+}
+
+TArray<double> ATigerMechanism::GetCrewState() const
+{
+	return Crew ? Crew->State() : TArray<double>();
 }
 
 void ATigerMechanism::KeySteer(bool bLeft)
@@ -1328,9 +1698,30 @@ void ATigerMechanism::Bindings()
 	{
 		On(Digits[K], IE_Pressed, [this, K] { Gear = K + 1; });
 	}
-	On(EKeys::V, IE_Pressed, [this] { SetView(!bVehicleView); });
-	On(EKeys::MouseScrollUp, IE_Pressed, [this] { ViewDistance = FMath::Max(ViewDistance / 1.15, 350.0); });
-	On(EKeys::MouseScrollDown, IE_Pressed, [this] { ViewDistance = FMath::Min(ViewDistance * 1.15, 6000.0); });
+	On(EKeys::V, IE_Pressed, [this] { SetView(!bVehicleView || (Crew && Crew->View() != ETigerCrewView::None)); });
+	auto Shifted = [this]
+	{
+		const APlayerController* Now = GetWorld()->GetFirstPlayerController();
+		return Now && (Now->IsInputKeyDown(EKeys::LeftShift) || Now->IsInputKeyDown(EKeys::RightShift));
+	};
+	On(EKeys::C, IE_Pressed, [this, Shifted] { StepCrewView(Shifted() ? -1 : 1); });
+	On(EKeys::Z, IE_Pressed, [this] { if (InSight()) { Crew->NextScale(); } });
+	On(EKeys::LeftMouseButton, IE_Pressed, [this] { if (InSight()) { Fire(); } });
+	On(EKeys::RightMouseButton, IE_Pressed, [this] { if (InSight()) { bCoaxTrigger = true; } });
+	On(EKeys::RightMouseButton, IE_Released, [this] { bCoaxTrigger = false; });
+	auto Scroll = [this](int32 Up)
+	{
+		if (InSight())
+		{
+			Crew->Click(Up);
+		}
+		else if (!Crew || Crew->View() == ETigerCrewView::None)
+		{
+			ViewDistance = FMath::Clamp(ViewDistance * FMath::Pow(1.15, static_cast<double>(-Up)), 350.0, 6000.0);
+		}
+	};
+	On(EKeys::MouseScrollUp, IE_Pressed, [Scroll] { Scroll(1); });
+	On(EKeys::MouseScrollDown, IE_Pressed, [Scroll] { Scroll(-1); });
 	On(EKeys::G, IE_Pressed, [this] { bAutoShift = !bAutoShift; });
 	On(EKeys::Home, IE_Pressed, [this]
 	{
@@ -1371,7 +1762,13 @@ void ATigerMechanism::Bindings()
 	On(EKeys::Y, IE_Pressed, [this] { Shots->NextShell(); });
 	On(EKeys::SpaceBar, IE_Pressed, [this] { bCoaxTrigger = true; });
 	On(EKeys::SpaceBar, IE_Released, [this] { bCoaxTrigger = false; });
-	On(EKeys::X, IE_Pressed, [this] { SwitchEngine(); });
+	On(EKeys::Enter, IE_Pressed, [this] { bHullTrigger = true; });
+	On(EKeys::Enter, IE_Released, [this] { bHullTrigger = false; });
+	Hold(EKeys::Left, HullYawRate, 10.f);              // the radio operator moves it by shoulder and head: a guess
+	Hold(EKeys::Right, HullYawRate, -10.f);
+	Hold(EKeys::Up, HullPitchRate, 10.f);
+	Hold(EKeys::Down, HullPitchRate, -10.f);
+	On(EKeys::X, IE_Pressed, [this, Shifted] { if (Shifted()) { StartByHand(); } else { SwitchEngine(); } });
 	On(EKeys::P, IE_Pressed, [this] { TurretLever = (TurretLever + 1) % 3; });
 	On(EKeys::B, IE_Pressed, [this] { FanStage = FanStage == 1 ? 2 : 1; });
 	On(EKeys::M, IE_Pressed, [this]
@@ -1381,6 +1778,20 @@ void ATigerMechanism::Bindings()
 	});
 	On(EKeys::T, IE_Pressed, [this] { TimeScale = TimeScale > 0.5f ? 0.1f : TimeScale > 0.05f ? 0.01f : 1.f; });
 	On(EKeys::H, IE_Pressed, [this] { SetCover(static_cast<ETigerCover>((static_cast<int32>(CoverNow) + 1) % 3)); });
+}
+
+FString ATigerMechanism::EngineText() const
+{
+	if (StartClock >= 0.0)
+	{
+		return TEXT(" (starting)");
+	}
+	if (bIgnition)
+	{
+		return FString();
+	}
+	return HandCrank.Rpm < 0.5 ? FString(TEXT(" (off)")) : FString::Printf(TEXT(" (off, hand crank %.0f rpm%s)"), HandCrank.Rpm,
+		HandCrank.Enough() ? TEXT(", fast enough: pull the lever") : TEXT(""));
 }
 
 void ATigerMechanism::ShowStatus() const
@@ -1404,7 +1815,7 @@ void ATigerMechanism::ShowStatus() const
 		: FString::Printf(TEXT("%s %.0f dB"), Hearing == ETigerHearing::Driver ? TEXT("driver's seat") : TEXT("outside"), Sound->LevelDb);
 	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 0.f, FColor::Yellow, FString::Printf(
 		TEXT("engine %.0f rpm%s   gear %s   %s   %.1f km/h   sprockets L %.1f  R %.1f rpm   %s   turret %.1f deg   gun %.1f deg%s   fan stage %d   time x%g   sound %s"),
-		Rpm, !bIgnition ? TEXT(" (off)") : StartClock >= 0.0 ? TEXT(" (starting)") : TEXT(""), *GearText, SteerText[static_cast<int32>(ShownSteer)], GetSpeedKmh(), Left, Right, *Pedals,
+		Rpm, *EngineText(), *GearText, SteerText[static_cast<int32>(ShownSteer)], GetSpeedKmh(), Left, Right, *Pedals,
 		Channels[ChOil] + Channels[ChHand], Channels[ChElevation], RecoilClock >= 0.0 ? TEXT(", loading") : TEXT(""), FMath::Clamp(FanStage, 1, 2), TimeScale, *Heard));
 
 	const TigerDrive::FTurret& T = Turret();

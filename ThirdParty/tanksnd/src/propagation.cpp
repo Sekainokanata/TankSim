@@ -19,6 +19,7 @@
 #include "tanksnd/dsp.hpp"
 
 namespace tanksnd {
+namespace prop { cplx reflectionQ(double f, double sinPsi, double R2, cplx beta, double c); }
 
 // ================================================================ special functions
 namespace {
@@ -121,6 +122,8 @@ cplx qPhysBeta(double f, double sinPsi, double R2, cplx beta, double c) {
     return Rp + (1.0 - Rp) * F;
 }
 }  // namespace
+
+cplx reflectionQ(double f, double sinPsi, double R2, cplx beta, double c) { return qPhysBeta(f, sinPsi, R2, beta, c); }
 
 cplx groundQ(double f, double sinPsi, double R2, double sigma, double layerM, double c) {
     if (sigma >= 1e7) return 1.0;
@@ -449,6 +452,10 @@ void PropagationParams::load(const Json& root) {
         boxes.push_back({{x[0], y[0], z[0]}, {x[1], y[1], z[1]}});
     }
     maxDb = P["hull_screen"]["max_attenuation_db"].num();
+    if (P.has("terrain")) {
+        const Json& T = P["terrain"];
+        terrain = {T["plane_fit_hz"].num(), T["round_share"].num(), T["clear_factor"].num(), T["steady_share"].num()};
+    }
     tempC = P["atmosphere"]["temperature_c"].num();
     rh = P["atmosphere"]["humidity_rh"].num();
     pKpa = P["atmosphere"]["pressure_kpa"].num();
@@ -474,7 +481,8 @@ void PropagationPath::init(const PropagationParams& P, const std::array<double, 
     using namespace prop;
     P_ = &P;
     pos_ = posVehicle;
-    posScreen_ = pushOut(pos_, P.boxes);
+    boxes_ = P.boxes;
+    posScreen_ = pushOut(pos_, boxes_);
     const Directivity* d = P.directivityOf(kind);
     if (!d) throw std::runtime_error("PropagationPath: unknown directivity kind " + kind);
     dir_ = *d;
@@ -510,7 +518,7 @@ void PropagationPath::init(const PropagationParams& P, const std::array<double, 
 
 void PropagationPath::setPosition(const std::array<double, 3>& posVehicle) {
     pos_ = posVehicle;
-    posScreen_ = prop::pushOut(pos_, P_->boxes);
+    posScreen_ = prop::pushOut(pos_, boxes_);
 }
 
 void PropagationPath::setHull(const HullDirectivity* H, int source, double lo, double hi) {
@@ -532,7 +540,19 @@ void PropagationPath::setEnvironment(const PropagationEnv& env) {
     if (!rigid_) for (int i = 0; i < NFC; ++i) beta_[i] = 1.0 / surfaceImpedance(fc_[i], G.sigma, G.layerM, c_);
 }
 
+void PropagationPath::setTerrain(const float* z, int n) {
+    using prop::Section;
+    hilly_ = z != nullptr && n >= 2;
+    if (!hilly_) { settled_ = false; rise_ = round_ = 0; return; }
+    for (int i = 0; i < Section::M; ++i) {
+        const double u = double(i) * (n - 1) / (Section::M - 1);
+        const int k = std::min(int(u), n - 2);
+        heights_[size_t(i)] = float(z[k] - z[0] + (u - k) * (z[k + 1] - z[k]));
+    }
+}
+
 void PropagationPath::reset(const VehiclePose& pose, const std::array<double, 3>& listener) {
+    settled_ = false;
     std::fill(ola_.begin(), ola_.end(), 0.0);
     histHead_ = 0; histCount_ = 1;
     hist_[0] = {0.0, pose, listener};
@@ -570,7 +590,8 @@ double PropagationPath::retarded(double t, const std::array<double, 3>& E) const
     poseAt(t, p, dummy);
     auto dist = [&](const VehiclePose& q) {
         auto S = sourceWorld(q);
-        return std::sqrt((E[0] - S[0]) * (E[0] - S[0]) + (E[1] - S[1]) * (E[1] - S[1]) + (E[2] - S[2]) * (E[2] - S[2]));
+        const double up = E[2] + rise_ - S[2];
+        return std::sqrt((E[0] - S[0]) * (E[0] - S[0]) + (E[1] - S[1]) * (E[1] - S[1]) + up * up) + round_;
     };
     double tau = t - dist(p) / c_ * FS;
     for (int it = 0; it < 5; ++it) { poseAt(tau, p, dummy); tau = t - dist(p) / c_ * FS; }
@@ -583,10 +604,25 @@ void PropagationPath::computeGeometryFrame(long long g) {
     const double t = double(g * HOP + NWIN / 2);             // frame centre (samples)
     VehiclePose pt; std::array<double, 3> E;
     poseAt(t, pt, E);                                        // listener at the frame time
+    const bool look = hilly_ && ((g & 3) == 0 || !settled_);
+    if (hilly_) {
+        const auto S0 = sourceWorld(pt);
+        if (look) {
+            for (size_t i = 0; i < section_.h.size(); ++i) section_.h[i] = heights_[i];
+            section_.analyse(std::max(std::hypot(E[0] - S0[0], E[1] - S0[1]), 0.05), S0[2], E[2]);
+        }
+        const double share = settled_ ? 0.1 : 1.0;           // 50 ms: the host's steps do not make steps in the pitch
+        rise_ += share * (heights_.back() - rise_);
+        round_ += share * (std::max(section_.delta, 0.0) - round_);
+    }
     const double tau = retarded(t, E);
     VehiclePose p; std::array<double, 3> dummy;
     poseAt(tau, p, dummy);
     const auto S = sourceWorld(p);
+    if (hilly_) {
+        // to the vehicle, which stands on the slope, the listener is as high as the sound leaves over the ground at its feet
+        E[2] = S[2] + (section_.leave - section_.local) * std::hypot(E[0] - S[0], E[1] - S[1]);
+    }
     const std::array<double, 3> d1 = {E[0] - S[0], E[1] - S[1], E[2] - S[2]};
     const std::array<double, 3> d2 = {E[0] - S[0], E[1] - S[1], -E[2] - S[2]};
     const double R1 = std::max(std::sqrt(d1[0] * d1[0] + d1[1] * d1[1] + d1[2] * d1[2]), 0.05);
@@ -600,10 +636,21 @@ void PropagationPath::computeGeometryFrame(long long g) {
     double D1[NFC], D2[NFC];
     directivityGain(dir_, ax, {d1[0] / R1, d1[1] / R1, d1[2] / R1}, fc_.data(), NFC, c_, D1);
     directivityGain(dir_, ax, {d2[0] / R2, d2[1] / R2, d2[2] / R2}, fc_.data(), NFC, c_, D2);
+    if (hilly_) {
+        if (look) {
+            const Land to = land(D1, D2);
+            landNow_.towards(to, settled_ ? 0.35 : 1.0);
+            if (!settled_) lands_.fill(landNow_);
+            settled_ = true;
+        }
+        if ((g & 3) == 0) lands_[size_t((g >> 2) & 3)] = landNow_;
+        F.R1 = section_.R; lastR1_ = section_.R;
+    }
     const double sinPsi = (S[2] + E[2]) / R2;
     for (int i = 0; i < NFC; ++i) {
-        F.hd[i] = std::pow(10.0, -alpha_[i] * R1 / 20) * D1[i] / R1;
-        if (env_.reflection) {
+        const double r = F.R1;
+        F.hd[i] = std::pow(10.0, -alpha_[i] * r / 20) * D1[i] / r;
+        if (env_.reflection && !hilly_) {
             const cplx Q = rigid_ ? cplx(1.0) : std::conj(qPhysBeta(fc_[i], sinPsi, R2, beta_[i], c_));
             F.hr[i] = Q * std::pow(10.0, -alpha_[i] * R2 / 20) * D2[i] / R2;
         } else {
@@ -613,11 +660,11 @@ void PropagationPath::computeGeometryFrame(long long g) {
     if (hull_) {                                             // hull BEM gain (see setHull)
         const double dx = E[0] - p.x, dy = E[1] - p.y;
         const std::array<double, 3> Lv = {cy * dx + sy * dy, -sy * dx + cy * dy, E[2]};
-        double band[32], g[NFC];
+        double band[32], gain[NFC];
         hull_->bandDb(hullSrc_, Lv, turret_, band);
-        hull_->gainDb(band, fc_.data(), NFC, g);
+        hull_->gainDb(band, fc_.data(), NFC, gain);
         for (int i = 0; i < NFC; ++i) {
-            const double a = std::pow(10.0, (1.0 - hullW_[i]) * g[i] / 20);
+            const double a = std::pow(10.0, (1.0 - hullW_[i]) * gain[i] / 20);
             F.hd[i] *= a; F.hr[i] *= a;
         }
     }
@@ -627,7 +674,7 @@ void PropagationPath::computeGeometryFrame(long long g) {
         if (env_.bodyScreen) {
             const double dx = E[0] - p.x, dy = E[1] - p.y;
             const std::array<double, 3> Ev = {cy * dx + sy * dy, -sy * dx + cy * dy, E[2]};
-            bodyAttenuationDb(posScreen_, Ev, P_->boxes, fc_.data(), NFC, c_, P_->maxDb, F.att.data());
+            bodyAttenuationDb(posScreen_, Ev, boxes_, fc_.data(), NFC, c_, P_->maxDb, F.att.data());
         }
         if (!env_.walls.empty()) {
             double aw[NFC];
@@ -705,6 +752,9 @@ void PropagationPath::runStftFrame(long long k) {
         gs.fill(1.0);
     }
     if (!phase_.empty()) minimumPhase(F, gs);
+    if (hilly_ && settled_) {
+        runLandFrame(k, gs);
+    } else {
     const cplx rot = std::polar(1.0, -2 * PI * (FS / NFFT) * F.dtau);
     cplx ph = 1.0;
     for (int b = 0; b < NBIN; ++b) {
@@ -718,6 +768,7 @@ void PropagationPath::runStftFrame(long long k) {
         ph *= rot;
         if ((b & 63) == 63) ph = std::polar(1.0, -2 * PI * ((b + 1) * FS / NFFT) * F.dtau);   // keep the phase exact
         spec_[b] *= phase_.empty() ? H * lin_[b] : H * lin_[b] * phase_[b];
+    }
     }
     fft_.inverse(spec_.data(), frBuf_.data());
     for (int q = 0; q < NFFT; ++q) ola_[size_t((j0 + q) & olaMask_)] += frBuf_[q];
@@ -742,7 +793,7 @@ void PropagationPath::processT(const T* dry, int n, const VehiclePose& poseEnd, 
         hist_[(histHead_ + histCount_) % cap] = h;
         ++histCount_;
     }
-    const bool scr = env_.bodyScreen || !env_.walls.empty();
+    const bool scr = env_.bodyScreen || !env_.walls.empty() || hilly_;
     auto stftReady = [&](long long k) {
         if (nextGeom_ <= k + 2) return false;
         if (scr && nextGeom_ <= ((k + 3) & ~3LL)) return false;

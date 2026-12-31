@@ -116,9 +116,11 @@ soft:
   loose:       {value: 0.02, unit: kg/m2, status: estimated, source: "同上"}
 
 air:
-  density:     {value: 1.225, unit: kg/m3, status: estimated, source: "15 °C、海面"}
-  temperature: {value: 288.15, unit: K, status: estimated, source: "同上(チュニジアの 4 月の昼は約 20 °C)"}
-  wind:        {value: [2.4, -1.8], unit: m/s, status: estimated, source: "北西から 3 m/s。草の揺れ(terrain/ue)と同じ。当日の天気の資料はない。x 東、y 北"}
+  # 1943年4月24日の午後(12〜17 時 UTC の平均)。terrain/weather_1943-04.yaml の afternoon と同じ値。晴れた空に替えると(terrain/ue の weather("clear"))、
+  # shots.txt のこの3つは前の値(1.225、288.15、2.4 と -1.8)になる。
+  density:     {value: 1.206, unit: kg/m3, status: derived, source: "ERA5(Copernicus C3S/ECMWF)、海面、湿気を含む"}
+  temperature: {value: 293.6, unit: K, status: derived, source: "ERA5、海面に直した気温"}
+  wind:        {value: [4.97, -2.268], unit: m/s, status: derived, source: "ERA5、西北西から 5.5 m/s、地上 10 m。x 東、y 北。草の揺れ(terrain/ue)と同じ"}
   rough:       {value: 0.03, unit: m, status: estimated, source: "草と低い麦"}
 
 thrown:

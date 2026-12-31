@@ -44,7 +44,13 @@ def _ref(name):
     raise ValueError(f"知らない基準 {name}")
 
 
+# 車体機銃の点は weapon.yaml の positions に CAD の値がある(2026-12-30)。vehicle_frame.yaml の hull_mg_receiver は古い推定
+_OWN = ("hull_mg_receiver", "hull_mg_plate")
+
+
 def _spec(name):
+    if name in _OWN:
+        return {"attach": "hull", "xyz": P("positions", name)}
     return _num(_F.value("weapon_interior", name))
 
 
@@ -115,7 +121,6 @@ _POSITIONS_FROM_LAYOUT = {
     "case_floor": "case_floor",
     "loader_hatch": "loader_hatch",
     "coax_receiver": "coax_receiver",
-    "hull_mg_receiver": "hull_mg_receiver",
 }
 
 

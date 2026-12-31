@@ -57,6 +57,29 @@ void bodyAttenuationDb(const std::array<double, 3>& S, const std::array<double, 
                        const double* fc, int nf, double c, double maxDb, double* out);
 void wallAttenuationDb(const std::array<double, 3>& S, const std::array<double, 3>& L, const std::vector<Wall>& walls,
                        const double* fc, int nf, double c, double maxDb, double* out);
+// What the heights between source and listener do to the sound (2026-12-30, tprop/terrain.py). A vertical section with x from
+// the source's foot to the listener's, z over the ground at the source.
+struct Section {
+    static constexpr int M = 129;                // heights, evenly spaced
+    std::array<double, M> h{};                   // h[0] = 0
+    double d = 0, S = 0, E = 0;                  // horizontal distance, heights of source and listener (over h[0])
+    double R = 0;                                // straight distance
+    double leave = 0;                            // slope of the way on which the sound leaves the source: straight or over the ridge
+    double delta = 0;                            // way round the ridge - R; negative: how much the highest ridge is missed by
+    double ridgeX = 0, ridgeZ = 0;               // where the two horizons meet, or the ridge that is missed by the least
+    double arc = 0, turn = 1;                    // length of the ground the way clings to, angle it turns by (rad)
+    double prom = 0;                             // height of the highest point over the line from foot to foot
+    double local = 0;                            // slope of the ground at the source (first 6 m)
+    void analyse(double distance, double zs, double zl);
+    struct Plane { double a = 0, b = 0; double above(double x, double z) const; };      // z = a + b x
+    Plane open(double fitHz, double& rough) const;     // the ground where an unhindered way is reflected
+    Plane side(bool listener) const;             // the ground from one end to the ridge
+};
+// 10 lg (3 + 40 delta / lambda), 0 where the ridge is missed by lambda / 20 and more (ISO 9613-2, CNOSSOS-EU)
+double ridgeDb(double delta, double lambda);
+// what a round ridge takes more than an edge (ITU-R P.526, T(m, n))
+double roundDb(const Section& s, double lambda);
+
 std::array<double, 3> pushOut(std::array<double, 3> P, const std::vector<Box>& boxes, double margin = 0.02);
 
 struct Directivity {
@@ -76,6 +99,7 @@ struct PropagationParams {
     std::vector<std::pair<std::string, prop::Directivity>> directivity;   // exhaust, grille, omni
     std::vector<prop::Box> boxes;                 // hull_box, turret_box (vehicle frame)
     double maxDb = 25;
+    struct Terrain { double fitHz = 300, round = 0.5, clear = 2, steady = 0.8; } terrain;     // slopes and hills
     double tempC = 15, rh = 70, pKpa = 101.325;   // defaults (atmosphere)
     void load(const Json& root);                  // data/propagation.json (tools/bake_prop.py)
     int groundIndex(const std::string& name) const;   // -1 if unknown
@@ -100,6 +124,9 @@ public:
               double maxDelayS = 3.0);
     void setEnvironment(const PropagationEnv& env);   // between blocks; takes effect from the next frame
     void setPosition(const std::array<double, 3>& posVehicle);   // then reset()
+    // the box of the hull ends here (vehicle x) instead of at its nose: for what stands on the front plate, over the nose.
+    // Then setPosition.
+    void setHullFront(double x) { boxes_.at(0).hi[0] = x; }
     // Starts the stream: pose and listener at stream time 0 (clears the history and the signal).
     void reset(const VehiclePose& pose, const std::array<double, 3>& listener);
     // dry: n samples of the source (Pa*m at 1 m); pose / listener at the end of this block.
@@ -116,6 +143,11 @@ public:
     // The gains of the direct path as a minimum-phase filter instead of a zero-phase one (as tprop has it):
     // nothing is heard before the front of a bang. Costs two more transforms per frame. Allocates.
     void setMinimumPhase(bool on);
+    // The heights of the ground (m, any datum) at n points, evenly spaced from the vehicle to the listener, both ends included.
+    // pose and listener keep their heights over their own ground. n = 0: level ground, as without the call. Between blocks,
+    // as often as the listener moves; no allocation. Then reflections come from the slope that is there and a ridge in the
+    // way hides the source (prop::Section).
+    void setTerrain(const float* heights, int n);
     static int latency() { return prop::LATENCY; }
     // last frame's values (for meters / debugging)
     double lastDistance() const { return lastR1_; }
@@ -128,6 +160,16 @@ private:
         std::array<cplx, prop::NFC> hd, hr;      // direct and reflected parts on the coarse grid
         std::array<double, prop::NFC> att{};     // screening (dB), frames k % 4 == 0 only
     };
+    // Over uneven ground, relative to the direct part: (1 - over) (own + open e^(-iw tOpen)) + over ridge (1 + near e^(-iw tNear))
+    // (1 + far e^(-iw tFar)); frames k % 4 == 0
+    struct Land {
+        std::array<double, prop::NFC> own{}, over{}, ridge{};
+        std::array<cplx, prop::NFC> open{}, near{}, far{};
+        double tOpen = 0, tNear = 0, tFar = 0, most = 0, least = 0;      // largest and smallest share of "over"
+        void towards(const Land& to, double share);
+    };
+    Land land(const double* D1, const double* D2) const;
+    void runLandFrame(long long k, const std::array<double, prop::NFC>& gs);
     void poseAt(double tSamples, VehiclePose& p, std::array<double, 3>& e) const;
     std::array<double, 3> sourceWorld(const VehiclePose& p) const;
     double retarded(double tSamples, const std::array<double, 3>& E) const;   // in samples
@@ -138,6 +180,7 @@ private:
 
     const PropagationParams* P_ = nullptr;
     std::array<double, 3> pos_{}, posScreen_{};
+    std::vector<prop::Box> boxes_;                // hull, turret
     prop::Directivity dir_;
     PropagationEnv env_;
     double c_ = 340.0;
@@ -170,6 +213,12 @@ private:
     const HullDirectivity* hull_ = nullptr;
     int hullSrc_ = -1;
     double turret_ = 0;
+    bool hilly_ = false, settled_ = false;       // terrain is on; its smoothed values are valid
+    std::array<float, prop::Section::M> heights_{};
+    prop::Section section_;
+    double rise_ = 0, round_ = 0;                // listener's ground over the vehicle's, way round the ridge (smoothed)
+    Land landNow_;
+    std::array<Land, 4> lands_;                  // of frames k = 4 q, by q % 4
     std::array<double, prop::NFC> hullW_{};       // weight of the box screening (0 .. 1) when the hull table is on
 };
 

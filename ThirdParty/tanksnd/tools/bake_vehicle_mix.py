@@ -127,6 +127,7 @@ INT_DRIVE = ["gearbox_case", "steering_case", "brake_L", "brake_R", "linkage", "
 
 
 def emitters(F, prop):
+    from isound.params import P
     leak = prop["leaks"]
 
     def pos(v):
@@ -175,6 +176,12 @@ def emitters(F, prop):
          "gain_db": bay["gain_db"], "lowpass_hz": bay["lowpass_hz"],
          "members": [{"part": "aux", "source": "fan_gearbox"}, {"part": "aux", "source": "generator"},
                      {"part": "engine", "source": "engine_block"}]},
+        # start by hand (2026-12-30): the flywheel starter through the opening of the hand crank in the rear plate. The dish that
+        # holds the crank covers it; 10 cm2 of gaps are open (estimated). Reverberant bay, half space: gain^2 = 2 A / R
+        {"name": "hand_crank_port", "group": "engine", "kind": "omni", "hull": "",
+         "pos": [float(F.value("hull", "rear_plate_x")) - 0.10, 0.0, 0.865],
+         "gain_db": round(10 * math.log10(2 * 0.0010 * (1 - P("engine_bay", "alpha")) / (P("engine_bay", "surface") * P("engine_bay", "alpha"))), 1),
+         "lowpass_hz": 12000, "members": [{"part": "engine", "source": "hand_starter"}]},
         {"name": "cabin_leak", "group": "drivetrain", "kind": "omni", "hull": "", "pos": [pos(v) for v in cab["position"]],
          "gain_db": cab["gain_db"], "lowpass_hz": cab["lowpass_hz"],
          "members": [{"part": "drivetrain", "source": n} for n in INT_DRIVE]

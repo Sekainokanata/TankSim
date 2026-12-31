@@ -26,6 +26,9 @@
 //   I / K           gun up / down     F  fire     Y  Pzgr. 39 / Sprgr. for the next loading     Space  machine gun     B  fan stage
 //   T               time 1, 1/10, 1/100               H  show all, without shell, moving parts only
 //   M               sound: outside at the camera / at the driver's seat / off
+//   C               eyes of the crew: sight, gunner, commander at the slits, commander out of the hatch, loader, driver; Shift+C: back
+//   in the sight:   mouse  hand wheels of turret and gun     wheel  range     Z  scale of the gun / of the machine gun
+//                   left button  fire     right button  machine gun
 //   Home            back to the start
 
 #pragma once
@@ -33,6 +36,8 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Antenna.h"
+#include "Controls.h"
+#include "HandCrank.h"
 #include "TigerDrive.h"
 #include "TigerMechanism.generated.h"
 
@@ -44,6 +49,8 @@ UENUM(BlueprintType)
 enum class ETigerCover : uint8 { All, NoShell, MovingOnly };
 
 class UCameraComponent;
+class FTigerBatch;
+class FTigerCrew;
 class FTigerGround;
 class FTigerSoil;
 class UMaterialInterface;
@@ -56,6 +63,8 @@ class UTankVehicleSoundComponent;
 class UTigerShots;
 struct FTigerGunPose;
 struct FTigerImpacts;
+struct FTigerSoundLand;
+namespace DriveSound { struct FMoment; }
 
 UCLASS()
 class TANKSIM_API ATigerMechanism : public AActor
@@ -121,6 +130,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "-2", ClampMax = "2"))
 	float ElevationRate = 0.f;
 
+	/** Machine gun in the front plate, against the vehicle (deg; yaw + = left, pitch + = up); held within its field. The arrow keys turn it, Enter fires. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "-15", ClampMax = "15"))
+	float HullGunYaw = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "-7", ClampMax = "20"))
+	float HullGunPitch = 0.f;
+
 	/** 1 = real time; smaller values show the engine in slow motion. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "0", ClampMax = "1"))
 	float TimeScale = 1.f;
@@ -160,6 +175,11 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
 	bool bKeys = true;
+
+	/** While playing: equal parts are drawn together (TigerBatch.h) instead of one by one, which takes much less time. The part actors
+	 *  then keep only their places against their parents. For the running game: SetBatched. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tiger")
+	bool bBatch = true;
 
 	/** The part actors by their names in the CAD. */
 	UPROPERTY(VisibleInstanceOnly, Category = "Tiger")
@@ -208,12 +228,54 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetCoaxTrigger(bool bPulled) { bCoaxTrigger = bPulled; }
 
-	/** On the ground: stops the engine, or starts it with the electric starter (4 s, EngineStart.h). Neutral until it runs. */
+	/** Trigger of the machine gun in the front plate, as Enter. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void SetHullGunTrigger(bool bPulled) { bHullTrigger = bPulled; }
+
+	/** On the ground: stops the engine, or starts it with the electric starter (4 s, EngineStart.h). Neutral until it runs. The men at the hand crank let go. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SwitchEngine();
 
+	/** On the ground, while the engine stands: two men begin to turn the hand crank of the inertia starter; the next call pulls the lever. The
+	 *  engine starts when they have turned it for half a minute, else it stands again (HandCrank.h). */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void StartByHand();
+
+	/** For tests: rpm of the hand crank; 1 while the men turn it; s since the lever or the button of the starter, or -1; 1 with the ignition on; rpm of the engine. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	TArray<double> GetStartState() const;
+
+	/** For tests: the ground on the way of the sound: its length, height at the vehicle, below the listener, and at the highest place (m); how many places; s for which the tracks stay wet. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	TArray<double> GetSoundLand() const;
+
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetCover(ETigerCover Cover);
+
+	/** While playing: 0 from outside, 1 sight, 2 gunner, 3 commander at the slits, 4 commander out of the hatch, 5 loader, 6 driver (Crew/TigerCrew.h). */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void SetCrewView(int32 View);
+
+	/** Turns the head of the crew's view: deg to the right and up. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void SetCrewLook(double Right, double Up);
+
+	/** The knob of the sight: scale of the machine gun or of the gun, range in m. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void SetSight(bool bMachineGun, double Range);
+
+	/** View, scale, range (m), mil that the spikes are down, place of the eye (cm) and the direction from it over the middle spike. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	TArray<double> GetCrewState() const;
+
+	/** While playing: see bBatch. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void SetBatched(bool bTogether);
+
+	/** Brings the places of the part actors in the world up to date. Gives how far the parts drawn together are from them (cm), their number
+	 *  and the number of components that draw them; nothing when each part draws itself. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	TArray<double> CheckBatch();
 
 	/** Speed of the vehicle, on the stand that of the tracks (km/h). */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
@@ -221,6 +283,7 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 	virtual bool ShouldTickIfViewportsOnly() const override { return bPreviewInEditor; }
+	virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
 #if WITH_EDITOR
 	virtual void PostEditChangeProperty(FPropertyChangedEvent& Event) override;
 #endif
@@ -284,11 +347,14 @@ private:
 	void Resolve();
 	void Pose(bool bAll);
 	void PoseTrack(FTrack& Track, int32 Side, bool bAll);
-	void Place(USceneComponent& Component, const FQuat& Rotation, const FVector& Location, const FVector& Scale) const;
+	void Place(USceneComponent& Component, const FQuat& Rotation, const FVector& Location, const FVector& Scale);
+	/** Where the actor on top of the parts is now. */
+	FTransform VehiclePlace() const;
 	void SetRow(int32 InGear, ETigerSteer InSteer, TArray<double>& OutMotion, FVector2D& OutSides, TArray<double>& OutRings) const;
 	void StartShift(int32 InGear);
 	void StepDrive(double Seconds);
 	TigerDrive::FInput Pedals() const;
+	void StepControls(double Dt);
 	void DriveKeys(float Seconds);
 	void MoveCamera(float Seconds);
 	void SetView(bool bAtVehicle);
@@ -296,7 +362,9 @@ private:
 	float EffectiveRpm() const;
 	void Bindings();
 	void ShowStatus() const;
+	FString EngineText() const;                       // starting, off, and the speed of the hand crank
 	void SendSound(float Seconds);
+	void ReadLand(const FVector& Ear, DriveSound::FMoment& M);      // the ground on the way of the sound
 	FTigerGunPose GunPose() const;
 	void BeginShots();
 	void StepTurret(double Dt, double WasShaft);
@@ -305,6 +373,9 @@ private:
 	bool TurretDriveIn() const;
 
 	void KeySteer(bool bLeft);
+	/** The next view of the crew, or the last one before. */
+	void StepCrewView(int32 By);
+	bool InSight() const;
 
 	bool bLoaded = false;
 	TArray<FName> ChannelNames;
@@ -323,6 +394,12 @@ private:
 	double MmPerSprocketDeg = 0;
 	double ElevationMin = 0, ElevationMax = 0, RecoilMax = 0, TraverseMax = 0;
 	int32 ChCrank = 0, ChFan = 0, ChOil = 0, ChHand = 0, ChElevation = 0, ChRecoil = 0, ChShaft = 0, ChBilge = 0, ChSelector = 0, ChAntennaRoll = 0, ChAntennaTilt = 0;
+	int32 ChHatch = INDEX_NONE;                   // of the commander; not in a rig file from before 2026-12-30
+	double HatchMax = 0;                          // deg
+	int32 ChControls[TigerDrive::FControls::Channels] = {};       // of the driver
+	int32 ChHullGun[2] = {INDEX_NONE, INDEX_NONE};                // yaw, pitch
+	FVector2D HullGunLimits[2];
+	bool bHasControls = false;                    // not in a rig file from before 2026-12-30
 
 	double ConeOpen[2] = {}, ClawsEnter = 0;          // of the lever: the cone is wide open from .. to; the claws of the pump begin
 	double PumpPitch = 0, PumpRate = 0;               // of its claws, deg of the crank; pump over crank
@@ -338,7 +415,11 @@ private:
 	double RecoilClock = -1.0;                        // since the shot, until the gun is loaded again
 	bool bIgnition = true;                            // on the ground
 	double StartClock = -1.0;                         // since the button of the starter, while the engine starts
-	bool bCoaxTrigger = false;                        // what comes of it: UTigerShots
+	int32 StartLevel = -1;                            // of a start by hand, as in TigerDrive::FInput
+	TigerDrive::FHandCrank HandCrank;
+	bool bHandCranks = false;
+	bool bCoaxTrigger = false, bHullTrigger = false;  // what comes of it: UTigerShots
+	float HullYawRate = 0.f, HullPitchRate = 0.f;     // deg/s, by the arrow keys
 	bool bSoundFire = false;                          // a shot the sound does not know of yet
 	TUniquePtr<FTigerImpacts> SoundImpacts;           // the same for what the projectiles hit
 	ETigerCover CoverNow = ETigerCover::All;
@@ -349,6 +430,8 @@ private:
 	TigerDrive::FDrive Drive;
 	TigerDrive::FTurret StandTurret;              // on the stand the turret drive runs without the vehicle
 	TigerDrive::FAntenna Antenna;
+	TigerDrive::FControls Controls;
+	bool bControlsPlaced = false;
 	double BilgeSpeed = 0;                        // deg of the crank per s, behind the claws
 	TUniquePtr<FTigerGround> Ground;
 	TUniquePtr<FTigerSoil> Soil;
@@ -356,10 +439,17 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<AActor> Vehicle;                   // the actor on top of the parts
 	FTransform VehicleStart, VehicleHome;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USceneComponent>> BatchComponents;
+	TUniquePtr<FTigerBatch> Batch;                // after the components it uses
 	FVector Trunnion = FVector::ZeroVector;       // m, right-handed
 	double TurretAxisX = 0;
 	double SinceShift = 0;
+	TUniquePtr<FTigerCrew> Crew;                  // only while playing
+	ETigerHearing HearingBefore = ETigerHearing::Outside;       // the views of the crew
 	double SoundClock = 0;
+	TUniquePtr<FTigerSoundLand> SoundLand;        // what ReadLand has found last
+	double WetTracks = 0;                         // s until the soil from the stream has dried off the pins
 	bool bSoundJump = true;
 
 	UPROPERTY(VisibleAnywhere, Category = "Tiger")

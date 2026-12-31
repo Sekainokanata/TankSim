@@ -843,7 +843,7 @@ def electric_starter() -> Part:
     x1 = x0 + ST.electric_length
     p = xrod(x0 - 1, x1 - 70, y, z, r)
     # end cap over brushes and solenoid, with the slanting roof of the photographs
-    p += prism([(y - 40, z - r + 6), (y + 40, z - r + 6), (y + r - 4, z), (y + 34, z + r - 6), (y - 34, z + r - 6), (y - r + 4, z)], x1 - 71, x1)
+    p += prism([(y - 40, z - r + 6), (y + 40, z - r + 6), (y + r - 4, z), (y + 32, z + r - 6), (y - 32, z + r - 6), (y - r + 4, z)], x1 - 71, x1)
     p += xrod(x1 - 78, x1 - 68, y, z, r + 1.5)
     p += _nose(al.PINION["electric"], (y, z), r, *NOSE_X)
     p = p.fuse(*[hexagon((x1 - 110, y + (r - 2) * cos(a), z + (r - 2) * sin(a)), (0, cos(a), sin(a)), 13, 6) for a in (0.2, -0.6)])

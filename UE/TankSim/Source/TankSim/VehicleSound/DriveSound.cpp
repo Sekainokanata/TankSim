@@ -63,7 +63,16 @@ namespace DriveSound
 		Out.Input.driver.brake_l = Out.Input.driver.brake_r = Drive.Braking;
 		Out.Input.driver.steer = SteerOf(In.Steer);
 		Out.FanStage = In.FanStage;
-		Out.Engine = !In.bIgnition ? TANKSND_ENGINE_STOP : In.StartTime >= 0 ? TANKSND_ENGINE_START : TANKSND_ENGINE_RUN;
+		Out.Engine = !In.bIgnition ? (In.bHandCranks ? TANKSND_ENGINE_HAND_CRANK : TANKSND_ENGINE_STOP) : In.StartTime < 0 ? TANKSND_ENGINE_RUN
+			: In.StartLevel < 0 ? TANKSND_ENGINE_START : TANKSND_ENGINE_HAND_LEVER;
+		Out.HandCrankRpm = In.HandCrankRpm;
+	}
+
+	double FLand::At(double Distance) const
+	{
+		const double Place = Length > 0 ? Clamp(Distance / Length, 0, 1) * (Num - 1) : 0;
+		const int K = Place < Num - 2 ? static_cast<int>(Place) : Num - 2;
+		return Mix(High[K], High[K + 1], Place - K);
 	}
 
 	bool FMoment::AddImpact(const tanksnd_hit& Impact, double Age)
@@ -101,7 +110,8 @@ namespace DriveSound
 			bShot = true;
 			Shot = Moment.Shot;
 		}
-		bPulled = bPulled || Moment.bCoax;
+		bPulled[0] = bPulled[0] || Moment.Coax.bFires;
+		bPulled[1] = bPulled[1] || Moment.Hull.bFires;
 		if (Index >= 0 && Num - Index >= Size)
 		{
 			Index = -1;                       // nobody has read for a long time
@@ -157,6 +167,7 @@ namespace DriveSound
 			Out.Listener.pos[K] = Mix(A.Listener.pos[K], B.Listener.pos[K], U);
 			Out.Listener.left[K] = Mix(A.Listener.left[K], B.Listener.left[K], U);
 		}
+		Out.Floor = Mix(A.Floor, B.Floor, U);
 	}
 
 	bool FTimeline::Next(FMoment& Out)
@@ -193,10 +204,14 @@ namespace DriveSound
 			}
 		}
 		const FMoment& A = At(Index);
+		const FLand* To = &A.Land;
+		double U = 0;
 		if (Index + 1 < Num && !At(Index + 1).Motion.drive.jump)
 		{
 			const FMoment& B = At(Index + 1);
-			Between(A, B, Clamp((Now - A.Time) / (B.Time - A.Time), 0, 1), Out);
+			U = Clamp((Now - A.Time) / (B.Time - A.Time), 0, 1);
+			Between(A, B, U, Out);
+			To = &B.Land;
 		}
 		else
 		{
@@ -208,13 +223,16 @@ namespace DriveSound
 		Out.bFires = bShot;                   // at once, not Behind: nothing has to be read between two moments
 		Out.Shot = bShot ? Shot : At(Num - 1).Shot;
 		bShot = false;
-		Out.bCoax = bPulled || At(Num - 1).bCoax;
-		bPulled = false;
-		Out.BeltChange = At(Num - 1).BeltChange;
+		Out.Coax = At(Num - 1).Coax;
+		Out.Hull = At(Num - 1).Hull;
+		Out.Coax.bFires = Out.Coax.bFires || bPulled[0];
+		Out.Hull.bFires = Out.Hull.bFires || bPulled[1];
+		std::copy_n(At(Num - 1).HullAim, 2, Out.HullAim);
+		bPulled[0] = bPulled[1] = false;
 		Out.NumImpacts = NumImpacts;
 		std::copy_n(Impacts, NumImpacts, Out.Impacts);
 		NumImpacts = 0;
-		PlaceListener(Out, bJump);
+		PlaceListener(Out, bJump, A.Land, *To, U);
 		return true;
 	}
 
@@ -240,7 +258,7 @@ namespace DriveSound
 		}
 	}
 
-	void FTimeline::PlaceListener(FMoment& M, bool bCut)
+	void FTimeline::PlaceListener(FMoment& M, bool bCut, const FLand& From, const FLand& To, double U)
 	{
 		tanksnd_vehicle_listener& L = M.Listener;
 		if (M.bListenerFollows)
@@ -261,6 +279,18 @@ namespace DriveSound
 		else
 		{
 			Distance = -1;
+		}
+		if (From.Num >= 2)
+		{
+			const double Far = std::hypot(L.pos[0] - M.Motion.pose[0], L.pos[1] - M.Motion.pose[1]);
+			for (int K = 0; K < FLand::Most; ++K)
+			{
+				const double X = Far * K / (FLand::Most - 1), Z = From.At(X);
+				M.Land.High[K] = static_cast<float>(To.Num >= 2 ? Mix(Z, To.At(X), U) : Z);
+			}
+			M.Land.Num = FLand::Most;
+			M.Land.Length = Far;
+			L.pos[2] += M.Floor - M.Land.High[FLand::Most - 1];
 		}
 		L.pos[2] = L.pos[2] > 0.1 ? L.pos[2] : 0.1;
 		const double N = std::sqrt(L.left[0] * L.left[0] + L.left[1] * L.left[1] + L.left[2] * L.left[2]);

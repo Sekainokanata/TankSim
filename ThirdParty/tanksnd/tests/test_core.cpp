@@ -58,7 +58,7 @@ int main() {
     CHECK(relErr(hull.f, R["hull_modes"]["f"].numArray()) < 1e-12, "plate modes f");
     CHECK(relErr(hull.gain["drive"], R["hull_modes"]["g"].numArray()) < 1e-12, "plate modes g");
     CHECK(relErr(hull.rad, R["hull_modes"]["rad"].numArray()) < 1e-12, "plate modes rad");
-    { std::vector<double> kept; for (double x : arm.f) if (x < 16000) kept.push_back(x);   // Python keeps f < 16 kHz
+    { std::vector<double> kept; for (double hz : arm.f) if (hz < 16000) kept.push_back(hz);   // Python keeps f < 16 kHz
       CHECK(relErr(kept, R["arm_modes"]["f"].numArray()) < 1e-12, "beam modes f"); }
     REPORT("plate: %zu modes, beam: %zu modes", hull.f.size(), arm.f.size());
     for (MB mb : {MB{"link/sprocket_window", ModeTable::fromJson(M["link"], 0.0, rn, cr("link")), "sprocket_window"},

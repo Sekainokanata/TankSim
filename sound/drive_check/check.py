@@ -3,8 +3,8 @@
     python sound/drive_check/check.py <drive_sound_check program> <drive.txt> [out folder]
 
 Runs four scenes side by side and compares what the sound's drivetrain did with what the driving model gave;
-the others fire the main gun, twice while driving and once standing (what comes back from the hills), and the machine
-gun, and stop the engine, start it and drive off.
+the others fire the main gun, twice while driving and once standing (what comes back from the hills), and each
+machine gun, stop the engine, start it and drive off, and start it by hand.
 """
 import os
 import subprocess
@@ -21,15 +21,22 @@ SHOTS = (6.0, 12.0)
 STOP, START_AT = 2.0, 7.0
 SCENES = {
     "start": ("flat", f"gear=0 hold=1 t={STOP} engine=0 t={START_AT} engine=1 t=12 gear=1 auto=1 throttle=1 t=16 end=1"),
+    "hand": ("flat", "gear=0 hold=1 t=1 engine=0 t=3 crank=1 t=18 lever=1 t=28 crank=1 t=62 lever=1 t=74 end=1"),
     "gun": ("flat", "azimuth=20 elevation=3 " + START + "".join(f"t={t} fire=1 " for t in SHOTS) + "t=17 end=1"),
     "echo": ("flat", "gear=0 hold=1 t=3 fire=1 t=6 end=1"),
     "coax": ("flat", "gear=0 hold=1 t=2 coax=1 t=3 coax=0 t=5 end=1"),
+    "bow": ("flat", "gear=0 hold=1 t=2 bow=1 t=3 bow=0 t=5 end=1"),
     "impact": ("flat", "gear=0 hold=1 t=2 hit=Sprgr:500:40 t=5 hit=Pzgr39:400:-60 t=8 coax=1 belt=0 t=9 belt=8 coax=0 "
                + " ".join(f"t={9.2 + k / 15:.3f} hit=sS:{150 + 7 * (k % 4)}:{k}" for k in range(15)) + " t=12 end=1"),
     "course": ("course", START + "t=26 end=1"),
     "brake": ("flat", START + "t=9 throttle=0 t=9.5 brake=1 t=12 brake=0 throttle=1 t=16 home=1 t=18 end=1"),
     "turn": ("flat", "gear=1 hold=1 t=1 throttle=1 t=4 steer=1 t=6 steer=4 t=8 steer=0 throttle=0 brake=1 t=10 gear=-1 brake=0 throttle=1 "
              "t=13 steer=2 t=15 steer=0 gear=-2 t=18 gear=-3 t=21 end=1"),
+    "squeal": ("flat", "squeal=dry gear=1 hold=1 t=0.5 hold=0 cruise=5 t=4 steer=2 t=8 steer=0 cruise=0 throttle=0 brake=0.3 t=11 end=1"),
+    "plain": ("flat", "gear=1 hold=1 t=0.5 hold=0 cruise=5 t=4 steer=2 t=8 steer=0 cruise=0 throttle=0 brake=0.3 t=11 end=1"),      # the same without
+    "hill": ("hill:15", "view=far gear=0 hold=1 t=3 fire=1 t=6 end=1"),
+    "open": ("flat", "view=far gear=0 hold=1 t=3 fire=1 t=6 end=1"),                 # the same without
+    "slope": ("slope:15", START + "t=16 end=1"),
     "uneven": ("flat", "fps=30 jitter=0.8 " + START + "t=12 end=1"),       # frames of 7 to 60 ms
 }
 
@@ -80,7 +87,7 @@ def main() -> int:
             check(all(a > b + 1 for a, b in zip(out_loud, out_loud[1:])) and hills[3] > before + 12 and hills[4] > before + 5,
                   f"echo: {', '.join(f'{v:.0f}' for v in hills)} dB up to 1.6 s after the shot, idling {before:.0f}; "
                   f"played at {', '.join(f'{v:.0f}' for v in out_loud)} dBFS")
-        elif name == "coax":
+        elif name in ("coax", "bow"):
             loud = np.abs(raw).max(1)
             on, i = [], 0
             for i in np.flatnonzero(loud > 0.4 * loud.max()):
@@ -88,7 +95,7 @@ def main() -> int:
                     on.append(i)
             gap = np.diff(on) / 48
             check(len(on) in (15, 16) and 60 < gap.min() and gap.max() < 73 and 20 < loud.max() < 120,
-                  f"coax: {len(on)} rounds in a second, {gap.min():.0f} to {gap.max():.0f} ms apart, {loud.max():.0f} Pa behind the turret; "
+                  f"{name}: {len(on)} rounds in a second, {gap.min():.0f} to {gap.max():.0f} ms apart, {loud.max():.0f} Pa behind the turret; "
                   f"played up to {np.abs(played).max():.2f}")
         elif name == "impact":
             def loud(a: float, b: float) -> float:
@@ -104,8 +111,13 @@ def main() -> int:
             check(silent < 20 and silent < turning < idle < running,
                   f"start: idling {idle:.0f} dB, off {silent:.0f}, the starter turns {turning:.0f}, the engine catches {running:.0f}, idling again {level(10.5, 11.5):.0f}")
             check(abs(level(10.5, 11.5) - idle) < 3, "start: idles as before")
+        elif name == "hand":
+            def rpm(a: float, b: float) -> float:
+                return float(d["rpm"][(t > a) & (t < b)].max())
+            check(20 < rpm(18, 20) < 120 and rpm(21, 60) < 5, f"hand: {rpm(18, 20):.0f} rpm after 15 s at the crank, too little: the engine stands again")
+            check(rpm(62, 66) > 900 and abs(rpm(72.5, 73.5) - 800) < 60, f"hand: {rpm(62, 66):.0f} rpm after 34 s more, then it idles at {rpm(72.5, 73.5):.0f}")
         else:
-            check(bool(np.isfinite(raw).all()) and 1 < np.abs(raw).max() < 100, f"{name}: highest pressure {np.abs(raw).max():.1f} Pa")
+            check(bool(np.isfinite(raw).all()) and 1 < np.abs(raw).max() < (500 if name in ("hill", "open") else 100), f"{name}: highest pressure {np.abs(raw).max():.1f} Pa")
             check(np.abs(played[96:] - raw[:-96] / 50).max() < 1e-4 or np.abs(raw).max() > 37, f"{name}: played as it is")
         check(np.sqrt((off**2).mean()) < 40 and np.abs(off).max() < 200,
               f"{name}: engine speed off by {np.sqrt((off**2).mean()):.0f} rpm rms, {np.abs(off).max():.0f} at most")
@@ -119,6 +131,15 @@ def main() -> int:
             step = 48000 * t[i] + np.arange(-2400, 9600)
             low = np.convolve(raw[step.astype(int)].mean(1), np.ones(240) / 240, "same")       # below 100 Hz
             check(d["accel_x"][i] < -8 and 55 < d["x"][i] < 57.5, f"course: runs into the step at {d['x'][i]:.1f} m with {-d['accel_x'][i]:.0f} m/s2 ({np.abs(low).max():.1f} Pa of thump)")
+        if name == "open":
+            behind = np.fromfile(out / "hill.wav", "<f4", offset=44).reshape(-1, 2)
+            less = [10 * np.log10((behind[int(a * 48000):int(b * 48000)] ** 2).mean() / (raw[int(a * 48000):int(b * 48000)] ** 2).mean()) for a, b in ((1.5, 3), (3.4, 4.2))]
+            check(less[0] < -8 and less[0] < less[1] - 3 and less[1] < -4, f"hill: 15 m between take {-less[0]:.0f} dB of the engine, {-less[1]:.0f} dB of the gun")
+        if name == "plain":
+            ours = np.fromfile(out / "squeal.wav", "<f4", offset=44).reshape(-1, 2)
+            more = [10 * np.log10(((ours - raw)[int(a * 48000):int(b * 48000)] ** 2).mean() / (raw[int(a * 48000):int(b * 48000)] ** 2).mean() + 1e-9) for a, b in ((5, 8), (10, 11))]
+            check(-15 < more[0] < 10, f"squeal: {more[0]:+.0f} dB against the rest in the tight turn")
+            check(more[1] < -20, f"squeal: gone when it stands ({more[1]:+.0f} dB)")
         if name == "turn":
             curve, straight = (d["slide"][(t > a) & (t < b)].mean() for a, b in ((4.8, 5.9), (2.5, 3.9)))
             check(curve > 0.03 > 0.005 > straight, f"turn: the tracks slide over the ground at {curve:.3f} m/s in the curve, {straight:.3f} straight on")
@@ -134,7 +155,7 @@ def main() -> int:
         jumps = t[np.flatnonzero(np.abs(np.diff(d["x"])) > 1)]
         quiet = np.array([np.sqrt((raw[i:i + 480] ** 2).mean()) for i in range(48000 // 4, len(raw) - 480, 480)
                           if not any(-0.02 < i / 48000 - j < 0.1 for j in jumps)])
-        check(name == "start" or quiet.min() > 1e-3, f"{name}: no hole (quietest 10 ms: {20 * np.log10(quiet.min() / 2e-5):.0f} dB)")
+        check(name in ("start", "hand", "hill", "open") or quiet.min() > 1e-3, f"{name}: no hole (quietest 10 ms: {20 * np.log10(quiet.min() / 2e-5):.0f} dB)")
         # while the clutch closes the engine pushes the vehicle, not the other way round (50 ms means: the
         # backlash lets the shaft swing back for some milliseconds)
         closing = (d["clutch"] > 0.2) & (d["clutch"] < 0.9) & (d["fuel"] > 0.95) & (d["gear"] == d["game_gear"]) & (d["gear"] > 0)

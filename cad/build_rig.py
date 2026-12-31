@@ -44,6 +44,7 @@ import yaml
 from build123d import import_step
 
 from tiger_cad import bilge as bi
+from tiger_cad import controls as ct
 from tiger_cad import drivetrain as dt
 from tiger_cad import engine as en
 from tiger_cad import engine_aux as ea
@@ -242,7 +243,7 @@ def running_gear(rig: Rig) -> None:
     tooth = 360 / rg.SP.teeth
     per_degree = rg.TR.pitch / tooth                    # track travel per degree of the sprocket, mm
     wheel = per_degree / np.radians(rg.RW.diameter / 2)
-    pin_r = rg.P["idler"].diameter / 2 + lo.pin_line_offset()
+    pin_r = lo.idler_pin_radius()
     idler = 2 * degrees(asin(rg.TR.pitch / 2 / pin_r)) / tooth
     for side, sign in (("L", 1.0), ("R", -1.0)):       # the final drive axes point outwards
         body = f"fd_{side}_carrier"
@@ -376,7 +377,7 @@ def drive_values(cases: list[dict], more: dict) -> dict:
         "pin_offset": lo.pin_line_offset() / 1000, "pitch": rg.TR.pitch / 1000,
         "sprocket_x": lo.SPL.x / 1000, "sprocket_z": SP.center_height / 1000, "sprocket_radius": r / 1000,
         "sprocket_teeth": SP.teeth, "idler_x": ix / 1000, "idler_z": lo.IDL.z / 1000,
-        "idler_radius": (rg.P["idler"].diameter / 2 + lo.pin_line_offset()) / 1000,
+        "idler_radius": lo.idler_pin_radius() / 1000,
         "grouser": (rg.link_height() - lo.pin_line_offset()) / 1000,
         "rest_pin": (pins[k0] / 1000).tolist(), "rest_pin_index": k0, "rest_sag": sag * 1000,
         "bump_travel": S.bump_travel / 1000, "bump_stiffness": S.bump_stiffness, "max_travel": (np.array(S.max_travel) / 1000).tolist(), "max_stiffness": S.max_stiffness,
@@ -700,6 +701,12 @@ def turret(rig: Rig, vehicle: dict) -> None:
 
     sight_and_balancer(rig, je)
 
+    # the hatch of the commander, by hand
+    rig.channel("commander_hatch")
+    m = np.array(rig.inst["turret_cupola_hatch"]["matrix"])
+    at, axis = tu.hatch_hinge()
+    rig.move("turret_cupola_hatch", rig.joint("rotate", {"commander_hatch": 1.0}, (m @ [*at, 1])[:3], m[:3, :3] @ axis))
+
     # oil pump and motor: rotors, and vanes that follow the eccentric casing ring
     motor = rig.movers["turret_motor_rotor"][0]
     ax = np.array(rig.inst["turret_pump_rotor"]["matrix"])
@@ -751,6 +758,32 @@ def sight_and_balancer(rig: Rig, je: dict) -> None:
     rig.move("in_balance_rod", *swing, by_gun("slide", (0, 0, 0), m[:3, 0], curve("balance_length", [it.spring_length(v) for v in e])))
 
 
+def controls(rig: Rig) -> None:
+    """Levers, pedals and their rods, needles, the hull machine gun: the joints of tiger_cad/controls.py, curves as tables."""
+    for c in ct.LIMITS:
+        rig.channel(c)
+    chains: dict[str, list] = {}
+    for k, j in enumerate(ct.moves()):
+        lo, hi = j["span"]
+        table, terms = None, j["terms"]
+        if callable(j["value"]):
+            n = 48                                            # steps that meet the kinks of the oil gauge
+            table = rig.table(f"ct_{j['parts'][0]}_{k}", lo, (hi - lo) / n, [j["value"](lo + (hi - lo) * i / n) for i in range(n + 1)])
+        else:
+            terms = {c: v * j["value"] for c, v in terms.items()}
+        joint = rig.joint(j["kind"], terms, j["origin"], j["axis"], table)
+        for part in j["parts"]:
+            chains.setdefault(part, []).append(joint)
+    for part, joints in chains.items():
+        rig.move(f"ct_{part}", *joints)
+
+
+def control_values() -> dict:
+    """What Mechanism/Controls.cpp needs to move them as the vehicle is driven."""
+    flat = lambda v: [float(x) for x in v] if isinstance(v, (list, tuple)) else [float(v)]  # noqa: E731
+    return {k: flat(p) for k, p in ((k, p.value) for k, p in ct.USE.items())} | {"wheel_small": [float(ct.WH.turn)]}
+
+
 # -------------------------------------------------------------------- check --
 
 # parts whose CAD function only gives the angle up to one tooth
@@ -796,6 +829,10 @@ def check(rig: Rig, where: np.ndarray, cases: list[dict]) -> dict:
         for n, m in it.poses(q["elevation"]).items():
             up = turn(rig.nodes["Turret"]["matrix"][0][3] * np.array([1.0, 0, 0]), (0, 0, 1), q["oil"] + q["hand"])
             note("inside", difference(got[f"in_{n}"], up @ m, n), (n, round(q["elevation"], 2)))
+        h = {c: float(rng.uniform(lo, hi)) for c, (lo, hi) in ct.LIMITS.items()}
+        got = rig.pose(h)
+        for n, _, m, _ in ct.assembly(h):
+            note("controls", difference(got[f"ct_{n}"], m, n), (n, {k: round(v, 2) for k, v in h.items()}))
         # the shaft of the bevel gears in the turret stays in the coupling while turret and engine turn
         got = rig.pose(q | {"crank": t, "shaft": t})
         a, b = (got[n] @ inv(np.array(rig.inst[n]["matrix"])) for n in ("turret_bevel_1b", "prop_upper_driver"))
@@ -836,7 +873,7 @@ def covers(rig: Rig) -> dict:
     fixed = [n for n in rig.inst if still(n)]
     shell = [n for n in fixed if n.startswith(tuple(f"hull_{s}" for s in skin)) or
              rig.inst[n]["node"] in ("Turret", "Turret_carried", "Hull_carried", "Drivetrain_cases")]
-    shell += [n for n in rig.inst if n not in fixed and rig.inst[n]["node"] == "Hull_carried"]      # the antenna, which moves
+    shell += [n for n in rig.inst if n not in fixed and (rig.inst[n]["node"] == "Hull_carried" or n == "turret_cupola_hatch")]      # the antenna and the hatch, which move
     return {"shell": shell, "fixed": fixed}
 
 
@@ -873,12 +910,13 @@ def run(q: dict, vehicle: dict, cases: list[dict], gear: int, steer: str, crank:
 def samples(rig: Rig, vehicle: dict, cases: list[dict]) -> list[dict]:
     """States of one long run through some gears, for the test in Unreal."""
     out, q = [], {}
+    hands = [{c: round(float(lo + (hi - lo) * f), 3) for c, (lo, hi) in ct.LIMITS.items()} for f in (0.8, 0.35, 1.0)]
     arms = {f"arm_{s}{k + 1}": round(9 * float(np.sin(k + (s == "R"))), 3) for s in "LR" for k in range(8)}
     for crank, gear, steer, extra in (
             (37.3, 1, "straight", {}),
-            (123456.7, 4, "left_small", {"oil": 23.4, "elevation": 11.0, "recoil": 310.0, "selector": 0.4, "antenna_roll": 12.0, "antenna_tilt": -31.0}),
-            (3512.9, -1, "right_large", {"oil": -60.2, "hand": 1.7, "elevation": -6.5, "recoil": 580.0, "selector": 1.3, "bilge": 77.7}),
-            (1e6, 8, "right_large", {"oil": 71.0, "hand": -20.3, "elevation": 3.0, "recoil": 0.0, "selector": 2.0, "bilge": -1234.5} | arms)):
+            (123456.7, 4, "left_small", {"oil": 23.4, "elevation": 11.0, "recoil": 310.0, "selector": 0.4, "antenna_roll": 12.0, "antenna_tilt": -31.0} | hands[0]),
+            (3512.9, -1, "right_large", {"oil": -60.2, "hand": 1.7, "elevation": -6.5, "recoil": 580.0, "selector": 1.3, "bilge": 77.7} | hands[1]),
+            (1e6, 8, "right_large", {"oil": 71.0, "hand": -20.3, "elevation": 3.0, "recoil": 0.0, "selector": 2.0, "bilge": -1234.5} | arms | hands[2])):
         q = run(q, vehicle, cases, gear, steer, crank) | extra
         q = {n: float(q.get(n, 0.0)) for n in rig.channels}
         pose = rig.pose(q)
@@ -899,10 +937,11 @@ def main(out: Path) -> None:
     running_gear(rig)
     turret(rig, vehicle)
     antenna(rig)
+    controls(rig)
     worst = check(rig, where, cases)
     for k, v in worst.items():
         print(f"  largest difference, {k}: {v[0]} mm at {v[1]}")
-    assert worst["rest"][0] < 0.02 and max(worst[k][0] for k in ("engine", "fan drives", "propeller shafts", "coupling", "gearbox to propeller shafts", "turret", "inside")) < 0.05, worst
+    assert worst["rest"][0] < 0.02 and max(worst[k][0] for k in ("engine", "fan drives", "propeller shafts", "coupling", "gearbox to propeller shafts", "turret", "inside", "controls")) < 0.05, worst
 
     ch, bodies = rig.channels, list(cases[0]["motion"])
     data = {
@@ -910,7 +949,8 @@ def main(out: Path) -> None:
         "channels": ch,
         "gears": GEARS, "steers": STEERS, "fan_stages": FAN_STAGES,
         "limits": {"elevation": [tu.EL.min, tu.EL.max], "recoil": [0, tu.GU.recoil_max],
-                   "traverse_deg_per_s": tu.TV.power_deg_per_s},
+                   "traverse_deg_per_s": tu.TV.power_deg_per_s, "commander_hatch": [0, tu.CU.hatch_open]} | {k: list(v) for k, v in ct.LIMITS.items()},
+        "controls": control_values(),
         "track_mm_per_sprocket_deg": rg.TR.pitch * rg.SP.teeth / 360, "track_gauge": dt.TRACK_GAUGE,
         # row per gear and steering position (gears first); three numbers per body channel
         "motion_channels": bodies,

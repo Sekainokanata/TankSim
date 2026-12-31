@@ -23,11 +23,33 @@ track:
   guide_tooth_height:   {value: 95,  unit: mm, status: estimated, source: "写真の比率から推定"}
   guide_tooth_length:   {value: 66,  unit: mm, status: estimated, source: "写真の比率から推定。隣のリンクのヒンジ耳と干渉しない長さに制限"}
   guide_tooth_thickness: {value: 30, unit: mm, status: estimated, source: "転輪のタイヤ縁が時々触れる程度の隙間(Byrden Tracks)になるよう設定"}
-  plate_thickness: {value: 22, unit: mm, status: estimated, source: "リンク質量 26.76 kg に合うよう調整。ヒンジ耳(外径 60)は転輪の走行面と面一、板はその下側"}
-  grouser_height:   {value: 16,    unit: mm, status: estimated, source: "写真から推定"}
-  knuckle_count:    {value: 9,     unit: "", status: estimated, source: "ヒンジ耳の数。写真から推定"}
-  sprocket_window_width: {value: 64, unit: mm, status: estimated, source: "起動輪の歯が入る窓の幅"}
-  sprocket_window_offset: {value: 238, unit: mm, status: estimated, source: "520 mm 部分の中心から歯穴中心まで。転輪が通らない元のリンク両端の帯。外側の歯穴の外に延長部が付いた(Byrden Tracks)ことと整合"}
+  # 履板の形。横の位置は車体側の端から、深さは転輪の走る面から。棒は +X 側の継ぎ目に寄る
+  link_height:      {value: 100, unit: mm, status: confirmed, source: "Byrden の寸法図 Track2.gif(tiger1.info、2010。865 px = 725 mm)に記入の寸法: 走行面から棒の先まで 100。2026-12-31 に 76(写真からの推定)から変更"}
+  eye_diameter:     {value: 52, unit: mm, status: derived, source: "ヒンジの耳の外径。同図で走行面から 62 px。前は 60(推定)"}
+  web_depth:        {value: 52, unit: mm, status: derived, source: "リブの下面。同図で耳の下面と同じ高さ"}
+  joint_gap:        {value: 2, unit: mm, status: estimated, source: "耳と隣の履板の間"}
+  eye_side_gap:     {value: 4, unit: mm, status: estimated, source: "耳どうしの横のすき間"}
+  eyes_front:       {value: [65, 130, 212, 308, 390, 455, 552, 641], unit: mm, status: derived, source: "棒のある側の耳 4 つの始まりと終わり。同図の四角"}
+  eyes_rear:        {value: [41, 65, 130, 212, 308, 390, 455, 479, 517, 552, 641, 690], unit: mm, status: derived, source: "反対側の耳。上の間。起動輪の歯の穴(479〜517)で切れる"}
+  bar_x:            {value: 32, unit: mm, status: estimated, source: "棒の中心。履板のまん中から継ぎ目の側へ。Bovington の写真(tiger1.info bov-hull-tw-033_vince-abbot.jpg)で棒の間隔 276 px に対し、棒から近い継ぎ目まで 71 px"}
+  bar_flat:         {value: 29, unit: mm, status: estimated, source: "棒の先の平らな幅。同じ写真で 62 / 276 × 130"}
+  bar_draft:        {value: 6, unit: mm, status: estimated, source: "棒の根元まで片側に広がる分。鋳物の抜き勾配として推定"}
+  bar_start:        {value: [0, 84.7], unit: mm, status: derived, source: "車体側の丸い端の始まりと終わり。同図"}
+  bar_end:          {value: [612.7, 690.7], unit: mm, status: derived, source: "外側の丸い端。同図"}
+  bar_end_height:   {value: [44, 43], unit: mm, status: derived, source: "丸い端が棒の先から上がる量。同図"}
+  notches:          {value: [153, 189, 331, 367, 484, 522], unit: mm, status: derived, source: "棒の先の浅い切り欠き 3 つ。同図"}
+  notch_depth:      {value: 4.6, unit: mm, status: derived, source: "同図で 5.5 px"}
+  pocket_plate:     {value: 10, unit: mm, status: derived, source: "くぼみの底に残る走行面の板。同図で 12 px"}
+  pocket_x:         {value: [-38, 9], unit: mm, status: estimated, source: "くぼみの前後の範囲。写真では -46〜6 に見えるが、-37 より後ろは耳。-37 の縁まで抜く(-36 では縁に 1 mm の膜が残った)"}
+  pockets:          {value: [71, 122, 138, 200, 209, 300, 312, 379, 391, 450, 558, 620], unit: mm, status: estimated, source: "くぼみ 6 つの横の範囲。写真(端は台形なので平均の幅)"}
+  sprocket_holes:   {value: [0, 41, 479, 517], unit: mm, status: derived, source: "起動輪の歯の穴 2 つ。写真と、歯付きリングの間隔 476"}
+  tooth_room:       {value: 22, unit: mm, status: estimated, source: "穴の前の縁。歯と棒が当たらない位置(棒の位置の読み取りの誤差 ±10 の中)"}
+  strap_y:          {value: [458, 546], unit: mm, status: derived, source: "外側の穴を渡る U 字の橋。同図"}
+  strap_x:          {value: [-36, -13], unit: mm, status: estimated, source: "橋の前後の範囲。写真"}
+  strap_depth:      {value: 88, unit: mm, status: derived, source: "橋の下面のまん中。同図"}
+  strap_thickness:  {value: 13, unit: mm, status: estimated, source: "同図では 24。歯先径 914(Hamby)の歯が 73 mm まで入るので薄くした"}
+  wing:             {value: [645, 717], unit: mm, status: derived, source: "外側の端へ薄くなる部分。同図"}
+  wing_depth:       {value: [50, 15], unit: mm, status: derived, source: "その始まりと終わりの下面の深さ。同図"}
 sprocket:
   teeth:            {value: 20,    unit: "", status: confirmed, source: "Hamby。各段速度表と整合(設計書11.1節)"}
   outer_diameter:   {value: 914,   unit: mm, status: confirmed, source: "Hamby (36 in)"}
@@ -35,6 +57,7 @@ sprocket:
   ring_count:       {value: 2,     unit: "", status: confirmed, source: "写真(歯付きリングが2枚)"}
   ring_spacing: {value: 476, unit: mm, status: estimated, source: "歯穴の間隔(2 × 238)に合わせる"}
   ring_thickness: {value: 28, unit: mm, status: estimated, source: "転輪の通らない帯(約 35 mm)に収まる厚さ"}
+  gap_at_tip:       {value: 61, unit: mm, status: estimated, source: "歯の間の半幅、歯先の円で。歯先の幅は約 21 mm になる。2026-12-31 に、履板の新しい棒と当たらないよう 52(歯先の幅 約 50)から変更"}
   bolts_per_ring:   {value: 20,    unit: "", status: confirmed, source: "Byrden: 各歯の下にボルト穴1個"}
   ring_inner_ratio: {value: 0.742, unit: "", status: estimated, source: "Heft 60 図版 Tafel 19 #3: 歯付きリングの内径 / 歯先径"}
   waist_diameter:   {value: 406,   unit: mm, status: estimated, source: "Heft 60 図版 Tafel 19 #2: 胴のくびれの径。車体側は最終減速機の箱がはまる中空のつづみ形"}
@@ -70,10 +93,10 @@ suspension:
   spline_arm_end_teeth:     {value: 55,   unit: "", status: conflict,  source: "D 656/21 S.67-68: der im Schwingarm gelagert wird, hat eine Kerbverzahnung 80/85 entsprechend 55 Kerbzähnen。Byrden は 51 歯で逆"}
   spline_arm_end_od:        {value: 85,   unit: mm, status: conflict,  source: "D 656/21 S.67-68: 80/85(外径 85)。Byrden は 75〜80 で逆"}
   spline_length:            {value: 90,   unit: mm, status: estimated, source: "推定"}
-  arm_length: {value: 388.7, unit: mm, status: estimated, source: "Byrden 図面: アーム軸と転輪軸の前後差 370、アーム軸高さ約 595(車体底 470 + 125)、転輪中心 476(履帯高さ 76 + 400)から √(370²+119²)。車体底 470 は D 656/21 S.37 (PDF p.72) と D 656/23 S.6 (PDF p.3) の Bodenfreiheit 470 mm と一致"}
-  arm_static_angle: {value: 17.8, unit: deg, status: estimated, source: "同上 atan(119/370)"}
+  arm_length: {value: 382.0, unit: mm, status: estimated, source: "Byrden 図面: アーム軸と転輪軸の前後差 370、アーム軸高さ 595(車体底 470 + 125、Suspension-7 に記入)、転輪中心 500(履帯の高さ 100 + 400)から √(370²+95²)。車体底 470 は D 656/21 S.37 (PDF p.72) と D 656/23 S.6 (PDF p.3) の Bodenfreiheit 470 mm。2026-12-31 に 388.7(履帯の高さ 76)から変更"}
+  arm_static_angle: {value: 14.4, unit: deg, status: estimated, source: "同上 atan(95/370)"}
   arm_thickness:            {value: 80,   unit: mm, status: estimated, source: "車体側壁から 5 mm 離し、起動輪の車体側の歯付きリング(側壁から 96.5 mm)とのすき間を 11.5 mm 残す厚さ。2026-12-22 に 100(転輪との間だけを見た値。右の第1アームが起動輪に 8.5 mm 食い込んでいた)から変更"}
-  arm_pivot_boss_radius:    {value: 64,   unit: mm, status: estimated, source: "軸の内歯(外径 85)を囲む肉。転輪が上がるとアームの車軸の端が隣のアームの付け根から 515 − 388.7 = 126.3 mm まで近づくので、下の値との和をそれより 5 mm 小さくする。2026-12-22 に 75 から変更"}
+  arm_pivot_boss_radius:    {value: 64,   unit: mm, status: estimated, source: "軸の内歯(外径 85)を囲む肉。転輪が上がるとアームの車軸の端が隣のアームの付け根から 515 − 382.0 = 133.0 mm まで近づくので、下の値との和(121)をそれより小さくする。2026-12-22 に 75 から変更"}
   arm_axle_boss_radius:     {value: 57,   unit: mm, status: estimated, source: "同上。70 から変更"}
   shock_absorber_stroke:    {value: 160,  unit: mm, status: confirmed, source: "Byrden Shock absorbers (HT90)"}
 

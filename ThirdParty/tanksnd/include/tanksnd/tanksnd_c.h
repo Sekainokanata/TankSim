@@ -26,7 +26,12 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 14  /* 14 (2026-12-24): where the projectiles arrive (tanksnd_vehicle_hit) and the change of the
+#define TANKSND_API_VERSION 19  /* 19 (2026-12-31): the squeal comes and goes (data squeal.patch_*, no new function);
+                                 * 18 (2026-12-30): the squeal of the tracks (tanksnd_vehicle_set_squeal);
+                                 * 17 (2026-12-30): slopes and hills between source and listener (tanksnd_*_set_terrain);
+                                 * 16 (2026-12-30): the start by hand (tanksnd_vehicle_engine);
+                                 * 15 (2026-12-30): the machine gun in the hull's front plate (tanksnd_vehicle_bow_mg);
+                                 * 14 (2026-12-24): where the projectiles arrive (tanksnd_vehicle_hit) and the change of the
                                       machine gun's belt (tanksnd_vehicle_coax_belt);
                                  * 13 (2026-12-24): the auxiliaries as a step of their own (tanksnd_vehicle_auxiliaries);
                                    12 (2026-12-24): the track on the ground (tanksnd_track_on_ground, three more
@@ -190,6 +195,8 @@ const double* tanksnd_drivetrain_propshaft_torque(const tanksnd_drivetrain* t);
 const double* tanksnd_drivetrain_engine_torque(const tanksnd_drivetrain* t);
 const double* tanksnd_drivetrain_mount_force(const tanksnd_drivetrain* t);
 /* events of the last block (lever, valve, clutch, dogs, synchro ...) */
+/* API 18: force of the sprocket on its track over the last block [N], + = in the direction of travel; side 0 = left */
+double tanksnd_drivetrain_track_pull(const tanksnd_drivetrain* t, int side);
 int tanksnd_drivetrain_event_count(const tanksnd_drivetrain* t);
 void tanksnd_drivetrain_event(const tanksnd_drivetrain* t, int i, int* sample, const char** name, double* value);
 
@@ -263,6 +270,16 @@ void tanksnd_prop_set_env(tanksnd_prop* p, const tanksnd_prop_env* e);
 /* Starts the stream. pose: x, y, yaw of the vehicle; listener: x, y, z (world). */
 /* API 8: moves the source to another place of the vehicle; call tanksnd_prop_reset after it. No allocation. */
 void tanksnd_prop_set_position(tanksnd_prop* p, const double pos_vehicle[3]);
+/* API 15: the hull that hides the source ends at this x of the vehicle frame instead of at the nose (1.167): for a source on
+ * the front plate, over the nose. Call tanksnd_prop_set_position after it. No allocation. */
+void tanksnd_prop_set_front(tanksnd_prop* p, double x);
+/* API 17: the heights of the ground (m, any datum, z up) at n points, evenly spaced on the straight line from the vehicle's origin
+ * to the listener, both ends included; 129 points are kept as they are, others are interpolated. n = 0: level ground (default,
+ * not one sample different). The listener's z stays its height over its own ground. The sound is then reflected by the slope
+ * that is there (image source), and goes round a ridge in the way, with the ground reflecting before and behind it. Between
+ * blocks, as often as the way changes (at 10 Hz or more it is smooth); switching it on or off does make a step, so do that with
+ * tanksnd_prop_reset. No allocation. */
+void tanksnd_prop_set_terrain(tanksnd_prop* p, const float* heights, int n);
 /* API 10: for bangs. The gains of the path as a minimum-phase filter: nothing is heard before the front.
  * Default 0 (zero phase). Allocates. */
 void tanksnd_prop_set_minimum_phase(tanksnd_prop* p, int on);
@@ -474,6 +491,12 @@ int tanksnd_vehicle_coax(tanksnd_vehicle* v, int trigger, double elevation);
  * in the gun, 0 = there is one. When it leaves 0 the last round was fired: the bolt runs home on the empty chamber
  * and the belt is changed (8 s, heard inside); no trigger fires the gun until then. 0 = ok, -1 = no data. */
 int tanksnd_vehicle_coax_belt(tanksnd_vehicle* v, double change_s);
+/* API 15: the MG 34 in the ball mount of the hull's front plate, as the coaxial one and at the same time as it if both
+ * fire. azimuth, elevation: of the gun against the hull [rad, + = left, + = up]; it swings about the middle of its ball,
+ * no further than data/bow_mg.json allows (+-15 deg, -7 to +20). The turret does not move it. Inside: data/bow_mg.*. The
+ * hits of its bullets are the host's (tanksnd_vehicle_hit, "sS"). 0 = ok, -1 = no data. */
+int tanksnd_vehicle_bow_mg(tanksnd_vehicle* v, int trigger, double azimuth, double elevation);
+int tanksnd_vehicle_bow_mg_belt(tanksnd_vehicle* v, double change_s);        /* as tanksnd_vehicle_coax_belt */
 /* API 14: a projectile arrives, between the blocks. The host works out its way and what the ground does; it calls
  * this when it arrives, and the sound gets to the listener when it does. Heard: the burst, the blow, the thrown soil
  * and the whine of what flies on; echoes of bursts from the hills; inside through the turret's roof. Up to 8 for one block. No
@@ -496,14 +519,34 @@ int tanksnd_vehicle_hit(tanksnd_vehicle* v, const tanksnd_hit* h);
  * follows a host: the crank speed stays the host's (motion.drive.crank, fuel 0 while the ignition is off or
  * the starter turns); a start takes about 4 s, its crank speed is in the output of apps/start_trace.cpp.
  * The starter sounds from the engine bay, as the engine block. */
-enum { TANKSND_ENGINE_STOP = 0, TANKSND_ENGINE_RUN = 1, TANKSND_ENGINE_START = 2 };
+enum { TANKSND_ENGINE_STOP = 0, TANKSND_ENGINE_RUN = 1, TANKSND_ENGINE_START = 2,
+/* API 16: by hand, with the inertia starter. HAND_CRANK: two men turn the crank at the rear plate and the flywheel gets
+ * faster, 45 s to nearly its full speed; the engine stands. STOP lets the flywheel run down (it is still heard),
+ * HAND_CRANK goes on from there. HAND_LEVER, once: the pinion goes into the ring gear and the flywheel turns the engine
+ * until it runs by itself (then it is RUN), or, if the flywheel was too slow, until both stand (then it is STOP). What the
+ * crankshaft does meanwhile depends only on the speed of the hand crank at the lever; the tables for the host come from
+ * apps/start_trace.cpp (hand). Heard from the engine bay, as the electric starter. */
+       TANKSND_ENGINE_HAND_CRANK = 3, TANKSND_ENGINE_HAND_LEVER = 4 };
 void tanksnd_vehicle_engine(tanksnd_vehicle* v, int what);
+double tanksnd_vehicle_hand_crank_rpm(const tanksnd_vehicle* v);     /* the flywheel turns 143 times as fast */
+/* The speed that the host has, before HAND_CRANK and HAND_LEVER: both then take the same curve. Nothing while the lever is in. */
+void tanksnd_vehicle_set_hand_crank(tanksnd_vehicle* v, double rpm);
 /* After begin: which of the coming cylinders burn, for the host's exhaust. Returns how many were decided in
  * this block, in their order (fired[i] = 1 burns, 0 only pumps); -1 = all of them burn, -2 = none. */
 int tanksnd_vehicle_ignition(const tanksnd_vehicle* v, int frame, const int** fired);
 void tanksnd_vehicle_begin(tanksnd_vehicle* v, int frame, const tanksnd_vehicle_input* in);
 const double* tanksnd_vehicle_engine_omega(const tanksnd_vehicle* v, int frame);
 const double* tanksnd_vehicle_v1_load(const tanksnd_vehicle* v, int frame);
+/* API 17: the ground between the vehicle and the listener for all sounds of the vehicle, its guns included (tanksnd_prop_set_terrain).
+ * Before render, on the thread that renders; the line goes to the listener given to that render. Not for what hits elsewhere
+ * (tanksnd_vehicle_hit); the echoes have the hills of data/surroundings.json already. */
+void tanksnd_vehicle_set_terrain(tanksnd_vehicle* v, const float* heights, int n);
+/* API 18: squeal and creak of the tracks: the dry pins where the track bends, the guide teeth on the rims of the wheels. By the
+ * state of pins and teeth: DRY dust and rust, WET soil, packed with MUD (hardly a sound). It comes and goes as the dust in the contacts does (API 19). gain_db is added to the provisional
+ * squeal.gain_db of the data. Forces and speeds come from the drivetrain and tanksnd_vehicle_follow (yaw from the pose), the
+ * host has to give nothing else. OFF (default): not one sample different. Before begin, on its thread; fades in 50 ms. */
+enum { TANKSND_SQUEAL_OFF = 0, TANKSND_SQUEAL_DRY = 1, TANKSND_SQUEAL_WET = 2, TANKSND_SQUEAL_MUD = 3 };
+void tanksnd_vehicle_set_squeal(tanksnd_vehicle* v, int state, double gain_db);
 void tanksnd_vehicle_render(tanksnd_vehicle* v, int frame, const float* exhaust_l, const float* exhaust_r,
                             const float* intake, const tanksnd_vehicle_listener* listener, float* left, float* right);
 const tanksnd_drivetrain* tanksnd_vehicle_drivetrain(const tanksnd_vehicle* v);   /* gear, speed, events ... */

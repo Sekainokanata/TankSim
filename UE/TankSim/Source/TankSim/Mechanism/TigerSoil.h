@@ -10,6 +10,9 @@
 // tiles lie on its slopes. Two render targets beside that file tell the materials what the tracks have done:
 // RT_Tiles (one point for each 4 m) where the landscape makes room for a fine tile, and RT_Pressed (0.5 m)
 // where the plants lie flat.
+//
+// RT_Prints takes the prints of the links (TigerPrint.h): four bytes for each point of the tiles, 32 x 16 tiles of 41 x 41
+// points. The second UV of a tile is its place there. The materials of the tiles read it (terrain/ue/print.hlsl).
 
 #pragma once
 
@@ -30,6 +33,9 @@ public:
 	/** 0 hard, 1 firm field, 2 soft; for a point (m, right-handed) on this actor. */
 	int32 Kind(const AActor* Actor, double X, double Y) const;
 
+	/** Height of the landscape (m, right-handed) without what stands on it. False where the level has none. */
+	bool LandAt(double X, double Y, double& Z) const;
+
 	/** Take the place of the floor, or of the land under the tiles, until End, which has to come before this goes. The parts drawn belong to Owner. */
 	void Begin(AActor& Owner, UMaterialInterface* Material);
 	void Update(TigerDrive::FRuts& Ruts);
@@ -38,9 +44,11 @@ public:
 private:
 	bool OnLand() const { return LandKinds.Num() > 0; }
 	int32 KindOnLand(double X, double Y) const;
-	double LandHeight(int32 X, int32 Y) const;        // m, by a trace; whole metres
+	double LandHeight(double X, double Y) const;      // m, by a trace
 	void DrawTileOnLand(const TigerDrive::FRuts& Ruts, int32 K);
 	void ShowTile(FIntPoint Place, bool bThere) const;
+	/** The tile and what lies round it: height over the old ground (m) of its points and one more all round. Also sends its prints to RT_Prints. */
+	void ShapeTile(const TigerDrive::FRuts& Ruts, int32 K, TArray<double>& Shape) const;
 
 	struct FArea { int32 I0, I1, J0, J1, Kind; };     // tiles, I1 and J1 not included
 	static constexpr double Size = TigerDrive::FRuts::Cells * TigerDrive::FRuts::Grid;   // m
@@ -53,7 +61,7 @@ private:
 	TWeakObjectPtr<AActor> Floor;                     // or the landscape
 	TArray<uint8> LandKinds;                          // rows from north to south; 0 hard, 1 firm, 2 soft
 	int32 LandHalf = 0;                               // m
-	TWeakObjectPtr<UTextureRenderTarget2D> TileMask, Pressed;
+	TWeakObjectPtr<UTextureRenderTarget2D> TileMask, Pressed, Prints;
 	TArray<FArea> Areas;
 	double FloorZ = 0;                                // m
 	TWeakObjectPtr<AActor> Owner;

@@ -29,6 +29,7 @@ from __future__ import annotations
 import json
 import math
 import shutil
+import sys
 import time
 from pathlib import Path
 
@@ -110,9 +111,18 @@ def _data() -> dict:
 
 # ---- build ----------------------------------------------------------------
 
-def _ground_material(name: str, dark, light, kinds: bool = False):
-    """Squares of 5 m in two shades close to each other, so that one sees the vehicle move.
-    kinds: with the vertex colours of TigerSoil.cpp (red soft soil, green pressed, blue road)."""
+def _soil_material(dark, light):
+    """The same squares for the ground that TigerSoil.cpp draws, with its kinds and the prints of the tracks (terrain/ue)."""
+    folder = str(ROOT / "terrain" / "ue")
+    if folder not in sys.path:
+        sys.path.append(folder)
+    import importlib
+    import ue_tunisia
+    return importlib.reload(ue_tunisia).course_soil("M_Soil", COURSE_CONTENT, dark, light)
+
+
+def _ground_material(name: str, dark, light):
+    """Squares of 5 m in two shades close to each other, so that one sees the vehicle move."""
     path = f"{COURSE_CONTENT}/{name}"
     if unreal.EditorAssetLibrary.does_asset_exist(path):
         return unreal.load_asset(path)
@@ -145,18 +155,6 @@ def _ground_material(name: str, dark, light, kinds: bool = False):
         colors.append(node(unreal.MaterialExpressionConstant3Vector, -400, 150 + 150 * k))
         colors[-1].set_editor_property("constant", unreal.LinearColor(*rgb, 1))
     base = node(unreal.MaterialExpressionLinearInterpolate, -200, 0, A=colors[0], B=colors[1], Alpha=odd)
-    if kinds:
-        vertex = node(unreal.MaterialExpressionVertexColor, -400, 500)
-        # share of the colour that is left: soft soil is dark and moist, pressed soil darker, the road grey
-        for k, (channel, rgb) in enumerate((("r", (0.50, 0.42, 0.34)), ("b", (1.25, 1.35, 1.5)), ("g", (0.62, 0.60, 0.57)))):
-            mask = node(unreal.MaterialExpressionComponentMask, -200, 500 + 150 * k, one=vertex)
-            for c in "rgba":
-                mask.set_editor_property(c, c == channel)
-            one, left = (node(unreal.MaterialExpressionConstant3Vector, -200, y + 150 * k) for y in (550, 600))
-            one.set_editor_property("constant", unreal.LinearColor(1, 1, 1, 1))
-            left.set_editor_property("constant", unreal.LinearColor(*rgb, 1))
-            share = node(unreal.MaterialExpressionLinearInterpolate, 0, 500 + 150 * k, A=one, B=left, Alpha=mask)
-            base = node(unreal.MaterialExpressionMultiply, 150 + 150 * k, 0, A=base, B=share)
     lib.connect_material_property(base, "", unreal.MaterialProperty.MP_BASE_COLOR)
     rough = node(unreal.MaterialExpressionConstant, -200, 300)
     rough.set_editor_property("r", 0.95)
@@ -188,7 +186,7 @@ def _soil() -> None:
         actor.set_actor_scale3d(unreal.Vector(x1 - x0, y1 - y0, 0.1))
         actor.set_editor_property("tags", [unreal.Name(a["tag"])])
     _find([MECHANISM])[MECHANISM].set_editor_property("soil_material",
-                                                      _ground_material("M_Soil", (0.135, 0.125, 0.11), (0.175, 0.165, 0.15), True))
+                                                      _soil_material((0.135, 0.125, 0.11), (0.175, 0.165, 0.15)))
 
 
 def _surroundings() -> None:
@@ -272,8 +270,10 @@ def build(nanite: bool = True) -> dict:
         editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
         for mesh in meshes.values():
             settings = editor.get_nanite_settings(mesh)
-            if not settings.enabled:
-                settings.enabled = True
+            # Nanite draws no translucent material: the glass of the visor goes without
+            want = not any("glass" in str(s.get_editor_property("material_slot_name")) for s in mesh.get_editor_property("static_materials"))
+            if settings.enabled != want:
+                settings.enabled = want
                 editor.set_nanite_settings(mesh, settings, True)
     # the glb brings plain materials: put the paint back before saving
     out = {"actors": len(new), "meshes": len(meshes)} | _looks().looks(save=False)
@@ -492,7 +492,7 @@ def check_mechanism() -> dict:
                 row, by = rig["motion"][case], (1.0, *rig["sides"][case])
                 want = {n: sum(row[3 * place[n] + j] * by[j] for j in range(3)) if n in place else 0.0 for n in ix}
                 rate_error = max([rate_error] + [abs((b[k] - a[k]) / crank - want[n]) for n, k in ix.items()
-                                                 if n not in ("crank", "fan", "shaft")])
+                                                 if n not in ("crank", "fan", "shaft") and not n.startswith("needle_")])   # needles come after their value
                 for c in rig["claws"][g]:
                     off = (b[ix[c["a"]]] - b[ix[c["b"]]] - c["at"]) / rig["claw_pitch"]
                     claw_error = max(claw_error, abs(off - round(off)) * rig["claw_pitch"])
@@ -520,7 +520,7 @@ def check_drive(seconds: float = 60.0) -> dict:
     # what the engine turns while the vehicle stands: by its joints, or below a node that it turns
     rig = json.loads(RIG.read_text(encoding="utf-8"))
     neutral = rig["motion"][rig["gears"].index(0) * len(rig["steers"])]
-    turning = {"crank", "fan", "shaft"} | {n for k, n in enumerate(rig["motion_channels"]) if neutral[3 * k]}
+    turning = {"crank", "fan", "shaft"} | {n for n in rig["channels"] if n.startswith("needle_")} | {n for k, n in enumerate(rig["motion_channels"]) if neutral[3 * k]}
 
     def runs(name, node):
         joints = rig["movers"].get(name, {"joints": []})["joints"]

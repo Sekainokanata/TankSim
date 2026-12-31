@@ -92,6 +92,8 @@ public:
 		int32 FanStage = 1;
 		int32 Ground = TANKSND_PROP_GROUND_GRASS;
 		int32 Hatches = 0;
+		int32 Squeal = TANKSND_SQUEAL_DRY;       // from the game when it moves the vehicle
+		float SquealDb = 0.f;
 		bool bHeadset = false;
 		bool bHold = true;
 	};
@@ -358,21 +360,26 @@ public:
 			else if (bFollows)
 			{
 				Now.FanStage = Moment.FanStage;
+				Now.Squeal = Moment.Squeal;
 				Apply(*Sound, Now);
 				tanksnd_vehicle_follow(Sound->Get(), &Moment.Motion);
+				if (Moment.Listener.inside == 0)
+				{
+					Sound->SetLand(Moment.Land.High, Moment.Land.Num);
+				}
 				if (Moment.bFires)
 				{
 					Sound->Fire(Moment.Shot);
 				}
-				Sound->SetCoax(Moment.bCoax, Moment.Shot.elevation);
-				Sound->SetCoaxBelt(Moment.BeltChange);
+				Sound->SetCoax(Moment.Coax.bFires, Moment.Coax.BeltChange, Moment.Shot.elevation);
+				Sound->SetHullGun(Moment.Hull.bFires, Moment.Hull.BeltChange, Moment.HullAim[0], Moment.HullAim[1]);
 				for (int32 K = 0; K < Moment.NumImpacts; ++K)
 				{
 					Sound->Impact(Moment.Impacts[K]);
 				}
 				if (Applied.Engine != Moment.Engine)
 				{
-					Sound->SetEngine(Moment.Engine);
+					Sound->SetEngine(Moment.Engine, Moment.HandCrankRpm);
 					Applied.Engine = Moment.Engine;
 				}
 				Input = Moment.Input;
@@ -381,8 +388,8 @@ public:
 			else
 			{
 				Apply(*Sound, Now);
-				Sound->SetCoax(false, 0.0);
-				Sound->SetCoaxBelt(0.0);
+				Sound->SetCoax(false, 0.0, 0.0);
+				Sound->SetHullGun(false, 0.0, 0.0, 0.0);
 				Input = Now.Input;
 				Smooth(Listener, Now.Listener);
 			}
@@ -423,7 +430,8 @@ private:
 
 	struct FApplied
 	{
-		int32 Gear = MIN_int32, FanStage = 0, Ground = -1, Hatches = -1, Headset = -1, Hold = -1, Engine = TANKSND_ENGINE_RUN;
+		int32 Gear = MIN_int32, FanStage = 0, Ground = -1, Hatches = -1, Headset = -1, Hold = -1, Engine = TANKSND_ENGINE_RUN, Squeal = -1;
+		float SquealDb = 0.f;
 	};
 
 	static void RunStages(void*, TankVehicleSound::FTankVehicleSound::FJob Job, void* Context)
@@ -493,6 +501,12 @@ private:
 		{
 			tanksnd_vehicle_set_ground(V, C.Ground);
 			Applied.Ground = C.Ground;
+		}
+		if (Applied.Squeal != C.Squeal || Applied.SquealDb != C.SquealDb)
+		{
+			Sound.SetSqueal(C.Squeal, C.SquealDb);
+			Applied.Squeal = C.Squeal;
+			Applied.SquealDb = C.SquealDb;
 		}
 		if (Applied.Hold != static_cast<int32>(C.bHold))
 		{
@@ -682,6 +696,17 @@ void UTankVehicleSoundComponent::EndPlay(const EEndPlayReason::Type EndPlayReaso
 	Super::EndPlay(EndPlayReason);
 }
 
+/** A value changed in the Details panel during play registers the component anew: the engine stops the
+ *  sound then, and only BeginPlay would start it. The worker lives on, so TickComponent starts it again. */
+void UTankVehicleSoundComponent::OnUnregister()
+{
+	Super::OnUnregister();
+	if (Worker)      // EndPlay takes the worker away first
+	{
+		RestartIn = 0.1f;      // the old generator has let go of the ring by then
+	}
+}
+
 void UTankVehicleSoundComponent::FollowVehicle(const DriveSound::FMoment& Moment)
 {
 	if (Worker)
@@ -735,6 +760,11 @@ void UTankVehicleSoundComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	{
 		return;
 	}
+	if (RestartIn >= 0.f && (RestartIn -= DeltaTime) < 0.f)
+	{
+		Stop();
+		Start();
+	}
 	using namespace VehicleSoundConsole;
 	FVehicleSoundWorker::FControls C;
 	C.Input.driver.throttle = FMath::Clamp(Get(VehicleSoundConsole::Throttle, Throttle), 0.f, 1.f);
@@ -750,6 +780,7 @@ void UTankVehicleSoundComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	C.Ground = static_cast<int32>(Ground);               // the same order as TANKSND_PROP_GROUND_*
 	C.Hatches = static_cast<int32>(Hatches);
 	C.bHeadset = bHeadset;
+	C.SquealDb = SquealDb;
 	C.bHold = !bMoveActor;
 	const bool bInside = bFollowVehicle ? bInsideNow : Get(Inside, bListenerInside ? 1.f : 0.f) > 0.5f;
 	C.Listener.inside = bInside ? 1 : 0;

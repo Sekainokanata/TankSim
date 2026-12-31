@@ -99,15 +99,15 @@ def electric():
 
 
 def inertia():
-    dur = 24.0
+    dur = 56.0
     n = secs(dur)
     t = np.arange(n) / FS
-    spin0, spin1, eng = 0.6, 13.6, 14.3
+    spin0, spin1, eng = 0.6, 45.6, 46.0
     st = np.full(n, M.OFF)
     st[(t >= spin0) & (t < spin1)] = M.INERTIA_SPIN
     st[t >= eng] = M.INERTIA_ENGAGE
     thr = np.full(n, M.IN["throttle_start"])
-    ign = (t > 13.9).astype(int)
+    ign = (t > 45.6).astype(int)
     r = M.run(thr, st, ign, warm=0.0, seed=7)
     catch = np.argmax(r["rpm"] > 450) if (r["rpm"] > 450).any() else n - 1
     rel = catch + secs(0.3)

@@ -1,0 +1,17 @@
+# Stand-alone run of the gunner's sight of UE/TankSim/Source/TankSim/Crew.
+#   cmake -S sim/sight_check -B sim/out/sight_check && cmake --build sim/out/sight_check --config Release
+cmake_minimum_required(VERSION 3.16)
+project(sight_check CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+set(TANKSIM ${CMAKE_CURRENT_SOURCE_DIR}/../../UE/TankSim/Source/TankSim)
+add_executable(sight_check main.cpp ${TANKSIM}/Crew/SightPicture.cpp ${TANKSIM}/Shots/Ballistics.cpp)
+target_include_directories(sight_check PRIVATE ${TANKSIM}/Crew)
+if(MSVC)
+  target_compile_options(sight_check PRIVATE /W4 /utf-8)
+else()
+  target_compile_options(sight_check PRIVATE -Wall -Wextra -Wshadow)
+endif()

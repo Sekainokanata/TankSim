@@ -168,8 +168,13 @@ positions:
   loader_hatch:  {value: null, ref: {layout: loader_hatch}, unit: m, status: estimated, source: "装填手ハッチ(砲塔天板の右後)。初期型は丸い蓋。旧座標の Y を +1.411、z を天板 2.625(tank_common の turret.roof_z)に"}
   coax_muzzle:   {value: [-0.426, -0.455, 2.265], ref: {source: coax_mg}, unit: m, status: estimated, source: "同軸 MG 34 の口(防盾の右)。sources.json の coax_mg"}
   coax_receiver: {value: null, ref: {layout: coax_receiver}, unit: m, status: estimated, source: "同軸機銃の機関部(砲塔内、装填手の前)。銃口の 0.95 m 後ろ(MG 34 全長 1.219 m、銃身 0.627 m から)"}
-  hull_mg_muzzle: {value: [0.417, -0.46, 1.59], ref: {source: hull_mg}, unit: m, status: estimated, source: "車体前面右の球形銃架(Kugelblende)の 60 mm 前。sources.json の hull_mg"}
-  hull_mg_receiver: {value: null, ref: {layout: hull_mg_receiver}, unit: m, status: estimated, source: "同、車内の機関部。銃口の 0.55 m 後ろ"}
+  # 車体前方の MG 34(2026-12-30)。銃がまっすぐ前のとき。銃を振ると、口と機関部は球の中心のまわりに回る(ThirdParty/tanksnd の vehicle_mix.cpp point)。
+  # 変えたら ThirdParty/tanksnd/tools/bake_coax.py、車内の点は scripts/make_interior_sources.py → bake_interior.py を焼き直す
+  hull_mg_ball:  {value: [0.342, -0.46, 1.62], unit: m, status: derived, source: "球形銃架の球の中心。本拠の CAD(2026-12-30 の指示文 W5)"}
+  hull_mg_muzzle: {value: [0.583, -0.46, 1.62], unit: m, status: derived, source: "口。同上。旧 [0.417, -0.46, 1.59](sources.json の hull_mg)"}
+  hull_mg_receiver: {value: [-0.187, -0.46, 1.62], unit: m, status: derived, source: "機関部の中央。同上。旧 [-0.13, -0.46, 1.57](vehicle_frame.yaml の weapon_interior.hull_mg_receiver)"}
+  hull_mg_front: {value: 0.357, unit: m, status: estimated, source: "球形銃架が付く前面板の外面の X(tank_hull_model/cad/params/hull.yaml の hull_mg.ball_mount)。車外の音をさえぎる車体の箱を、この銃だけここで終わらせる。口は低い前部の上に出ていて、前へは何もさえぎらない"}
+  hull_mg_plate: {value: [0.235, -0.46, 1.62], unit: m, status: estimated, source: "前面板の内面(X 0.262、vehicle_frame の hatches.vision_slits)の 27 mm 内側。銃架のすき間から入る爆風と、鳴る前面板の代表点"}
 
 # ---------------------------------------------------------------- ヘッドホン再生(聴感上の大きさへの置き換え、2026-12-17)
 # 物理の音圧(Pa)はそのまま残し、再生のときだけ「物理のピーク音圧 → 再生のピーク dBFS」の表で縮める。
@@ -207,6 +212,8 @@ mg34:
   phase_eject:      {value: 0.25, unit: 周期, status: estimated, source: "抽筒・排莢"}
   phase_feed:       {value: 0.35, unit: 周期, status: estimated, source: "送弾爪が弾帯を引く"}
   phase_lock:       {value: 0.88, unit: 周期, status: estimated, source: "前進して閉鎖"}
+  hull_azimuth:     {value: [-15.0, 15.0], unit: deg, status: estimated, source: "車体機銃の左右の振れ、+ = 左。本拠の CAD の推定(指示文 W5、要確認)。資料は見つからなかった"}
+  hull_elevation:   {value: [-7.0, 20.0], unit: deg, status: estimated, source: "同、上下、+ = 上"}
   interior_port_db: {value: -26.0, unit: dB, status: provisional, source: "砲塔(車体)の銃眼のすき間から入る爆風の減衰。銃口は装甲の外にある"}
   # 弾帯が終わってから次の 1 発まで(2026-12-24)。順番は米軍の独軍小火器の手引き(lonesentry.com の MG 34 の頁)の装填と除弾の手順。
   # 秒は shots.yaml の交換 8 秒に合わせた推定。[秒, 音を出す物, 当たる質量 kg, 速さ m/s, 当たる所の丸み m, 反発で増える分]

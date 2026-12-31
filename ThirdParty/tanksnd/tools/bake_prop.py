@@ -50,6 +50,7 @@ def main():
     out = {
         "about": "tank_propagation_sound/tprop PAR baked by tools/bake_prop.py",
         "params": {"grounds": grounds, "directivity": dirs, "hull_screen": boxes, "atmosphere": atm,
+                   "terrain": {k: float(val(v)) for k, v in P["terrain"].items()},
                    "listener_head_radius_m": float(val(P["listener"]["head_radius"])),
                    "fft": int(R.NFFT), "hop": int(R.HOP), "fs": int(R.FS)},
         "yaml": P,

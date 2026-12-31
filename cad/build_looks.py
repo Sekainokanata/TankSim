@@ -295,7 +295,7 @@ def running(c: Chart, raw: dict, n2: Solid) -> list[np.ndarray]:
         wear = 0.45 * edge
         dust = 0.35 + 0.45 * hidden + 0.3 * cloud
         if c.name == "link_ground":
-            top = ramp(-z, 55, 74)                                 # the bars that stand on the ground
+            top = ramp(-z, 80, 98)                                 # the bar that stands on the ground
             wear = np.maximum(wear, 0.85 * top)
             dust = np.where(top > 0, dust * (1 - 0.8 * top), dust) + 0.35 * (1 - top)
         elif c.name == "link_inside":

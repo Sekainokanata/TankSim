@@ -139,7 +139,7 @@ def figures(mass) -> list[tuple[str, float, str, str]]:
         ("coaxial machine gun with its mount", mass["mg34"] + mass["mg_mount"], "kg", "MG 34 alone about 12"),
         ("batteries", 2 * mass["battery"], "kg", "-"),
         ("axis of the idler crank in the hull: X", crank[0], "mm", "-"),
-        ("axis of the idler crank in the hull: Z", crank[1], "mm", "640-670 (photo; see idler_arm.height_conflict)"),
+        ("axis of the idler crank in the hull: Z", crank[1], "mm", "640-670 (photo)"),
         ("axle of the idler: X", idler[0], "mm", "layout.py"),
     ]
 

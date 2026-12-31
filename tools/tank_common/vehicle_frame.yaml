@@ -75,11 +75,11 @@ hull:
 running_gear:
   wheel_spacing:   {value: 0.515, unit: m, status: confirmed, source: "L stations.spacing(Byrden、Spielberger、D 656/23 接地長 3,605 = 7 × 515)"}
   wheel_axle_x:    {value: [0.0, -0.515, -1.030, -1.545, -2.060, -2.575, -3.090, -3.605], unit: m, status: derived, source: "第 i 軸 X = -0.515·(i-1)(左右とも同じ X。アーム軸の位置だけ左右で食い違う)"}
-  wheel_centre_z:  {value: 0.476, unit: m, status: estimated, source: "L report.md wheel_centre_height_mm 476.0(履帯厚 76 + 転輪半径 400)"}
+  wheel_centre_z:  {value: 0.500, unit: m, status: derived, source: "履板の高さ 100(Byrden の寸法図 Track2.gif)+ 転輪半径 400。2026-12-31 に変更(docs/track_link_2026-12-31.md)、旧 0.476"}
   sprocket_x:      {value: 0.690, unit: m, status: confirmed, source: "L sprocket.x(Byrden 図面)"}
   sprocket_z:      {value: 0.797, unit: m, status: confirmed, source: "tiger1.info Suspension-7 の記入寸法 470 + 327(D 656/21 Abb.38 の写真も約 0.80)。旧 0.699(TTT34)"}
-  idler_x:         {value: -4.2201, unit: m, status: estimated, source: "履帯 96 枚がぴったり一周する位置(起動輪軸の高さ 0.797 で解き直し)。旧 -4.2501"}
-  idler_z:         {value: 0.670, unit: m, status: estimated, source: "L idler.z"}
+  idler_x:         {value: -4.2462, unit: m, status: estimated, source: "履帯 96 枚がぴったり一周する位置(2026-12-31、誘導輪を下げて解き直し)。旧 -4.2201"}
+  idler_z:         {value: 0.560, unit: m, status: estimated, source: "L idler.z。0.670 はアームの付け根の軸の高さ(2026-12-31、docs/track_link_2026-12-31.md)。旧 0.670"}
   arm_pivot_x_left:  {value: [-0.3701, -0.8851, -1.4001, -1.9151, -2.4301, -2.9451, -3.4601, -3.9751], unit: m, status: estimated, source: "L report.md(左は前向きアーム)"}
   arm_pivot_x_right: {value: [0.3701, -0.1449, -0.6599, -1.1749, -1.6899, -2.2049, -2.7199, -3.2349], unit: m, status: estimated, source: "L report.md(右は後ろ向きアーム)"}
 
@@ -246,7 +246,7 @@ weapon_interior:
   loader_hatch:  {value: {attach: turret, u: -0.10, v: -0.65, w_ref: roof, w: 0.0}, unit: m, status: estimated, source: "装填手ハッチ(hatches.loader と同じ点、砲塔 CAD)"}
   turret_fan:    {value: {attach: turret, u: -0.80, v: -0.45, w_ref: roof, w: 0.0}, unit: m, status: estimated, source: "砲塔の換気扇(排煙)。tiger1.info First kind of ventilator fan: 初期の砲塔では天板の右後ろ、12 m³/分、閉鎖機を開けたときの砲の煙を出すため。位置の数字は無く、装填手ハッチより後ろと推定。2026-12-22: 砲塔の外半径が 1.160 に縮んだので u を -0.95 から -0.80 へ(縁に掛からない位置、推定)"}
   ammo_rack:     {value: {attach: hull, xyz: [-1.63, -1.10, 1.35]}, unit: m, status: estimated, source: "装填手が弾を抜く弾薬箱(車体側、右の張り出しの中)。旋回軸からの前後の距離は旧値と同じ、張り出しの床(1.21)の上に載せた(推定)。旧 [-1.0, -0.95, 1.05]"}
-  hull_mg_receiver: {value: {attach: hull, xyz: [-0.13, -0.46, 1.57]}, unit: m, status: estimated, source: "車体機銃の機関部。sources.json の hull_mg(X 0.417)の 0.55 m 後ろ。旧 [0.40, -0.55, 1.45]"}
+  hull_mg_receiver: {value: {attach: hull, xyz: [-0.187, -0.46, 1.62]}, unit: m, status: derived, source: "車体機銃の尾筒の中央、銃はまっすぐ前。CAD(cad/params/controls.yaml、docs/controls_cad_2026-12-30.md)。旧 [-0.13, -0.46, 1.57](推定)"}
   # 砲塔の装甲 6 面の中心(turret_armor の pos はここから計算し直す)。normal は砲塔 0°・俯仰 0° の外向き法線
   armor_mantlet: {value: {attach: gun, ds: 0.20, v: 0.0, w: 0.0, normal: [1, 0, 0]}, unit: m, status: estimated, source: "砲防盾の中心。後面 0.172 と前面 0.262(砲耳から、砲塔 CAD)の中。砲の軸の高さ。俯仰で一緒に動く"}
   armor_front:   {value: {attach: turret, u_ref: front, u: 0.0, v: 0.0, w_ref: mid, w: 0.0, normal: [1, 0, 0]}, unit: m, status: estimated, source: "砲塔前面 100 mm。u = turret.front_x_offset、高さ = 砲塔の底と天板の中"}

@@ -1,0 +1,779 @@
+{
+ "about": "tank_weapon_sound mg34, one round, baked by tools/bake_coax.py; signals in bow_mg.i16 (int16 little endian x scale)",
+ "fs": 48000,
+ "samples": 1267692,
+ "variants": 6,
+ "changes": 2,
+ "change_s": 8.0,
+ "period_s": 0.06666666666666667,
+ "period_jitter": 0.02,
+ "sear": 0.42,
+ "muzzle": [
+  0.583,
+  -0.46,
+  1.62
+ ],
+ "ball": [
+  0.342,
+  -0.46,
+  1.62
+ ],
+ "front_x": 0.357,
+ "azimuth_deg": [
+  -15.0,
+  15.0
+ ],
+ "elevation_deg": [
+  -7.0,
+  20.0
+ ],
+ "signals": [
+  {
+   "name": "mg_hull_receiver",
+   "part": "fire",
+   "variant": 0,
+   "start": 0,
+   "at": 0,
+   "count": 9705,
+   "scale": 0.0012984470979616794
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "fire",
+   "variant": 0,
+   "start": 0,
+   "at": 9705,
+   "count": 31334,
+   "scale": 6.712972078425582e-05
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "fire",
+   "variant": 0,
+   "start": 41,
+   "at": 41039,
+   "count": 6353,
+   "scale": 1.5114450238556015e-05
+  },
+  {
+   "name": "mg_hull_chute",
+   "part": "fire",
+   "variant": 0,
+   "start": 1134,
+   "at": 47392,
+   "count": 27240,
+   "scale": 0.00020716953971518698
+  },
+  {
+   "name": "mg_hull_port_blast",
+   "part": "fire",
+   "variant": 0,
+   "start": 0,
+   "at": 74632,
+   "count": 164,
+   "scale": 0.005039905572186328
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "fire",
+   "variant": 1,
+   "start": 0,
+   "at": 74796,
+   "count": 10183,
+   "scale": 0.001256609788258323
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "fire",
+   "variant": 1,
+   "start": 0,
+   "at": 84979,
+   "count": 31587,
+   "scale": 7.318882454745961e-05
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "fire",
+   "variant": 1,
+   "start": 85,
+   "at": 116566,
+   "count": 6295,
+   "scale": 1.553155231759091e-05
+  },
+  {
+   "name": "mg_hull_chute",
+   "part": "fire",
+   "variant": 1,
+   "start": 1220,
+   "at": 122861,
+   "count": 27240,
+   "scale": 0.00021286835210191973
+  },
+  {
+   "name": "mg_hull_port_blast",
+   "part": "fire",
+   "variant": 1,
+   "start": 0,
+   "at": 150101,
+   "count": 164,
+   "scale": 0.005039905572186328
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "fire",
+   "variant": 2,
+   "start": 0,
+   "at": 150265,
+   "count": 9609,
+   "scale": 0.0012515596837750361
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "fire",
+   "variant": 2,
+   "start": 0,
+   "at": 159874,
+   "count": 31587,
+   "scale": 7.218865202709622e-05
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "fire",
+   "variant": 2,
+   "start": 47,
+   "at": 191461,
+   "count": 6338,
+   "scale": 1.4477590065476957e-05
+  },
+  {
+   "name": "mg_hull_chute",
+   "part": "fire",
+   "variant": 2,
+   "start": 1043,
+   "at": 197799,
+   "count": 27240,
+   "scale": 0.00020737304541062625
+  },
+  {
+   "name": "mg_hull_port_blast",
+   "part": "fire",
+   "variant": 2,
+   "start": 0,
+   "at": 225039,
+   "count": 164,
+   "scale": 0.005039905572186328
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "fire",
+   "variant": 3,
+   "start": 0,
+   "at": 225203,
+   "count": 9993,
+   "scale": 0.0014417189389414478
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "fire",
+   "variant": 3,
+   "start": 0,
+   "at": 235196,
+   "count": 31786,
+   "scale": 7.808930480825806e-05
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "fire",
+   "variant": 3,
+   "start": 24,
+   "at": 266982,
+   "count": 6353,
+   "scale": 1.5209769143313914e-05
+  },
+  {
+   "name": "mg_hull_chute",
+   "part": "fire",
+   "variant": 3,
+   "start": 1209,
+   "at": 273335,
+   "count": 27240,
+   "scale": 0.00021405407108464913
+  },
+  {
+   "name": "mg_hull_port_blast",
+   "part": "fire",
+   "variant": 3,
+   "start": 0,
+   "at": 300575,
+   "count": 164,
+   "scale": 0.005039905572186328
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "fire",
+   "variant": 4,
+   "start": 0,
+   "at": 300739,
+   "count": 10070,
+   "scale": 0.0012405492626414417
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "fire",
+   "variant": 4,
+   "start": 0,
+   "at": 310809,
+   "count": 31741,
+   "scale": 7.314057050596816e-05
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "fire",
+   "variant": 4,
+   "start": 27,
+   "at": 342550,
+   "count": 6347,
+   "scale": 1.3479310478255111e-05
+  },
+  {
+   "name": "mg_hull_chute",
+   "part": "fire",
+   "variant": 4,
+   "start": 1150,
+   "at": 348897,
+   "count": 27241,
+   "scale": 0.0002180073916056943
+  },
+  {
+   "name": "mg_hull_port_blast",
+   "part": "fire",
+   "variant": 4,
+   "start": 0,
+   "at": 376138,
+   "count": 164,
+   "scale": 0.005039905572186328
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "fire",
+   "variant": 5,
+   "start": 0,
+   "at": 376302,
+   "count": 9811,
+   "scale": 0.0013825577348643837
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "fire",
+   "variant": 5,
+   "start": 0,
+   "at": 386113,
+   "count": 31957,
+   "scale": 7.686241355669813e-05
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "fire",
+   "variant": 5,
+   "start": 82,
+   "at": 418070,
+   "count": 6301,
+   "scale": 1.5822429776404317e-05
+  },
+  {
+   "name": "mg_hull_chute",
+   "part": "fire",
+   "variant": 5,
+   "start": 1095,
+   "at": 424371,
+   "count": 27240,
+   "scale": 0.00019283957038679475
+  },
+  {
+   "name": "mg_hull_port_blast",
+   "part": "fire",
+   "variant": 5,
+   "start": 0,
+   "at": 451611,
+   "count": 164,
+   "scale": 0.005039905572186328
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "lock",
+   "variant": 0,
+   "start": 2561,
+   "at": 451775,
+   "count": 10185,
+   "scale": 0.0007128415178252756
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "lock",
+   "variant": 0,
+   "start": 2561,
+   "at": 461960,
+   "count": 21980,
+   "scale": 4.9194812976437286e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "lock",
+   "variant": 1,
+   "start": 2778,
+   "at": 483940,
+   "count": 10186,
+   "scale": 0.0007240921494504763
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "lock",
+   "variant": 1,
+   "start": 2779,
+   "at": 494126,
+   "count": 21748,
+   "scale": 4.616146750033445e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "lock",
+   "variant": 2,
+   "start": 2749,
+   "at": 515874,
+   "count": 10185,
+   "scale": 0.0007241107744055874
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "lock",
+   "variant": 2,
+   "start": 2749,
+   "at": 526059,
+   "count": 21517,
+   "scale": 4.292299973340072e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "lock",
+   "variant": 3,
+   "start": 2916,
+   "at": 547576,
+   "count": 10185,
+   "scale": 0.0007040688998723083
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "lock",
+   "variant": 3,
+   "start": 2916,
+   "at": 557761,
+   "count": 21260,
+   "scale": 4.15244363615283e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "lock",
+   "variant": 4,
+   "start": 2758,
+   "at": 579021,
+   "count": 10185,
+   "scale": 0.0007007021044964835
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "lock",
+   "variant": 4,
+   "start": 2758,
+   "at": 589206,
+   "count": 21287,
+   "scale": 4.1993776194401914e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "lock",
+   "variant": 5,
+   "start": 2705,
+   "at": 610493,
+   "count": 10185,
+   "scale": 0.0007042699721519981
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "lock",
+   "variant": 5,
+   "start": 2705,
+   "at": 620678,
+   "count": 21748,
+   "scale": 4.625032935723019e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 61229,
+   "at": 642426,
+   "count": 10070,
+   "scale": 0.0002993086269353911
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 83981,
+   "at": 652496,
+   "count": 7910,
+   "scale": 9.721711688154933e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 109618,
+   "at": 660406,
+   "count": 5915,
+   "scale": 2.3972502315344098e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 121268,
+   "at": 666321,
+   "count": 7850,
+   "scale": 7.691304633206537e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 139380,
+   "at": 674171,
+   "count": 8780,
+   "scale": 1.230891989856684e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 151629,
+   "at": 682951,
+   "count": 5647,
+   "scale": 3.5307296907334232e-06
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 192869,
+   "at": 688598,
+   "count": 37944,
+   "scale": 1.4065624055392093e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 234016,
+   "at": 726542,
+   "count": 14581,
+   "scale": 6.446518542128409e-06
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 251967,
+   "at": 741123,
+   "count": 34317,
+   "scale": 9.240106089450614e-06
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 296252,
+   "at": 775440,
+   "count": 11826,
+   "scale": 0.00012175065762902118
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 326831,
+   "at": 787266,
+   "count": 5243,
+   "scale": 5.498440329961686e-06
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 0,
+   "start": 335118,
+   "at": 792509,
+   "count": 14693,
+   "scale": 5.8475676900204195e-06
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "change",
+   "variant": 0,
+   "start": 146389,
+   "at": 807202,
+   "count": 12393,
+   "scale": 1.9270855143076126e-06
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "change",
+   "variant": 0,
+   "start": 201696,
+   "at": 819595,
+   "count": 15216,
+   "scale": 4.845743909563115e-06
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "change",
+   "variant": 0,
+   "start": 139771,
+   "at": 834811,
+   "count": 1820,
+   "scale": 9.05415575202204e-06
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "change",
+   "variant": 0,
+   "start": 144342,
+   "at": 836631,
+   "count": 19392,
+   "scale": 1.2709247477033615e-05
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "change",
+   "variant": 0,
+   "start": 192262,
+   "at": 856023,
+   "count": 14772,
+   "scale": 7.4293796351900745e-06
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "change",
+   "variant": 0,
+   "start": 212456,
+   "at": 870795,
+   "count": 9646,
+   "scale": 6.292104770794814e-06
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "change",
+   "variant": 0,
+   "start": 224937,
+   "at": 880441,
+   "count": 3965,
+   "scale": 3.1991757571941834e-06
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "change",
+   "variant": 0,
+   "start": 231418,
+   "at": 884406,
+   "count": 31327,
+   "scale": 1.0318167453231233e-05
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "change",
+   "variant": 0,
+   "start": 265350,
+   "at": 915733,
+   "count": 17816,
+   "scale": 9.19093032738066e-06
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "change",
+   "variant": 0,
+   "start": 327116,
+   "at": 933549,
+   "count": 18931,
+   "scale": 1.2406691970422286e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 63418,
+   "at": 952480,
+   "count": 9229,
+   "scale": 0.0002302862371379583
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 85134,
+   "at": 961709,
+   "count": 7729,
+   "scale": 8.282083300377377e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 111249,
+   "at": 969438,
+   "count": 5803,
+   "scale": 2.2234093430019002e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 119799,
+   "at": 975241,
+   "count": 7840,
+   "scale": 7.256715822369151e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 140136,
+   "at": 983081,
+   "count": 2125,
+   "scale": 6.251207140275365e-07
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 151911,
+   "at": 985206,
+   "count": 13421,
+   "scale": 4.937011575351135e-06
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 193627,
+   "at": 998627,
+   "count": 16006,
+   "scale": 6.028368598680259e-06
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 212384,
+   "at": 1014633,
+   "count": 73917,
+   "scale": 1.2128612731522362e-05
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 297816,
+   "at": 1088550,
+   "count": 9187,
+   "scale": 0.00014334725284789764
+  },
+  {
+   "name": "mg_hull_receiver",
+   "part": "change",
+   "variant": 1,
+   "start": 327845,
+   "at": 1097737,
+   "count": 20900,
+   "scale": 1.047413340100324e-05
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "change",
+   "variant": 1,
+   "start": 145640,
+   "at": 1118637,
+   "count": 12854,
+   "scale": 2.13056202251342e-06
+  },
+  {
+   "name": "mg_hull_mount",
+   "part": "change",
+   "variant": 1,
+   "start": 201482,
+   "at": 1131491,
+   "count": 20146,
+   "scale": 5.4063674636819605e-06
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "change",
+   "variant": 1,
+   "start": 139919,
+   "at": 1151637,
+   "count": 8981,
+   "scale": 4.23628126055992e-06
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "change",
+   "variant": 1,
+   "start": 151304,
+   "at": 1160618,
+   "count": 721,
+   "scale": 1.3165686320418507e-05
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "change",
+   "variant": 1,
+   "start": 155701,
+   "at": 1161339,
+   "count": 5557,
+   "scale": 3.707444769812459e-06
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "change",
+   "variant": 1,
+   "start": 194801,
+   "at": 1166896,
+   "count": 35632,
+   "scale": 9.222345731486841e-06
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "change",
+   "variant": 1,
+   "start": 233712,
+   "at": 1202528,
+   "count": 43336,
+   "scale": 8.599378534677463e-06
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "change",
+   "variant": 1,
+   "start": 280511,
+   "at": 1245864,
+   "count": 3074,
+   "scale": 5.324850274604602e-06
+  },
+  {
+   "name": "mg_hull_link",
+   "part": "change",
+   "variant": 1,
+   "start": 326483,
+   "at": 1248938,
+   "count": 18754,
+   "scale": 1.4676628137685396e-05
+  }
+ ]
+}

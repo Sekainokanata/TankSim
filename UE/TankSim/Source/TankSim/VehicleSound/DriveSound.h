@@ -19,20 +19,39 @@ namespace TigerDrive
 
 namespace DriveSound
 {
+	/** The ground (m, z of the world) at places evenly spaced on the straight line from the vehicle's origin to the listener. */
+	struct FLand
+	{
+		static constexpr int Most = 129;          // tanksnd works with so many
+		int Num = 0;                              // 0: level ground
+		double Length = 0;                        // m
+		float High[Most] = {};
+		double At(double Distance) const;
+	};
+
 	struct FMoment
 	{
 		double Time = 0;                          // s, running on with the game's frames
 		tanksnd_vehicle_input Input = {};
 		tanksnd_vehicle_motion Motion = {};
 		double HitAge[2][10] = {};                // s before Time, of Motion.hit
-		tanksnd_vehicle_listener Listener = {};   // height over the ground at the vehicle
+		tanksnd_vehicle_listener Listener = {};   // height over the ground at the vehicle; from Next: over the ground below it, where there is a Land
+		double Floor = 0;                         // of the ground at the vehicle, m, z of the world
+		FLand Land;                               // from Next: Land.Most places as far as the listener
 		bool bListenerFollows = false;            // the listener is a camera tied to the vehicle
+		int Squeal = TANKSND_SQUEAL_DRY;          // state of the tracks' pins and teeth, TANKSND_SQUEAL_*
 		int FanStage = 1;
 		int Engine = TANKSND_ENGINE_RUN;          // TANKSND_ENGINE_*
+		double HandCrankRpm = 0;                  // of the inertia starter; stays while the lever is in
 		bool bFires = false;                      // the main gun is fired in this frame; from Next: now
 		tanksnd_vehicle_shot Shot = {};           // the elevation is always filled in
-		bool bCoax = false;                       // the trigger of the coaxial machine gun is pressed
-		double BeltChange = 0;                    // s until a new belt lies in it, 0: there is one
+		struct FMachineGun
+		{
+			bool bFires = false;                  // the trigger is pressed
+			double BeltChange = 0;                // s until a new belt lies in it, 0: there is one
+		};
+		FMachineGun Coax, Hull;
+		double HullAim[2] = {};                   // of the machine gun in the hull against the vehicle: rad, + = left, + = up
 		static constexpr int MaxImpacts = 8;
 		int NumImpacts = 0;                       // projectiles that arrived in this frame; from Next: now
 		tanksnd_hit Impacts[MaxImpacts] = {};
@@ -70,7 +89,7 @@ namespace DriveSound
 		static constexpr double Gap = 0.3;        // a longer hole is a new start
 		const FMoment& At(long long I) const { return Moments[I % Size]; }
 		void Between(const FMoment& A, const FMoment& B, double U, FMoment& Out) const;
-		void PlaceListener(FMoment& M, bool bCut);
+		void PlaceListener(FMoment& M, bool bCut, const FLand& From, const FLand& To, double U);
 		void Hits(long long From, FMoment& Out);
 
 		FMoment Moments[Size];
@@ -79,7 +98,7 @@ namespace DriveSound
 		int ListenerLag = 0;
 		tanksnd_vehicle_listener Late[MaxLag + 1] = {};
 		int LateNum = 0;
-		bool bShot = false, bPulled = false;      // since the last block
+		bool bShot = false, bPulled[2] = {};      // since the last block; triggers of Coax, Hull
 		tanksnd_vehicle_shot Shot = {};
 		int NumImpacts = 0;
 		tanksnd_hit Impacts[FMoment::MaxImpacts] = {};

@@ -20,7 +20,7 @@ from math import cos, pi, radians, sin
 import numpy as np
 from build123d import (
     Axis, Box, Cylinder, Face, Location, Part, Plane, Pos, Rot, Solid, Sphere, Vector, Wire,
-    extrude, fillet, offset, revolve,
+    extrude, fillet, loft, offset, revolve,
 )
 
 from . import drivetrain as dt
@@ -33,6 +33,7 @@ P = load("hull")
 TURRET = load("turret")["placement"]
 BAY = load("engine_bay")["fuel"]                    # holes for the fuel pipes
 BILGE = load("bilge")
+CT, BS = load("controls")["hull_mg"], load("controls")["brakes"]     # ball of the machine gun; shaft of the brakes
 O, PL, SP, RO, FF, FW, ST, EB, CO, FU, EX, FE = (P[k] for k in (
     "outline", "plates", "sponson", "roof", "front_fittings", "firewall", "structure",
     "engine_bay", "cooling", "fuel", "exhaust", "fenders"))
@@ -377,14 +378,14 @@ def visor_guard():
 
 
 def mg_bezel():
-    r, h, ri = FF.mg_bezel_radius, FF.mg_bezel_depth, FF.mg_ball_radius + 2
-    s = spin([(ri, 0), (r, 0), (r, 0.45 * h), (r - 0.55 * h, h), (ri, h)])
-    return solid(put(s, front_frame(FF.mg_y, FF.mg_z)))
-
-
-def mg_ball():
-    s = Pos(0, 0, 20) * Sphere(FF.mg_ball_radius) + rod(
-        (0, 0, 20), (0, 0, FF.mg_bezel_depth + FF.mg_barrel_out), FF.mg_barrel_diameter / 2)
+    """Dome in front of the ball, with one funnel for the barrel and the sight beside it (Heft 60 Tafel 75).
+    The ball itself moves: controls.hullmg_ball."""
+    r, h, c, side_ = FF.mg_bezel_radius, FF.mg_bezel_depth, CT.ball_depth, CT.sight_side
+    s = spin([(0, 0), (r, 0), (r, 0.3 * h), (0.93 * r, 0.55 * h), (0.75 * r, 0.8 * h), (0.45 * r, h), (0, h)])         # flat in front: a cone there is not meshed whole
+    s -= Pos(0, 0, c) * Sphere(CT.ball_radius + 1.5)
+    rim = lambda z, wide, low, high: Face(Wire.make_polygon(                       # noqa: E731
+        [Vector(x, y, z) for x, y in ((side_ / 2 - wide, low), (side_ / 2 + wide, low), (side_ / 2 + wide, high), (side_ / 2 - wide, high))], close=True))
+    s -= loft([rim(50, 78, -35, 48), rim(h + 1, 108, -56, 74)])
     return solid(put(s, front_frame(FF.mg_y, FF.mg_z)))
 
 
@@ -490,6 +491,7 @@ def long_strut(which: str):
     for pivots, r in ((arm_pivots(which), ST.ring_outer_radius), (arm_pivots(other), 60)):
         for x, z in pivots:
             s -= rod((x, k * (ST.long_y - 30), z), (x, k * (ST.long_y + 30), z), r)
+    s -= rod((BS.shaft_x, k * (ST.long_y - 30), BS.shaft_z), (BS.shaft_x, k * (ST.long_y + 30), BS.shaft_z), 22)     # shaft of the brakes (controls.py)
     return solid(s)
 
 
@@ -914,7 +916,7 @@ def build_parts() -> dict[str, tuple]:
         "visor_upper": (lambda: visor_shield(True), "fitting"),
         "visor_lower": (lambda: visor_shield(False), "fitting"),
         "visor_block_L": (lambda: visor_block(1), "fitting"), "visor_block_R": (lambda: visor_block(-1), "fitting"),
-        "visor_guard": (visor_guard, "fitting"), "mg_bezel": (mg_bezel, "fitting"), "mg_ball": (mg_ball, "fitting"),
+        "visor_guard": (visor_guard, "fitting"), "mg_bezel": (mg_bezel, "fitting"),
         "firewall": (firewall, "inner"), "firewall_recess": (firewall_recess, "inner"),
         "firewall_door": (firewall_door, "inner"),
         "firewall_step_L": (lambda: firewall_step(1), "inner"), "firewall_step_R": (lambda: firewall_step(-1), "inner"),

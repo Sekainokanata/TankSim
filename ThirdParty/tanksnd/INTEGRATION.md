@@ -2,7 +2,7 @@
 
 クラウドで作成(2026-12-16)。Python の試作(tank_track_sound、tank_drivetrain_sound、tank_aux_sound)を
 C++17 に移したもの。UE にも外部ライブラリにも依存しない。GitHub には push していない。
-2026-12-17(本拠のレビュー v2 の T6)で伝搬・車体の前計算・車内音・武装を足した。C の窓口の版は 14(`TANKSND_API_VERSION`、2026-12-24。車両 1 両をまとめて鳴らすなら §13 だけ読めばよい)。
+2026-12-17(本拠のレビュー v2 の T6)で伝搬・車体の前計算・車内音・武装を足した。C の窓口の版は 19(`TANKSND_API_VERSION`、2026-12-30。車両 1 両をまとめて鳴らすなら §13 だけ読めばよい)。
 
 ## 1. 中身
 
@@ -54,6 +54,8 @@ UE の警告の規則に巻き込まれないように、UE の外で静的ラ�
    この 4 つは Python 無しで動く(参照は `tests/ref/` に同梱)。それぞれ「… 0 failed」になればよい。
    `test_c_api` が「29 passed, 0 failed」になれば、窓口・メモリ確保なし・C++ との一致が確認できる。
    Python 比較の試験(`ctest -C Release`)は Python と numpy、scipy、numba が必要で、PC では省いてよい。
+   MSVC の版は UE をビルドする版にそろえる。新しい 14.51 で作ると、14.50 の UE とのリンクで止まる。
+   そのときは最初の行に `-T version=14.50` を足す(2026-12-31、Main-PC で確認)。
 3. 必ず Release(または RelWithDebInfo)で作る。UE の Development Editor は /MD の実行時ライブラリを使うので、
    Debug(/MDd)のライブラリはリンクできない。
 
@@ -213,6 +215,9 @@ Python の tprop.render(頭の中心、ears=False)を流れ処理にしたもの
 7. 音源の指向性の向きは車体の向き(yaw)で回す(2026-12-17、Python の試作は回していなかった。作業メモ §10)。
 8. 計算量: 1 経路あたり実時間の約 1.3 %(クラウドの Xeon 2.3 GHz、1 コア、車体の表あり・なしとも)。音源が多いときは、近いものは細かく、遠い戦車は 1〜2 本にまとめる(§3 の 4)。
 
+9. 坂と丘(API 17、2026-12-30): `tanksnd_prop_set_terrain(p, 高さの列, 点の数)`。音源の側から聞き手まで、両端を含めて等間隔の地面の高さ(m、基準は何でもよい)。
+   渡さなければ平地のままで、1 標本も違わない。車両をまとめて鳴らすときは §13 の `tanksnd_vehicle_set_terrain`。
+
 ## 9. 車体の指向性(`tanksnd_hull_*`、tank_hull_model の BEM 表)
 
 - `data/hull.json`(`tools/bake_hull.py`)。排気、吸気、ファン、起動輪、砲口など、車体の 3D モデルで BEM を解いた
@@ -337,7 +342,7 @@ tank_weapon_sound の blast.py・shock.py・dsp.bl_event・gunmech.recoil_sim �
 - 設定は `data/vehicle_mix.json`(`tools/bake_vehicle_mix.py`)。車内の yaml・座標・伝搬の設定・気筒の間隔などを変えたら焼き直す。
 - Python と違うところ: 車外の「機関室からの漏れ」に、代用の動弁の音の代わりにエンジン本体の音を入れた。砲手のペダルは 0.05 s でならす
   (Python の車内の場面は階段状なので、旋回の始めと終わりの砲塔の殻の音は Python のほうが 1.6〜4.4 dB 大きい)。
-- まだ入っていないもの: 慣性始動機、他の戦車。
+- まだ入っていないもの: 他の戦車。
 
 確認(`sound/vehicle_check/`): `make_reference.py` で Python の基準を作り、`compare.py` で比べる。
 UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` で同じ場面を鳴らし、`Saved/VehicleSound/` に Pa の WAV を書く。
@@ -411,3 +416,31 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   榴弾の破裂が 2.0 → 0.7 ms(クラウド、10 回の最小)。鳴っている間のほかのブロック(最大 1.7 ms)より軽い。
   弾道は聞き手に衝撃波が着く所まで、爆風は立ち上がりだけを 16 倍で計算し、反響の見渡し(0.55 ms)は 8 ブロックに分ける(最も近い斜面の返事は 90 ms 後なので間に合う)。
   直接の音は同じ波形(差は最大値の 2e-6)。反響は乱数の並びが変わるだけで、大きさの差は 0.1 dB。
+- 2026-12-30(API 15): 車体前方の機銃(`tools/tank_weapon_sound/作業メモ_2026-12-30_車体機銃.md`)。ブロックの間で `tanksnd_vehicle_bow_mg(v, 引き金, 左右の角, 上下の角)`。
+  角は車体に対する銃の向き(rad、+ = 左・上)で、±15°、−7〜+20° で止める。弾帯の交換は `tanksnd_vehicle_bow_mg_belt(v, 残りの秒)`(同軸と同じ使い方)。同軸機銃と同時に撃てる。砲塔の向きは効かない。
+  データは `data/bow_mg.json`・`bow_mg.i16`(LFS。`tools/bake_coax.py bow_mg`)。なければ `-1` を返して鳴らない。`TANKSND_GROUP_GUN` で切れる。
+  口は伝搬の車体の箱の中にあるので、この道だけ箱の前端を前面板まで下げる(`tanksnd_prop_set_front`)。呼ばなければ、前からある音は 1 標本も違わない。
+  `data/weapons.json` も変わった(値の表だけ)。車内の機関部の場所が変わったので、`data/interior` は `make_interior_sources.py` → `bake_interior.py` で焼き直す
+  (焼き直さなくても鳴る。違いは 0.5 dB 以下)。
+- 2026-12-30(API 16): 手回しの始動(`tools/tank_track_sound/engine_start/作業メモ_2026-12-30_手回し始動.md`)。追従のとき、`tanksnd_vehicle_engine` に 2 つ足した。
+  - `TANKSND_ENGINE_HAND_CRANK`: 二人が後ろで回す。はずみ車が速くなり、約 45 秒でほぼいっぱい。`TANKSND_ENGINE_STOP` で手を離す(惰性で回り続け、鳴る)。
+  - `TANKSND_ENGINE_HAND_LEVER`: レバーを入れる。1 回だけ。掛かれば自分で RUN、力が足りなければ自分で STOP に戻る。はずみ車が止まっていれば何もしない。
+  - `tanksnd_vehicle_hand_crank_rpm(v)`: 手回しの回転数(はずみ車はその 143 倍)。
+  - `tanksnd_vehicle_set_hand_crank(v, rpm)`: ホストの手回しの回転数を渡す。`HAND_CRANK` と `HAND_LEVER` の直前に呼ぶと、画面と音が必ず同じ段を選ぶ(音を切っている間に回した場合も)。
+  - ホストが渡すクランクの回転は `UE/.../Mechanism/EngineStartHand.h`(`tanksnd_start_trace data hand <EngineStartHand.h>` が書く)。手回しの速さを 2.5 rpm 刻みの 28 段に丸め、
+    段ごとに 1 本の回転の線がある。音も同じ段に丸めて同じ計算を回す。燃える気筒は `tanksnd_vehicle_ignition` で、電動と同じ。
+  - `data/engine_start.json` と `data/vehicle_mix.json`(音源 1 つ `hand_crank_port`)が変わったので、ライブラリと一緒に入れ替える。`data/interior` は焼き直さなくてよい。
+    `vehicle_mix.json` は音源の欄だけを足した。`bake_vehicle_mix.py` を今の numpy・scipy で全部焼き直すと `hull_shake` の値が 5 桁目で変わる。
+- 2026-12-30(API 17): 坂と丘(`tools/tank_propagation_sound/作業メモ_2026-12-30_坂と丘.md`)。ブロックの間で `tanksnd_vehicle_set_terrain(v, 高さの列, 点の数)`。
+  - 車両の原点から聞き手まで、まっすぐな線の上の地面の高さを等間隔で渡す(両端を含む、m、上が +、基準は何でもよい)。129 点ならそのまま使い、ほかの数は間を直線で埋める。
+  - 聞き手の z は今までどおり「自分の足元の地面からの高さ」。高低差は高さの列から足される。
+  - 毎ブロックでなくてよい。50 ms ごとで十分(中で 50 ms ほどかけてなめらかに移る)。点の数 0 で平地に戻る。入り切りの瞬間は音が段になるので、カメラが飛ぶときに合わせる。
+  - エンジン、履帯、補機、主砲、機銃の全部に効く。着弾(`tanksnd_vehicle_hit`)には効かない。山びこは `data/surroundings.json` の地形をもう使っている。
+  - `data/propagation.json` に `terrain` が増えた。古いデータでも既定の同じ値で動く。`data/interior` は焼き直さなくてよい。
+- 2026-12-30(API 18): 履帯のきしみ(`tools/tank_track_sound/作業メモ_2026-12-30_きしみ.md`)。`tanksnd_vehicle_set_squeal(v, 状態, dB)` を 1 回呼ぶ。
+  - 状態は `TANKSND_SQUEAL_DRY`(乾いた土ぼこりとさび)、`WET`(ぬれた土)、`MUD`(泥が詰まった)、`OFF`。何も呼ばなければ `OFF` で、1 標本も違わない。1943-04-24 は `DRY`。
+  - dB は `track_sound.yaml` の `squeal.gain_db`(-10、2026-12-31 に録音 3 本と比べて決めた)に足す。
+  - ホストが足して渡す値はない。張力は音の駆動系の起動輪の力、横の力は `tanksnd_vehicle_follow` の向き・速さ・輪の荷重から出す。
+  - 音は今ある音源(起動輪、誘導輪、転輪の前・中・後ろ)に足すので、置き場所は増えない。計算は両側で 1 ブロック約 0.5 ms。
+  - `data/track.json` に `squeal` が増えた。ライブラリと data を同じコミットでそろえる(古い `track.json` では読み込みに失敗する)。`data/interior` は焼き直さなくてよい。
+- 2026-12-31(API 19): きしみが出たり消えたりする(`docs/hills_squeal_2026-12-30.md`)。呼び方は変わらない。`data/track.json` に `squeal.patch_*` が増えたので、ライブラリと一緒に入れ替える。

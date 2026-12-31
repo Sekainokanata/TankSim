@@ -1,4 +1,4 @@
-// The shots of the Tiger in the game: main gun and coaxial machine gun fire real projectiles (Ballistics.h), that fly, hit
+// The shots of the Tiger in the game: main gun and both machine guns fire real projectiles (Ballistics.h), that fly, hit
 // what the traces find, bounce or stay, throw up soil and leave a crater in the ground of TigerSoil; the smoke of the gun
 // and the dust are air that moves on a grid (Cloud.h), solved by the graphics card (CloudPlan.h, ShotCloud.ush).
 //
@@ -20,6 +20,7 @@ class UStaticMeshComponent;
 class UTextureRenderTargetVolume;
 struct FTigerShotsState;
 namespace TigerDrive { class FRuts; }
+namespace Shot { struct FParams; }
 
 /** Where the gun is. */
 struct FTigerGunPose
@@ -28,7 +29,11 @@ struct FTigerGunPose
 	double Traverse = 0, Elevation = 0;           // rad, + = left, up
 	FVector Trunnion = FVector::ZeroVector;       // m, right-handed
 	double AxisX = 0;                             // m, of the turret
+	double HullYaw = 0, HullPitch = 0;            // rad, + = left, up: the machine gun in the front plate, against the vehicle
 };
+
+/** The two MG 34, each with a belt of its own. */
+enum class ETigerMachineGun : uint8 { Coaxial, Hull, Count };
 
 /** Something that has been hit; for the sound and for tests. */
 struct FTigerImpact
@@ -63,17 +68,19 @@ public:
 	/** The gun goes off with the round that lies in it. */
 	void Fire();
 	/** Everything goes on by this time (s). */
-	void Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigger);
+	void Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigger, bool bHullTrigger);
 	/** The machine gun really fires, with the trigger as it was at the last Move. */
-	bool CoaxFires() const;
+	bool Fires(ETigerMachineGun Which) const;
 	/** Seconds until the new belt lies in the machine gun; 0 when none is being put in. */
-	double CoaxChange() const;
+	double BeltChange(ETigerMachineGun Which) const;
 	/** The round of the last shot of the gun, as the sound calls it. */
 	const char* FiredAmmo() const;
 	/** Pzgr. 39 or Sprgr. for the next loading. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void NextShell();
 	FString Status() const;
+	/** The values of the projectiles and of the air; null before Begin. */
+	const Shot::FParams* Values() const;
 
 	/** Everything that hits; also before Clear. */
 	FTigerImpactEvent OnImpact;
@@ -81,7 +88,8 @@ public:
 	/** For tests: number of shells in the air, impacts, clouds, clods; then of the last impact shell, distance (m), time (s), speed (m/s),
 	 *  bounced, burst, and place (m, right-handed); time of the slowest state of a cloud (ms); then what it costs: ms of the game thread
 	 *  for a frame (mean of the last ones), ms of one step of the air, ms and number of all pictures and steps until now, small round clouds,
-	 *  1 when the graphics card solves the air (then the ms are those of the game thread that tells it what to do). */
+	 *  1 when the graphics card solves the air (then the ms are those of the game thread that tells it what to do); rounds fired by the coaxial
+	 *  machine gun and by the one in the hull. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	TArray<double> GetShotState() const;
 

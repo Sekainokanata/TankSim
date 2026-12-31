@@ -1,8 +1,8 @@
 // The whole vehicle in one object (C API 6, tanksnd_vehicle_*): the parts of this library plus the
 // host's engine sound, put together as the Python scenes do it.
 //   outside  tank_propagation_sound tprop.sources / scripts/make_full_mix.py, ears of tprop.ear
-//   guns     weapons.cpp at the listener, data/gun_shot.* (API 8), coax.* (API 11), echo.cpp; where
-//            the projectiles arrive (API 14) impact.cpp
+//   guns     weapons.cpp at the listener, data/gun_shot.* (API 8), coax.* (API 11), bow_mg.* (API 15),
+//            echo.cpp; where the projectiles arrive (API 14) impact.cpp
 //   inside   tank_interior_sound isound.sources (the structure-borne forces, the engine block and, since
 //            2026-12-23, the engine supports and the filtered gearbox mounts)
 // Settings: data/vehicle_mix.json (tools/bake_vehicle_mix.py).
@@ -19,9 +19,11 @@
 
 #include "tanksnd/dsp.hpp"
 #include "tanksnd/rng.hpp"
+#include "tanksnd/squeal.hpp"
 #include "tanksnd/weapons.hpp"
 #include "echo.hpp"
 #include "impact.hpp"
+#include "hand_run.hpp"
 #include "start_run.hpp"
 #include "vehicle_mix.hpp"
 
@@ -172,7 +174,7 @@ struct Tap { int sig = -1; float gain = 1; int group = 0; };   // sig = index in
 // Everything begin hands to render. The host may keep several frames in flight, so that begin, its
 // engine models and render of three consecutive blocks run on three threads.
 struct Frame {
-    std::vector<Buf> sig;                   // drivetrain, aux, track L, track R, engine (4), forces
+    std::vector<Buf> sig;                   // drivetrain, aux, track L, track R, engine (5), forces
     std::vector<float*> drv, aux, trk[2];   // the parts' output arrays, into sig
     std::array<double, BLOCK> omega{}, load{};
     std::array<double, BLOCK> pedal{}, smoke{};                  // for the auxiliaries
@@ -183,7 +185,9 @@ struct Frame {
     int decided = -1;                       // tanksnd_vehicle_ignition
     std::array<int, 64> fired{};
     struct { bool on = false; int ammo = 0; double azimuth = 0, elevation = 0, delay = 0; } shot;
-    struct { bool trigger = false; double elevation = 0, change = 0; } coax;
+    enum { COAX = 0, BOW = 1, MGS = 2 };
+    struct Mg { bool trigger = false; double azimuth = 0, elevation = 0, change = 0; };     // azimuth: of the bow gun alone
+    std::array<Mg, MGS> mg{};
     static constexpr int HITS = 8;
     int hits = 0;
     std::array<Hit, HITS> hit{};
@@ -212,11 +216,34 @@ struct Shot {
     } path[2];                              // 0 muzzle, 1 shock wave
 };
 
-// The coaxial MG 34. It fires from the open bolt: the bolt waits at the rear, the trigger lets it run home, and
+// Asks the hills what they send back, a part in each block: all of it takes 0.5 ms, and the nearest of them answers
+// after 90 ms.
+struct Look {
+    static constexpr int PARTS = 8;
+    int part = PARTS;                       // the next one
+    double from[3] = {}, to[3] = {}, bore[3] = {};
+    int table = -1;                         // weap::Weapons::Table, -1: the same all round
+    Echo::Answer answer{};
+    Echo::Bands energy{};
+    double delay = 0;                       // samples from the present block
+    bool done() const { return part >= PARTS; }
+    void go(const Echo& echo, const weap::Weapons& weapons) {
+        echo.look(from, to, [&](const double* d) {
+            if (table < 0) return 1.0;
+            const double ct = std::clamp(d[0] * bore[0] + d[1] * bore[1] + d[2] * bore[2], -1.0, 1.0);
+            return std::pow(10.0, weapons.directivityDb(ct, d[2], table) / 10);
+        }, answer, part, PARTS);
+        ++part;
+    }
+};
+
+// An MG 34, beside the main gun or in the ball mount of the hull. It fires from the open bolt: the bolt waits at the rear, the trigger lets it run home, and
 // after every round it stays at the rear if the trigger was let go meanwhile. After the last round of the belt it
 // runs home on the empty chamber; then the belt is changed.
-struct Coax {
-    const CoaxData* data = nullptr;
+struct MachineGun {
+    const MgData* data = nullptr;
+    int hull = -1;                          // its muzzle in the tables of the hull
+    Look look;
     weap::Weapons weapons;                  // with its trajectory: from the origin along x
     Rng rng;
     bool cycling = false, again = false;    // again: the bolt runs home for the next round
@@ -225,7 +252,7 @@ struct Coax {
     struct Voice { int part = 0, variant = 0; long long t = 0; bool on = false; };
     std::array<Voice, 32> voices;
     size_t next = 0;
-    int last[CoaxData::PARTS] = {};
+    int last[MgData::PARTS] = {};
     std::vector<int> index;                 // of data->names in the interior bank
     std::vector<Buf> dry;                   // of data->names
 
@@ -258,9 +285,9 @@ struct Coax {
     void belt(double left) {
         if (left > 0 && !changing) {
             empty = true;
-            speak(CoaxData::CHANGE, (long long)std::lround((data->change - left) * FS));
+            speak(MgData::CHANGE, (long long)std::lround((data->change - left) * FS));
         } else if (left <= 0 && changing) {                                  // called off if much of it is still to come
-            for (Voice& v : voices) if (v.on && v.part == CoaxData::CHANGE && v.t < (long long)((data->change - 0.5) * FS)) v.on = false;
+            for (Voice& v : voices) if (v.on && v.part == MgData::CHANGE && v.t < (long long)((data->change - 0.5) * FS)) v.on = false;
         }
         changing = left > 0;
         if (!changing) empty = false;
@@ -270,18 +297,18 @@ struct Coax {
         const double T = data->period * FS;
         if (changing) trigger = false;
         if (!cycling) {
-            if (empty) { empty = false; speak(CoaxData::LOCK, (long long)std::lround(0.5 * T)); }
+            if (empty) { empty = false; speak(MgData::LOCK, (long long)std::lround(0.5 * T)); }
             if (!trigger) return -1;
             cycling = true; again = false; clock = data->sear * T; period = T;
         }
         if (!again && clock + N > 0.5 * T) {
             if (!trigger) {
                 cycling = false;
-                if (empty) { empty = false; speak(CoaxData::LOCK, (long long)std::lround(clock)); }
+                if (empty) { empty = false; speak(MgData::LOCK, (long long)std::lround(clock)); }
                 return -1;
             }
             again = true;
-            speak(CoaxData::LOCK, (long long)std::lround(clock));
+            speak(MgData::LOCK, (long long)std::lround(clock));
         }
         int shot = -1;
         if (again && clock + N > period) {
@@ -289,7 +316,7 @@ struct Coax {
             clock -= period;
             period = T * std::max(0.5, 1 + data->jitter * rng.normal());
             again = false;
-            speak(CoaxData::FIRE, -shot);
+            speak(MgData::FIRE, -shot);
         }
         clock += N;
         return shot;
@@ -304,27 +331,6 @@ struct Coax {
         Path& p = path[which];
         for (size_t k = 0; k < size_t(DRAWN); ++k) p.ring[(at + size_t(from) + k) & (RING - 1)] += drawn[k];
         p.quiet = -(from + DRAWN) / N;
-    }
-};
-
-// Asks the hills what they send back, a part in each block: all of it takes 0.5 ms, and the nearest of them answers
-// after 90 ms.
-struct Look {
-    static constexpr int PARTS = 8;
-    int part = PARTS;                       // the next one
-    double from[3] = {}, to[3] = {}, bore[3] = {};
-    int table = -1;                         // weap::Weapons::Table, -1: the same all round
-    Echo::Answer answer{};
-    Echo::Bands energy{};
-    double delay = 0;                       // samples from the present block
-    bool done() const { return part >= PARTS; }
-    void go(const Echo& echo, const weap::Weapons& weapons) {
-        echo.look(from, to, [&](const double* d) {
-            if (table < 0) return 1.0;
-            const double ct = std::clamp(d[0] * bore[0] + d[1] * bore[1] + d[2] * bore[2], -1.0, 1.0);
-            return std::pow(10.0, weapons.directivityDb(ct, d[2], table) / 10);
-        }, answer, part, PARTS);
-        ++part;
     }
 };
 
@@ -404,13 +410,11 @@ struct tanksnd_vehicle {
     Buf gunDry{}, gunWet{};
     Echo echo;
     std::array<Look, 3> looks;              // for shots and bursts
-    Look coaxLook;
     std::vector<Echo::Bands> shotEnergy;    // of each ammunition, blast and jet, mean over the directions
     std::array<Buf, Echo::SECTORS> echoes{};
     std::array<Head::State, Echo::SECTORS> echoHead;
-    Coax coax;                              // API 11
-    decltype(Frame::coax) coaxNow;
-    int coaxHull = -1;
+    std::array<MachineGun, Frame::MGS> mgs; // API 11, 15
+    std::array<Frame::Mg, Frame::MGS> mgNow;
     Impacts impacts;                        // API 14
     std::array<Head::State, Impacts::SLOTS> impactHead;
     std::array<double, 3> hatch{};          // where the sound of the outside comes in, vehicle frame
@@ -422,7 +426,14 @@ struct tanksnd_vehicle {
     // the engine off and started (API 9)
     int engine = TANKSND_ENGINE_RUN;
     StartRun start;
-    IntakeStartSound starterSound;
+    HandRun hand;                           // API 16
+    TrackSqueal squeal[2];                  // API 18
+    std::array<int, TrackSqueal::PLACES> squealAt{};
+    double lastYaw = 0, yawRate = 0;
+    std::array<float, 129> land{};          // API 17: heights of the ground from the vehicle to the listener
+    bool hilly = false, landNew = false;
+    double rise() const { return hilly ? double(land.back()) - land.front() : 0; }      // listener's ground over the vehicle's
+    IntakeStartSound starterSound, handSound;
     EngineFrame startFrame;
     Buf starter{};
 
@@ -436,8 +447,8 @@ struct tanksnd_vehicle {
         if (part == "track_L") return find(tanksnd_track_source_count(), tanksnd_track_source_name, atTrk[0]);
         if (part == "track_R") return find(tanksnd_track_source_count(), tanksnd_track_source_name, atTrk[1]);
         if (part == "engine") {
-            static const char* k[4] = {"exhaust_L", "exhaust_R", "intake", "engine_block"};
-            for (int i = 0; i < 4; ++i) if (name == k[i]) return atEng + i;
+            static const char* k[5] = {"exhaust_L", "exhaust_R", "intake", "engine_block", "hand_starter"};
+            for (int i = 0; i < 5; ++i) if (name == k[i]) return atEng + i;
         }
         return -1;
     }
@@ -488,14 +499,18 @@ struct tanksnd_vehicle {
         for (int s = 0; s < 2; ++s) {
             track[s].reset(tanksnd_track_create(d, s, seed + 2 + uint64_t(s)));
             if (track[s]) { tanksnd_track_set_grouped(track[s].get(), 1); tanksnd_track_set_ground(track[s].get(), 2); }
+            squeal[s].init(dataTrack(d), s, seed + 2);
         }
         if (!drive || !aux || !track[0] || !track[1]) throw std::runtime_error("a part could not be made");
+        const char* const where[] = {"sprocket", "idler", "wheels_front", "wheels_mid", "wheels_rear"};
+        for (int i = 0; i < tanksnd_track_source_count(); ++i)
+            for (size_t p = 0; p < squealAt.size(); ++p) if (!std::strcmp(tanksnd_track_source_name(i), where[p])) squealAt[p] = i;
         atDrv = 0;
         atAux = atDrv + tanksnd_drivetrain_source_count();
         atTrk[0] = atAux + tanksnd_aux_source_count();
         atTrk[1] = atTrk[0] + tanksnd_track_source_count();
         atEng = atTrk[1] + tanksnd_track_source_count();
-        nSig = atEng + 4;                       // the forces follow (force())
+        nSig = atEng + 5;                       // the forces follow (force())
         block.init(J["engine_block"], seed + 4);
         head.init(J["head"]);
         trackY = J["track_y"].num();
@@ -541,6 +556,8 @@ struct tanksnd_vehicle {
         }
         starterSound.init(*dataStart(d), IntakeStartSound::Electric, seed + 5);
         start.begin(*dataStart(d));             // allocates
+        handSound.init(*dataStart(d), IntakeStartSound::Inertia, seed + 10);
+        hand.init(*dataStart(d));
         gun = dataGun(d);
         if (gun) {
             weapons.load(gun->weapons);
@@ -554,20 +571,24 @@ struct tanksnd_vehicle {
                 p.dry.assign(size_t(Shot::DRAWN), 0.f);
             }
         }
-        coax.data = gun ? dataCoax(d) : nullptr;
-        if (coax.data) {
-            coax.weapons.load(gun->weapons);
-            coax.weapons.useMg34();
-            coax.weapons.fly({0, 0, 0}, {1, 0, 0}, 0);
-            coax.rng.reseed(seed + 7);
-            coax.index.assign(coax.data->names.size(), -1);
-            coax.dry.assign(coax.data->names.size(), Buf{});
-            coaxHull = tanksnd_hull_source_index(d, "coax_mg");
-            for (auto& p : coax.path) {
-                p.prop.reset(tanksnd_prop_create(d, coax.data->muzzle.data(), TANKSND_PROP_OMNI, 3.0));
+        mgs[Frame::COAX].data = gun ? dataCoax(d) : nullptr;
+        mgs[Frame::BOW].data = gun ? dataBowMg(d) : nullptr;
+        for (size_t q = 0; q < mgs.size(); ++q) {
+            MachineGun& g = mgs[q];
+            if (!g.data) continue;
+            g.weapons.load(gun->weapons);
+            g.weapons.useMg34();
+            g.weapons.fly({0, 0, 0}, {1, 0, 0}, 0);
+            g.rng.reseed(q == Frame::COAX ? seed + 7 : seed + 9);
+            g.index.assign(g.data->names.size(), -1);
+            g.dry.assign(g.data->names.size(), Buf{});
+            g.hull = tanksnd_hull_source_index(d, q == Frame::COAX ? "coax_mg" : "hull_mg");
+            for (auto& p : g.path) {
+                p.prop.reset(tanksnd_prop_create(d, g.data->muzzle.data(), TANKSND_PROP_OMNI, 3.0));
                 tanksnd_prop_set_minimum_phase(p.prop.get(), 1);
-                p.pos = coax.data->muzzle;
-                p.ring.assign(size_t(Coax::RING), 0.f);
+                if (g.data->swings) tanksnd_prop_set_front(p.prop.get(), g.data->front);
+                p.pos = g.data->muzzle;
+                p.ring.assign(size_t(MachineGun::RING), 0.f);
             }
         }
         if (gun && dataSurroundings(d)) {
@@ -575,9 +596,9 @@ struct tanksnd_vehicle {
             std::vector<float> wave(size_t(FS), 0.f);
             for (int t = 0; t < int(FS); t += N) gun->add(gun->jet, t, 1.f, &wave[size_t(t)]);
             const Echo::Bands jet = Echo::bandsOf(wave.data(), int(FS) / N * N);
-            auto blast = [&](double E, weap::Weapons::Table table) {
+            auto blast = [&](double energy, weap::Weapons::Table table) {
                 constexpr double far = 100;             // m, where the blast is sound
-                const weap::BlastInfo b = weapons.muzzleEvent(E, far, 0, 0, table);
+                const weap::BlastInfo b = weapons.muzzleEvent(energy, far, 0, 0, table);
                 weap::Event e;
                 e.a = b.peakPa; e.T = b.T; e.tau = b.rise; e.r = far; e.segDur = 8 * b.T + 0.04; e.tStart = 0.01;
                 std::fill(wave.begin(), wave.end(), 0.f);
@@ -592,7 +613,7 @@ struct tanksnd_vehicle {
                 burstEnergy.push_back(Echo::bandsOf(wave.data(), int(FS)));
                 for (double& e : burstEnergy.back()) e *= 4;                         // the ground's half, see impact.hpp
             }
-            if (coax.data) coax.energy = blast(coax.weapons.mg34("blast_energy"), weap::Weapons::MG34);
+            for (MachineGun& g : mgs) if (g.data) g.energy = blast(g.weapons.mg34("blast_energy"), weap::Weapons::MG34);
             for (int a = 0; a < weapons.ammoCount(); ++a) {
                 shotEnergy.push_back(blast(weapons.energyBudget(a).E_blast, weap::Weapons::BLAST));
                 for (size_t k = 0; k < jet.size(); ++k) shotEnergy.back()[k] += jet[k];
@@ -694,9 +715,9 @@ struct tanksnd_vehicle {
             tanksnd_prop_set_env(p.prop.get(), &env);
             tanksnd_prop_set_hull(p.prop.get(), data, hullOn && &p == s.path ? muzzleHull : -1, 0, 0);
         }
-        if (coax.data) for (auto& p : coax.path) {
+        for (MachineGun& g : mgs) if (g.data) for (auto& p : g.path) {
             tanksnd_prop_set_env(p.prop.get(), &env);
-            tanksnd_prop_set_hull(p.prop.get(), data, hullOn && &p == coax.path ? coaxHull : -1, 0, 0);
+            tanksnd_prop_set_hull(p.prop.get(), data, hullOn && &p == g.path ? g.hull : -1, 0, 0);
         }
     }
 
@@ -724,6 +745,7 @@ struct tanksnd_vehicle {
                                                      motion.wheel_load[s], motion.stop_force[s], motion.drive.jump, N, f.trk[s].data());
             else tanksnd_track_process(track[s].get(), v[s].data(), nullptr, N, f.trk[s].data());
         }
+        squeals(f, vx[N - 1], yr[N - 1]);
         std::copy_n(tanksnd_drivetrain_engine_omega(drive.get()), N, f.omega.begin());
         std::copy_n(tanksnd_drivetrain_v1_load(drive.get()), N, f.load.begin());
         f.fanStage = tanksnd_drivetrain_fan_stage(drive.get());
@@ -738,10 +760,33 @@ struct tanksnd_vehicle {
         jump = false;
         f.shot = pending;
         pending.on = false;
-        f.coax = coaxNow;
+        f.mg = mgNow;
         f.hits = waiting;
         std::copy_n(next.begin(), waiting, f.hit.begin());
         waiting = 0;
+    }
+
+    void squeals(Frame& f, double vx, double yr) {
+        if (follow) {                                        // the hull turns less than the difference of the tracks says
+            const double turned = std::remainder(pose[2] - lastYaw, 2 * PI);
+            yawRate = motion.drive.jump ? 0 : turned / (N / FS);
+        } else yawRate = yr;
+        lastYaw = pose[2];
+        for (int s = 0; s < 2; ++s) {
+            TrackSqueal::Input q;
+            q.speed = v[s].data();
+            q.backwards = vx + (s ? yr : -yr) * trackY < 0;
+            q.pull = tanksnd_drivetrain_track_pull(drive.get(), s);
+            q.yawRate = yawRate;
+            q.ground = ground > 3 ? 2 : ground;
+            if (follow) {
+                std::copy_n(motion.wheel_load[s], 8, q.load);
+                std::copy_n(motion.end_force[s], 2, q.endForce);
+            }
+            float* out[TrackSqueal::PLACES];
+            for (size_t p = 0; p < squealAt.size(); ++p) out[p] = f.trk[s][size_t(squealAt[p])];
+            squeal[s].process(q, N, out);
+        }
     }
 
     void auxiliaries(Frame& f) {
@@ -755,17 +800,35 @@ struct tanksnd_vehicle {
     }
 
     void ignition(Frame& f) {
-        f.decided = engine == TANKSND_ENGINE_STOP ? -2 : -1;
-        if (engine != TANKSND_ENGINE_START) return;
-        start.process(startFrame);
-        f.decided = std::min(startFrame.nEv, int(f.fired.size()));
-        std::copy_n(startFrame.evFired.begin(), f.decided, f.fired.begin());
+        f.decided = engine == TANKSND_ENGINE_STOP || engine == TANKSND_ENGINE_HAND_CRANK ? -2 : -1;
+        const bool byHand = engine == TANKSND_ENGINE_HAND_LEVER;
+        Buf& port = f.sig[size_t(atEng) + 4];
+        port.fill(0.f);
+        if (engine == TANKSND_ENGINE_START) {
+            start.process(startFrame);
+            sounds(f, starterSound);
+        } else if (byHand || engine == TANKSND_ENGINE_HAND_CRANK || (engine == TANKSND_ENGINE_STOP && hand.turning())) {
+            hand.process(startFrame);                    // the flywheel is heard as long as it turns
+            sounds(f, handSound);
+            port = starter;
+        }
+        if (engine == TANKSND_ENGINE_START || byHand) {
+            f.decided = std::min(startFrame.nEv, int(f.fired.size()));
+            std::copy_n(startFrame.evFired.begin(), f.decided, f.fired.begin());
+        }
+        // the pinion has run down, all cylinders burn
+        if ((engine == TANKSND_ENGINE_START && start.sinceRelease() > 1.5) || (byHand && hand.sinceRelease() > 1.5)) engine = TANKSND_ENGINE_RUN;
+        if (byHand && (engine == TANKSND_ENGINE_RUN || hand.failed())) {
+            hand.rest();
+            if (engine != TANKSND_ENGINE_RUN) engine = TANKSND_ENGINE_STOP;
+        }
+    }
+    void sounds(Frame& f, IntakeStartSound& s) {
         float* out[IntakeStartSound::COUNT] = {};
         out[IntakeStartSound::Starter] = starter.data();
-        starterSound.process(startFrame, out);
+        s.process(startFrame, out);
         float* bay = f.sig[size_t(atEng) + 3].data();
         for (int k = 0; k < N; ++k) bay[k] += starter[size_t(k)];
-        if (start.sinceRelease() > 1.5) engine = TANKSND_ENGINE_RUN;     // the pinion has run down, all cylinders burn
     }
 
     void forces(Frame& fr) {
@@ -836,7 +899,7 @@ struct tanksnd_vehicle {
     void prepare(Shot& s, const tanksnd_vehicle_listener& L) {
         s.ready = true;
         const double c = std::cos(s.pose[2]), q = std::sin(s.pose[2]), dx = L.pos[0] - s.pose[0], dy = L.pos[1] - s.pose[1];
-        const weap::Vec3 at{c * dx + q * dy, -q * dx + c * dy, L.pos[2]};
+        const weap::Vec3 at{c * dx + q * dy, -q * dx + c * dy, L.pos[2] + rise()};
         const weap::Shot w = weapons.mainGunShot(s.ammo, s.muzzle, s.bore, at, gun->leaves);
         // a strong blast is faster than sound: near the muzzle the barrel time covers the lead, further away
         // all of the outside comes a few ms later instead (tens of ms after the light at such distances)
@@ -885,9 +948,11 @@ struct tanksnd_vehicle {
             if (l.done()) echo.add(l.answer, l.energy, l.delay);
             l.delay -= N;
         }
-        if (!coaxLook.done()) coaxLook.go(echo, weapons);
-        if (coax.waits && coaxLook.done()) { echo.add(coaxLook.answer, coax.energy, coax.due); coax.waits = false; }
-        coax.due -= N;
+        for (MachineGun& g : mgs) {
+            if (!g.look.done()) g.look.go(echo, weapons);
+            if (g.waits && g.look.done()) { echo.add(g.look.answer, g.energy, g.due); g.waits = false; }
+            g.due -= N;
+        }
     }
     void echoOutside(const tanksnd_vehicle_listener& L, float* const* ear) {
         if (!echo.sounding()) return;
@@ -912,7 +977,7 @@ struct tanksnd_vehicle {
                 tanksnd_prop_set_turret(p.prop.get(), s.turretDeg);
                 tanksnd_prop_process(p.prop.get(), gunDry.data(), N, s.pose, L.pos, gunWet.data());
                 const double w[3] = {s.pose[0] + c * p.pos[0] - q * p.pos[1] - L.pos[0], s.pose[1] + q * p.pos[0] + c * p.pos[1] - L.pos[1],
-                                     p.pos[2] - L.pos[2]};
+                                     p.pos[2] - L.pos[2] - rise()};
                 const double r = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
                 head.add(p.head, gunWet.data(), (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / std::max(r, 1e-3), ear);
             }
@@ -929,70 +994,81 @@ struct tanksnd_vehicle {
         }
     }
 
-    // ---- the coaxial machine gun
-    void coaxShot(const Frame& f, const tanksnd_vehicle_listener& L, int shot) {
+    // ---- the machine guns
+    // where the muzzle of one is, and the direction of its bore: the coaxial one goes with turret and main gun, the one
+    // in the hull swings about its ball, whatever the turret does
+    void point(const MachineGun& g, const Frame& f, const Frame::Mg& now, std::array<double, 3>& muzzle, std::array<double, 3>& bore) const {
+        const MgData& D = *g.data;
+        if (!D.swings) { aim(D.muzzle, f.turretDeg * PI / 180, now.elevation, muzzle, bore); return; }
+        const double a = std::clamp(now.azimuth, D.azimuth[0], D.azimuth[1]), e = std::clamp(now.elevation, D.elevation[0], D.elevation[1]);
+        const double ca = std::cos(a), sa = std::sin(a), ce = std::cos(e), se = std::sin(e);
+        const double p[3] = {D.muzzle[0] - D.ball[0], D.muzzle[1] - D.ball[1], D.muzzle[2] - D.ball[2]}, x = p[0] * ce - p[2] * se;
+        muzzle = {D.ball[0] + ca * x - sa * p[1], D.ball[1] + sa * x + ca * p[1], D.ball[2] + p[0] * se + p[2] * ce};
+        bore = {ce * ca, ce * sa, se};
+    }
+    void mgShot(MachineGun& g, const Frame& f, const Frame::Mg& now, const tanksnd_vehicle_listener& L, int shot) {
         const double c = std::cos(f.pose[2]), q = std::sin(f.pose[2]), dx = L.pos[0] - f.pose[0], dy = L.pos[1] - f.pose[1];
-        const weap::Vec3 at{c * dx + q * dy, -q * dx + c * dy, L.pos[2]};
+        const weap::Vec3 at{c * dx + q * dy, -q * dx + c * dy, L.pos[2] + rise()};
         std::array<double, 3> muzzle, bore;
-        aim(coax.data->muzzle, f.turretDeg * PI / 180, f.coax.elevation, muzzle, bore);
+        point(g, f, now, muzzle, bore);
         double ct, el, r;
         weap::Weapons::directionTerms(muzzle, bore, at, ct, el, r);
-        const weap::BlastInfo b = coax.weapons.muzzleEvent(coax.weapons.mg34("blast_energy"), r, ct, el, weap::Weapons::MG34);
+        const weap::BlastInfo b = g.weapons.muzzleEvent(g.weapons.mg34("blast_energy"), r, ct, el, weap::Weapons::MG34);
         weap::Event e;
-        e.a = b.peakPa; e.T = b.T; e.tau = b.rise; e.r = r; e.segDur = 8 * b.T + 0.002; e.tStart = coax.weapons.arrivalTime(r, b.Edir);
-        coax.path[0].pos = muzzle;
-        coax.draw(e, 0, shot);
+        e.a = b.peakPa; e.T = b.T; e.tau = b.rise; e.r = r; e.segDur = 8 * b.T + 0.002; e.tStart = g.weapons.arrivalTime(r, b.Edir);
+        g.path[0].pos = muzzle;
+        g.draw(e, 0, shot);
         // the bullet flies along x in the frame of the gun; the drop on the way is the one of a level gun
         const double h = std::hypot(bore[0], bore[1]), d[3] = {at[0] - muzzle[0], at[1] - muzzle[1], at[2] - muzzle[2]};
         const double side[3] = {-bore[1] / h, bore[0] / h, 0}, up[3] = {-bore[2] * side[1], bore[2] * side[0], h};
-        const weap::ShockInfo w = coax.weapons.shockAt({d[0] * bore[0] + d[1] * bore[1] + d[2] * bore[2], d[0] * side[0] + d[1] * side[1],
+        const weap::ShockInfo w = g.weapons.shockAt({d[0] * bore[0] + d[1] * bore[1] + d[2] * bore[2], d[0] * side[0] + d[1] * side[1],
                                                         d[0] * up[0] + d[1] * up[1] + d[2] * up[2]});
         if (w.valid) {
-            for (size_t k = 0; k < 3; ++k) coax.path[1].pos[k] = muzzle[k] + w.xEmit[0] * bore[k] + w.xEmit[1] * side[k] + w.xEmit[2] * up[k];
+            for (size_t k = 0; k < 3; ++k) g.path[1].pos[k] = muzzle[k] + w.xEmit[0] * bore[k] + w.xEmit[1] * side[k] + w.xEmit[2] * up[k];
             e.kind = 2; e.t0 = 3 * w.tau; e.tStart = w.tArr - e.t0; e.segDur = w.T + 6 * w.tau + 0.002;
             e.a = w.dp; e.T = w.T; e.tau = w.tau; e.r = w.rRay;
-            coax.draw(e, 1, shot);
+            g.draw(e, 1, shot);
         }
-        for (auto& p : coax.path) tanksnd_prop_set_position(p.prop.get(), p.pos.data());
+        for (auto& p : g.path) tanksnd_prop_set_position(p.prop.get(), p.pos.data());
         if (!echo.loaded()) return;
-        if (coax.answered-- <= 0) {
-            place(coaxLook, f.pose, muzzle, bore, weap::Weapons::MG34, L);
-            coax.answered = 8;
+        if (g.answered-- <= 0) {
+            place(g.look, f.pose, muzzle, bore, weap::Weapons::MG34, L);
+            g.answered = 8;
         }
-        coax.due = shot + Coax::LATE + tanksnd_prop_latency();
-        coax.waits = true;
+        g.due = shot + MachineGun::LATE + tanksnd_prop_latency();
+        g.waits = true;
     }
-    void coaxOutside(const Frame& f, const tanksnd_vehicle_listener& L, float* const* ear) {
+    void mgOutside(MachineGun& g, const Frame& f, const tanksnd_vehicle_listener& L, float* const* ear) {
         const double c = std::cos(f.pose[2]), q = std::sin(f.pose[2]);
-        for (auto& p : coax.path) {
-            float* dry = &p.ring[coax.at];
+        for (auto& p : g.path) {
+            float* dry = &p.ring[g.at];
             if (++p.quiet > int(3.2 * FS / N)) { p.running = false; p.quiet = std::min(p.quiet, 1 << 20); continue; }
             if (!p.running || restart) { tanksnd_prop_reset(p.prop.get(), f.pose, L.pos); p.head = Head::State{}; p.running = true; }
             tanksnd_prop_set_turret(p.prop.get(), f.turretDeg);
             tanksnd_prop_process(p.prop.get(), dry, N, f.pose, L.pos, gunWet.data());
             const double w[3] = {f.pose[0] + c * p.pos[0] - q * p.pos[1] - L.pos[0], f.pose[1] + q * p.pos[0] + c * p.pos[1] - L.pos[1],
-                                 p.pos[2] - L.pos[2]};
+                                 p.pos[2] - L.pos[2] - rise()};
             const double r = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
             head.add(p.head, gunWet.data(), (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / std::max(r, 1e-3), ear);
         }
     }
-    void coaxInside() {
-        for (auto& b : coax.dry) b.fill(0.f);
-        for (const Coax::Voice& v : coax.voices) {
-            if (!v.on) continue;
-            const CoaxData& D = *coax.data;
-            for (int i = D.first[v.part][size_t(v.variant)]; i < D.first[v.part][size_t(v.variant) + 1]; ++i) {
-                const CoaxData::Part& p = D.parts[v.part][size_t(i)];
-                D.add(p.signal, v.t, 1.f, coax.dry[size_t(p.source)].data());
+    void mgInside(MachineGun& g) {
+        for (auto& b : g.dry) b.fill(0.f);
+        for (const MachineGun::Voice& voice : g.voices) {
+            if (!voice.on) continue;
+            const MgData& D = *g.data;
+            for (int i = D.first[voice.part][size_t(voice.variant)]; i < D.first[voice.part][size_t(voice.variant) + 1]; ++i) {
+                const MgData::Part& p = D.parts[voice.part][size_t(i)];
+                D.add(p.signal, voice.t, 1.f, g.dry[size_t(p.source)].data());
             }
         }
-        for (size_t i = 0; i < coax.index.size(); ++i)
-            if (coax.index[i] >= 0) tanksnd_interior_add_input(interior, coax.index[i], coax.dry[i].data(), 1.f);
+        for (size_t i = 0; i < g.index.size(); ++i)
+            if (g.index[i] >= 0) tanksnd_interior_add_input(interior, g.index[i], g.dry[i].data(), 1.f);
     }
-    void coaxAdvance() {
-        for (auto& p : coax.path) std::fill_n(&p.ring[coax.at], N, 0.f);
-        coax.at = (coax.at + N) & (Coax::RING - 1);
-        for (Coax::Voice& v : coax.voices) if (v.on && (v.t += N) > (long long)((v.part == CoaxData::CHANGE ? coax.data->change + 1 : 1) * FS)) v.on = false;
+    static void mgAdvance(MachineGun& g) {
+        for (auto& p : g.path) std::fill_n(&p.ring[g.at], N, 0.f);
+        g.at = (g.at + N) & (MachineGun::RING - 1);
+        for (MachineGun::Voice& v : g.voices) if (v.on && (v.t += N) > (long long)((v.part == MgData::CHANGE ? g.data->change + 1 : 1) * FS)) v.on = false;
     }
 
     // ---- where the projectiles arrive. The paths run whether they are heard outside or through the hatch: the
@@ -1030,6 +1106,14 @@ struct tanksnd_vehicle {
         float* ear[2] = {outE[0].data(), outE[1].data()};
         outE[0].fill(0.f); outE[1].fill(0.f);
         const double c = std::cos(at[2]), s = std::sin(at[2]);
+        if (landNew) {
+            landNew = false;
+            const float* h = hilly ? land.data() : nullptr;
+            const int n = hilly ? int(land.size()) : 0;
+            for (auto& m : emitters) tanksnd_prop_set_terrain(m.prop.get(), h, n);
+            for (Shot& shot : shots) for (auto& p : shot.path) if (p.prop) tanksnd_prop_set_terrain(p.prop.get(), h, n);
+            for (MachineGun& g : mgs) if (g.data) for (auto& p : g.path) tanksnd_prop_set_terrain(p.prop.get(), h, n);
+        }
         for (auto& m : emitters) {
             bool loud = sum(f, m.taps, m.dry);
             if (m.filtered) {
@@ -1047,19 +1131,19 @@ struct tanksnd_vehicle {
             tanksnd_prop_set_turret(m.prop.get(), f.turretDeg);
             tanksnd_prop_process(m.prop.get(), m.dry.data(), N, at, L.pos, m.wet.data());
             const double w[3] = {at[0] + c * m.pos[0] - s * m.pos[1] - L.pos[0], at[1] + s * m.pos[0] + c * m.pos[1] - L.pos[1],
-                                 m.pos[2] - L.pos[2]};
+                                 m.pos[2] - L.pos[2] - rise()};
             const double r = std::sqrt(w[0] * w[0] + w[1] * w[1] + w[2] * w[2]);
             head.add(m.head, m.wet.data(), (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / std::max(r, 1e-3), ear);
         }
         if (gun && (mask & TANKSND_GROUP_GUN)) {
             if (restart) {                              // another place: what is on its way to the old one is lost, not the shots
                 echo.clear();
-                for (Shot& s : shots) s.echoed = false;
+                for (Shot& shot : shots) shot.echoed = false;
                 for (Look& l : looks) l.part = Look::PARTS;
-                coax.answered = 0; coax.waits = false; coaxLook.part = Look::PARTS;
+                for (MachineGun& g : mgs) { g.answered = 0; g.waits = false; g.look.part = Look::PARTS; }
             }
             gunOutside(L, ear);
-            if (coax.data) coaxOutside(f, L, ear);
+            for (MachineGun& g : mgs) if (g.data) mgOutside(g, f, L, ear);
             askTheHills();
             echoOutside(L, ear);
         }
@@ -1072,7 +1156,7 @@ struct tanksnd_vehicle {
             if (sum(f, p.taps, p.dry)) tanksnd_interior_add_input(interior, p.index, p.dry.data(), 1.f);
         }
         if (gun && (mask & TANKSND_GROUP_GUN)) gunInside();
-        if (coax.data && (mask & TANKSND_GROUP_GUN)) coaxInside();
+        if (mask & TANKSND_GROUP_GUN) for (MachineGun& g : mgs) if (g.data) mgInside(g);
         tanksnd_interior_render(interior, inE[0].data(), inE[1].data());
         if (mask & TANKSND_GROUP_TRACK) shaken(f);
     }
@@ -1102,9 +1186,12 @@ struct tanksnd_vehicle {
         const double from = inside, step = 1.0 / (0.3 * FS);
         const double to = from < target ? std::min(target, from + step * N) : std::max(target, from - step * N);
         const bool needOut = from < 1 || to < 1, needIn = interior && (from > 0 || to > 0);
-        if (coax.data) coax.belt(f.coax.change);
-        const int round = coax.data ? coax.cycle(f.coax.trigger) : -1;
-        if (round >= 0 && needOut) coaxShot(f, L, round);
+        for (size_t q = 0; q < mgs.size(); ++q) {
+            if (!mgs[q].data) continue;
+            mgs[q].belt(f.mg[q].change);
+            const int round = mgs[q].cycle(f.mg[q].trigger);
+            if (round >= 0 && needOut) mgShot(mgs[q], f, f.mg[q], L, round);
+        }
         if (needOut) renderOutside(f, L); else restart = true;             // the paths start again when it is heard next
         if (gun) hits(f, L, needOut, needIn);
         if (needIn) renderInside(f);
@@ -1115,7 +1202,7 @@ struct tanksnd_vehicle {
             right[k] = float(go * (needOut ? outE[1][size_t(k)] : 0.f) + gi * (needIn ? inE[1][size_t(k)] : 0.f));
         }
         inside = to;
-        if (coax.data) coaxAdvance();
+        for (MachineGun& g : mgs) if (g.data) mgAdvance(g);
         for (Shot& s : shots) if (s.on && (s.t += N) > (long long)(7 * FS)) s.on = false;       // the last sound (6 s) and the way
     }
 };
@@ -1148,8 +1235,8 @@ int tanksnd_vehicle_set_interior(tanksnd_vehicle* v, tanksnd_interior* L, const 
     for (size_t i = 0; i < v->gunIndex.size(); ++i)
         v->gunIndex[i] = b ? tanksnd_interior_rep_for_source(b, v->gun->inside[i].name.c_str()) : -1;
     v->hatchIndex = b ? tanksnd_interior_rep_for_source(b, "loader_hatch_aperture") : -1;
-    for (size_t i = 0; i < v->coax.index.size(); ++i)
-        v->coax.index[i] = b ? tanksnd_interior_rep_for_source(b, v->coax.data->names[i].c_str()) : -1;
+    for (MachineGun& g : v->mgs) for (size_t i = 0; i < g.index.size(); ++i)
+        g.index[i] = b ? tanksnd_interior_rep_for_source(b, g.data->names[i].c_str()) : -1;
     v->interior = L;
     if (L) tanksnd_interior_set_turning(L, v->data);
     if (!L) v->inside = 0;
@@ -1182,8 +1269,30 @@ void tanksnd_vehicle_follow(tanksnd_vehicle* v, const tanksnd_vehicle_motion* m)
 }
 void tanksnd_vehicle_engine(tanksnd_vehicle* v, int what) {
     if (what == TANKSND_ENGINE_START && v->engine != TANKSND_ENGINE_START) v->start.begin(*dataStart(v->data));
+    if (what == TANKSND_ENGINE_HAND_CRANK) v->hand.crank();
+    else if (what == TANKSND_ENGINE_HAND_LEVER) {
+        v->hand.lever();
+        if (v->hand.phase() != HandRun::LEVER) return;              // no flywheel turns, or it is pulled already
+    } else v->hand.rest();
     v->engine = what;
 }
+void tanksnd_vehicle_set_terrain(tanksnd_vehicle* v, const float* heights, int n) {
+    if (!v) return;
+    v->hilly = heights != nullptr && n >= 2;
+    v->landNew = true;
+    if (!v->hilly) return;
+    const int last = int(v->land.size()) - 1;
+    for (int i = 0; i <= last; ++i) {
+        const double u = double(i) * (n - 1) / last;
+        const int k = std::min(int(u), n - 2);
+        v->land[size_t(i)] = float(heights[k] - heights[0] + (u - k) * (heights[k + 1] - heights[k]));
+    }
+}
+void tanksnd_vehicle_set_squeal(tanksnd_vehicle* v, int state, double gain_db) {
+    if (v) for (auto& s : v->squeal) s.set(TrackSqueal::State(std::clamp(state, 0, 3)), gain_db);
+}
+double tanksnd_vehicle_hand_crank_rpm(const tanksnd_vehicle* v) { return v->hand.handleRpm(); }
+void tanksnd_vehicle_set_hand_crank(tanksnd_vehicle* v, double rpm) { v->hand.set(rpm); }
 int tanksnd_vehicle_ignition(const tanksnd_vehicle* v, int frame, const int** fired) {
     if (fired) *fired = v->frames[frame].fired.data();
     return v->frames[frame].decided;
@@ -1199,13 +1308,25 @@ int tanksnd_vehicle_fire(tanksnd_vehicle* v, const tanksnd_vehicle_shot* s) {
     return 0;
 }
 int tanksnd_vehicle_coax(tanksnd_vehicle* v, int trigger, double elevation) {
-    if (!v || !v->coax.data) return -1;
-    v->coaxNow.trigger = trigger != 0; v->coaxNow.elevation = elevation;
+    if (!v || !v->mgs[Frame::COAX].data) return -1;
+    Frame::Mg& g = v->mgNow[Frame::COAX];
+    g.trigger = trigger != 0; g.elevation = elevation;
     return 0;
 }
 int tanksnd_vehicle_coax_belt(tanksnd_vehicle* v, double change_s) {
-    if (!v || !v->coax.data) return -1;
-    v->coaxNow.change = std::max(change_s, 0.0);
+    if (!v || !v->mgs[Frame::COAX].data) return -1;
+    v->mgNow[Frame::COAX].change = std::max(change_s, 0.0);
+    return 0;
+}
+int tanksnd_vehicle_bow_mg(tanksnd_vehicle* v, int trigger, double azimuth, double elevation) {
+    if (!v || !v->mgs[Frame::BOW].data) return -1;
+    Frame::Mg& g = v->mgNow[Frame::BOW];
+    g.trigger = trigger != 0; g.azimuth = azimuth; g.elevation = elevation;
+    return 0;
+}
+int tanksnd_vehicle_bow_mg_belt(tanksnd_vehicle* v, double change_s) {
+    if (!v || !v->mgs[Frame::BOW].data) return -1;
+    v->mgNow[Frame::BOW].change = std::max(change_s, 0.0);
     return 0;
 }
 int tanksnd_vehicle_hit(tanksnd_vehicle* v, const tanksnd_hit* h) {

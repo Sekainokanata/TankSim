@@ -86,7 +86,9 @@ mantlet:
   mg_hole:         {value: 60, unit: mm, status: estimated, source: "孔の径。Bild 22"}
   sight_v:         {value: 480, unit: mm, status: confirmed, source: "照準器の孔2つの中央(B:TurretProfileDimensions)"}
   sight_spacing:   {value: 84, unit: mm, status: estimated, source: "同図の縮尺"}
-  sight_hole:      {value: 36, unit: mm, status: estimated, source: "同図の縮尺"}
+  sight_hole_radii: {value: [7, 12, 18.5, 26], unit: mm, status: derived, source: "孔は前へ4段に広がる。Bild 22 の断面(孔の間隔 84 から縮尺)。照準器の瞳(径 15)と視野(24.6°)に合う"}
+  sight_hole_fronts: {value: [22, 44, 71, 103], unit: mm, status: derived, source: "同 各段の前の端まで、孔の後ろの端から"}
+  sight_hole_rear: {value: 135, unit: mm, status: derived, source: "同 孔の後ろの端。砲耳から前"}
 
 sleeve_tube:      # Schutzrohr
   outer_diameter:  {value: 323, unit: mm, status: estimated, source: "D 656/22 Bild 6 の縮尺"}
@@ -327,6 +329,11 @@ cupola:           # 初期型の円筒形
   hatch_opening:   {value: 460, unit: mm, status: confirmed, source: "B:CommandersHatch"}
   hatch_diameter:  {value: 510, unit: mm, status: confirmed, source: "同"}
   top_thickness:   {value: 30, unit: mm, status: estimated, source: "推定"}
+  hinge_angle:     {value: -72, unit: deg, status: derived, source: "蝶番の向き。真右から 18° 前(B:CommandersHatch の図)"}
+  hinge_radius:    {value: 265, unit: mm, status: derived, source: "蝶番の軸まで、キューポラの中心から。同"}
+  hinge_height:    {value: 35, unit: mm, status: derived, source: "蝶番の軸、上面から上へ。同"}
+  hinge_pin:       {value: 12, unit: mm, status: estimated, source: "軸の径"}
+  hatch_open:      {value: 95, unit: deg, status: estimated, source: "右側にほぼ垂直に立つ(写真)"}
 
 hatches:
   loader_u:        {value: -100, unit: mm, status: confirmed, source: "装填手ハッチの中心(B:EarlyLoadersHatch3)"}
