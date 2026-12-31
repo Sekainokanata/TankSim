@@ -48,7 +48,7 @@ private:
 	void DrawTileOnLand(const TigerDrive::FRuts& Ruts, int32 K);
 	void ShowTile(FIntPoint Place, bool bThere) const;
 	/** The tile and what lies round it: height over the old ground (m) of its points and one more all round. Also sends its prints to RT_Prints. */
-	void ShapeTile(const TigerDrive::FRuts& Ruts, int32 K, TArray<double>& Shape) const;
+	void ShapeTile(const TigerDrive::FRuts& Ruts, int32 K, TArray<double>& Shape, TArray<float>& Heap) const;
 
 	struct FArea { int32 I0, I1, J0, J1, Kind; };     // tiles, I1 and J1 not included
 	static constexpr double Size = TigerDrive::FRuts::Cells * TigerDrive::FRuts::Grid;   // m

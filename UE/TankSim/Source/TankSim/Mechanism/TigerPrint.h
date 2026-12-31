@@ -33,6 +33,13 @@ namespace TigerPrint
 		To[3] = static_cast<unsigned char>((bScraped ? Scraped : 2 + static_cast<int>((KeepSlip(Slip) - LeastSlip) / SlipRange * 125 + 0.5)) + (Side == 0 ? 0 : RightSide));
 	}
 
+	/**
+	 * What a track that slides sideways (in a turn) pushes out of its rut: UpShare of the volume depth x way lies beside it as
+	 * loose soil, the rest is packed; the pile stands at HeapSlope. By kind of ground: hard, field, soft. Estimated: the shares are those of
+	 * the soil beside a straight rut in the calculation of W9 (50-64 %, 31-60 %), the slopes loose dry and moist loam (40 and 31 deg).
+	 */
+	constexpr double UpShare[3] = {0, 0.55, 0.50}, HeapSlope[3] = {0, 0.84, 0.60};
+
 	/** Points that lie further from the rut than this get no soil from it. */
 	constexpr int Reach = 16;                         // points of the grid of 0.1 m
 	/** Soil that a track of this depth (m) has pushed up at a point so far (m) from the nearest pressed point. Kind: 1 field, 2 soft. */

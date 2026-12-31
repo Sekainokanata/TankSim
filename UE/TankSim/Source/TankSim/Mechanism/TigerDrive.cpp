@@ -264,8 +264,73 @@ namespace TigerDrive
 		}
 	}
 
-	void FRuts::Press(double X, double Y, double Lx, double Ly, double Half, double To, int Track)
+	double FRuts::PointHeap(int I, int J) const
 	{
+		const int A = FloorDiv(I, Cells), B = FloorDiv(J, Cells), N = Find(A, B);
+		return N < 0 ? 0.0 : static_cast<double>(Tiles[N].Heap[I - A * Cells][J - B * Cells]);
+	}
+
+	void FRuts::Shove(double X, double Y, double Ax, double Ay, double Half, double Long, int Out, double Volume, double Slope)
+	{
+		constexpr int Far = 10;                       // points outwards
+		const int Lines = static_cast<int>(std::ceil(Long / Grid));
+		const double Step = Long / Lines, Lx = -Ay * Out, Ly = Ax * Out;
+		for (int K = 0; K < Lines; ++K)
+		{
+			const double U = ((K + 0.5) / Lines - 0.5) * Long;
+			auto Point = [&](int N, double& Px, double& Py)
+			{
+				const double L = Half + (N + 0.75) * Grid;      // the points up to half a square beside the track are pressed with it
+				Px = (X + Ax * U + Lx * L) / Grid;
+				Py = (Y + Ay * U + Ly * L) / Grid;
+			};
+			// what lies there and what comes, as one pile that is highest at the track
+			double Lies[Far], Area = Volume / Long;
+			for (int N = 0; N < Far; ++N)
+			{
+				double Px, Py;
+				Point(N, Px, Py);
+				const int I = FloorInt(Px), J = FloorInt(Py);
+				const double Fx = Px - I, Fy = Py - J;
+				Lies[N] = (PointHeap(I, J) * (1 - Fy) + PointHeap(I, J + 1) * Fy) * (1 - Fx) + (PointHeap(I + 1, J) * (1 - Fy) + PointHeap(I + 1, J + 1) * Fy) * Fx;
+				Area += Lies[N] * Grid;
+			}
+			const double Top = std::sqrt(2 * Slope * Area);
+			// it only grows: the new soil goes where that pile stands over what lies there
+			double Rise[Far], Sum = 0;
+			for (int N = 0; N < Far; ++N) { Rise[N] = Top - Slope * (N + 0.5) * Grid - Lies[N]; Rise[N] = Rise[N] > 0 ? Rise[N] : 0; Sum += Rise[N] * Grid; }
+			if (Sum <= 1e-9) { Rise[0] = 1; Sum = Grid; }       // less than one point holds
+			for (int N = 0; N < Far; ++N)
+			{
+				const double More = Rise[N] * Volume / Long / Sum * Step / Grid;
+				if (More < 1e-7) { continue; }
+				double Px, Py;
+				Point(N, Px, Py);
+				const int I = FloorInt(Px), J = FloorInt(Py);
+				const double Fx = Px - I, Fy = Py - J;
+				double Part[4] = {(1 - Fx) * (1 - Fy), (1 - Fx) * Fy, Fx * (1 - Fy), Fx * Fy}, Free = 0;
+				for (int C = 0; C < 4; ++C)
+				{
+					Part[C] = PointDepth(I + C / 2, J + C % 2) > 0.002 ? 0 : Part[C];      // what falls back into a rut is pressed again
+					Free += Part[C];
+				}
+				for (int C = 0; C < 4 && Free > 0.05; ++C)
+				{
+					if (Part[C] <= 0) { continue; }
+					const int Pi = I + C / 2, Pj = J + C % 2, A = FloorDiv(Pi, Cells), B = FloorDiv(Pj, Cells);
+					int T = Find(A, B);
+					if (T < 0) { T = Make(A, B); }
+					float& H = Tiles[T].Heap[Pi - A * Cells][Pj - B * Cells];
+					H += static_cast<float>(More * Part[C] / Free);
+					Tiles[T].Touch(Pi - A * Cells, Pj - B * Cells);
+				}
+			}
+		}
+	}
+
+	double FRuts::Press(double X, double Y, double Lx, double Ly, double Half, double To, int Track)
+	{
+		double Picked = 0;
 		const int N = static_cast<int>(std::ceil(2 * Half / (0.5 * Grid)));
 		for (int K = 0; K <= N; ++K)
 		{
@@ -275,6 +340,13 @@ namespace TigerDrive
 			int T = Find(A, B);
 			if (T < 0) { T = Make(A, B); }
 			float& D = Tiles[T].Depth[I - A * Cells][J - B * Cells];
+			float& Loose = Tiles[T].Heap[I - A * Cells][J - B * Cells];
+			if (Loose > 0 && To > 0)
+			{
+				Picked += Loose * Grid * Grid;
+				Loose = 0;
+				Tiles[T].Touch(I - A * Cells, J - B * Cells);
+			}
 			if (To > D + 1e-5)
 			{
 				D = static_cast<float>(To);
@@ -284,6 +356,7 @@ namespace TigerDrive
 				Print[3] = Track < 0 ? TigerPrint::None : static_cast<unsigned char>(TigerPrint::Scraped + (Track == 0 ? 0 : TigerPrint::RightSide));
 			}
 		}
+		return Picked;
 	}
 
 	// --------------------------------------------------------------- hull ----
@@ -570,7 +643,7 @@ namespace TigerDrive
 	 * loaded patch. Hold: the force that pressing costs, against the motion. Returns how far the ground has
 	 * gone down.
 	 */
-	double FDrive::Settle(IGround& Ground, int Sd, const FVec& Foot, const FVec& Ahead, double Load, double Dt, double& Sink, int& Soil, FVec& Hold)
+	double FDrive::Settle(IGround& Ground, int Sd, const FVec& Foot, const FVec& Ahead, double Load, double Dt, double& Sink, int& Soil, FVec& Hold, double& Picked)
 	{
 		constexpr double Across = 0.24;
 		Soil = static_cast<int>(Clamp(Ground.Soil(Foot.X, Foot.Y), 0, Soils - 1));
@@ -595,7 +668,7 @@ namespace TigerDrive
 		{
 			// a rut deeper than this load presses is only driven through, not pressed on along the way
 			const double Pressed = Sink < Own ? Sink : Own;
-			Ruts.Press(Foot.X, Foot.Y, L.X, L.Y, P.TrackWidth / 2, Pressed, Sd);
+			Picked += Ruts.Press(Foot.X, Foot.Y, L.X, L.Y, P.TrackWidth / 2, Pressed, Sd);
 			if (Pressed > There)
 			{
 				// work of pressing a strip of the width of the track, per metre of way
@@ -680,7 +753,7 @@ namespace TigerDrive
 				FVec Normal, Point;
 				double Deep = Contact(Ground, Position + Turn.Rotate(Axle - Centre), P.WheelZ, 0.3, Normal, Point) + RestSag[I];
 				FVec Hold;
-				Deep -= Settle(Ground, Sd, Point, Heading, W.Load, Dt, W.Sink, W.Soil, Hold);
+				Deep -= Settle(Ground, Sd, Point, Heading, W.Load, Dt, W.Sink, W.Soil, Hold, W.Picked);
 				const FVec N = Turn.Unrotate(Normal);
 				const FVec Foot = Axle - N * P.WheelZ;
 				FVec V = At(Foot);
@@ -730,6 +803,18 @@ namespace TigerDrive
 					{
 						F[0] /= std::sqrt(Over);
 						F[1] /= std::sqrt(Over);
+					}
+					// sideways it pushes the soil before it, each wheel for the length of track that it holds down
+					W.Side += Slide[1] * Dt;
+					W.Way += std::fabs(Slide[0] + Belt) * Dt;
+					if (std::fabs(W.Side) > 0.01 || W.Way > 0.25)
+					{
+						const double Aside = std::fabs(W.Side), New = Aside * W.Sink * Pitch * TigerPrint::UpShare[W.Soil], Old = W.Picked * Aside / (Aside + W.Way + 1e-9);
+						if (New + Old > 1e-5)      // a hundredth of a litre
+						{
+							Ruts.Shove(Point.X, Point.Y, Heading.X, Heading.Y, P.TrackWidth / 2, Pitch, W.Side > 0 ? 1 : -1, New + Old, TigerPrint::HeapSlope[W.Soil]);
+						}
+						W.Side = W.Way = W.Picked = 0;
 					}
 					Loosely = std::sqrt(Slide[0] * Slide[0] + Slide[1] * Slide[1]) * (1 - Loose);
 					// behind the last wheel the links leave the ground: what they leave is what one sees
@@ -807,7 +892,7 @@ namespace TigerDrive
 					Meet(Sd, 0, Stations + K, 0);
 					continue;
 				}
-				Deep -= Settle(Ground, Sd, Point, Heading, NoseLoad[Sd][K], Dt, NoseSink[Sd][K], Soil, Hold);
+				Deep -= Settle(Ground, Sd, Point, Heading, NoseLoad[Sd][K], Dt, NoseSink[Sd][K], Soil, Hold, Wheels[Sd][bFront ? 0 : Stations - 1].Picked);
 				if (Deep <= 0)
 				{
 					NoseLoad[Sd][K] = 0;
