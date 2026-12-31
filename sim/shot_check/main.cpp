@@ -82,6 +82,28 @@ struct FView
 	double Cell() const { return Side; }
 };
 
+/** As cad/ue/shot_light.hlsl, for a clear day; 1 is about the white of the picture. */
+static FVec Shining(double Smoke, double Dust, double Arrives, double Cos, double High)
+{
+	const double Sun[3] = {2.6, 2.4, 2.1}, Sky[3] = {0.22, 0.28, 0.38}, Loose[3] = {0.955, 0.90, 0.80}, Earth[3] = {0.30, 0.25, 0.17};
+	double Out[3];
+	for (int C = 0; C < 3; ++C)
+	{
+		const double Own = (0.9 * Smoke + Loose[C] * Dust) / (Smoke + Dust);
+		double Deep = -std::log(std::max(Arrives, 1e-6)), G = 0.55, Part = Own, Sum = 0;
+		for (int K = 0; K < 5; ++K)
+		{
+			Sum += Part * (1 - G * G) / std::pow(1 + G * G - 2 * G * Cos, 1.5) / 12.566 * std::exp(-Deep);
+			Part *= 0.8 * Own;
+			Deep *= 0.4;
+			G *= 0.4;
+		}
+		const double Ground = Earth[C] * (Sun[C] * High / 3.1416 + Sky[C]), Lost = Own / (1 + 3 * (1 - Own));
+		Out[C] = Sum * Sun[C] + 0.5 * (Sky[C] + Ground) * Lost * (0.35 + 0.65 * std::pow(std::max(Arrives, 1e-6), 0.25));
+	}
+	return {Out[0], Out[1], Out[2]};
+}
+
 /** Of the pictures. */
 static FVec Eye(-6, 17, 2.6), LookTo(0.5, 0, 2.2), SunWay = FVec(-0.35, 0.55, 0.62).Unit();
 static double Zoom = 1;
@@ -133,10 +155,7 @@ static void Draw(const FView& C, const std::vector<FBox>& Tank, const std::strin
 				const double E = S + U;
 				if (E < 1e-5) { continue; }
 				const double Out = 1 - std::exp(-E * 0.25 * C.Cell());
-				const FVec Own = (FVec(0.75, 0.75, 0.76) * S + FVec(0.72, 0.58, 0.40) * U) * (1 / E);
-				const double Cos = D.Dot(Sun), Phase = 0.25 * (1 - 0.25) / std::pow(1.25 - Cos, 1.5) + 0.75;
-				const FVec Light = FVec(1.0, 0.95, 0.85) * (0.9 * L * Phase) + FVec(0.30, 0.36, 0.45) * (0.4 + 0.6 * L);
-				Sum = Sum + FVec(Own.X * Light.X, Own.Y * Light.Y, Own.Z * Light.Z) * (Rest * Out);
+				Sum = Sum + Shining(S, U, L, D.Dot(Sun), Sun.Z) * (Rest * Out);
 				Rest *= 1 - Out;
 			}
 			const FVec Colour = Sum + Behind * Rest;

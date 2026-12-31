@@ -151,6 +151,12 @@ namespace Shot
 		Out.push_back(Make(Kernel, PlanNx * Finer, PlanNy * Finer, PlanNz * Finer));
 		FCloudPass& Q = Out.back();
 		Four(Q, 10, From, To, LastVolumes > 0 ? 1 : 0, Last);
+		// where the cloud can be by the end of this step, dust that has just been torn off included
+		FVec Lowest, Highest;
+		Reach(Lowest, Highest);
+		const double More = 3 + Fastest * Dt / H;
+		Four(Q, 8, Lowest.X - More, Lowest.Y - More, Lowest.Z - More, 0);
+		Four(Q, 9, Highest.X + More, Highest.Y + More, Highest.Z + More, 0);
 		if (LastVolumes > 0) { Q.C[4 * 2 + 3] = static_cast<float>(LastVolumes); }
 		for (int K = 0; K < WaveCount && Kernel != CloudFineGive; ++K)
 		{

@@ -37,7 +37,7 @@ namespace
 	constexpr int32 CloudsAtWork = 4, CloudsOnCard = 6;      // the oldest of more than these fades away
 	constexpr double JetCube = 0.1, JetCubeMost = 0.3;       // m; a longer burst of the machine gun begins another cloud, the old one is too coarse for its jet
 	constexpr int32 BallCount = 1000, ClodCount = 3000, TracerCount = 64;
-	constexpr double CubeSeen = 0.0004;           // the first cubes of a cloud, over its distance: about half a pixel
+	constexpr double CubeSeen = 0.0002;           // the first cubes of a cloud, over its distance: about half a pixel in the gun sight
 	constexpr double CloudRange = 1500.0;         // m from the eye; hits beyond it are small round clouds
 	constexpr double SunLux = 100000.0 / 8.0;     // the level's sun has 8 where the real one has 100,000 lx
 	constexpr double Longest = 60.0;              // s of flight

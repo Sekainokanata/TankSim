@@ -637,7 +637,9 @@ float3 ScPlaceFine(int3 Id, float Way)
 	const float S = Way * ScDt() / ScSide();
 	const float3 X = ScOfFine(Id), In = ScWithin(X);
 	const float4 V = ScReadAir(In);
-	const float3 Own = ScEddies(X) * ScReadStir(In);
+	const float Stir = ScReadStir(In);
+	float3 Own = float3(0.f, 0.f, 0.f);
+	if (Stir * abs(S) > 0.01f) { Own = ScEddies(X) * Stir; }
 	const float4 M = ScReadAir(ScWithin(X - (float3(V.x, V.y, V.z) + Own) * (0.5f * S)));
 	return X - (float3(M.x, M.y, M.z) + Own) * S;
 }
@@ -701,6 +703,13 @@ void ScPassFineGive(int3 Id)
 	}
 }
 
+/** Outside of the box where the cloud can be (CloudC[8], CloudC[9], cubes of the air) there is nothing to carry. */
+bool ScFarFine(int3 Id)
+{
+	const float3 X = float3(0.5f * float(Id.x), 0.5f * float(Id.y), 0.5f * float(Id.z));
+	return X.x < CloudC[8].x || X.y < CloudC[8].y || X.z < CloudC[8].z || X.x >= CloudC[9].x || X.y >= CloudC[9].y || X.z >= CloudC[9].z;
+}
+
 /** What has sunk or has been torn from the ground on the cubes of the air (ScPassPush: from CloudMatter to CloudMatterNew). */
 void ScPassFinePush(int3 Id)
 {
@@ -716,7 +725,7 @@ void ScPassFineForth(int3 Id)
 	if (Id.x >= ScFx || Id.y >= ScFy || Id.z >= ScFz) { return; }
 	const int N = ScTiny(Id.x, Id.y, Id.z);
 	float2 Out = float2(0.f, 0.f);
-	if (!ScSolidFine(Id))
+	if (!ScFarFine(Id) && !ScSolidFine(Id))
 	{
 		const float3 X = ScPlaceFine(Id, 1.f);
 		if (ScAnyAt(ScWithin(X))) { Out = ScReadFine(ScToFine(X), ScFrom() * ScFine); }
@@ -730,7 +739,7 @@ void ScPassFineCarry(int3 Id)
 	const int N = ScTiny(Id.x, Id.y, Id.z), First = ScFrom() * ScFine, Y = ScFx, Z = ScFx * ScFy;
 	const float2 Went = CloudFineForth[N], Was = CloudFine[N + First];
 	float2 Out = Went;
-	if (Went.x + Went.y + Was.x + Was.y > 1e-9f && !ScSolidFine(Id))
+	if (Went.x + Went.y + Was.x + Was.y > 1e-9f && !ScFarFine(Id) && !ScSolidFine(Id))
 	{
 		const float3 S = ScToFine(ScPlaceFine(Id, 1.f)), R = ScToFine(ScPlaceFine(Id, -1.f));
 		const int Ri = int(R.x), Rj = int(R.y), Rk = int(R.z), Rn = ScTiny(Ri, Rj, Rk), Q = First + ScTiny(int(S.x), int(S.y), int(S.z));
