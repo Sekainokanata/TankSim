@@ -50,6 +50,7 @@ from tiger_cad import engine as en
 from tiger_cad import engine_aux as ea
 from tiger_cad import engine_bay as bay
 from tiger_cad import engine_body as eb
+from tiger_cad import engine_heat
 from tiger_cad import fittings as fi
 from tiger_cad import interior as it
 from tiger_cad import layout as lo
@@ -364,7 +365,10 @@ def drive_values(cases: list[dict], more: dict) -> dict:
     ratio = [0.0 if g == 0 else dt.motion(abs(g), "straight", g < 0) for g in GEARS]
     fan = yaml.safe_load(AUX.read_text(encoding="utf-8"))["fan"]
     fan = {a: v["value"] for a, v in fan.items() if isinstance(v, dict)}
-    power = fan["count"] * fan["ref_flow"] * fan["ref_dp"] / fan["efficiency"] / fan["drive_efficiency"]
+    # flow and pressure of the fans from the heat of the engine; the sound keeps its own rounder guess (3.5 m3/s, 31.8 kW)
+    flow, rise = engine_heat.fan_point()
+    power = fan["count"] * flow * rise / fan["efficiency"] / fan["drive_efficiency"]
+    print(f"  fans at 3000 rpm: {flow:.2f} m3/s and {rise:.0f} Pa each, {power / 1000:.1f} kW from the engine")
     out = {
         "mass": M.vehicle, "centre_x": M.centre_x / 1000, "centre_z": M.centre_z / 1000,
         "ixx": M.inertia_xx, "iyy": M.inertia_yy, "izz": M.inertia_zz, "unsprung": M.unsprung_wheel,
@@ -953,6 +957,7 @@ def main(out: Path) -> None:
         "limits": {"elevation": [tu.EL.min, tu.EL.max], "recoil": [0, tu.GU.recoil_max],
                    "traverse_deg_per_s": tu.TV.power_deg_per_s, "commander_hatch": [0, tu.CU.hatch_open]} | {k: list(v) for k, v in ct.LIMITS.items()},
         "controls": control_values(),
+        "engine_heat": engine_heat.values(),        # EngineHeat.cpp
         "track_mm_per_sprocket_deg": rg.TR.pitch * rg.SP.teeth / 360, "track_gauge": dt.TRACK_GAUGE,
         # row per gear and steering position (gears first); three numbers per body channel
         "motion_channels": bodies,

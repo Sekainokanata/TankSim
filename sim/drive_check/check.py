@@ -107,6 +107,23 @@ def hand_brake():
     return "hand brake on 20 deg, engine off", creep < 0.01 and back > 5, f"creeps {creep * 1000:.1f} mm in 9 s; without it {back:.1f} m back"
 
 
+def losses():
+    """The engine runs out from full speed: friction, fans (clutches out, stage 1, stage 2) and cold oil hold it back as the numbers say; then the idling with them."""
+    worst, power, idle = 0, [], []
+    for fan, cold in ((0, 0), (1, 0), (2, 0), (0, 80), (1, 80)):
+        r = run("flat", f"t=0 fan={fan} cold={cold} t=1 throttle=1 t=8 engine=0 t=20 end=1")
+        k = np.searchsorted(r["t"], 8.05)
+        rpm = r["rpm"][k:k + 60]
+        fans = (P["fan_power"][fan - 1] if fan else 0) * (rpm / P["fan_ref_rpm"][0]) ** 3 / (rpm * np.pi / 30)
+        want = P["engine_friction"][0] + P["engine_friction_per_rpm"][0] * rpm + fans + cold
+        far = rpm > 300
+        worst = max(worst, np.abs(-r["torque"][k:k + 60] / want - 1)[far].max())
+        power.append((-r["torque"][k] - P["engine_friction"][0] - P["engine_friction_per_rpm"][0] * rpm[0] - cold) * (rpm[0] * np.pi / 30) * (P["fan_ref_rpm"][0] / rpm[0]) ** 3 / 1000)
+        idle.append(run("flat", f"t=0 fan={fan} cold={cold} t=10 end=1")["rpm"][-1])
+    ok = worst < 0.01 and abs(power[0]) < 0.3 and abs(power[3]) < 0.3 and min(idle) > 0.97 * max(idle)
+    return "fans and cold oil", ok, f"torque within {worst * 100:.2f} %, fans {power[0]:.1f} / {power[1]:.1f} / {power[2]:.1f} kW, idling at {min(idle):.0f} to {max(idle):.0f} rpm"
+
+
 def lever(gear: int, side: str):
     """Emergency steering (D 656/23 p. 28) on the field: one track braked, the other one runs faster."""
     up = "t=0 gear=1 throttle=1" + "".join(f" t={3 * (g - 1)} gear={g}" for g in range(2, gear + 1))
@@ -294,7 +311,7 @@ def turret_weight():
 
 
 if __name__ == "__main__":
-    jobs = [hand_brake, lambda: lever(1, "l"), lambda: lever(3, "r"), both_levers, belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, part_throttle, downhill, traverse, traverse_clutch, gun_stop, antenna, antenna_sway, wheel_limit, traverse_slope, turret_weight, lambda: soil(1), lambda: soil(2), second_pass, pull, deep_ruts, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
+    jobs = [losses, hand_brake, lambda: lever(1, "l"), lambda: lever(3, "r"), both_levers, belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, part_throttle, downhill, traverse, traverse_clutch, gun_stop, antenna, antenna_sway, wheel_limit, traverse_slope, turret_weight, lambda: soil(1), lambda: soil(2), second_pass, pull, deep_ruts, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
     turns = [(g, s) for g in range(1, 9) for s in (1, 2)]
     with ThreadPoolExecutor(3) as pool:
         for r in pool.map(lambda f: f(), jobs):

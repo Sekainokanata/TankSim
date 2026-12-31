@@ -23,13 +23,14 @@
 //   U / O           steer left / right and keep it: large radius, again: small radius, other side: straight
 //   J / L           turret by the oil motor (faster with the engine)      , / .  by the hand wheel
 //   P               lever of the turret drive: turret / off / bilge pump
-//   I / K           gun up / down     F  fire     Y  Pzgr. 39 / Sprgr. for the next loading     Space  machine gun     B  fan stage
+//   I / K           gun up / down     F  fire     Y  Pzgr. 39 / Sprgr. for the next loading     Space  machine gun
+//   B               clutches of the cooling fans in / out     Shift+B  their stage 1 / 2, while the engine stands
 //   T               time 1, 1/10, 1/100               H  show all, without shell, moving parts only
 //   M               sound: outside at the camera / at the driver's seat / off
 //   C               eyes of the crew: sight, gunner, commander at the slits, commander out of the hatch, loader, driver; Shift+C: back
 //   in the sight:   mouse  hand wheels of turret and gun     wheel  range     Z  scale of the gun / of the machine gun
 //                   left button  fire     right button  machine gun
-//   Home            back to the start
+//   Home            back to the start, the engine warm     Shift+Home  the same with a cold engine that stands
 
 #pragma once
 
@@ -37,6 +38,7 @@
 #include "GameFramework/Actor.h"
 #include "Antenna.h"
 #include "Controls.h"
+#include "EngineHeat.h"
 #include "HandCrank.h"
 #include "TigerDrive.h"
 #include "TigerMechanism.generated.h"
@@ -119,6 +121,22 @@ public:
 	/** Two-speed drive of the radiator fans (1 or 2). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "1", ClampMax = "2"))
 	int32 FanStage = 1;
+
+	/** Clutches of the radiator fans; out, they take no power, and the radiators cool little. Their sound goes on. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
+	bool bFans = true;
+
+	/** Lever of the cooling water: 1 all of it through the radiators, 0 none; below 0 the driver keeps 80 to 85 deg C with it. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "-1", ClampMax = "1"))
+	float WaterRegulator = -1.f;
+
+	/** Of the air, deg C: a cold engine is as warm as that. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "-40", ClampMax = "50"))
+	float AirTemperature = 20.f;
+
+	/** ResetPose and BeginDrive make the engine as cold as the air, on the ground it stands then; off: warm as after a drive, and it runs. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
+	bool bColdStart = false;
 
 	/** Foot plate of the gunner, + = left: 6 is all the way down. The oil gear then turns the turret by about 6 deg/s
 	 *  with the engine at 2,000 rpm, by 2.5 at idling, and less against a slope. */
@@ -260,6 +278,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	TArray<double> GetStartState() const;
 
+	/** For tests: cooling water and oil (deg C), oil pressure (kg/cm2), friction of the cold oil (N m), regulator (0..1), lost water (L),
+	 *  1 when too hot, 1 while it boils, turning of the fans (0..1); empty without a rig file that has the heat of the engine. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	TArray<double> GetHeatState() const;
+
+	/** For tests: runs the heat of the engine alone for so long (s), with the engine as it is now. */
+	UFUNCTION(BlueprintCallable, Category = "Tiger")
+	void SkipHeat(float Seconds) { StepHeat(FMath::Clamp(Seconds, 0.f, 36000.f)); }
+
 	/** For tests: the ground on the way of the sound: its length, height at the vehicle, below the listener, and at the highest place (m); how many places; s for which the tracks stay wet. */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	TArray<double> GetSoundLand() const;
@@ -371,6 +398,9 @@ private:
 	void StepDrive(double Seconds);
 	TigerDrive::FInput Pedals() const;
 	void StepControls(double Dt);
+	void StepHeat(double Dt);
+	int32 FansOn() const { return bFans ? FMath::Clamp(FanStage, 1, 2) : 0; }
+	FString HeatText() const;
 	void DriveKeys(float Seconds);
 	void MoveCamera(float Seconds);
 	void SetView(bool bAtVehicle);
@@ -448,6 +478,9 @@ private:
 	TigerDrive::FAntenna Antenna;
 	TigerDrive::FControls Controls;
 	bool bControlsPlaced = false;
+	TigerDrive::FEngineHeat Heat;
+	bool bHasHeat = false;                        // not in a rig file from before 2026-12-31
+	double FansTurn = 1.0;                        // 0..1 of their full speed, for the eye
 	double BilgeSpeed = 0;                        // deg of the crank per s, behind the claws
 	TUniquePtr<FTigerGround> Ground;
 	TUniquePtr<FTigerSoil> Soil;

@@ -1019,11 +1019,16 @@ namespace TigerDrive
 		return Rpm[K] + (Rpm[K + 1] - Rpm[K]) * (At - K);
 	}
 
-	double FDrive::FuelToTurn(double Rpm, int FanStage) const
+	double FDrive::FanTorque(double Rpm, int FanStage) const
 	{
-		const double Loss = P.EngineFriction + P.EngineFrictionPerRpm * Rpm, Turns = Rpm / P.FanRefRpm;
-		const double Aux = Rpm > 10 ? P.FanPower[FanStage == 2 ? 1 : 0] * Turns * Turns * Turns / (Rpm / ToRpm) : 0;
-		return (Loss + Aux) / (Curve(Rpm) + Loss);
+		const double Turns = Rpm / P.FanRefRpm;
+		return Rpm > 10 && FanStage > 0 ? P.FanPower[FanStage == 2 ? 1 : 0] * Turns * Turns * Turns / (Rpm / ToRpm) : 0;
+	}
+
+	double FDrive::FuelToTurn(double Rpm, int FanStage, double ColdDrag) const
+	{
+		const double Loss = P.EngineFriction + P.EngineFrictionPerRpm * Rpm;
+		return (Loss + FanTorque(Rpm, FanStage) + ColdDrag) / (Curve(Rpm) + Loss);
 	}
 
 	void FDrive::Drivetrain(double Dt, const FInput& In, const double Roll[2])
@@ -1049,8 +1054,8 @@ namespace TigerDrive
 
 		// engine: throttle, governor, idling; while shifting the driver matches the speed of the next gear
 		const double Loss = P.EngineFriction + P.EngineFrictionPerRpm * Rpm;
-		const double Turns = Rpm / P.FanRefRpm;
-		const double Aux = Crank > 1 ? P.FanPower[In.FanStage == 2 ? 1 : 0] * Turns * Turns * Turns / Crank : 0;
+		// besides the friction in the torque curve; Fuel stays the part of the full curve, so the heat of the engine counts these once
+		const double Aux = FanTorque(Rpm, In.FanStage) + In.ColdDrag;
 		const double Full = Curve(Rpm);
 		const double Hold = (Loss + Aux) / (Full + Loss);
 		double Throttle = Clamp(In.Throttle, 0, 1);
@@ -1177,8 +1182,8 @@ namespace TigerDrive
 		auto RpmAt = [&](int K, double V) { return V / Radius * Ratio(K) * ToRpm; };
 		auto Pull = [&](int K, double Rpm)
 		{
-			const double Turns = Rpm / P.FanRefRpm, W = Rpm / ToRpm, Loss = P.EngineFriction + P.EngineFrictionPerRpm * Rpm;
-			const double Torque = Foot * (Curve(Rpm) + Loss) - Loss - P.FanPower[In.FanStage == 2 ? 1 : 0] * Turns * Turns * Turns / W;
+			const double Loss = P.EngineFriction + P.EngineFrictionPerRpm * Rpm;
+			const double Torque = Foot * (Curve(Rpm) + Loss) - Loss - FanTorque(Rpm, In.FanStage) - In.ColdDrag;
 			return Torque * Ratio(K) / Radius;
 		};
 		// can move off in this gear, the clutch slipping up to about 1300 rpm

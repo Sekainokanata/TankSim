@@ -203,7 +203,8 @@ namespace TigerDrive
 		int Steer = 0;                       // 0 straight, 1 left large, 2 left small, 3 right large, 4 right small
 		bool bShifting = false;              // rings are out: no drive
 		bool bHold = false;                  // the driver brakes when the vehicle would roll back or the engine would turn too fast
-		int FanStage = 1;
+		int FanStage = 1;                    // of the cooling fans; 0: their clutches are out
+		double ColdDrag = 0;                 // N m more friction of the engine while its oil is cold (EngineHeat.h)
 		bool bIgnition = true;               // off: the engine runs out and the driver opens the clutch
 		double StartTime = -1;               // s since the starter's button while the engine starts (EngineStart.h), else < 0
 		int StartLevel = -1;                 // that start is by hand, with the flywheel this fast (FHandCrank::Level); < 0: the electric starter
@@ -297,7 +298,9 @@ namespace TigerDrive
 		/** Gravity less the mean acceleration over the last Step at a point of the vehicle (vehicle frame, m/s2). */
 		FVec PullAt(const FVec& Point) const;
 		/** The part of the full torque curve that keeps the engine at this speed without load. */
-		double FuelToTurn(double Rpm, int FanStage) const;
+		double FuelToTurn(double Rpm, int FanStage, double ColdDrag = 0) const;
+		/** What the cooling fans take from the engine, N m. */
+		double FanTorque(double Rpm, int FanStage) const;
 		double YawRate() const { return Spin.Z; }
 
 		double Crank = 0;                    // rad/s

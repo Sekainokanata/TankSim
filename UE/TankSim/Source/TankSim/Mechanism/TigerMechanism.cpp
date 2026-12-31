@@ -208,6 +208,29 @@ bool ATigerMechanism::Load()
 	ChAntennaTilt = Index.FindChecked(TEXT("antenna_tilt"));
 	const int32* const Hatch = Index.Find(TEXT("commander_hatch"));
 	ChHatch = Hatch ? *Hatch : INDEX_NONE;
+	auto ReadValues = [&Root](const TCHAR* Field, const TCHAR* What, auto& Out)
+	{
+		for (const auto& Pair : Root->GetObjectField(Field)->Values)
+		{
+			TArray<double> Numbers;
+			for (const TSharedPtr<FJsonValue>& V : Pair.Value->AsArray())
+			{
+				Numbers.Add(V->AsNumber());
+			}
+			const FString Name(Pair.Key);
+			if (!Out.Set(TCHAR_TO_UTF8(*Name), Numbers.GetData(), Numbers.Num()))
+			{
+				UE_LOG(LogTigerMechanism, Error, TEXT("the rig file has a value for the %s that the program does not know: %s"), What, *Name);
+				return false;
+			}
+		}
+		if (const char* Missing = Out.Missing())
+		{
+			UE_LOG(LogTigerMechanism, Error, TEXT("the rig file lacks the value %s of the %s"), UTF8_TO_TCHAR(Missing), What);
+			return false;
+		}
+		return true;
+	};
 	bHasControls = Root->HasField(TEXT("controls"));
 	if (bHasControls)
 	{
@@ -218,25 +241,20 @@ bool ATigerMechanism::Load()
 		ChHullGun[0] = Index.FindChecked(TEXT("hullmg_yaw"));
 		ChHullGun[1] = Index.FindChecked(TEXT("hullmg_pitch"));
 		Controls = TigerDrive::FControls();
-		for (const auto& Pair : Root->GetObjectField(TEXT("controls"))->Values)
+		if (!ReadValues(TEXT("controls"), TEXT("controls"), Controls))
 		{
-			TArray<double> Numbers;
-			for (const TSharedPtr<FJsonValue>& V : Pair.Value->AsArray())
-			{
-				Numbers.Add(V->AsNumber());
-			}
-			const FString Name(Pair.Key);
-			if (!Controls.Set(TCHAR_TO_UTF8(*Name), Numbers.GetData(), Numbers.Num()))
-			{
-				UE_LOG(LogTigerMechanism, Error, TEXT("the rig file has a value for the controls that the program does not know: %s"), *Name);
-				return false;
-			}
-		}
-		if (const char* Missing = Controls.Missing())
-		{
-			UE_LOG(LogTigerMechanism, Error, TEXT("the rig file lacks the value %s of the controls"), UTF8_TO_TCHAR(Missing));
 			return false;
 		}
+	}
+	bHasHeat = Root->HasField(TEXT("engine_heat"));
+	Heat = TigerDrive::FEngineHeat();
+	if (bHasHeat)
+	{
+		if (!ReadValues(TEXT("engine_heat"), TEXT("heat of the engine"), Heat))
+		{
+			return false;
+		}
+		Heat.Place(AirTemperature, !bColdStart);
 	}
 	{
 		const TSharedPtr<FJsonObject> Lever = Root->GetObjectField(TEXT("turret_lever"));
@@ -730,6 +748,11 @@ bool ATigerMechanism::BeginDrive()
 	Soil = bSoil ? MakeUnique<FTigerSoil>(*GetWorld()) : nullptr;
 	Ground = MakeUnique<FTigerGround>(GetWorld(), Soil.Get(), At.Z + 5.0);
 	Drive.Place(At.X, -At.Y, Yaw, *Ground);
+	if (bColdStart && bHasHeat)
+	{
+		bIgnition = false;                               // the crew has just got in
+		Drive.Crank = 0.0;
+	}
 	// from here on the actor on top gets the place of the vehicle; keep what it was turned or scaled besides
 	VehicleHome = VehicleStart;
 	VehicleStart = FTransform(FQuat::Identity, FVector::ZeroVector, VehicleHome.GetScale3D());
@@ -763,7 +786,8 @@ TigerDrive::FInput ATigerMechanism::Pedals() const
 	In.Steer = static_cast<int32>(ShownSteer);
 	In.bShifting = bGearChange && Shift < 1.0;
 	In.bHold = bAutoShift;
-	In.FanStage = FanStage;
+	In.FanStage = FansOn();
+	In.ColdDrag = bHasHeat ? Heat.ColdDrag : 0.0;
 	In.bIgnition = bIgnition;
 	In.StartTime = StartClock;
 	In.StartLevel = StartLevel;
@@ -927,7 +951,9 @@ void ATigerMechanism::Advance(float Seconds)
 		Channels[RingChannels[K]] = bStays ? RingsTo[K] : Out + RingsTo[K] * Part(Shift, 0.8, 1.0);
 	}
 	Channels[ChCrank] += Crank;
-	Channels[ChFan] += Crank * FanStages[FMath::Clamp(FanStage, 1, 2) - 1];
+	// the slipping clutch takes the fans along in about a second, they run out in some more: both guesses
+	FansTurn = FMath::Clamp(FansTurn + (bFans ? Dt / 1.0 : -Dt / 4.0), 0.0, 1.0);
+	Channels[ChFan] += Crank * FansTurn * FanStages[FMath::Clamp(FanStage, 1, 2) - 1];
 
 	StepTurret(Dt, WasShaft);
 	const FVector2D Hands = Crew ? Crew->Turn(Dt) : FVector2D::ZeroVector;       // of the gunner at the sight
@@ -935,6 +961,7 @@ void ATigerMechanism::Advance(float Seconds)
 	{
 		Channels[ChHatch] = HatchMax * Smooth(Crew->HatchOpen());
 	}
+	StepHeat(Dt);
 	StepControls(Dt);
 	// the gun stops at what stands on the hull: a hand wheel does not move it further in (the oil motor: TigerDrive.cpp)
 	const double Low = FMath::DegreesToRadians(Channels[ChElevation]);
@@ -969,6 +996,33 @@ void ATigerMechanism::Advance(float Seconds)
 	}
 }
 
+void ATigerMechanism::StepHeat(double Dt)
+{
+	if (!bHasHeat)
+	{
+		return;
+	}
+	TigerDrive::FHeatSeen Seen;
+	Seen.Rpm = bOnGround ? Drive.Crank * 30.0 / UE_DOUBLE_PI : EffectiveRpm();
+	Seen.Torque = bOnGround ? Drive.EngineTorque : 0.0;
+	Seen.Fuel = bOnGround ? Drive.Fuel : Drive.FuelToTurn(EffectiveRpm(), FansOn(), Heat.ColdDrag);
+	Seen.bIgnition = bIgnition || !bOnGround;
+	Seen.Fans = FansOn();
+	Seen.Speed = bOnGround ? Drive.ForwardSpeed() : 0.0;
+	Seen.Air = AirTemperature;
+	Seen.Regulator = WaterRegulator;
+	Heat.Step(Dt, Seen);
+}
+
+TArray<double> ATigerMechanism::GetHeatState() const
+{
+	if (!bHasHeat)
+	{
+		return {};
+	}
+	return {Heat.Water, Heat.Oil, Heat.OilPressure, Heat.ColdDrag, Heat.Lever, Heat.Lost, Heat.Overheated ? 1.0 : 0.0, Heat.Boiling ? 1.0 : 0.0, FansTurn};
+}
+
 /** Wheel, pedals, levers and gauges of the driver as he drives; the machine gun in the front plate. */
 void ATigerMechanism::StepControls(double Dt)
 {
@@ -988,6 +1042,9 @@ void ATigerMechanism::StepControls(double Dt)
 	Seen.Clutch = bOnGround ? Drive.Clutch : 1.0;
 	Seen.Rpm = bOnGround ? Drive.Crank * 30.0 / UE_DOUBLE_PI : EffectiveRpm();
 	Seen.Kmh = GetSpeedKmh();
+	Seen.bHeat = bHasHeat;
+	Seen.Water = Heat.Water;
+	Seen.Oil = Heat.OilPressure;
 	if (bControlsPlaced)
 	{
 		Controls.Step(Dt, Seen);
@@ -1086,6 +1143,12 @@ void ATigerMechanism::ResetPose()
 	StandTurret = TigerDrive::FTurret();
 	Antenna = TigerDrive::FAntenna();
 	bControlsPlaced = false;
+	bFans = true;
+	FansTurn = 1.0;
+	if (bHasHeat)
+	{
+		Heat.Place(AirTemperature, !bColdStart);
+	}
 	bHandBrake = false;
 	LeftBrakeLever = RightBrakeLever = VisorTurn = 0.f;
 	for (double& Value : Controls.Value)
@@ -1432,7 +1495,7 @@ void ATigerMechanism::SendSound(float Seconds)
 		{
 			M.Motion.wheel_load[0][K] = M.Motion.wheel_load[1][K] = 1.0;
 		}
-		M.Input.driver.throttle = Drive.FuelToTurn(EffectiveRpm(), FanStage);
+		M.Input.driver.throttle = Drive.FuelToTurn(EffectiveRpm(), FansOn(), bHasHeat ? Heat.ColdDrag : 0.0);
 		M.Input.driver.clutch_pedal = bGearChange && Shift < 1.0 ? 1.0 : 0.0;
 		M.Input.driver.steer = DriveSound::SteerOf(static_cast<int32>(ShownSteer));
 		M.FanStage = FanStage;
@@ -1749,9 +1812,10 @@ void ATigerMechanism::Bindings()
 	On(EKeys::MouseScrollUp, IE_Pressed, [Scroll] { Scroll(1); });
 	On(EKeys::MouseScrollDown, IE_Pressed, [Scroll] { Scroll(-1); });
 	On(EKeys::G, IE_Pressed, [this] { bAutoShift = !bAutoShift; });
-	On(EKeys::Home, IE_Pressed, [this]
+	On(EKeys::Home, IE_Pressed, [this, Shifted]
 	{
 		const bool bWasOnGround = bOnGround;
+		bColdStart = Shifted();
 		ResetPose();
 		HandThrottle = 0.f;
 		if (bWasOnGround && BeginDrive() && bAutoShift) { Gear = 1; }
@@ -1799,7 +1863,17 @@ void ATigerMechanism::Bindings()
 	Hold(EKeys::Delete, VisorTurn, -1.f);
 	On(EKeys::X, IE_Pressed, [this, Shifted] { if (Shifted()) { StartByHand(); } else { SwitchEngine(); } });
 	On(EKeys::P, IE_Pressed, [this] { TurretLever = (TurretLever + 1) % 3; });
-	On(EKeys::B, IE_Pressed, [this] { FanStage = FanStage == 1 ? 2 : 1; });
+	On(EKeys::B, IE_Pressed, [this, Shifted]
+	{
+		if (!Shifted())
+		{
+			bFans = !bFans;
+		}
+		else if (!bOnGround || Drive.Crank < 1.0)        // the gears of the fan drive are changed by hand in the engine bay
+		{
+			FanStage = FanStage == 1 ? 2 : 1;
+		}
+	});
 	On(EKeys::M, IE_Pressed, [this]
 	{
 		Hearing = Hearing == ETigerHearing::Off ? ETigerHearing::Outside
@@ -1821,6 +1895,18 @@ FString ATigerMechanism::EngineText() const
 	}
 	return HandCrank.Rpm < 0.5 ? FString(TEXT(" (off)")) : FString::Printf(TEXT(" (off, hand crank %.0f rpm%s)"), HandCrank.Rpm,
 		HandCrank.Enough() ? TEXT(", fast enough: pull the lever") : TEXT(""));
+}
+
+/** What the driver reads on his gauges, and what goes wrong with the cooling. */
+FString ATigerMechanism::HeatText() const
+{
+	if (!bHasHeat)
+	{
+		return FString();
+	}
+	const FString Lost = Heat.Lost >= 0.5 ? FString::Printf(TEXT(", %.0f l of water lost"), Heat.Lost) : FString();
+	return FString::Printf(TEXT("   engine: water %.0f C  oil %.0f C  %.1f kg/cm2%s%s"), Heat.Water, Heat.Oil, Heat.OilPressure,
+		Heat.Boiling ? TEXT("  BOILING") : Heat.Overheated ? TEXT("  TOO HOT") : TEXT(""), *Lost);
 }
 
 void ATigerMechanism::ShowStatus() const
@@ -1847,9 +1933,9 @@ void ATigerMechanism::ShowStatus() const
 		: !Sound->bReady ? FString(TEXT("loading"))
 		: FString::Printf(TEXT("%s %.0f dB"), Hearing == ETigerHearing::Driver ? TEXT("driver's seat") : TEXT("outside"), Sound->LevelDb);
 	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 0.f, FColor::Yellow, FString::Printf(
-		TEXT("engine %.0f rpm%s   gear %s   %s   %.1f km/h   sprockets L %.1f  R %.1f rpm   %s   turret %.1f deg   gun %.1f deg%s   fan stage %d   time x%g   sound %s"),
+		TEXT("engine %.0f rpm%s   gear %s   %s   %.1f km/h   sprockets L %.1f  R %.1f rpm   %s   turret %.1f deg   gun %.1f deg%s   fan stage %d%s   time x%g   sound %s"),
 		Rpm, *EngineText(), *GearText, SteerText[static_cast<int32>(ShownSteer)], GetSpeedKmh(), Left, Right, *Feet,
-		Channels[ChOil] + Channels[ChHand], Channels[ChElevation], RecoilClock >= 0.0 ? TEXT(", loading") : TEXT(""), FMath::Clamp(FanStage, 1, 2), TimeScale, *Heard));
+		Channels[ChOil] + Channels[ChHand], Channels[ChElevation], RecoilClock >= 0.0 ? TEXT(", loading") : TEXT(""), FMath::Clamp(FanStage, 1, 2), bFans ? TEXT("") : TEXT(" (off)"), TimeScale, *Heard));
 
 	const TigerDrive::FTurret& T = Turret();
 	const double Lever = Channels[ChSelector];
@@ -1867,6 +1953,6 @@ void ATigerMechanism::ShowStatus() const
 	// the engine keeps the messages by the low 32 bits of the key
 	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID() ^ 0x40000000u), 0.f, FColor::Yellow, FString::Printf(
 		TEXT("turret drive: %s   %.1f deg/s   oil %.0f bar%s%s"), *Coupled, FMath::RadiansToDegrees(T.Rate), FMath::Abs(T.Pressure) / 1e5,
-		T.Relief != 0.0 ? TEXT(" (safety valve open)") : TEXT(""), *Below));
+		T.Relief != 0.0 ? TEXT(" (safety valve open)") : TEXT(""), *(Below + HeatText())));
 	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID() ^ 0x20000000u), 0.f, FColor::Yellow, Shots->Status());
 }

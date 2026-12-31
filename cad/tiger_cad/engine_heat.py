@@ -89,6 +89,22 @@ def values() -> dict[str, list[float]]:
     return {a: [float(x) for x in v] if isinstance(v, (list, tuple)) else [float(v)] for a, v in out.items()}
 
 
+def fan_point(stage: int = 1, rpm: float = 3000, air: float = 20, behind: float = 20) -> tuple[float, float]:
+    """Flow (m3/s) and pressure (Pa) of one fan, where its curve meets the resistance; as FEngineHeat::Blow without the warm air that rises.
+
+    behind: deg C of the air behind the radiator, where the fans stand. The driving model has one power for all states, that of
+    cool air (25.8 kW for four fans with their losses); at 45 deg C it would be 8 % less, half a per cent of the engine.
+    """
+    v = values()
+    a, b = v["fan_curve"]
+    before, middle, after, _ = v["air_way"]
+    cold, warm = (353.05 / (t + 273.15) for t in (air, behind))
+    push = warm * a * (v["fan_ratio"][stage - 1] * rpm / 60) ** 2
+    flow = (push / (warm * b + before * warm ** 2 / cold + middle * 2 * warm ** 2 / (cold + warm) + after * warm)) ** 0.5
+    return flow, push - warm * b * flow ** 2
+
+
 if __name__ == "__main__":
+    print("# one fan at 3000 rpm: %.2f m3/s, %.0f Pa" % fan_point())
     for name, numbers in values().items():
         print(name, *(f"{v:.6g}" for v in numbers))
