@@ -32,7 +32,7 @@ def main() -> None:
                 Image.open(ppm).save(out / f"{name}.png")
             return name, p
         with ThreadPoolExecutor(3) as pool:
-            done = list(pool.map(one, [("field", "field", 11), ("soft", "soft", 13), ("turn", "field", 9, 6)]))
+            done = list(pool.map(one, [("field", "field", 11), ("soft", "soft", 13), ("turn", "field", 12, 5), ("soft_turn", "soft", 14, 6)]))
         for name, p in done:
             print(f"-- {name}\n{p.stdout}{p.stderr}", end="")
         sys.exit(any(p.returncode for _, p in done))
