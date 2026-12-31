@@ -86,6 +86,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "0", ClampMax = "1"))
 	float Brake = 0.f;
 
+	/** The locking lever at the left wall: holds both brakes, also with the engine off. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
+	bool bHandBrake = false;
+
+	/** Emergency steering levers beside the driver's seat, 0..1: each brakes one track and takes the steering wheel out of
+	 *  action while it is pulled. The keys add to these. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "0", ClampMax = "1"))
+	float LeftBrakeLever = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "0", ClampMax = "1"))
+	float RightBrakeLever = 0.f;
+
+	/** Turns the handwheel of the driver's visor: 1 opens the shields, -1 closes them. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "-1", ClampMax = "1"))
+	float VisorTurn = 0.f;
+
 	/** Shift between the forward gears by engine speed and slope, and hold the vehicle with the brakes when it would roll back. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
 	bool bAutoShift = true;
@@ -456,6 +471,7 @@ private:
 	TObjectPtr<UCameraComponent> Camera;
 	bool bVehicleView = false, bKeySteer = false;
 	float KeyThrottle = 0.f, KeyBrake = 0.f, HandThrottle = 0.f;
+	float KeyLever[2] = {};                       // of the emergency steering
 	double ViewYaw = 30.0, ViewPitch = -14.0, ViewDistance = 1100.0;
 	FVector ViewCentre = FVector::ZeroVector;
 };

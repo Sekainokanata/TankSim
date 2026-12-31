@@ -775,13 +775,13 @@ def controls(rig: Rig) -> None:
         for part in j["parts"]:
             chains.setdefault(part, []).append(joint)
     for part, joints in chains.items():
-        rig.move(f"ct_{part}", *joints)
+        rig.move(part if part in ct.SHIELDS else f"ct_{part}", *joints)
 
 
 def control_values() -> dict:
     """What Mechanism/Controls.cpp needs to move them as the vehicle is driven."""
     flat = lambda v: [float(x) for x in v] if isinstance(v, (list, tuple)) else [float(v)]  # noqa: E731
-    return {k: flat(p) for k, p in ((k, p.value) for k, p in ct.USE.items())} | {"wheel_small": [float(ct.WH.turn)]}
+    return {k: flat(p) for k, p in ((k, p.value) for k, p in ct.USE.items())} | {"wheel_small": [float(ct.WH.turn)], "visor_limits": list(ct.VISOR)}
 
 
 # -------------------------------------------------------------------- check --
@@ -833,6 +833,8 @@ def check(rig: Rig, where: np.ndarray, cases: list[dict]) -> dict:
         got = rig.pose(h)
         for n, _, m, _ in ct.assembly(h):
             note("controls", difference(got[f"ct_{n}"], m, n), (n, {k: round(v, 2) for k, v in h.items()}))
+        for n in ct.SHIELDS:
+            note("visor", difference(got[n], ct.pose(h)[n] @ np.array(rig.inst[n]["matrix"]), n), (n, round(h["visor_wheel"], 1)))
         # the shaft of the bevel gears in the turret stays in the coupling while turret and engine turn
         got = rig.pose(q | {"crank": t, "shaft": t})
         a, b = (got[n] @ inv(np.array(rig.inst[n]["matrix"])) for n in ("turret_bevel_1b", "prop_upper_driver"))
@@ -873,7 +875,7 @@ def covers(rig: Rig) -> dict:
     fixed = [n for n in rig.inst if still(n)]
     shell = [n for n in fixed if n.startswith(tuple(f"hull_{s}" for s in skin)) or
              rig.inst[n]["node"] in ("Turret", "Turret_carried", "Hull_carried", "Drivetrain_cases")]
-    shell += [n for n in rig.inst if n not in fixed and (rig.inst[n]["node"] == "Hull_carried" or n == "turret_cupola_hatch")]      # the antenna and the hatch, which move
+    shell += [n for n in rig.inst if n not in fixed and (rig.inst[n]["node"] == "Hull_carried" or n == "turret_cupola_hatch" or n in ct.SHIELDS)]      # the antenna, the hatch and the visor, which move
     return {"shell": shell, "fixed": fixed}
 
 
@@ -941,7 +943,7 @@ def main(out: Path) -> None:
     worst = check(rig, where, cases)
     for k, v in worst.items():
         print(f"  largest difference, {k}: {v[0]} mm at {v[1]}")
-    assert worst["rest"][0] < 0.02 and max(worst[k][0] for k in ("engine", "fan drives", "propeller shafts", "coupling", "gearbox to propeller shafts", "turret", "inside", "controls")) < 0.05, worst
+    assert worst["rest"][0] < 0.02 and max(worst[k][0] for k in ("engine", "fan drives", "propeller shafts", "coupling", "gearbox to propeller shafts", "turret", "inside", "controls", "visor")) < 0.05, worst
 
     ch, bodies = rig.channels, list(cases[0]["motion"])
     data = {

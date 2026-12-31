@@ -60,7 +60,8 @@ namespace DriveSound
 		}
 		Out.Input.driver.throttle = Drive.Fuel;
 		Out.Input.driver.clutch_pedal = In.bShifting || In.Gear == 0 ? 1 : 1 - Drive.Clutch;       // the model lets go at once
-		Out.Input.driver.brake_l = Out.Input.driver.brake_r = Drive.Braking;
+		Out.Input.driver.brake_l = Drive.BrakeOn[0];
+		Out.Input.driver.brake_r = Drive.BrakeOn[1];
 		Out.Input.driver.steer = SteerOf(In.Steer);
 		Out.FanStage = In.FanStage;
 		Out.Engine = !In.bIgnition ? (In.bHandCranks ? TANKSND_ENGINE_HAND_CRANK : TANKSND_ENGINE_STOP) : In.StartTime < 0 ? TANKSND_ENGINE_RUN

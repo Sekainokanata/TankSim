@@ -753,6 +753,12 @@ TigerDrive::FInput ATigerMechanism::Pedals() const
 	TigerDrive::FInput In;
 	In.Brake = FMath::Clamp(FMath::Max(Brake, KeyBrake), 0.f, 1.f);
 	In.Throttle = FMath::Clamp(FMath::Max3(Throttle, KeyThrottle, HandThrottle), 0.f, 1.f) * (1.0 - In.Brake);
+	if (bHasControls)
+	{
+		In.HandBrake = Controls.Value[TigerDrive::FControls::HandBrake];
+		In.SideBrake[0] = Controls.Value[TigerDrive::FControls::LeverLeft];
+		In.SideBrake[1] = Controls.Value[TigerDrive::FControls::LeverRight];
+	}
 	In.Gear = ShownGear;
 	In.Steer = static_cast<int32>(ShownSteer);
 	In.bShifting = bGearChange && Shift < 1.0;
@@ -822,6 +828,15 @@ void ATigerMechanism::Advance(float Seconds)
 	if (!bIgnition || StartClock >= 0.0)
 	{
 		Gear = 0;
+	}
+	if (bHasControls)
+	{
+		TigerDrive::FHands Pull;
+		Pull.bHandBrake = bHandBrake;
+		Pull.Lever[0] = FMath::Max(LeftBrakeLever, KeyLever[0]);
+		Pull.Lever[1] = FMath::Max(RightBrakeLever, KeyLever[1]);
+		Pull.Visor = VisorTurn;
+		Controls.Reach(Dt, Pull);
 	}
 	if (bOnGround)
 	{
@@ -1070,6 +1085,8 @@ void ATigerMechanism::ResetPose()
 	StandTurret = TigerDrive::FTurret();
 	Antenna = TigerDrive::FAntenna();
 	bControlsPlaced = false;
+	bHandBrake = false;
+	LeftBrakeLever = RightBrakeLever = VisorTurn = 0.f;
 	for (double& Value : Controls.Value)
 	{
 		Value = 0.0;                                    // the selector too, that stays where it is in neutral
@@ -1504,6 +1521,8 @@ void ATigerMechanism::DriveKeys(float Seconds)
 	};
 	Foot(KeyThrottle, Down(EKeys::W), 0.5f);
 	Foot(KeyBrake, Down(EKeys::S), 0.4f);
+	KeyLever[0] = Down(EKeys::Q) ? 1.f : 0.f;          // Controls.cpp gives the pull its time
+	KeyLever[1] = Down(EKeys::E) ? 1.f : 0.f;
 	const bool bLeft = Down(EKeys::A), bRight = Down(EKeys::D);
 	if (bLeft != bRight)
 	{
@@ -1768,6 +1787,9 @@ void ATigerMechanism::Bindings()
 	Hold(EKeys::Right, HullYawRate, -10.f);
 	Hold(EKeys::Up, HullPitchRate, 10.f);
 	Hold(EKeys::Down, HullPitchRate, -10.f);
+	On(EKeys::End, IE_Pressed, [this] { bHandBrake = !bHandBrake; });
+	Hold(EKeys::Insert, VisorTurn, 1.f);
+	Hold(EKeys::Delete, VisorTurn, -1.f);
 	On(EKeys::X, IE_Pressed, [this, Shifted] { if (Shifted()) { StartByHand(); } else { SwitchEngine(); } });
 	On(EKeys::P, IE_Pressed, [this] { TurretLever = (TurretLever + 1) % 3; });
 	On(EKeys::B, IE_Pressed, [this] { FanStage = FanStage == 1 ? 2 : 1; });
@@ -1807,15 +1829,19 @@ void ATigerMechanism::ShowStatus() const
 	const double Rpm = bOnGround ? Drive.Crank * 30.0 / UE_DOUBLE_PI : EffectiveRpm();
 	const double Left = bOnGround ? Drive.Side[0] * 30.0 / UE_DOUBLE_PI : Sides.X * Rpm;
 	const double Right = bOnGround ? Drive.Side[1] * 30.0 / UE_DOUBLE_PI : Sides.Y * Rpm;
-	const FString Pedals = !bOnGround ? FString(TEXT("on the stand")) : FString::Printf(TEXT("throttle %.0f %%  brake %.0f %%  clutch %.0f %%%s"),
-		100.f * FMath::Max3(Throttle, KeyThrottle, HandThrottle), 100.f * FMath::Max(Brake, KeyBrake), 100.0 * Drive.Clutch,
+	const TigerDrive::FInput Now = Pedals();
+	const FString Levers = Now.SideBrake[0] > 0.05 || Now.SideBrake[1] > 0.05
+		? FString::Printf(TEXT("  emergency levers L %.0f %% R %.0f %%"), 100.0 * Now.SideBrake[0], 100.0 * Now.SideBrake[1]) : FString();
+	const FString Feet = !bOnGround ? FString(TEXT("on the stand")) : FString::Printf(TEXT("throttle %.0f %%  brake %.0f %%%s%s  clutch %.0f %%%s"),
+		100.f * FMath::Max3(Throttle, KeyThrottle, HandThrottle), 100.f * FMath::Max(Brake, KeyBrake),
+		bHandBrake ? TEXT("  HAND BRAKE") : TEXT(""), *Levers, 100.0 * Drive.Clutch,
 		bAutoShift ? TEXT("  shifts by itself") : TEXT(""));
 	const FString Heard = Hearing == ETigerHearing::Off ? FString(TEXT("off")) : TimeScale < 0.999f ? FString(TEXT("off in slow motion"))
 		: !Sound->bReady ? FString(TEXT("loading"))
 		: FString::Printf(TEXT("%s %.0f dB"), Hearing == ETigerHearing::Driver ? TEXT("driver's seat") : TEXT("outside"), Sound->LevelDb);
 	GEngine->AddOnScreenDebugMessage(static_cast<uint64>(GetUniqueID()), 0.f, FColor::Yellow, FString::Printf(
 		TEXT("engine %.0f rpm%s   gear %s   %s   %.1f km/h   sprockets L %.1f  R %.1f rpm   %s   turret %.1f deg   gun %.1f deg%s   fan stage %d   time x%g   sound %s"),
-		Rpm, *EngineText(), *GearText, SteerText[static_cast<int32>(ShownSteer)], GetSpeedKmh(), Left, Right, *Pedals,
+		Rpm, *EngineText(), *GearText, SteerText[static_cast<int32>(ShownSteer)], GetSpeedKmh(), Left, Right, *Feet,
 		Channels[ChOil] + Channels[ChHand], Channels[ChElevation], RecoilClock >= 0.0 ? TEXT(", loading") : TEXT(""), FMath::Clamp(FanStage, 1, 2), TimeScale, *Heard));
 
 	const TigerDrive::FTurret& T = Turret();

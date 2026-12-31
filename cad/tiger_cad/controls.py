@@ -9,7 +9,7 @@ there and are estimated. `moves()` lists every joint with its axis, travel and c
 """
 from __future__ import annotations
 
-from math import asin, cos, degrees, hypot, radians, sin
+from math import acos, asin, cos, degrees, hypot, radians, sin
 
 import numpy as np
 from build123d import Axis, Box, Circle, Compound, Cylinder, Edge, Face, Plane, Pos, Rot, Solid, Sphere, Text, Vector, Wire, extrude, fillet
@@ -1139,9 +1139,21 @@ def density(part: str, material: str) -> float:
 
 
 DRUM_C = np.array([520.0, 972.0])                             # axis of the brakes
+SHIELDS = ("hull_visor_upper", "hull_visor_lower")             # parts of the hull (hull.visor_shield) that the driver moves
+
+
+def shield_shift(wheel: float) -> float:
+    """How far (mm) each shield of the visor goes from its place in the CAD, away from the slit, for the handwheel
+    (deg, + = clockwise = open). Cams between closed, 0 deg, and wide open, 180 deg."""
+    half = DR.shield_lift / 2
+    rest = degrees(acos(1 - hu.FF.visor_slit / 2 / half))
+    return half * (1 - cos(radians(min(max(rest + wheel * DR.shield_cam / 360, 0.0), 180.0)))) - hu.FF.visor_slit / 2
+
+
+VISOR = tuple((a - degrees(acos(1 - hu.FF.visor_slit / DR.shield_lift))) * 360 / DR.shield_cam for a in (0, 180))       # handwheel: closed, open
 LIMITS = {"wheel": (-WH.turn, WH.turn), "pedal_brake": (0, 1), "pedal_clutch": (0, 1), "pedal_gas": (0, 1), "lever_L": (0, 1), "lever_R": (0, 1), "hand_brake": (0, 1),
           "gear_select": (0, 7), "direction": (-1, 1), "hand_gas": (0, 1), **{f"needle_{n}": tuple(map(float, r)) for n, r in RANGE.items()},
-          "visor_wheel": (-360, 360), "hullmg_yaw": (-MG.yaw_right, MG.yaw_left), "hullmg_pitch": (-MG.pitch_down, MG.pitch_up)}
+          "visor_wheel": VISOR, "hullmg_yaw": (-MG.yaw_right, MG.yaw_left), "hullmg_pitch": (-MG.pitch_down, MG.pitch_up)}
 """Channels, with what they may be: degrees, share of the travel, gear less one, or what the instrument shows."""
 MG_PARTS = ("hullmg_ball", "hullmg_gun", "hullmg_sight", "hullmg_eyecup", "hullmg_frame", "hullmg_pads", "hullmg_bag")
 
@@ -1223,6 +1235,8 @@ def moves() -> list[dict]:
     m = _visor_wheel()
     f = (m @ [0, 0, INNER, 1])[:3]
     add(["visor_wheel"], "rotate", tuple(float(v) for v in f), m[:3, 2], "visor_wheel", 1.0)
+    for n, k in zip(SHIELDS, (1, -1)):
+        add([n], "slide", (0, 0, 0), k * M_VISOR[:3, 1], "visor_wheel", shield_shift, VISOR)
     # machine gun: yaw to the left, then pitch up, as mg_pose
     add(list(MG_PARTS), "rotate", tuple(map(float, BALL)), (0, 0, 1), "hullmg_yaw", 1.0)
     add(list(MG_PARTS), "rotate", tuple(map(float, BALL)), y, "hullmg_pitch", -1.0)

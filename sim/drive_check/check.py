@@ -98,6 +98,33 @@ def slope(angle: int, climbs: bool):
     return f"slope {angle} deg", (up > 5) == climbs and (not climbs or slip < 0.01), f"climbs {up:.1f} m, on the brake creeps {slip * 1000:.1f} mm in 2 s"
 
 
+def hand_brake():
+    """Up a slope, then the engine off and the gears out: the hand brake holds the vehicle, and without it it rolls back."""
+    up = "t=0 gear=1 throttle=1 t=20 throttle=0 brake=1 t=23 gear=0 engine=0"
+    held, free = (run("slope:20", f"{up} hand={h} t=24 brake=0 t=34 end=1") for h in (1, 0))
+    k = np.searchsorted(held["t"], 25)
+    creep, back = (abs(r["x"][-1] - r["x"][k]) for r in (held, free))
+    return "hand brake on 20 deg, engine off", creep < 0.01 and back > 5, f"creeps {creep * 1000:.1f} mm in 9 s; without it {back:.1f} m back"
+
+
+def lever(gear: int, side: str):
+    """Emergency steering (D 656/23 p. 28) on the field: one track braked, the other one runs faster."""
+    up = "t=0 gear=1 throttle=1" + "".join(f" t={3 * (g - 1)} gear={g}" for g in range(2, gear + 1))
+    r = run("soil:1:flat", f"{up} t=14 lever_{side}=1 t=20 end=1")
+    a, b = np.searchsorted(r["t"], (13.8, 19.5))
+    braked, other = (r[f"side_{k}"][b] / r["side_l"][a] for k in (side, "r" if side == "l" else "l"))
+    rate = r["yaw_rate"][b] * (1 if side == "l" else -1)
+    radius = r["speed"][b] / abs(rate)
+    return f"emergency lever {side.upper()} in gear {gear}", braked < 0.9 and other > 1.1 and rate > 0.05 and radius < 15, \
+        f"braked track {100 * braked:.0f} %, other one {100 * other:.0f} % of the speed before, radius {radius:.0f} m"
+
+
+def both_levers():
+    r = run("flat", "t=0 gear=1 throttle=0.7 t=2.5 gear=2 t=5 gear=3 t=14 throttle=0 lever_l=1 lever_r=1 t=20 end=1")
+    k = np.searchsorted(r["t"], 14)
+    return "both levers together", r["speed"][-1] < 0.01 and abs(np.degrees(r["yaw"][-1] - r["yaw"][k])) < 1, f"stands after {r['x'][-1] - r['x'][k]:.1f} m, straight"
+
+
 def step():
     # the manual: climbs 0.79 m
     r = run("step:6:0.79", "t=0 gear=1 throttle=1 t=25 end=1")
@@ -267,7 +294,7 @@ def turret_weight():
 
 
 if __name__ == "__main__":
-    jobs = [belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, part_throttle, downhill, traverse, traverse_clutch, gun_stop, antenna, antenna_sway, wheel_limit, traverse_slope, turret_weight, lambda: soil(1), lambda: soil(2), second_pass, pull, deep_ruts, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
+    jobs = [hand_brake, lambda: lever(1, "l"), lambda: lever(3, "r"), both_levers, belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, part_throttle, downhill, traverse, traverse_clutch, gun_stop, antenna, antenna_sway, wheel_limit, traverse_slope, turret_weight, lambda: soil(1), lambda: soil(2), second_pass, pull, deep_ruts, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
     turns = [(g, s) for g in range(1, 9) for s in (1, 2)]
     with ThreadPoolExecutor(3) as pool:
         for r in pool.map(lambda f: f(), jobs):

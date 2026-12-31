@@ -7,17 +7,17 @@ namespace TigerDrive
 {
 	namespace
 	{
-		enum EValue { WheelLarge, WheelSmall, WheelRate, FootTime, HandRate, NeedleTime, OilIdle, OilRun, OilMost, WaterWarm, WaterCooling, WaterAir };
+		enum EValue { WheelLarge, WheelSmall, WheelRate, FootTime, HandRate, NeedleTime, OilIdle, OilRun, OilMost, WaterWarm, WaterCooling, WaterAir, LeverTime, VisorRate, VisorLimits };
 
 		double Held(double X, double Low, double High) { return X < Low ? Low : X > High ? High : X; }
 		double Toward(double X, double To, double Most) { return X + Held(To - X, -Most, Most); }
 	}
 
 	const char* const FControls::Names[Channels] = {"wheel", "pedal_brake", "pedal_clutch", "pedal_gas", "gear_select", "direction", "hand_gas",
-		"needle_rev", "needle_speed", "needle_temp", "needle_oil"};
+		"hand_brake", "lever_L", "lever_R", "visor_wheel", "needle_rev", "needle_speed", "needle_temp", "needle_oil"};
 	const char* const FControls::ValueNames[Count] = {"wheel_large", "wheel_small", "wheel_rate", "foot_time", "hand_rate", "needle_time",
-		"oil_idle", "oil_run", "oil_most", "water", "water_cooling", "water_air"};
-	const int FControls::Sizes[Count] = {1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1};
+		"oil_idle", "oil_run", "oil_most", "water", "water_cooling", "water_air", "lever_time", "visor_rate", "visor_limits"};
+	const int FControls::Sizes[Count] = {1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 2};
 
 	bool FControls::Set(const char* Name, const double* Numbers, int Number)
 	{
@@ -67,10 +67,14 @@ namespace TigerDrive
 		Out[HandGas] = Hand;
 		Out[GearSelect] = S.Gear == 0 ? Value[GearSelect] : std::fabs(static_cast<double>(S.Gear)) - 1;      // in neutral it stays where it is
 		Out[Direction] = S.Gear > 0 ? 1 : S.Gear < 0 ? -1 : 0;
+		for (int K = HandBrake; K <= VisorWheel; ++K)
+		{
+			Out[K] = Value[K];                                        // by Reach()
+		}
 		Out[NeedleRev] = S.Rpm;
 		Out[NeedleSpeed] = std::fabs(S.Kmh);
-		Out[NeedleTemp] = Water;
-		Out[NeedleOil] = OilPressure(S.Rpm);
+		Out[NeedleTemp] = S.bHeat ? S.Water : Water;
+		Out[NeedleOil] = S.bHeat ? S.Oil : OilPressure(S.Rpm);
 	}
 
 	void FControls::Place(const FSeen& Seen)
@@ -79,6 +83,22 @@ namespace TigerDrive
 		double To[Channels];
 		Goals(Seen, To);
 		std::memcpy(Value, To, sizeof(To));
+	}
+
+	void FControls::Reach(double Dt, const FHands& Hands)
+	{
+		const double Most = Dt / Values[LeverTime][0];
+		Value[HandBrake] = Toward(Value[HandBrake], Hands.bHandBrake ? 1 : 0, Most);
+		Value[LeverLeft] = Toward(Value[LeverLeft], Held(Hands.Lever[0], 0, 1), Most);
+		Value[LeverRight] = Toward(Value[LeverRight], Held(Hands.Lever[1], 0, 1), Most);
+		Value[VisorWheel] = Held(Value[VisorWheel] + Held(Hands.Visor, -1, 1) * Values[VisorRate][0] * Dt, Values[VisorLimits][0], Values[VisorLimits][1]);
+	}
+
+	double FControls::VisorOpen() const
+	{
+		// both shields go with cams, half a turn from closed to open
+		const double Way = (Value[VisorWheel] - Values[VisorLimits][0]) / (Values[VisorLimits][1] - Values[VisorLimits][0]);
+		return 0.5 - 0.5 * std::cos(Held(Way, 0, 1) * 3.14159265358979323846);
 	}
 
 	void FControls::Step(double Dt, const FSeen& Seen)
