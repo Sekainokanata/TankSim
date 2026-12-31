@@ -87,6 +87,7 @@ namespace TigerDrive
 			void Drawn() { bChanged = false; From[0] = From[1] = Cells; To[0] = To[1] = -1; }
 			float Depth[Cells][Cells] = {};
 			unsigned char Print[Cells][Cells][4] = {};   // of the links there, see TigerPrint.h
+			float Heap[Cells][Cells] = {};               // loose soil that a sliding track pushed there, m; only to be seen, nothing drives over it
 		};
 
 		FRuts() = default;
@@ -100,13 +101,17 @@ namespace TigerDrive
 		/** The print at a point; null where no tile is. */
 		const unsigned char* PointPrint(int I, int J) const;
 		bool Has(int TileI, int TileJ) const { return Find(TileI, TileJ) >= 0; }
-		/** Press a line across the track down to this depth: Half to each side of (X, Y) along the unit (Lx, Ly). Track: 0 left, 1 right, -1 something else. */
-		void Press(double X, double Y, double Lx, double Ly, double Half, double To, int Track = -1);
+		/** Press a line across the track down to this depth: Half to each side of (X, Y) along the unit (Lx, Ly). Track: 0 left, 1 right, -1 something else.
+		 *  Returns the loose soil that lay there (m3) and is gone now. */
+		double Press(double X, double Y, double Lx, double Ly, double Half, double To, int Track = -1);
 		/**
 		 * The links that leave the ground on this line keep their print: (Ax, Ay) forward, Phase the place of the line
 		 * in a link (0 rear pin .. 1 front pin), Period the length of a print (m), Slip as in TigerPrint.h. Only where it is pressed.
 		 */
 		void Mark(double X, double Y, double Ax, double Ay, double Half, double Phase, double Period, double Slip, bool bScraped, int Sd);
+		double PointHeap(int I, int J) const;
+		/** Push so much soil (m3) into a pile with this slope along the way Long (m), from the side Half of a track at (X, Y) outwards; (Ax, Ay) forward, Out 1 to the left, -1 to the right. */
+		void Shove(double X, double Y, double Ax, double Ay, double Half, double Long, int Out, double Volume, double Slope);
 		int Num() const { return Count < Most ? Count : Most; }
 		FTile& Tile(int K) { return Tiles[K]; }
 
@@ -224,6 +229,7 @@ namespace TigerDrive
 		double Sink = 0;                     // depth of the pressed ground under the wheel (m)
 		int Soil = 0;
 		double AxleX = 0, AxleZ = 0;         // vehicle frame
+		double Side = 0, Way = 0, Picked = 0;      // since soil was last pushed aside: slid to the left (m), rolled (m), loose soil met (m3)
 	};
 
 	/** The ground along one track in the vehicle frame, from the front to the rear. */
@@ -315,7 +321,7 @@ namespace TigerDrive
 		double Curve(double Rpm) const;
 		double Contact(IGround& Ground, const FVec& Centre, double Radius, double Reach, FVec& Normal, FVec& Point) const;
 		void TightTrack(const FWheel* Row, double* Fx, double* Fz, double* Lift) const;
-		double Settle(IGround& Ground, int Sd, const FVec& Foot, const FVec& Ahead, double Load, double Dt, double& Sink, int& Soil, FVec& Hold);
+		double Settle(IGround& Ground, int Sd, const FVec& Foot, const FVec& Ahead, double Load, double Dt, double& Sink, int& Soil, FVec& Hold, double& Picked);
 		void Push(const FVec& Force, const FVec& Point);
 		double LinkPhase(int Sd, double X) const;       // place of a point of the lower run in its link, in pitches, X in the vehicle frame
 

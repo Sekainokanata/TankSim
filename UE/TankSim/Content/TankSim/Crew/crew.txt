@@ -22,6 +22,14 @@ sight.air_temperature 288.15
 sight.traverse_turn 0.5
 sight.elevation_turn 0.97
 sight.turns 2
+ball.power 1.75
+ball.field 18
+ball.zero 200
+ball.spike 15.3 13.9
+ball.gap 18.9
+ball.stroke 0.9
+ball.pupil 0.0044
+ball.fastest 40
 gunner.frame 1
 gunner.pivot -1.628 0.48 2.37
 gunner.forward 0.06
@@ -34,8 +42,8 @@ gunner.lamp 40 2600
 gunner.white 3000
 commander.frame 1
 commander.pivot -2.348 0.54 2.71
-commander.forward 0.225
-commander.stoop 0.16
+commander.forward 0.18
+commander.stoop 0.217
 commander.yaw -180 180
 commander.pitch -9 9
 commander.look 0 0
@@ -77,6 +85,17 @@ driver.back_exposure -2
 driver.lamp_at -0.15 0.33 1.69
 driver.lamp 15 5000
 driver.white 5500
+radio.frame 0
+radio.pivot -0.46 -0.64 1.49
+radio.forward 0.06
+radio.stoop 0
+radio.yaw -100 130
+radio.pitch -70 25
+radio.look 60 -8
+radio.outside 0
+radio.lamp_at -0.25 -0.75 1.7
+radio.lamp 15 5000
+radio.white 5500
 view.wide 80
 view.near 2
 view.hatch_time 1.2
@@ -84,4 +103,6 @@ view.slit_exposure 2
 sight.hole_radius 0.007 0.012 0.0185 0.026
 sight.hole_front 0.022 0.044 0.071 0.103
 sight.hole_rear 0.135
+ball.at 0.3419 -0.46 1.6204
+ball.objective -0.046 0.07 0
 view.lamps -1.934 0.727 2.51 -1.0620791 0.489 2.42289306 -1.4020791 0.7 2.47674377 -1.3700791 -0.78 2.47167546

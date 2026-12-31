@@ -97,12 +97,20 @@ def across(a):
     return np.array([-np.sin(a), np.cos(a), 0.0])
 
 
-def crop(near: bool, seed: int) -> Mesh:
-    """Near: half a metre square, three drilled rows along X. Far: a square metre of broad tufts of the same look."""
+TILE, DRILL = 0.7, 0.175                                # m; Unreal lays the near crop on a grid of 63 m / 90, and four drilled rows fill it
+
+
+def crop(kind: str, half: int, seed: int) -> Mesh:
+    """Drilled rows along X; two meshes on the same place (half 0, 1) take turns with the rows. The origin is the middle of the first tile.
+
+    near: a tile, stalks with leaves and ears. mid: four tiles, the others to the east and south, as the grid goes on in Unreal; each stalk a strip of the width that a pixel has there.
+    far: a square metre and more of broader strips; tops of one height, or each tuft looks like a small tree.
+    """
     rng, m = np.random.default_rng(seed), Mesh()
-    if near:
-        for row in (-0.167, 0.0, 0.167):
-            for x in np.linspace(-0.25, 0.25, 12) + rng.normal(0, 0.012, 12):
+    rows = lambda n: (TILE / 2 - (np.arange(half, n, 2) + 0.5) * DRILL).tolist()  # noqa: E731, from north to south
+    if kind == "near":
+        for row in rows(4):
+            for x in (np.arange(18) + 0.5) * TILE / 18 - TILE / 2 + rng.normal(0, 0.012, 18):
                 own, a = rng.random(), rng.uniform(0, 2 * np.pi)
                 foot = [x, row + rng.normal(0, 0.012), -0.03]
                 high = rng.uniform(0.80, 0.95)
@@ -115,13 +123,19 @@ def crop(near: bool, seed: int) -> Mesh:
                     b = rng.uniform(0, 2 * np.pi)
                     base = stalk[0] + (stalk[-1] - stalk[0]) * at
                     m.ribbon(bent(base, rng.uniform(0.18, 0.30), 0.5, b, 4, rng.uniform(1.0, 2.2)), [0.010, 0.013, 0.009, 0.0], across(b), 0, own)
+    elif kind == "mid":
+        for row in rows(8):
+            for x in (np.arange(20) + rng.uniform(0, 1, 20)) * TILE / 10 - TILE / 2:
+                own, a = rng.random(), rng.uniform(0, 2 * np.pi)
+                stalk = bent([x, row + rng.normal(0, 0.02), -0.03], rng.uniform(0.78, 0.95), 0.12, a, 2)
+                m.ribbon(stalk, [0.030, 0.022], across(a), 0, own)
+                m.ribbon(bent(stalk[-1], rng.uniform(0.08, 0.12), 0.3, a, 2), [0.030, 0.0], across(a), 1, own)
     else:
-        for x, y in rng.uniform(-0.55, 0.55, (30, 2)):      # tops of one height and broad, or each tuft looks like a small tree
+        for x, y in rng.uniform(-0.55, 0.55, (46, 2)):
             own, a = rng.random(), rng.uniform(0, 2 * np.pi)
-            stalk = bent([x, y, -0.03], rng.uniform(0.86, 0.94), 0.12, a, 2)
-            m.ribbon(stalk, [0.09, 0.11], across(a), 0, own)
-            for shift in (-0.03, 0.03):
-                m.ribbon(bent(stalk[-1] + shift * across(a), rng.uniform(0.06, 0.11), 0.3, a, 2), [0.055, 0.0], across(a), 1, own)
+            stalk = bent([x, y, -0.03], rng.uniform(0.82, 0.94), 0.12, a, 2)
+            m.ribbon(stalk, [0.060, 0.055], across(a), 0, own)
+            m.ribbon(bent(stalk[-1], rng.uniform(0.07, 0.12), 0.3, a, 2), [0.055, 0.0], across(a), 1, own)
     return m
 
 
@@ -220,8 +234,8 @@ def stone(seed: int, flat: float, fine: int) -> Mesh:
 def main() -> None:
     made = {}
     for k in range(2):
-        made[f"crop_near_{k}"] = crop(True, 10 + k)
-        made[f"crop_far_{k}"] = crop(False, 20 + k)
+        for n, kind in enumerate(("near", "far", "mid")):
+            made[f"crop_{kind}_{k}"] = crop(kind, k, 10 + 10 * n + k if n < 2 else 80 + k)
         made[f"grass_near_{k}"] = grass(True, 30 + k)
         made[f"grass_far_{k}"] = grass(False, 40 + k)
         made[f"flowers_{k}"] = flowers(50 + k)

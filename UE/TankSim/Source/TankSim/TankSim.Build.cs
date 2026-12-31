@@ -22,6 +22,21 @@ public class TankSim : ModuleRules
 		PublicAdditionalLibraries.Add(TankSndLib);
 		ExternalDependencies.Add(TankSndLib);
 
+		// Files that are no assets and that the packaged game reads (docs/standalone.md).
+		foreach (string Name in new string[] { "Rig/tiger131_rig.json", "Crew/crew.txt", "Shots/shots.txt", "Terrain/tunisia_soil.r8" })
+		{
+			RuntimeDependencies.Add("$(ProjectDir)/Content/TankSim/" + Name, StagedFileType.UFS);
+		}
+		if (Target.Type == TargetType.Game)
+		{
+			// The sound library reads its data by itself, so they lie as plain files beside the program: TankVehicleSoundComponent.cpp, BeginPlay.
+			string Data = Path.Combine(TankSnd, "data");
+			foreach (string Name in Directory.EnumerateFiles(Data, "*", SearchOption.AllDirectories))
+			{
+				RuntimeDependencies.Add("$(TargetOutputDir)/tanksnd/" + Path.GetRelativePath(Data, Name).Replace('\\', '/'), Name, StagedFileType.NonUFS);
+			}
+		}
+
 		// Uncomment if you are using online features
 		// PrivateDependencyModuleNames.Add("OnlineSubsystem");
 

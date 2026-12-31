@@ -15,6 +15,7 @@
 #include "TigerShots.generated.h"
 
 class UInstancedStaticMeshComponent;
+class ULightComponent;
 class UMaterialInstanceDynamic;
 class UStaticMeshComponent;
 class UTextureRenderTargetVolume;
@@ -102,6 +103,9 @@ public:
 	/** For each cloud that the processor solves. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger", meta = (ClampMin = "1", ClampMax = "64"))
 	int32 CloudCores = 64;
+	/** They take the sun from the ground and from what stands on it (cad/ue/shot_shadow.hlsl). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
+	bool bCloudShadows = true;
 	/** For tests: without it a cloud stays as it was in its first moment and goes after 10 s. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tiger")
 	bool bSolveClouds = true;
@@ -118,6 +122,10 @@ private:
 	TArray<TObjectPtr<UTextureRenderTargetVolume>> CloudTextures;       // two for each box
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> CloudLooks;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> CloudShade;                    // light function of the sun
+	UPROPERTY(Transient)
+	TObjectPtr<ULightComponent> Shaded;
 	UPROPERTY(Transient)
 	TObjectPtr<UInstancedStaticMeshComponent> Balls;
 	UPROPERTY(Transient)

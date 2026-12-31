@@ -1001,8 +1001,9 @@ void ATigerMechanism::StepControls(double Dt)
 	{
 		Channels[ChControls[K]] = Controls.Value[K];
 	}
-	HullGunYaw = FMath::Clamp(HullGunYaw + HullYawRate * static_cast<float>(Dt), static_cast<float>(HullGunLimits[0].X), static_cast<float>(HullGunLimits[0].Y));
-	HullGunPitch = FMath::Clamp(HullGunPitch + HullPitchRate * static_cast<float>(Dt), static_cast<float>(HullGunLimits[1].X), static_cast<float>(HullGunLimits[1].Y));
+	const FVector2D Swing = FVector2D(HullYawRate, HullPitchRate) + (Crew ? Crew->TurnHullGun(Dt) : FVector2D::ZeroVector);
+	HullGunYaw = FMath::Clamp(HullGunYaw + static_cast<float>(Swing.X * Dt), static_cast<float>(HullGunLimits[0].X), static_cast<float>(HullGunLimits[0].Y));
+	HullGunPitch = FMath::Clamp(HullGunPitch + static_cast<float>(Swing.Y * Dt), static_cast<float>(HullGunLimits[1].X), static_cast<float>(HullGunLimits[1].Y));
 	Channels[ChHullGun[0]] = HullGunYaw;
 	Channels[ChHullGun[1]] = HullGunPitch;
 }
@@ -1644,7 +1645,7 @@ void ATigerMechanism::SetCrewView(int32 View)
 		HearingBefore = Hearing;
 	}
 	Crew->Go(To);
-	bCoaxTrigger = false;                              // the button may come up in another view
+	bCoaxTrigger = bHullTrigger = false;               // the button may come up in another view
 	if (Hearing != ETigerHearing::Off)
 	{
 		Hearing = To == ETigerCrewView::None ? HearingBefore
@@ -1725,7 +1726,13 @@ void ATigerMechanism::Bindings()
 	};
 	On(EKeys::C, IE_Pressed, [this, Shifted] { StepCrewView(Shifted() ? -1 : 1); });
 	On(EKeys::Z, IE_Pressed, [this] { if (InSight()) { Crew->NextScale(); } });
-	On(EKeys::LeftMouseButton, IE_Pressed, [this] { if (InSight()) { Fire(); } });
+	auto AtHullGun = [this] { return Crew && Crew->View() == ETigerCrewView::HullSight; };
+	On(EKeys::LeftMouseButton, IE_Pressed, [this, AtHullGun]
+	{
+		if (InSight()) { Fire(); }
+		if (AtHullGun()) { bHullTrigger = true; }
+	});
+	On(EKeys::LeftMouseButton, IE_Released, [this, AtHullGun] { if (AtHullGun()) { bHullTrigger = false; } });
 	On(EKeys::RightMouseButton, IE_Pressed, [this] { if (InSight()) { bCoaxTrigger = true; } });
 	On(EKeys::RightMouseButton, IE_Released, [this] { bCoaxTrigger = false; });
 	auto Scroll = [this](int32 Up)

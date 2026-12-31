@@ -42,6 +42,8 @@ RI, SE, TV, HY, HW, EL, BA, CU, HA, FL = (P[k] for k in (
     "ring", "seat", "traverse", "hydraulic", "handwheels", "elevation", "balance", "cupola",
     "hatches", "floor"))
 
+VB, SP = P["vision_block"], P["side_ports"]
+
 MIN = (Align.CENTER, Align.CENTER, Align.MIN)
 BIG = 4000.0
 
@@ -239,7 +241,7 @@ def _low_front():
 
 def turret_wall():
     """Side and rear armour: one bent 80 mm plate."""
-    s = _raw_wall() - _escape_cutter() - _port_cutter()
+    s = _raw_wall() - _escape_cutter() - _port_cutter() - _side_port_cutter(True) - _side_port_cutter(False)
     for left in (True, False):
         v = wall_v(TR.u, SH.wall_outer_radius, left)
         s -= cyl_v(TR.pin_diameter / 2, min(0, 2 * v), max(0, 2 * v), TR.u, TR.w)
@@ -319,18 +321,37 @@ def trunnion(left: bool):
 def cupola():
     """Early drum cupola with five vision slits. Local frame of the turret."""
     w0 = SH.wall_height
-    ri = CU.inner_diameter / 2
-    s = Pos(0, 0, w0) * Cylinder(CU.base_diameter / 2, CU.base_height, align=MIN)
-    s += Pos(0, 0, w0 + CU.base_height - 1) * Cylinder(
-        CU.drum_diameter / 2, CU.height - CU.base_height + 1, align=MIN)
-    # base ring in the roof hole
-    s += Pos(0, 0, w0 - SH.roof_thickness) * Cylinder(CU.roof_hole / 2 - 1, SH.roof_thickness + 1,
-                                                      align=MIN)
-    s -= Pos(0, 0, w0 - 100) * Cylinder(ri, 100 + CU.height - CU.top_thickness, align=MIN)
-    s -= Pos(0, 0, w0) * Cylinder(CU.hatch_opening / 2, 400, align=MIN)
+    r0, r1, (low, high) = CU.base_diameter / 2, CU.drum_diameter / 2, CU.drum_step
+    wall, bulge, recess = CU.inner_steps
+    rim, rim_high = CU.rim
+    under, lug = CU.base_inner
+    hole, t = CU.hatch_opening / 2, SH.roof_thickness
+    s = spin([(under, w0 - t), (CU.roof_hole / 2 - 1, w0 - t), (CU.roof_hole / 2 - 1, w0), (rim, w0), (rim, w0 + rim_high), (r0, w0 + rim_high + 3),
+              (r0, w0 + low), (r1, w0 + high), (r1, w0 + CU.height - 14), (r1 - 14, w0 + CU.height), (hole, w0 + CU.height),
+              (hole, w0 + CU.height - CU.top_thickness), (recess[0], w0 + recess[1]), (recess[0], w0 + bulge[1]), (bulge[0], w0 + bulge[1]),
+              (bulge[0], w0 + wall[1]), (wall[0], w0 + wall[1]), (wall[0], w0), (under, w0)])
+    # base ring below: lugs between the slits with two bolts each
+    turn = 360 / CU.slits
+    lugs = spin([(lug, w0 - t), (under + 2, w0 - t), (under + 2, w0 - 0.2), (lug, w0 - 0.2)])
     for i in range(CU.slits):
-        s -= Rot(0, 0, 360 * i / CU.slits) * Pos(CU.base_diameter / 2 - 60, 0, w0 + CU.slit_height) \
-            * Box(250, CU.slit_width, CU.slit_gap)
+        mid = (i + 0.5) * turn
+        s += lugs & _wedge(mid, CU.base_lug, w0 - t - 1, w0 + 1)
+        for k in (-0.5, 0.5):
+            d, h = CU.bolt_head
+            s += Rot(0, 0, mid + k * CU.bolts[1]) * Pos(CU.bolts[0], 0, w0 - t - h) * extrude(RegularPolygon(d / sqrt(3), 6), h + 1)
+    z = w0 + CU.slit_height
+    for i in range(1, CU.slits):
+        s -= _slit(z, CU.slit_gap / 2, CU.slit_gap / 2, i * turn)
+    # the one in front is higher inside, for the most to see up and down, and has a wire outside to aim the gun with
+    s -= _slit(z, CU.slit_gap / 2, CU.slit_front_inner / 2, 0)
+    out, wide, tall = CU.wire
+    s += Pos(r0 + out / 2 - 1, 0, z) * Box(out + 2, wide, tall)
+    d, dz, slope = CU.drain
+    for i in range(2 * CU.slits):
+        a = radians((i + 0.5) * turn / 2)
+        at = np.array([r1 * cos(a), r1 * sin(a), w0 + dz])
+        way = np.array([cos(a) * cos(radians(slope)), sin(a) * cos(radians(slope)), -sin(radians(slope))])
+        s -= rod(at - 80 * way, at + 20 * way, d)
     # the ring reaches over the inner edge of the wall; keep the wall whole
     # bracket and pin of the hatch
     top = w0 + CU.height
@@ -338,6 +359,23 @@ def cupola():
     s = Pos(CU.u, CU.v, 0) * s
     below = s & (Pos(0, 0, w0 - 500) * Box(BIG, BIG, 1000))
     return solid(s - (below - _prism(SH.wall_inner_radius)))
+
+
+def _wedge(mid: float, width: float, z0: float, z1: float):
+    """Sector of the space round the axis, deg."""
+    a = [radians(mid + k * width) for k in (-0.5, 0.0, 0.5)]
+    face = Face(Wire.make_polygon([Vector(0, 0, z0)] + [Vector(700 * cos(x), 700 * sin(x), z0) for x in a], close=True))
+    return extrude(face, z1 - z0, dir=(0, 0, 1))
+
+
+def _slit(z: float, outer: float, inner: float, deg: float):
+    """Vision slit: half its height at the outer face and at the inner one; its ends point to the middle of the cupola."""
+    r0, r1 = CU.base_diameter / 2, CU.inner_steps[0][0]
+    h = lambda r: inner + (outer - inner) * (r - r1) / (r0 - r1)  # noqa: E731
+    a, b = r1 - 25, r0 + 5
+    s = side([(a, z - h(a)), (b, z - h(b)), (b, z + h(b)), (a, z + h(a))], -200, 200)
+    half = degrees(atan2(CU.slit_width / 2, r0))
+    return Rot(0, 0, deg) * (s & _wedge(0, 2 * half, z - 50, z + 50))
 
 
 def _hinge(r, t, h):
@@ -379,6 +417,115 @@ def loader_hatch():
                                    HA.loader_radius - 3), SH.roof_thickness)
     return solid(Pos(HA.loader_u, HA.loader_v, w) * lid
                  + Pos(HA.loader_u, HA.loader_v, w - SH.roof_thickness + 1) * rim)
+
+
+# ---- vision blocks: X outwards, Z up, 0 in the middle of the front face ------------------
+
+def vision_block():
+    """Sheet metal box of the armoured glass with its flange on the side of the crew."""
+    d, t = VB.depth, VB.shell
+    s = _box((-d, 0), VB.body_width, VB.height) + _box((-d, -d + 2 * t), VB.width, VB.flange_height)
+    s -= _box((-d + 1, -t), VB.body_width - 2 * t, VB.height - 2 * t)
+    s -= _box((-d - 1, -d + 3), *VB.window) + _box((-t - 1, 1), VB.body_width - 10, VB.height - 10)
+    return solid(s)
+
+
+def vision_glass():
+    t = VB.shell
+    return solid(_box((-t - 0.2 - VB.glass + 1, -t - 0.2), VB.body_width - 2 * t - 0.6, VB.height - 2 * t - 0.6))
+
+
+def _box(x, wide, high):
+    return Pos((x[0] + x[1]) / 2, 0, 0) * Box(x[1] - x[0], wide, high)
+
+
+def _slit_frame(i: int):
+    a = radians(360 * i / CU.slits)
+    out = np.array([cos(a), sin(a), 0.0])
+    return mat(np.array([CU.u, CU.v, SH.wall_height + CU.slit_height]) + CU.block_front * out, (0, 0, 1), out)
+
+
+def vision_clamp():
+    """Two plates on the wall of the cupola that hold a vision block between them."""
+    r, t = CU.inner_steps[0][0], VB.clamp
+    ring = Pos(-CU.block_front, 0, 0) * Cylinder(r - 0.3, 300)
+    s = None
+    for k in (1, -1):
+        p = Pos(0, 0, k * (VB.height / 2 + 0.3 + t / 2)) * _box((-VB.depth + 2 * VB.shell + 0.5, 30), VB.body_width - 20, t) & ring
+        s = p if s is None else s + p
+    return Part([k for k in s.solids()])
+
+
+def aiming_wire():
+    """Upright wire before the glass in front, to be seen over the wire outside."""
+    return solid(Pos(-VB.depth - CU.wire_inside / 2 - 0.2, 0, 0) * Cylinder(CU.wire_inside / 2, VB.flange_height))
+
+
+def side_port(left: bool) -> np.ndarray:
+    """Place of the vision block in the side wall: 0 is where its front face is."""
+    u = SP.u[0 if left else 1]
+    a = radians(SH.left_angle if left else SH.right_angle)
+    out = np.array([sin(a), cos(a) if left else -cos(a), 0.0])
+    at = np.array([u, wall_v(u, SH.wall_outer_radius, left), SP.w])
+    inner = at - (SH.wall_outer_radius - SH.wall_inner_radius) * out
+    return mat(inner + (SP.seat - SP.rubber) * out, (0, 0, 1), out)
+
+
+def _at(m: np.ndarray) -> Location:
+    return Location(Plane(tuple(m[:3, 3]), x_dir=tuple(m[:3, 0]), z_dir=tuple(m[:3, 2])))
+
+
+def _to_wall() -> tuple[float, float]:
+    """Inner and outer face of the wall in the frame of a side port."""
+    x = -(SP.seat - SP.rubber)
+    return x, x + SH.wall_outer_radius - SH.wall_inner_radius
+
+
+def _side_port_cutter(left: bool, gap: float = 0.0):
+    x0, x1 = _to_wall()
+    s = rod((x0 - 60, 0, 0), (x1 + 60, 0, 0), SP.hole - 2 * gap) + rod((x1 - SP.head_in + gap, 0, 0), (x1 + 60, 0, 0), SP.head - 2 * gap)
+    return _at(side_port(left)) * s
+
+
+def vision_plug(left: bool):
+    """Mushroom of armour in the hole of the side wall with the slit through it."""
+    x0, x1 = _to_wall()
+    end, r = x1 + SP.head_out, SP.head / 2 - 0.5
+    pts = [(0, x0), (SP.hole / 2 - 0.5, x0), (SP.hole / 2 - 0.5, x1 - SP.head_in + 0.5), (r, x1 - SP.head_in + 0.5), (r, x1 + 0.35 * SP.head_out),
+           (0.94 * r, x1 + 0.72 * SP.head_out), (0.78 * r, x1 + 0.94 * SP.head_out), (0.62 * r, end), (0, end)]
+    s = Rot(0, 90, 0) * spin(pts)
+    s -= _box((x0 - 1, x0 + SP.seat), *SP.frame_opening)
+    # from the outer face inwards; the slit goes through the middle of the seat and comes out lower
+    back = x0 + SP.seat
+    steps = [*SP.slit_steps, [end - back + 1, 0, 0]]
+    cut = None
+    for (d, a, b), (e, _, _) in zip(steps, steps[1:]):
+        lo, hi = (d - 20 if d == 0 else d), e
+        q = side([(end - lo, -a / 2), (end - lo, a / 2), (end - hi, b / 2), (end - hi, -b / 2)], -SP.slit_width / 2, SP.slit_width / 2)
+        cut = q if cut is None else cut + q
+    s -= Pos(back, 0, 0) * Rot(0, SP.slit_tilt, 0) * Pos(-back, 0, 0) * cut
+    return solid(_at(side_port(left)) * s)
+
+
+def vision_frame():
+    """Frame for the block on the inside of the wall."""
+    x0, _ = _to_wall()
+    w, h = SP.frame_opening
+    t = SP.frame_wall
+    x = (-VB.depth + 2 * VB.shell + 0.5, x0 - 1.8)            # behind the bend the wall comes a little nearer
+    return solid(_box(x, w + 2 * t, h + 2 * t) - _box((x[0] - 1, x[1] + 1), w, h))
+
+
+def vision_cover():
+    """Plate that presses the block outwards; its hinge is below and a thumb screw stands at each side."""
+    w, h, t = SP.cover
+    x = -VB.depth - 0.3
+    s = _box((x - t, x), w, h) - _box((x - t - 1, x + 1), *VB.window)
+    s = fillet(s.edges().filter_by(Axis.X).group_by(lambda e: abs(e.center().Y))[-1], 20)
+    s += Pos(x - 4, 0, -h / 2 - 3) * Rot(90, 0, 0) * Cylinder(6, 0.7 * w)
+    for k in (1, -1):
+        s += rod((x - t - 14, k * (w / 2 - 14), 0), (x - t + 1, k * (w / 2 - 14), 0), 30) + rod((x - t - 20, k * (w / 2 - 14), 0), (x - t, k * (w / 2 - 14), 0), 12)
+    return solid(s)
 
 
 def escape_hatch():
@@ -1324,6 +1471,15 @@ def assembly(st: State = State()) -> list[tuple[str, str, np.ndarray, str]]:
               "floor_leg_left", "floor_leg_rear", "floor_leg_front", "gunner_bracket", "bock",
               "elevation_housing", "cross_tube", "balance_bracket", "chain"):
         add(p, p)
+    for i in range(CU.slits):
+        for p in ("vision_block", "vision_glass", "vision_clamp"):
+            add(f"cupola_{p}_{i + 1}", p, _slit_frame(i))
+    add("aiming_wire", "aiming_wire", _slit_frame(0))
+    for left in (True, False):
+        where = "left" if left else "right"
+        add(f"vision_plug_{where}", f"vision_plug_{where}")
+        for p in ("vision_block", "vision_glass", "vision_frame", "vision_cover"):
+            add(f"{p}_{where}", p, side_port(left))
     top = max(w for _, w in RI.support_profile)
     for i in range(RI.turret_bolts):
         m = rz(7.5 + 360 * i / RI.turret_bolts) @ trans(RI.turret_bolt_circle / 2, 0, top)
@@ -1551,6 +1707,9 @@ def build_parts() -> dict[str, tuple]:
         "cupola": (cupola, steel), "cupola_hatch": (cupola_hatch, steel),
         "loader_hatch": (loader_hatch, steel), "escape_hatch": (escape_hatch, steel),
         "pistol_plug": (pistol_plug, steel),
+        "vision_block": (vision_block, steel), "vision_glass": (vision_glass, "glass"), "vision_clamp": (vision_clamp, steel),
+        "aiming_wire": (aiming_wire, steel), "vision_plug_left": (lambda: vision_plug(True), steel), "vision_plug_right": (lambda: vision_plug(False), steel), "vision_frame": (vision_frame, steel),
+        "vision_cover": (vision_cover, steel),
         "mantlet": (mantlet, steel), "trunnion_bush": (trunnion_bush, bronze),
         "sleeve_tube": (sleeve_tube, steel), "cradle": (cradle, steel),
         "gun_bush": (gun_bush, bronze), "recoil_cylinder": (recoil_cylinder, steel),

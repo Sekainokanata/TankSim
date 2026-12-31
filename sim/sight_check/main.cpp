@@ -1,4 +1,4 @@
-// Runs the gunner's sight of UE/TankSim/Source/TankSim/Crew without Unreal, by commands from the standard input; check.py asks the questions.
+// Runs the gunner's sight and the sight of the machine gun in the hull of UE/TankSim/Source/TankSim/Crew without Unreal, by commands from the standard input; check.py asks the questions.
 //   sight_check <shots.txt> <crew.txt>
 //   turn <0 gun, 1 mg> <range>                  -> turn drop range scale       (the knob set to a range and read again)
 //   drop <turn deg>                             -> drop range scale
@@ -7,6 +7,8 @@
 //   other <shell> <range>                       -> the range to set on the scale of the gun for this shell
 //   reach <shell> <mil>                         -> range
 //   light <mil>                                 -> part of the light
+//   ball <distance>                             -> how far above and to the right of the spike of the KZF 2 the bullet passes, m; half of the field, mil
+//   drawball <size> <file>                      -> the lines of the KZF 2 on a grey field
 //   wheels <deg left> <deg up> <seconds>        -> what the gun has turned after that time, the largest rates
 //   draw <turn> <size> <target distance> <file> -> the picture; the target is a tank 3.0 m wide and 2.5 m high, on the spike
 
@@ -144,6 +146,26 @@ static void Draw(const FSight& S, double Turn, int Size, double Distance, const 
 	File.write(reinterpret_cast<const char*>(Image.data()), static_cast<std::streamsize>(Image.size()));
 }
 
+static void DrawBall(const FBallSight& S, int Size, const std::string& Name)
+{
+	std::ofstream File(Name, std::ios::binary);
+	File << "P5\n" << Size << " " << Size << "\n255\n";
+	const double Scale = 2.08 * S.Radius() / Size;
+	for (int Y = 0; Y < Size; ++Y)
+	{
+		for (int X = 0; X < Size; ++X)
+		{
+			const FPoint At{(X + 0.5 - Size / 2.0) * Scale, -(Y + 0.5 - Size / 2.0) * Scale};
+			bool bInk = std::hypot(At.X, At.Y) > S.Radius();
+			for (const FStroke& L : S.Spikes)
+			{
+				for (size_t K = 0; K + 1 < L.Points.size(); ++K) { bInk = bInk || ToLine({At.X - S.Right, At.Y + S.Down}, L.Points[K], L.Points[K + 1]) <= S.Stroke / 2; }
+			}
+			File.put(static_cast<char>(bInk ? 0 : 180));
+		}
+	}
+}
+
 int main(int Count, char** Words)
 {
 	Shot::FParams P;
@@ -156,8 +178,9 @@ int main(int Count, char** Words)
 		return 1;
 	}
 	FSight S;
+	FBallSight Ball;
 	FWheels Hands;
-	if (P.Missing() || !S.Init(V, P) || !Hands.Init(V))
+	if (P.Missing() || !S.Init(V, P) || !Ball.Init(V, S) || !Hands.Init(V))
 	{
 		std::fprintf(stderr, "missing: %s\n", P.Missing() ? P.Missing() : V.Missing.c_str());
 		return 1;
@@ -203,6 +226,23 @@ int main(int Count, char** Words)
 			double Mil = 0;
 			In >> Mil;
 			std::printf("%.4f\n", S.Light(Mil));
+		}
+		else if (Word == "ball")
+		{
+			double Distance = 0;
+			In >> Distance;
+			// the gun level; the line over the spike starts at the front lens, beside the bore
+			const std::vector<double>& Lens = V.List("ball.objective");
+			std::printf("%.4f %.4f %.3f\n", Pass(P, Shot::Machine, 0, Distance) - (Lens[2] - Distance * std::tan(Ball.Down / MilPerRad)),
+				Lens[1] - Distance * std::tan(Ball.Right / MilPerRad), Ball.Radius());
+		}
+		else if (Word == "drawball")
+		{
+			int Size = 0;
+			std::string Name;
+			In >> Size >> Name;
+			DrawBall(Ball, Size, Name);
+			std::printf("%s\n", Name.c_str());
 		}
 		else if (Word == "wheels")
 		{

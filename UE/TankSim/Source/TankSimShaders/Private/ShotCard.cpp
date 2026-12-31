@@ -13,7 +13,7 @@
 
 namespace
 {
-	constexpr int32 Kernels = 25;                 // ShotCloud.usf
+	constexpr int32 Kernels = 33;                 // ShotCloud.usf
 	constexpr int32 Group = 4;                    // cubes each way that go together, ShotCloud.usf
 	constexpr int32 MostOnTheWay = 8;
 }
@@ -44,6 +44,9 @@ public:
 		SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, CloudForthAir)
 		SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, CloudSums)
 		SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float4>, CloudLook)
+		SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float2>, CloudFine)
+		SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float2>, CloudFineForth)
+		SHADER_PARAMETER_RDG_BUFFER_UAV(RWStructuredBuffer<float>, CloudStir)
 		SHADER_PARAMETER_RDG_TEXTURE_UAV(RWTexture3D<float4>, CloudPicture)
 	END_SHADER_PARAMETER_STRUCT()
 
@@ -58,7 +61,7 @@ IMPLEMENT_GLOBAL_SHADER(FShotCloudCS, "/TankSim/ShotCloud.usf", "MainCS", SF_Com
 /** Of the rendering thread, but for Arrived. */
 struct FShotCardState
 {
-	enum { Heights, Kinds, Floor, Loose, Press, Right, Open, Matter, MatterNew, ForthMatter, Air, AirNew, ForthAir, Sums, Look, Buffers };
+	enum { Heights, Kinds, Floor, Loose, Press, Right, Open, Matter, MatterNew, ForthMatter, Air, AirNew, ForthAir, Sums, Look, Fine, FineForth, Stir, Buffers };
 
 	ShotCard::FStart Start;
 	TRefCountPtr<FRDGPooledBuffer> Kept[Buffers];
@@ -126,6 +129,10 @@ struct FShotCardState
 			Q[ForthAir] = Make(TEXT("CloudForthAir"), sizeof(FVector4f), Size);
 			Q[Sums] = Make(TEXT("CloudSums"), sizeof(FVector4f), Start.Sums);
 			Q[Look] = Make(TEXT("CloudLook"), sizeof(FVector4f), 2 * Size);
+			const int32 Small = Size * Start.Finer * Start.Finer * Start.Finer;
+			Q[Fine] = Make(TEXT("CloudFine"), sizeof(FVector2f), 2 * Small);
+			Q[FineForth] = Make(TEXT("CloudFineForth"), sizeof(FVector2f), Small);
+			Q[Stir] = Make(TEXT("CloudStir"), sizeof(float), Size);
 			for (int32 K = 0; K < Buffers; ++K)
 			{
 				Kept[K] = GraphBuilder.ConvertToExternalBuffer(Q[K]);
@@ -156,7 +163,11 @@ struct FShotCardState
 		All.CloudForthAir = GraphBuilder.CreateUAV(Q[ForthAir]);
 		All.CloudSums = GraphBuilder.CreateUAV(Q[Sums]);
 		All.CloudLook = GraphBuilder.CreateUAV(Q[Look]);
-		FRDGTextureRef Drawn = GraphBuilder.CreateTexture(FRDGTextureDesc::Create3D(Start.Grid, PF_FloatRGBA, FClearValueBinding::Black,
+		All.CloudFine = GraphBuilder.CreateUAV(Q[Fine]);
+		All.CloudFineForth = GraphBuilder.CreateUAV(Q[FineForth]);
+		All.CloudStir = GraphBuilder.CreateUAV(Q[Stir]);
+		const FIntVector Drawing = Start.Grid * Start.Finer;
+		FRDGTextureRef Drawn = GraphBuilder.CreateTexture(FRDGTextureDesc::Create3D(Drawing, PF_FloatRGBA, FClearValueBinding::Black,
 			TexCreate_ShaderResource | TexCreate_UAV), TEXT("CloudPicture"));
 		All.CloudPicture = GraphBuilder.CreateUAV(Drawn);
 
@@ -178,7 +189,7 @@ struct FShotCardState
 		if (FRHITexture* To = Picture ? Picture->TextureRHI.GetReference() : nullptr)
 		{
 			FRHICopyTextureInfo Info;
-			Info.Size = Start.Grid;
+			Info.Size = Drawing;
 			AddCopyTexturePass(GraphBuilder, Drawn, RegisterExternalTexture(GraphBuilder, To, TEXT("CloudShown")), Info);
 		}
 		Collect();

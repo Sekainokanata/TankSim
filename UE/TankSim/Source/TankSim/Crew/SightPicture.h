@@ -1,4 +1,4 @@
-// What the gunner of the Tiger sees in the sight TZF 9b, and how he lays the gun with it.
+// What the gunner of the Tiger sees in the sight TZF 9b, and how he lays the gun with it; and the sight KZF 2 of the machine gun in the front plate.
 //
 // Engine independent C++ (no UE types), checked outside Unreal by sim/sight_check. The values come from
 // cad/params/crew.yaml by way of cad/build_crew.py (Content/TankSim/Crew/crew.txt), with their sources there.
@@ -50,7 +50,23 @@ namespace Sight
 
 	enum EScale { Gun, MachineGun };
 
-	class FSight
+	/** The field of a sight and what is drawn in it. */
+	class FPicture
+	{
+	public:
+		/** Half of the field: true, mil; and the factor by which things look larger. */
+		double Radius() const { return Field; }
+		double Power() const { return Enlarge; }
+		/** Part of the light that gets through, at this angle from the middle. */
+		double Light(double Mil) const;
+		std::vector<FStroke> Spikes;                      // where the spike lies on the line of sight that has not been moved
+		double Stroke = 0;                                // width of the lines, mil
+	protected:
+		std::vector<double> Lit;                          // for each mil
+		double Field = 0, Enlarge = 1;
+	};
+
+	class FSight : public FPicture
 	{
 	public:
 		/** False when a value is missing (V.Missing). */
@@ -73,27 +89,33 @@ namespace Sight
 		double LastRange(EScale Scale) const { return 100.0 * static_cast<double>(Marks[Scale].size() - 1); }
 
 		// ---- the picture
-		/** Half of the field: true, mil; and the factor by which angles look larger. */
-		double Radius() const { return Field; }
-		double Power() const { return Enlarge; }
-		/** Part of the light that comes through the stepped hole of the mantlet, at this angle from the middle. */
-		double Light(double Mil) const;
-		std::vector<FStroke> Plate, Spikes, Pointer;      // Plate: turned by Turn against the clock; Spikes: moved down by Drop
-		double Stroke = 0;                                // width of the lines, mil
+		// the light is what the stepped hole of the mantlet lets through
+		std::vector<FStroke> Plate, Pointer;              // Plate: turned by Turn against the clock; Spikes: moved down by Drop
 
 	private:
 		void Draw(const FValues& V);
 		std::vector<double> Marks[2];                     // deg of the plate for each 100 m
 		std::vector<double> Raised[Shot::ShellKinds];     // mil for each 50 m
-		std::vector<double> Lit;                          // for each mil
-		double Field = 0, Enlarge = 1;
 	};
 
-	/** The two hand wheels of the gunner: he wants the line of sight to go by some angle and turns them as fast as he can. */
+	/** KZF 2, fixed beside the barrel in the ball of the front plate. It has no scale: the spike is adjusted to meet the bullet at one distance. */
+	class FBallSight : public FPicture
+	{
+	public:
+		/** Tables: for the fall of the bullet. */
+		bool Init(FValues& V, const FSight& Tables);
+		double Zero = 0;                                  // m
+		double Down = 0, Right = 0;                       // mil, of the spike from the line through the front lens that is parallel to the bore
+	};
+
+	/** The two hand wheels of the gunner: he wants the line of sight to go by some angle and turns them as fast as he can.
+	 *  With other limits also the machine gun of the radio operator, which he swings by hand and head. */
 	class FWheels
 	{
 	public:
 		bool Init(FValues& V);
+		/** The fastest rates, deg/s. */
+		void Limit(double Traverse, double Elevation);
 		/** One more bit of the way, deg: + = left, up. */
 		void Want(double Left, double Up);
 		void Stop() { Left[0] = Left[1] = 0; }

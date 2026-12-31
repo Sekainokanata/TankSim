@@ -667,8 +667,10 @@ void UTankVehicleSoundComponent::BeginPlay()
 	const AActor* Owner = GetOwner();
 	StartLocation = Owner ? Owner->GetActorLocation() : FVector::ZeroVector;
 	FVehicleSoundWorker::FConfig Config;
-	Config.DataDir = DataDirectory.IsEmpty()
-		? FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../../ThirdParty/tanksnd/data")) : DataDirectory;
+	// the packaged game has them beside the program (TankSim.Build.cs)
+	const FString DefaultData = FPlatformProperties::RequiresCookedData() ? FString(FPlatformProcess::BaseDir()) / TEXT("tanksnd")
+		: FPaths::ProjectDir() / TEXT("../../ThirdParty/tanksnd/data");
+	Config.DataDir = DataDirectory.IsEmpty() ? FPaths::ConvertRelativePathToFull(DefaultData) : DataDirectory;
 	Config.InteriorDir = InteriorDirectory.IsEmpty() ? Config.DataDir / TEXT("interior") : InteriorDirectory;
 	Config.Crew = CrewNames[FMath::Clamp(static_cast<int32>(Crew), 0, 4)];
 	Config.bAllHatchStates = bLoadAllHatchStates;
