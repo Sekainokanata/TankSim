@@ -34,3 +34,15 @@ UnrealEditor.exe TankSim.uproject /Game/TankSim/Maps/Tunisia -game -TankBench -w
 ```
 
 `over_100_ms` が 0 なら、起動後の停止も含めて長い停止はない。
+
+## UE で確かめること(まだ)
+エンジンは PC の `D:\Epic Games\UE_5.9`。C++ は通常ビルド(新しいフォルダ `Standalone/`)。lib、材質、レベルの作り直しは不要。
+
+1. **止まらないこと**: UE を起動し直し、Tunisia を再生して 2 分走る(前は 30〜60 秒で出た)。ログに `IsEvicted` と `Handled ensure` がなく、いちばん長い 1 フレームが 100 ms 未満。
+2. **置き場の量**: 走行中に `stat RayTracingGeometry` を見て、常駐している量と置き場の大きさを書く。1,024 MB に近ければ知らせる。
+3. **見た目**: わだちの上の車両を、横の低い所と車体の下が見える所から、直す前(`61ba3ac` の画像か、`r.RayTracing.ResidentGeometryMemoryPoolSizeInMB` 以外は同じ場所)と比べる。地面と車体の下の明るさが同じか、違えばどちらが自然か。`r.Lumen.HardwareRayTracing` の値も書く。
+4. **エディタ内の fps**: 前と同じ場所(Tiger131 停車 75.9、Tunisia 停車 64.9、走行 60)。
+5. **単独で動く形**: `UE\package.ps1`。空きは 30 GB あれば足りる見込み(D は 282 GB)。初めはシェーダーを作るので長くかかる。できたら次を見る。
+   - `Tunisia.bat` と `Tiger131.bat` で開く。音、主砲の煙、わだちと跡、草、照準器(`C`)、画面の黄色い文字が、エディタの再生と同じに出る。灰色の格子の材質がない。`F6` と `Esc` が効く。
+   - ログ(`game/Windows/TankSim/Saved/Logs/`)に `cannot read`、`is missing`、`not started`、`Failed to load` がない。
+6. **単独の fps**: 上の `-TankBench` を、パッケージ版と `-game` の両方で、Tunisia と Tiger131 に 1 回ずつ(計 4 回、1 回約 2 分)。結果の json は `sim/standalone/ue_2026-12-31/` へ。PC を使っていない間に測る。
