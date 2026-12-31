@@ -20,6 +20,7 @@
 #include "RHI.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
+#include "ShaderPipelineCache.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogTankStandalone, Log, All);
 
@@ -35,6 +36,9 @@ namespace
 		{TEXT("stand"), 20.0, 0.f},
 		{TEXT("drive"), 60.0, 1.f},
 	};
+	constexpr double LongestWait = 300.0;     // s, for the shaders before the measurement
+	constexpr double Stuck = 60.0;            // s without any shader done: not worth a line on the screen any more
+	constexpr uint64 LineKey = 0x54535031;    // of the line on the screen
 }
 
 bool UTankStandalone::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -52,6 +56,9 @@ void UTankStandalone::OnWorldBeginPlay(UWorld& World)
 	Super::OnWorldBeginPlay(World);
 	bBench = FParse::Param(FCommandLine::Get(), TEXT("TankBench"));
 	Now = INDEX_NONE;
+	Began = Changed = Since = Told = FPlatformTime::Seconds();
+	Left = 0;
+	bLeft = false;
 	Frames.SetNum(UE_ARRAY_COUNT(BenchParts));
 	FastestKmh.Init(0.0, UE_ARRAY_COUNT(BenchParts));
 }
@@ -59,6 +66,7 @@ void UTankStandalone::OnWorldBeginPlay(UWorld& World)
 void UTankStandalone::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	Prepared();
 	if (FPlatformProperties::RequiresCookedData())
 	{
 		Keys();
@@ -66,6 +74,38 @@ void UTankStandalone::Tick(float DeltaTime)
 	if (bBench)
 	{
 		Bench();
+	}
+}
+
+/**
+ * At the very first start the driver builds the shaders for a minute or more while the game runs already. The engine leaves out what is not
+ * ready yet, such as the smoke of the guns: say so.
+ */
+void UTankStandalone::Prepared()
+{
+	const double Time = FPlatformTime::Seconds();
+	const int32 Still = static_cast<int32>(FShaderPipelineCache::NumPrecompilesRemaining());
+	Changed = Still != Left ? Time : Changed;
+	Since = Still > 0 && Left == 0 ? Time : Since;
+	Left = Still;
+	if (Left > 0 && Time - Since > 3.0)            // a few that come while driving are done sooner
+	{
+		if (!bLeft || Time - Told > 10.0)
+		{
+			UE_LOG(LogTankStandalone, Display, TEXT("%.0f s after the start of the level: %d shaders are not ready"), Time - Began, Left);
+			Told = Time;
+			bLeft = true;
+		}
+		if (GEngine && Time - Changed < Stuck)
+		{
+			GEngine->AddOnScreenDebugMessage(LineKey, 0.5f, FColor::White,
+				FString::Printf(TEXT("first start: the graphics card still prepares %d shaders, until then smoke and other things may be missing"), Left));
+		}
+	}
+	else if (Left == 0 && bLeft)
+	{
+		UE_LOG(LogTankStandalone, Display, TEXT("%.0f s after the start of the level: all shaders are ready"), Time - Began);
+		bLeft = false;
 	}
 }
 
@@ -99,8 +139,14 @@ void UTankStandalone::Bench()
 	}
 	if (Now == INDEX_NONE)
 	{
+		if (Left > 0 && Time - Began < LongestWait)
+		{
+			return;
+		}
 		Now = 0;
 		PartStart = Before = Time;
+		Waited = Time - Began;
+		LeftAtStart = Left;
 		return;
 	}
 	Frames[Now].Add({Before - PartStart, 1000.0 * (Time - Before), Ms(GGameThreadTime), Ms(GRenderThreadTime), Ms(GRHIThreadTime), Ms(RHIGetGPUFrameCycles())});
@@ -140,6 +186,8 @@ void UTankStandalone::Finish()
 	Root->SetStringField(TEXT("build"), LexToString(FApp::GetBuildConfiguration()));
 	Root->SetBoolField(TEXT("packaged"), FPlatformProperties::RequiresCookedData());
 	Root->SetStringField(TEXT("viewport"), FString::Printf(TEXT("%.0f x %.0f"), Size.X, Size.Y));
+	Root->SetNumberField(TEXT("waited_for_shaders_s"), Waited);
+	Root->SetNumberField(TEXT("shaders_not_ready"), LeftAtStart);
 	for (int32 K = 0; K < Frames.Num(); ++K)
 	{
 		TArray<FSample>& List = Frames[K];
