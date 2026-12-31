@@ -1,0 +1,17 @@
+# Stand-alone run of the heat of the engine (UE/TankSim/Source/TankSim/Mechanism/EngineHeat).
+#   cmake -S sim/heat_check -B sim/out/heat_check && cmake --build sim/out/heat_check --config Release
+cmake_minimum_required(VERSION 3.16)
+project(heat_check CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+set(MECHANISM ${CMAKE_CURRENT_SOURCE_DIR}/../../UE/TankSim/Source/TankSim/Mechanism)
+add_executable(heat_check main.cpp ${MECHANISM}/EngineHeat.cpp ${MECHANISM}/TigerDrive.cpp)
+target_include_directories(heat_check PRIVATE ${MECHANISM})
+if(MSVC)
+  target_compile_options(heat_check PRIVATE /W4 /utf-8)
+else()
+  target_compile_options(heat_check PRIVATE -Wall -Wextra -Wshadow)
+endif()
