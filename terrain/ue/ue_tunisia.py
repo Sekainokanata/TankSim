@@ -410,9 +410,11 @@ GROW = {
 }
 
 
-def _grass(meshes: dict) -> dict:
+def _grass(meshes: dict, only=tuple(GROW)) -> dict:
     out = {}
     for name, rows in GROW.items():
+        if name not in only:
+            continue
         path = f"{CONTENT}/Grass_{name}"
         kind = unreal.load_asset(path) if _assets.does_asset_exist(path) else _tool().create_asset(
             f"Grass_{name}", CONTENT, unreal.LandscapeGrassType, unreal.LandscapeGrassTypeFactory())
@@ -444,11 +446,11 @@ def _grass(meshes: dict) -> dict:
     return out
 
 
-def _plants(tex: dict, half: float, pressed) -> dict:
+def _plants(tex: dict, half: float, pressed, only: str = "") -> dict:
     ends = {family: far for rows in GROW.values() for family, _, _, far, *_ in rows}
-    out = {n: _plant(f"M_{n.capitalize()}", k, tex, half, pressed) for k, n in enumerate(("crop", "grass", "flowers", "bush"))}
+    out = {n: _plant(f"M_{n.capitalize()}", k, tex, half, pressed) for k, n in enumerate(("crop", "grass", "flowers", "bush")) if n.startswith(only)}
     before = {"crop_mid": "crop_near", "crop_far": "crop_mid", "grass_far": "grass_near"}      # each begins where the finer one ends
-    return out | {n: _plant("M_" + n.title().replace("_", ""), 0 if n.startswith("crop") else 1, tex, half, pressed, ends[finer]) for n, finer in before.items()}
+    return out | {n: _plant("M_" + n.title().replace("_", ""), 0 if n.startswith("crop") else 1, tex, half, pressed, ends[finer]) for n, finer in before.items() if n.startswith(only)}
 
 
 def _photo_plant(picture: str, tex: dict, half: float, pressed):
@@ -464,6 +466,19 @@ def plant_materials() -> list[str]:
     tex = {n: unreal.load_asset(f"{CONTENT}/Textures/T_{n}") for n in ("fields", *(f"{n}_color" for n in photos))}
     made = [*_plants(tex, half, pressed).values(), *(_photo_plant(n, tex, half, pressed) for n in photos)]
     return [m.get_name() for m in made]
+
+
+def crop() -> list[str]:
+    """Only the crop, after a change of make_plants.py or GROW["Crop"]: its materials, meshes and list of plants."""
+    _wind(_kind()[1])
+    half, pressed = float(_info()["half"]), unreal.load_asset(f"{CONTENT}/RT_Pressed")
+    looks = _plants({"fields": unreal.load_asset(f"{CONTENT}/Textures/T_fields")}, half, pressed, "crop")
+    meshes = {}
+    for file in sorted((OUT / "plants").glob("crop_*.glb")):
+        meshes[file.stem] = _mesh(file, looks[file.stem.rsplit("_", 1)[0].removesuffix("_near")])
+    _grass(meshes, ("Crop",))
+    unreal.SystemLibrary.execute_console_command(None, "grass.FlushCache")
+    return sorted(meshes)
 
 
 def assets(new: bool = False) -> dict:
