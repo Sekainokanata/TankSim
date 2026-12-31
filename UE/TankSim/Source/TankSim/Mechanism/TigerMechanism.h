@@ -252,7 +252,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetCover(ETigerCover Cover);
 
-	/** While playing: 0 from outside, 1 sight, 2 gunner, 3 commander at the slits, 4 commander out of the hatch, 5 loader, 6 driver (Crew/TigerCrew.h). */
+	/** While playing: 0 from outside, 1 sight, 2 gunner, 3 commander at the slits, 4 commander out of the hatch, 5 loader, 6 driver,
+	 *  7 sight of the machine gun in the front plate, 8 radio operator (Crew/TigerCrew.h). */
 	UFUNCTION(BlueprintCallable, Category = "Tiger")
 	void SetCrewView(int32 View);
 

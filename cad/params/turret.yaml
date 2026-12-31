@@ -318,13 +318,25 @@ cupola:           # 初期型の円筒形
   v:               {value: 540, unit: mm, status: confirmed, source: "B:TurretProfileDimensions"}
   base_diameter:   {value: 870, unit: mm, status: confirmed, source: "同"}
   base_height:     {value: 55, unit: mm, status: confirmed, source: "B:EarlyCupolaProfile1"}
-  drum_diameter:   {value: 840, unit: mm, status: confirmed, source: "B:DrumCupola2"}
+  drum_diameter:   {value: 840, unit: mm, status: confirmed, source: "上の細い部分(B:DrumCupola6)。下は 870 のまま"}
+  drum_step:       {value: [165, 190], unit: mm, status: confirmed, source: "870 から 840 へ細くなる高さ。屋根の上面から(B:EarlyCupolaProfile1)"}
+  rim:             {value: [440, 15], unit: mm, status: confirmed, source: "基部の輪の下の縁の半径と高さ(B:Old-cupola-base-ring-profile)"}
   height:          {value: 265, unit: mm, status: confirmed, source: "B:TurretProfileDimensions"}
-  inner_diameter:  {value: 695, unit: mm, status: confirmed, source: "B:Old-cupola-base-ring-profile"}
+  base_inner:      {value: [367, 328], unit: mm, status: confirmed, source: "基部の輪の内側の半径。のぞき孔の下と、ボルトの出っ張り(B:Old-cupola-base-ring-plan)"}
+  base_lug:        {value: 29, unit: deg, status: confirmed, source: "出っ張りの幅。5つ、のぞき孔の間(同)"}
+  bolts:           {value: [350, 24], unit: mm; deg, status: confirmed, source: "ボルトの中心の半径と、2本の間の角(同)"}
+  bolt_head:       {value: [30, 13], unit: mm, status: derived, source: "頭の二面幅と高さ。同の断面の縮尺"}
+  # 内側の半径と、その上の端の高さ(屋根の上面から)。孔の所の壁は 75(B:Drum-cupola-main-ring)
+  inner_steps:     {value: [[360, 131], [340.5, 212], [370, 235]], unit: mm, status: derived, source: "壁 435 - 75 = 360 は確定。ほかは同の断面の縮尺"}
+  drain:           {value: [12, 221, 15], unit: mm; mm; deg, status: derived, source: "雨水の孔10個の径(確定)、外側の高さ、外へ下がる角(同の図の縮尺)。のぞき孔から 18° ずらす"}
   roof_hole:       {value: 850, unit: mm, status: confirmed, source: "同"}
   slit_height:     {value: 85, unit: mm, status: derived, source: "のぞき孔の高さ 515 + 385 - 815(B:TurretProfileDimensions)"}
-  slit_width:      {value: 188, unit: mm, status: confirmed, source: "B:DrumCupola"}
+  slit_width:      {value: 188, unit: mm, status: confirmed, source: "外側での幅。両端は中心へ向かう(B:Drum-cupola-main-ring)"}
   slit_gap:        {value: 15, unit: mm, status: confirmed, source: "同"}
+  slit_front_inner: {value: 31, unit: mm, status: confirmed, source: "真正面の孔だけ、内側へ高さが 15 から 31 に広がる(B:Drum-cupola-main-ring の断面)"}
+  wire:            {value: [4, 5, 40], unit: mm, status: derived, source: "真正面の孔の外に溶接した照準の線。出っ張り(同)、幅と高さ(同とキューポラの側面図の縮尺)"}
+  wire_inside:     {value: 2, unit: mm, status: estimated, source: "それと合わせて見る、内側の線の径。線があることは同じ頁。径と、ガラスのすぐ手前に張ることは推定"}
+  block_front:     {value: 351, unit: mm, status: derived, source: "厚いガラスの箱の前面、キューポラの中心から。幅 140 の平らな箱が半径 360 の壁に届く所"}
   slits:           {value: 5, unit: "", status: confirmed, source: "等間隔、1つは真正面"}
   hatch_opening:   {value: 460, unit: mm, status: confirmed, source: "B:CommandersHatch"}
   hatch_diameter:  {value: 510, unit: mm, status: confirmed, source: "同"}
@@ -334,6 +346,33 @@ cupola:           # 初期型の円筒形
   hinge_height:    {value: 35, unit: mm, status: derived, source: "蝶番の軸、上面から上へ。同"}
   hinge_pin:       {value: 12, unit: mm, status: estimated, source: "軸の径"}
   hatch_open:      {value: 95, unit: deg, status: estimated, source: "右側にほぼ垂直に立つ(写真)"}
+
+vision_block:     # 厚いガラスの箱。キューポラに5つ、砲塔の側面に2つ(B:Direct-vision-blocks)
+  width:           {value: 150, unit: mm, status: confirmed, source: "つばの幅"}
+  flange_height:   {value: 85, unit: mm, status: confirmed, source: "つばの高さ"}
+  height:          {value: 70, unit: mm, status: confirmed, source: "箱の高さ"}
+  depth:           {value: 94, unit: mm, status: confirmed, source: "箱の奥行き。つばを含む"}
+  glass:           {value: 90, unit: mm, status: confirmed, source: "ガラスの厚さの合計。5枚と、目の側の薄い1枚"}
+  shell:           {value: 2, unit: mm, status: confirmed, source: "箱の鋼板"}
+  body_width:      {value: 140, unit: mm, status: estimated, source: "箱の幅。つばが左右へ少し出る(図)"}
+  window:          {value: [126, 55], unit: mm, status: derived, source: "目の側の窓。図の縮尺"}
+  clamp:           {value: 6, unit: mm, status: estimated, source: "キューポラの中で箱をはさむ上下の板の厚さ。形の資料なし"}
+
+side_ports:       # 砲塔の側面ののぞき孔、左右に1つずつ(B:Turret-vision-port-plug、Turret-vision-port-frame、Hachette-Vision-Ports の断面)
+  u:               {value: [480, 433], unit: mm, status: estimated, source: "左、右。右は B:Dragon-Tiger-P-vision-ports の側面図の縮尺(砲耳から 747 後ろ)。左は推定(左右で位置が違うことだけ分かる)"}
+  w:               {value: 480, unit: mm, status: confirmed, source: "砲塔の下端から中心まで(同)"}
+  hole:            {value: 170, unit: mm, status: confirmed, source: "側壁の孔"}
+  head:            {value: 210, unit: mm, status: confirmed, source: "栓の外側の径"}
+  head_out:        {value: 47, unit: mm, status: derived, source: "栓が壁の外へ出る長さ。断面の縮尺"}
+  head_in:         {value: 15, unit: mm, status: derived, source: "径 210 の部分が壁に入る深さ。同"}
+  seat:            {value: 12, unit: mm, status: derived, source: "壁の内面から、栓の箱を受ける面まで。同"}
+  rubber:          {value: 3, unit: mm, status: estimated, source: "箱と栓の間のゴム"}
+  slit_width:      {value: 120, unit: mm, status: derived, source: "孔の幅。栓の図の縮尺"}
+  slit_steps:      {value: [[0, 9, 13], [43, 19, 19], [70, 31, 31]], unit: mm, status: derived, source: "外の面からの深さ、そこから次の段までの高さ(始め、終わり)。外の 9 は実測、ほかは断面の縮尺"}
+  slit_tilt:       {value: 2.5, unit: deg, status: confirmed, source: "外へ向かって下がる角"}
+  frame_opening:   {value: [160, 72], unit: mm, status: confirmed, source: "箱を入れる枠の内側"}
+  frame_wall:      {value: 14, unit: mm, status: derived, source: "枠の板の厚さ。写真の比率"}
+  cover:           {value: [230, 110, 8], unit: mm, status: derived, source: "箱を押さえる手前の板。同"}
 
 hatches:
   loader_u:        {value: -100, unit: mm, status: confirmed, source: "装填手ハッチの中心(B:EarlyLoadersHatch3)"}

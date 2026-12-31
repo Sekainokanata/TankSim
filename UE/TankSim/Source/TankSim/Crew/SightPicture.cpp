@@ -227,7 +227,7 @@ namespace Sight
 		return Raise(ScaleAt(Turn) == Gun ? Shot::ArmourPiercing : Shot::Machine, RangeAt(Turn));
 	}
 
-	double FSight::Light(double Mil) const { return Read(Lit, Mil); }
+	double FPicture::Light(double Mil) const { return Read(Lit, Mil); }
 
 	void FSight::Draw(const FValues& V)
 	{
@@ -260,15 +260,45 @@ namespace Sight
 		Spikes.push_back({{{0, -V.One("sight.line_top")}, {0, -2 * Field}}, false});      // to the edge of the field
 	}
 
+	bool FBallSight::Init(FValues& V, const FSight& Tables)
+	{
+		if (!V.Has("ball.power", 1) || !V.Has("ball.field", 1) || !V.Has("ball.zero", 1) || !V.Has("ball.objective", 3) || !V.Has("ball.spike", 2)
+			|| !V.Has("ball.gap", 1) || !V.Has("ball.stroke", 1))
+		{
+			return false;
+		}
+		Enlarge = V.One("ball.power");
+		Field = 0.5 * V.One("ball.field") * MilPerDeg;
+		Stroke = V.One("ball.stroke");
+		Zero = V.One("ball.zero");
+		Lit.assign(2, 1.0);
+		// the lens is beside the bore: this much to the left and up
+		const std::vector<double>& Lens = V.List("ball.objective");
+		Right = Lens[1] / Zero * MilPerRad;
+		Down = Tables.Raise(Shot::Machine, Zero) + Lens[2] / Zero * MilPerRad;
+
+		const double Half = V.List("ball.spike")[0] / 2, High = V.List("ball.spike")[1], Gap = V.One("ball.gap") / 2;
+		Spikes = {{{{0, 0}, {Half, -High}, {-Half, -High}, {0, 0}}, false},
+			{{{0, -High}, {0, -3 * Field}}, false},
+			{{{-3 * Field, 0}, {-Gap, 0}}, false},
+			{{{Gap, 0}, {3 * Field, 0}}, false}};
+		return true;
+	}
+
 	bool FWheels::Init(FValues& V)
 	{
 		if (!V.Has("sight.traverse_turn", 1) || !V.Has("sight.elevation_turn", 1) || !V.Has("sight.turns", 1))
 		{
 			return false;
 		}
-		Fastest[0] = V.One("sight.traverse_turn") * V.One("sight.turns");
-		Fastest[1] = V.One("sight.elevation_turn") * V.One("sight.turns");
+		Limit(V.One("sight.traverse_turn") * V.One("sight.turns"), V.One("sight.elevation_turn") * V.One("sight.turns"));
 		return true;
+	}
+
+	void FWheels::Limit(double Traverse, double Elevation)
+	{
+		Fastest[0] = Traverse;
+		Fastest[1] = Elevation;
 	}
 
 	void FWheels::Want(double ToLeft, double Up)

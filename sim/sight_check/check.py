@@ -12,7 +12,7 @@ failed = 0
 def ask(lines: list[str]) -> list[list[float]]:
     run = subprocess.run([sys.argv[1], str(CONTENT / "Shots" / "shots.txt"), str(CONTENT / "Crew" / "crew.txt")],
                          input="\n".join(lines) + "\n", capture_output=True, text=True, check=True)
-    return [[float(x) for x in line.split()] for line in run.stdout.splitlines()]
+    return [[float(x) for x in line.split()] for line in run.stdout.splitlines() if not line.endswith((".pgm", ".ppm"))]
 
 
 def expect(what: str, value: float, low: float, high: float) -> None:
@@ -49,6 +49,14 @@ expect("hand wheels: 1.5 deg wanted, turned", slow[0], 1.499, 1.501)
 expect("  fastest traverse by hand, deg/s", fast[2], 0.9, 1.1)
 expect("  fastest elevation by hand, deg/s", fast[3], 1.8, 2.0)
 
+near = ask([f"ball {r}" for r in (100, 200, 300, 400, 600)])
+expect("KZF 2: bullet at 200 m above the spike, m", near[1][0], -0.02, 0.02)
+expect("  to the right of it, m", near[1][1], -0.02, 0.02)
+expect("  half of the field, deg", near[0][2] * 360 / 6400, 8.99, 9.01)
+print("machine gun in the hull, spike on the target: the bullet passes")
+for r, (up, right, _) in zip((100, 200, 300, 400, 600), near):
+    print(f"  at {r} m: {up:+.2f} m up, {right:+.2f} m to the right")
+
 print("high-explosive shell: range to set on the scale of the 8.8 cm (made for the Pzgr. 39)")
 for (r, h) in zip(range(500, 4001, 500), ask([f"other 1 {r}" for r in range(500, 4001, 500)])):
     print(f"  target at {r:4d} m: set {h[0]:4.0f} m")
@@ -56,5 +64,6 @@ if len(sys.argv) > 2:
     for name, t in (("0", 0), ("1000", 32.5), ("2500", 98.1), ("mg_600", 252.2)):
         subprocess.run([sys.argv[1], str(CONTENT / "Shots" / "shots.txt"), str(CONTENT / "Crew" / "crew.txt")],
                        input=f"draw {t} 1080 1000 {Path(sys.argv[2]) / f'sight_{name}.ppm'}\n", text=True, check=True, stdout=subprocess.DEVNULL)
+    ask([f"drawball 720 {Path(sys.argv[2]) / 'sight_kzf2.pgm'}"])
 print("all good" if not failed else f"{failed} failed")
 sys.exit(failed > 0)

@@ -1,4 +1,4 @@
-# 乗員の目: 砲手の照準器 TZF 9b の見え方と、砲手・車長・装填手・操縦手の目の位置。cad/build_crew.py が UE/TankSim/Content/TankSim/Crew/crew.txt に書き出す。
+# 乗員の目: 砲手の照準器 TZF 9b と無線手の照準器 KZF 2 の見え方と、砲手・車長・装填手・操縦手・無線手の目の位置。cad/build_crew.py が UE/TankSim/Content/TankSim/Crew/crew.txt に書き出す。
 # 計算は UE/TankSim/Source/TankSim/Crew/SightPicture(UE に依存しない)、検査は sim/sight_check/check.py。
 # status: confirmed = 一次資料 / derived = 資料から計算、または図の計測 / estimated = 推定
 #
@@ -7,6 +7,7 @@
 #   目盛りの図  ボービントンの Tiger 131 の照準器の写真を写し取った図(同じ頁)。円と三角の位置を画素で測った。図そのものはリポジトリに入れない
 #   TM-E 30-451 米陸軍省 1945。https://lonesentry.com/blog/german-tank-and-armored-car-sights.html
 #   TTT 8      TZF 5b の光学の実測(米陸軍省 1942-09-24)。https://lonesentry.com/articles/ttt08/coaxial-sighting-telescope.html
+#   PW         C. Ankerstjerne, panzerworld.com/german-armor-optics。KZF 2 の線の図は D 652/19 から。図そのものはリポジトリに入れない
 #   B:<名前>   David Byrden, tiger1.info の頁(Tiger 131 の実測)
 
 sight:
@@ -38,6 +39,17 @@ sight:
   elevation_turn: {value: 0.97, unit: deg, status: confirmed, source: "俯仰ハンドル1回転。turret.yaml と同じ"}
   turns:       {value: 2.0, unit: 1/s, status: estimated, source: "片手で速く回せる限り"}
 
+# 車体前方の機銃の照準器 KZF 2。目盛りはなく、1つの距離に合わせてある。置き場所と向きは controls.yaml の hull_mg(build_crew.py が ball.at と ball.objective を書く)
+ball:
+  power:       {value: 1.75, unit: "", status: confirmed, source: "TM-E 30-451(PW は 1.8)"}
+  field:       {value: 18, unit: deg, status: confirmed, source: "TM-E 30-451、PW とも"}
+  zero:        {value: 200, unit: m, status: confirmed, source: "TM-E 30-451: 200 (fixed)"}
+  spike:       {value: [15.3, 13.9], unit: mil, status: derived, source: "中央の三角の幅と高さ。PW の図の画素を、図の円の直径 18° と比べた"}
+  gap:         {value: 18.9, unit: mil, status: derived, source: "横線の、三角の頂点の所の切れ目。同"}
+  stroke:      {value: 0.9, unit: mil, status: estimated, source: "線の太さ。図の線の太さ(写しなので推定)"}
+  pupil:       {value: 4.4, unit: mm, status: derived, source: "入射瞳の半径 = 射出瞳 5 mm(TM-E 30-451)× 1.75 / 2"}
+  fastest:     {value: 40, unit: deg/s, status: estimated, source: "頭と手で振れる速さ"}
+
 # 目の位置。pivot は首の軸(砲塔の人は砲塔の座標 u 前・v 左・w 底から上、車体の人は車両座標 X・Y・Z)。
 # 目は pivot から、見る向きへ forward だけ水平に離れる。stoop: 上を見るとき頭を下げ、下を見るとき上げる(細い孔からのぞくため)。目の高さは -tan(上向きの角) × stoop だけ動く。
 # yaw は左が +、look は初めの向き(yaw, pitch)
@@ -55,10 +67,10 @@ gunner:
 commander:
   frame:       {value: 1, unit: 0 hull 1 turret, status: confirmed, source: "同"}
   pivot:       {value: [-420, 540, 900], unit: mm, status: confirmed, source: "キューポラの中心、のぞき孔の高さ(turret.yaml cupola)。座面から孔まで約 790(B:Commanders-seat)"}
-  forward:     {value: 225, unit: mm, status: estimated, source: "孔の裏の厚いガラス(まだ形はない)に額を近づけた所"}
-  stoop:       {value: 160, unit: mm, status: derived, source: "目から孔の中央まで(壁の中ほどの半径 385 − 225)"}
+  forward:     {value: 180, unit: mm, status: estimated, source: "孔の裏の厚いガラスの箱(目の側の面が 257)の 77 手前"}
+  stoop:       {value: 217, unit: mm, status: derived, source: "目から孔の中央まで(壁の中ほどの半径 397 − 180)"}
   yaw:         {value: [-180, 180], unit: deg, status: estimated, source: "座席で体を回す"}
-  pitch:       {value: [-9, 9], unit: deg, status: derived, source: "高さ 15 mm、厚さ 75〜95 mm の孔を通る角"}
+  pitch:       {value: [-9, 9], unit: deg, status: derived, source: "高さ 15 mm、厚さ 75 mm の孔を通る角"}
   look:        {value: [0, 0], unit: deg, status: confirmed, source: "前の孔"}
   outside:     {value: 0, unit: "", status: confirmed, source: "同"}
   lamp:        {value: [30, 6500], unit: lm K, status: estimated, source: "のぞき孔から入る昼の光の代わり。UE で見て決めた"}
@@ -101,6 +113,18 @@ driver:
   lamp_at:     {value: [-150, 330, 1690], unit: mm, status: estimated, source: "操縦手のそばの灯の所。車両座標。灯の形はまだない"}
   lamp:        {value: [15, 5000], unit: lm K, status: estimated, source: "視察口から入る昼の光と計器盤の灯の代わり。壁が外の景色より暗く見える明るさ"}
   white:       {value: 5500, unit: K, status: estimated, source: "目が慣れて白く見える色"}
+radio:
+  frame:       {value: 0, unit: 0 hull 1 turret, status: confirmed, source: "車体"}
+  pivot:       {value: [-460, -640, 1490], unit: mm, status: estimated, source: "席(controls.yaml radio)で、照準器から頭を離して後ろへもたれた所。機銃をどこへ振っても、いちばん近い部品まで 120 以上"}
+  forward:     {value: 60, unit: mm, status: estimated, source: "首から目まで"}
+  stoop:       {value: 0, unit: mm, status: estimated, source: "推定"}
+  yaw:         {value: [-100, 130], unit: deg, status: estimated, source: "座ったまま向ける範囲"}
+  pitch:       {value: [-70, 25], unit: deg, status: estimated, source: "同"}
+  look:        {value: [60, -8], unit: deg, status: estimated, source: "無線機と機銃が見える向き"}
+  outside:     {value: 0, unit: "", status: confirmed, source: "頭は車内"}
+  lamp_at:     {value: [-250, -750, 1700], unit: mm, status: estimated, source: "無線手のそばの灯の所。車両座標。灯の形はまだない"}
+  lamp:        {value: [15, 5000], unit: lm K, status: estimated, source: "操縦手と同じ"}
+  white:       {value: 5500, unit: K, status: estimated, source: "同"}
 
 view:
   wide:        {value: 80, unit: deg, status: estimated, source: "肉眼の視点の、画面の横の角"}

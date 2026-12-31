@@ -58,7 +58,7 @@ CHARTS = {
 }
 IN_PLACE = ("hull", "turret", "bin")          # families whose charts lie in the vehicle, not in the part
 TURRET_FAMILY = {"turret_wall", "front_plate", "crossbeam", "roof", "cupola", "cupola_hatch", "loader_hatch",
-                 "escape_hatch", "pistol_plug", "mantlet", "sleeve_tube", "cheek_left", "cheek_right",
+                 "escape_hatch", "pistol_plug", "vision_plug_left", "vision_plug_right", "mantlet", "sleeve_tube", "cheek_left", "cheek_right",
                  "trunnion_left", "trunnion_right", "gun_tube", "gun_jacket", "muzzle_brake"}
 
 # ---- which part gets which look ---------------------------------------------
@@ -74,7 +74,7 @@ TURRET_PART = {p: "camo+zone" for p in TURRET_FAMILY} | {"gun_tube": "camo", "gu
                          "floor_leg_left", "floor_leg_rear", "floor_leg_front", "gunner_bracket", "breech_ring",
                          "recoil_cylinder", "balance_arm", "balance_bracket", "balance_link", "balance_roof_arm",
                          "support_ring", "elevation_sector")} | {
-    p: "enamel_black" for p in ("gunner_wheel", "commander_wheel", "elevation_handwheel")} | {"turret_floor": "floor"}
+    p: "enamel_black" for p in ("gunner_wheel", "commander_wheel", "elevation_handwheel", "vision_block", "vision_clamp", "vision_frame", "vision_cover")} | {"turret_floor": "floor"}
 GEAR_PART = {"sprocket": "wheel_paint", "idler": "wheel_paint", "road_wheel": "wheel_paint", "road_wheel_tyre": "tyre",
              "swing_arm": "wheel_paint", "torsion_bar": "primer", "torsion_bar_end": "primer", "track_link": "track"}
 DRIVE_MATERIAL = {"steel": "machined", "cast": "gearbox", "bronze": "bronze", "lining": "lining"}

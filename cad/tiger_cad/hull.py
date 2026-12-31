@@ -385,7 +385,8 @@ def mg_bezel():
     s -= Pos(0, 0, c) * Sphere(CT.ball_radius + 1.5)
     rim = lambda z, wide, low, high: Face(Wire.make_polygon(                       # noqa: E731
         [Vector(x, y, z) for x, y in ((side_ / 2 - wide, low), (side_ / 2 + wide, low), (side_ / 2 + wide, high), (side_ / 2 - wide, high))], close=True))
-    s -= loft([rim(50, 78, -35, 48), rim(h + 1, 108, -56, 74)])
+    # it begins inside the hollow for the ball: a lip in front of that would hide what the sight looks at when the gun is turned to the left
+    s -= loft([rim(20, 70, -37, 37), rim(h + 1, 108, -67, 74)])
     return solid(put(s, front_frame(FF.mg_y, FF.mg_z)))
 
 

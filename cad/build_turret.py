@@ -34,11 +34,11 @@ from tiger_cad import turret as tu
 
 P = tu.P
 DENSITY = {"steel": P["materials"].steel_density, "bronze": P["materials"].bronze_density,
-           "rubber": P["materials"].rubber_density}
-COLORS = dict(COLORS, bronze=(0.72, 0.52, 0.25), armour=(0.66, 0.60, 0.42),
+           "rubber": P["materials"].rubber_density, "glass": 2.5}
+COLORS = dict(COLORS, glass=(0.55, 0.75, 0.75), bronze=(0.72, 0.52, 0.25), armour=(0.66, 0.60, 0.42),
               gun=(0.42, 0.44, 0.47), drive=(0.35, 0.50, 0.62), floor=(0.50, 0.50, 0.48))
 ARMOUR = {"turret_wall", "front_plate", "crossbeam", "roof", "cupola", "cupola_hatch",
-          "loader_hatch", "escape_hatch", "pistol_plug", "mantlet", "sleeve_tube",
+          "loader_hatch", "escape_hatch", "pistol_plug", "vision_plug_left", "vision_plug_right", "mantlet", "sleeve_tube",
           "trunnion_left", "trunnion_right", "cheek_left", "cheek_right"}
 GUN = {"gun_tube", "gun_jacket", "breech_ring", "breech_block", "muzzle_brake", "cradle",
        "recoil_cylinder", "recoil_rod"}
