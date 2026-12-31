@@ -18,6 +18,8 @@ float bend = z * z * high * speed * (0.0015 * speed + 0.004 * quiver) * (Kind > 
 float3 move = float3(along * bend, z * (high - 1.0) - 0.4 * bend * bend);
 
 float a = 6.2832 * V.g;
-float3 lie = float3(cos(a) * 0.7 * z, sin(a) * 0.7 * z, -0.94 * z);
+// most of them are pressed into the soil, the rest lies on the floor of the rut (0.05 to 0.07 m deep in the field); all of them over the rut kept the light of the sky from it
+float under = frac(7.31 * V.g + 0.13) < 0.7 ? 0.4 : 0.05;
+float3 lie = float3(cos(a) * 0.7 * z, sin(a) * 0.7 * z, -0.94 * z - under);
 float gone = Beyond > 0.5 ? 1.0 - smoothstep(0.75 * Beyond, Beyond, distance(Pos.xy, Eye.xy)) : 0.0;
 return 100.0 * lerp(lerp(move, lie, trod), float3(0.0, 0.0, -z - 0.2), gone);

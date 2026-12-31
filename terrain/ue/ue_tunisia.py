@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import math
 import shutil
+import time
 from pathlib import Path
 
 import unreal
@@ -878,21 +879,24 @@ def view(name: str) -> None:
 _waiting, _keep = set(), [True]                 # pictures that are not taken yet; the setting of the editor before the first one
 
 
-def shot(name: str, width: int = 1920, height: int = 1080, frames: int = 40) -> str:
+def shot(name: str, width: int = 1920, height: int = 1080, frames: int = 40, seconds: float = 6.0) -> str:
     """Takes the picture after some frames, also while another window is in front. In the first frames of a level that was just opened the
-    light of the sky does not know the clouds yet and the ground is blue; behind other windows Unreal draws no frames, and it stayed so."""
+    light of the sky does not know the clouds yet and the ground is blue; behind other windows Unreal draws no frames, and it stayed so.
+    The plants round a new place of the camera need some seconds more."""
     path = OUT / "shots" / f"ue_tunisia_{name}.png"
     path.parent.mkdir(exist_ok=True)
     cam = [c for c in _actors().get_all_level_actors() if c.get_actor_label() == "ViewCamera"][0]
-    speed = unreal.get_default_object(unreal.EditorPerformanceSettings)
+    speed = unreal.find_object(None, "/Script/UnrealEd.Default__EditorPerformanceSettings")      # the class has no name in Python
     if not _waiting:
-        _keep[0] = speed.get_editor_property("throttle_cpu_when_not_foreground")
+        _keep[0] = speed.get_editor_property("bThrottleCPUWhenNotForeground")
     _waiting.add(name)
-    speed.set_editor_property("throttle_cpu_when_not_foreground", False)
-    state = {"left": frames, "task": None}
+    speed.set_editor_property("bThrottleCPUWhenNotForeground", False)
+    state, ready = {"left": frames, "task": None}, time.monotonic() + seconds
 
     def tick(_):
         state["left"] -= 1
+        if state["left"] == 0 and time.monotonic() < ready:
+            state["left"] = 1
         try:
             if state["left"] == 0:
                 state["task"] = unreal.AutomationLibrary.take_high_res_screenshot(width, height, str(path), cam)
@@ -903,6 +907,6 @@ def shot(name: str, width: int = 1920, height: int = 1080, frames: int = 40) -> 
         unreal.unregister_slate_post_tick_callback(handle)
         _waiting.discard(name)
         if not _waiting:
-            speed.set_editor_property("throttle_cpu_when_not_foreground", _keep[0])
+            speed.set_editor_property("bThrottleCPUWhenNotForeground", _keep[0])
     handle = unreal.register_slate_post_tick_callback(tick)
     return str(path)

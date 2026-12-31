@@ -317,12 +317,14 @@ namespace TigerDrive
 				for (int C = 0; C < 4 && Free > 0.05; ++C)
 				{
 					if (Part[C] <= 0) { continue; }
-					const int Pi = I + C / 2, Pj = J + C % 2, A = FloorDiv(Pi, Cells), B = FloorDiv(Pj, Cells);
+					const int Ci = I + C / 2, Cj = J + C % 2, A = FloorDiv(Ci, Cells), B = FloorDiv(Cj, Cells);
 					int T = Find(A, B);
 					if (T < 0) { T = Make(A, B); }
-					float& H = Tiles[T].Heap[Pi - A * Cells][Pj - B * Cells];
-					H += static_cast<float>(More * Part[C] / Free);
-					Tiles[T].Touch(Pi - A * Cells, Pj - B * Cells);
+					float& H = Tiles[T].Heap[Ci - A * Cells][Cj - B * Cells];
+					// beside a hole little room is left: no point grows over the top of the pile, the rest falls in
+					const double New = H + More * Part[C] / Free;
+					H = New < Top ? static_cast<float>(New) : H > Top ? H : static_cast<float>(Top);
+					Tiles[T].Touch(Ci - A * Cells, Cj - B * Cells);
 				}
 			}
 		}
@@ -660,7 +662,9 @@ namespace TigerDrive
 			Behind += Ruts.Depth(X - Ahead.X * Way, Y - Ahead.Y * Way) / 3;
 		}
 		const double Area = P.TrackWidth * P.PatchLength;
-		const double Own = K > 0 && Load > 0 ? std::pow(Load / (Area * K), 1 / N) : 0;
+		constexpr double Deepest = 0.45;          // from there on the hull lies on the ground and carries (clearance 0.47 m): only in a fall
+		double Own = K > 0 && Load > 0 ? std::pow(Load / (Area * K), 1 / N) : 0;
+		Own = Own < Deepest ? Own : Deepest;
 		const double Goal = Own > Here ? Own : Here;
 		Sink += (Goal - Sink) * Clamp(Dt * (std::fabs(V) / (0.5 * P.PatchLength) + 10), 0, 1);
 		Hold = FVec();
