@@ -60,7 +60,7 @@ def bekker(kind: int, depth: float) -> float:
 
 def section(folder: Path) -> dict:
     """press.cpp for each depth of the two soils that yield: pressure, part squeezed out, profile beside the track."""
-    size = {("field", 0): (0.0145, 2.4, 1.0, 2), ("field", 1): (0.0161, 2.4, 1.0, 7), ("field", 2): (0.0181, 2.8, 1.2, 10),
+    size = {("field", 0): (0.0145, 2.4, 1.0, 2), ("field", 1): (0.0155, 2.4, 1.0, 7), ("field", 2): (0.0181, 2.8, 1.2, 10),
             ("soft", 0): (0.0181, 4.2, 1.2, 8), ("soft", 1): (0.0181, 4.2, 1.2, 8), ("soft", 2): (0.0242, 5.0, 1.4, 10)}
 
     def one(key):

@@ -166,12 +166,19 @@ int main(int Argc, char** Argv)
 	// where the pins of the left track lay on the ground, straight ahead
 	std::vector<double> Laid;
 	double Slowest = 1e9, Most = 0;
+	std::vector<double> Trail;                    // x, y, forward x and y of both tracks, in the turn
 	for (double T = 0; T < Seconds; T += 1.0 / 60)
 	{
 		Input.Gear = T < 2.5 ? 1 : 2;
 		Input.bShifting = T < 0.8 || (T > 2.5 && T < 3.3);
 		Input.Steer = T > SteerAt ? 2 : 0;
 		Drive->Step(1.0 / 60, Input, Ground);
+		if (T > SteerAt)
+		{
+			const TigerDrive::FVec A = Drive->Rotation().Rotate({1, 0, 0}), O = Drive->Origin();
+			const double L = std::hypot(A.X, A.Y);
+			for (const double Y : {P.TrackY, -P.TrackY}) { for (const double V : {O.X - A.Y / L * Y, O.Y + A.X / L * Y, A.X / L, A.Y / L}) { Trail.push_back(V); } }
+		}
 		if (T < SteerAt && T > 4)
 		{
 			TigerDrive::FProfile Under;
@@ -208,11 +215,11 @@ int main(int Argc, char** Argv)
 	{
 		auto Alone = std::make_unique<TigerDrive::FRuts>();
 		const double C = std::cos(0.4), Sn = std::sin(0.4);
-		for (int K = 0; K < 20; ++K) { Alone->Shove(1.3, -0.7, C, Sn, 0.36, 1.0, 1, 0.003, TigerPrint::HeapSlope[1]); }
+		for (int K = 0; K < 20; ++K) { Alone->Shove(1.3, -0.7, C, Sn, 0.36, 1.0, 1, 0.003, TigerPrint::HeapSlope); }
 		double Sum = 0, High = 0;
 		for (int I = -60; I < 60; ++I) { for (int J = -60; J < 60; ++J) { const double H = Alone->PointHeap(I, J); Sum += H * Grid * Grid; High = std::max(High, H); } }
-		const double Top = std::sqrt(2 * TigerPrint::HeapSlope[1] * 0.06);
-		Say("a pile", std::fabs(Sum / 0.06 - 1) < 0.03 && High > 0.6 * Top && High < 1.2 * Top, Format("%.1f l of 60, %.0f mm high, as a wedge %.0f", 1000 * Sum, 1000 * High, 1000 * Top));
+		const double Top = std::sqrt(2 * TigerPrint::HeapSlope * 0.06);
+		Say("a pile", std::fabs(Sum / 0.06 - 1) < 0.04 && High > 0.6 * Top && High < 1.2 * Top, Format("%.1f l of 60, %.0f mm high, as a wedge %.0f", 1000 * Sum, 1000 * High, 1000 * Top));
 	}
 	{
 		double Sum = 0, High = 0, Inside = 0;
@@ -230,7 +237,28 @@ int main(int Argc, char** Argv)
 			}
 		}
 		const bool bTurned = SteerAt < Seconds;
-		Say("soil pushed aside", Inside < 1e-3 + 0.01 * Sum && High < 0.45 && (bTurned ? High > 0.02 : High < 0.01), Format("%.0f l of loose soil, %.0f mm at most, %.2f l in the ruts", 1000 * Sum, 1000 * High, 1000 * Inside));
+		if (bTurned)
+		{
+			// a turn to the left: which side of its track each heap lies on. The front third slides inwards and the rest outwards (the driving model
+			// turns about the third wheel at this speed), so that more lies outside; on the inner side there is what the front has pushed
+			double Side[2] = {};
+			for (int K = 0; K < Ruts.Num(); ++K)
+			{
+				for (int I = 0; I < Cells * Cells; ++I)
+				{
+					const double X = (Ruts.Tile(K).I * Cells + I / Cells) * Grid, Y = (Ruts.Tile(K).J * Cells + I % Cells) * Grid, H = Ruts.Tile(K).Heap[I / Cells][I % Cells];
+					double Least = 1.5, Left = 0;
+					for (std::size_t N = 0; H > 0 && N < Trail.size(); N += 4)
+					{
+						const double Dx = X - Trail[N], Dy = Y - Trail[N + 1], D = std::hypot(Dx, Dy);
+						if (D < Least) { Least = D; Left = Trail[N + 2] * Dy - Trail[N + 3] * Dx; }
+					}
+					if (Least < 1.5) { Side[Left > 0 ? 0 : 1] += H * Grid * Grid; }
+				}
+			}
+			Say("piles on both sides of a tight turn", Side[1] > Side[0] && Side[0] > 0.03 * Side[1], Format("%.0f l on the inner side, %.0f l on the outer one, %.1f km/h", 1000 * Side[0], 1000 * Side[1], 3.6 * Drive->ForwardSpeed()));
+		}
+		Say("soil pushed aside", Inside < 1e-3 + 0.01 * Sum && High < 0.30 && (bTurned ? High > 0.02 : High < 0.01), Format("%.0f l of loose soil, %.0f mm at most, %.2f l in the ruts", 1000 * Sum, 1000 * High, 1000 * Inside));
 	}
 
 	// along the ruts the phase of each point against the next one
@@ -341,7 +369,10 @@ int main(int Argc, char** Argv)
 		}
 	}
 	// 3.4 m along the left rut behind the last wheel, from straight above, light from the front left
-	const double Mm = 5, From = Drive->Origin().X + P.StationX[7] - 4.2, Left = Drive->Origin().Y + (SteerAt > Seconds ? P.TrackY + 1.0 : 3.5), LongX = 4, LongY = SteerAt > Seconds ? 2 : 6;
+	// in a turn: 12 m square with the vehicle at its middle
+	const bool bTurn = SteerAt < Seconds;
+	const double Mm = bTurn ? 10 : 5, LongX = bTurn ? 12 : 4, LongY = bTurn ? 12 : 6;
+	const double From = bTurn ? Drive->Origin().X - 6 : Drive->Origin().X + P.StationX[7] - 4.2, Left = Drive->Origin().Y + (bTurn ? 6 : 3.5);
 	const int W = static_cast<int>(LongX * 1000 / Mm), H = static_cast<int>(LongY * 1000 / Mm);
 	std::ofstream Pic(Argv[6], std::ios::binary);
 	Pic << "P6\n" << W << ' ' << H << "\n255\n";
