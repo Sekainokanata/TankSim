@@ -317,12 +317,12 @@ namespace TigerDrive
 				for (int C = 0; C < 4 && Free > 0.05; ++C)
 				{
 					if (Part[C] <= 0) { continue; }
-					const int Pi = I + C / 2, Pj = J + C % 2, A = FloorDiv(Pi, Cells), B = FloorDiv(Pj, Cells);
+					const int Ci = I + C / 2, Cj = J + C % 2, A = FloorDiv(Ci, Cells), B = FloorDiv(Cj, Cells);
 					int T = Find(A, B);
 					if (T < 0) { T = Make(A, B); }
-					float& H = Tiles[T].Heap[Pi - A * Cells][Pj - B * Cells];
+					float& H = Tiles[T].Heap[Ci - A * Cells][Cj - B * Cells];
 					H += static_cast<float>(More * Part[C] / Free);
-					Tiles[T].Touch(Pi - A * Cells, Pj - B * Cells);
+					Tiles[T].Touch(Ci - A * Cells, Cj - B * Cells);
 				}
 			}
 		}
