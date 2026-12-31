@@ -25,8 +25,14 @@ UE の起動ごとに 1 回、1.27〜2.17 秒止まっていた(12-30〜31 の�
 - アセットでないファイルは `TankSim.Build.cs` が入れる: `tiger131_rig.json`、`crew.txt`、`shots.txt`、`tunisia_soil.r8`、音のデータ(プログラムの横の `tanksnd/`)。新しいファイルを C++ で読むようにしたら、そこにも足す。
 - 名前で読むアセットは `DefaultGame.ini` の `DirectoriesToAlwaysCook` に入っているフォルダに置く。
 
+## 最初の起動だけのこと
+パッケージ後の最初の起動では、グラフィックスのドライバーが遊んでいる間もシェーダーを作り続ける。UE は、まだできていない物を描かずに飛ばす([UE の説明](https://dev.epicgames.com/documentation/en-us/unreal-engine/pso-precaching-for-unreal-engine)、`r.PSOPrecache.ProxyCreationDelayStrategy` の既定)。2026-12-31 の最初の起動で主砲と機銃の煙が出なかったのは、このためと見ている(推測)。その起動だけ、窓を閉じてからプログラムが終わるまで 30.6 秒待っていて(ほかの起動は約 1 秒)、起動の 65 秒後にもまだ作っていたと読める。
+
+- 残りの数を画面に白い字で出し、ログにも 10 秒ごとに書く(`TankStandalone.cpp` の `Prepared`)。0 になれば消え、`all shaders are ready` と書く。UE では未確認。
+- 2 回目からは、ドライバーが覚えているので出ないはず。ドライバーを更新したときと、材質を変えて作り直したときは、また出ることがある。
+
 ## 同じ条件で fps を測る
-`-TankBench` を付けると、20 秒待ち、停車で 20 秒、アクセル全開の直進で 60 秒を測り、`Saved/Bench/<レベル>.json` に書いて終わる。キーもマウスも使わない。
+`-TankBench` を付けると、シェーダーがそろうのを待ち(最長 5 分、待った時間は json の `waited_for_shaders_s`)、さらに 20 秒待ち、停車で 20 秒、アクセル全開の直進で 60 秒を測り、`Saved/Bench/<レベル>.json` に書いて終わる。キーもマウスも使わない。
 
 ```
 game\Windows\TankSim.exe /Game/TankSim/Maps/Tunisia -TankBench -TankBenchOut=<ファイル> -windowed -ResX=2035 -ResY=711
