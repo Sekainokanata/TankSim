@@ -19,6 +19,9 @@ RWStructuredBuffer<float4> CloudAirNew;
 RWStructuredBuffer<float4> CloudForthAir;
 RWStructuredBuffer<float4> CloudSums;
 RWStructuredBuffer<float4> CloudLook;
+RWStructuredBuffer<float2> CloudFine;
+RWStructuredBuffer<float2> CloudFineForth;
+RWStructuredBuffer<float> CloudStir;
 RWTexture3D<float4> CloudPicture;
 
 #include "ShotCloud.ush"
@@ -77,5 +80,21 @@ void MainCS(uint3 Thread : SV_DispatchThreadID)
 	ScPassPicture(Id);
 #elif SHOT_KERNEL == 24
 	ScPassGive(Id);
+#elif SHOT_KERNEL == 25
+	ScPassFineBegin(Id);
+#elif SHOT_KERNEL == 26
+	ScPassStir(Id);
+#elif SHOT_KERNEL == 27
+	ScPassFineGive(Id);
+#elif SHOT_KERNEL == 28
+	ScPassFinePush(Id);
+#elif SHOT_KERNEL == 29
+	ScPassFineForth(Id);
+#elif SHOT_KERNEL == 30
+	ScPassFineCarry(Id);
+#elif SHOT_KERNEL == 31
+	ScPassFineDown(Id);
+#elif SHOT_KERNEL == 32
+	ScPassFineRegrid(Id);
 #endif
 }

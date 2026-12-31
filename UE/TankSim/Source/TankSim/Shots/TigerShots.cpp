@@ -31,6 +31,8 @@
 namespace
 {
 	constexpr int32 CloudCount = 8;               // that can be drawn
+	constexpr int32 Finer = Shot::FCloudPlan::Finer;         // cubes of the pictures along one of the air
+	const FIntVector PictureSize(Finer * Shot::FCloud::Nx, Finer * Shot::FCloud::Ny, Finer * Shot::FCloud::Nz);
 	constexpr int32 CloudsAtWork = 4, CloudsOnCard = 6;      // the oldest of more than these fades away
 	constexpr double JetCube = 0.1, JetCubeMost = 0.3;       // m; a longer burst of the machine gun begins another cloud, the old one is too coarse for its jet
 	constexpr int32 BallCount = 1000, ClodCount = 3000, TracerCount = 64;
@@ -105,6 +107,33 @@ namespace
 		double Spent[3] = {};                     // ms for steps, ms for pictures, number of steps
 	};
 
+	/** The parameters of M_ShotCloud, and those of M_ShotShadow, that has them for each cloud. */
+	struct FCloudNames
+	{
+		FName Vol[2], Corner[2], Side[2], BoxLow, BoxHigh, Blend, Shade;
+		explicit FCloudNames(const FString& More)
+			: Vol{FName(*(TEXT("VolA") + More)), FName(*(TEXT("VolB") + More))}, Corner{FName(*(TEXT("CornerA") + More)), FName(*(TEXT("CornerB") + More))},
+			Side{FName(*(TEXT("SideA") + More)), FName(*(TEXT("SideB") + More))}, BoxLow(*(TEXT("BoxLow") + More)), BoxHigh(*(TEXT("BoxHigh") + More)),
+			Blend(*(TEXT("Blend") + More)), Shade(*(TEXT("Shade") + More))
+		{
+		}
+	};
+	/** -1: of M_ShotCloud. */
+	const FCloudNames& NamesOf(int32 Cloud)
+	{
+		static const TArray<FCloudNames> All = []
+		{
+			TArray<FCloudNames> Out;
+			Out.Emplace(FString());
+			for (int32 K = 0; K < CloudCount; ++K)
+			{
+				Out.Emplace(FString::FromInt(K));
+			}
+			return Out;
+		}();
+		return All[Cloud + 1];
+	}
+
 	/** On so many cores, behind everything else. The parts are short: more cores mostly wait for each other, and the game waits for them. */
 	Shot::FCloud::FParallel InParallel(int32 Cores)
 	{
@@ -129,12 +158,37 @@ namespace
 		Out.Corner = Flow.Corner();
 		Out.Low = {static_cast<double>(Flow.Filled[0][0]), static_cast<double>(Flow.Filled[0][1]), static_cast<double>(Flow.Filled[0][2])};
 		Out.High = {static_cast<double>(Flow.Filled[1][0]), static_cast<double>(Flow.Filled[1][1]), static_cast<double>(Flow.Filled[1][2])};
-		Out.Texels.SetNumUninitialized(Shot::FCloud::Size);
-		const std::vector<Shot::FCloud::FLook>& Look = Flow.Look();
-		for (int32 K = 0; K < Shot::FCloud::Size; ++K)
+		// the picture has smaller cubes: what lies between
+		constexpr int32 Count[3] = {Shot::FCloud::Nx, Shot::FCloud::Ny, Shot::FCloud::Nz}, Stride[3] = {1, Shot::FCloud::Nx, Shot::FCloud::Nx * Shot::FCloud::Ny};
+		struct FBetween { int32 A, B; float Part; };
+		TArray<FBetween> Along[3];
+		for (int32 Axis = 0; Axis < 3; ++Axis)
 		{
-			const Shot::FCloud::FLook& L = Look[static_cast<size_t>(K)];
-			Out.Texels[K] = FFloat16Color(FLinearColor(L.Smoke, L.Dust, L.Sun, L.Hot));
+			for (int32 K = 0; K < Finer * Count[Axis]; ++K)
+			{
+				const float X = FMath::Clamp((static_cast<float>(K) + 0.5f) / Finer - 0.5f, 0.f, static_cast<float>(Count[Axis] - 1));
+				const int32 First = FMath::Min(static_cast<int32>(X), Count[Axis] - 2);
+				Along[Axis].Add({First * Stride[Axis], (First + 1) * Stride[Axis], X - static_cast<float>(First)});
+			}
+		}
+		Out.Texels.Reset(PictureSize.X * PictureSize.Y * PictureSize.Z);
+		const std::vector<Shot::FCloud::FLook>& Look = Flow.Look();
+		for (const FBetween& Z : Along[2])
+		{
+			for (const FBetween& Y : Along[1])
+			{
+				for (const FBetween& X : Along[0])
+				{
+					FLinearColor Sum(0.f, 0.f, 0.f, 0.f);
+					for (int32 K = 0; K < 8; ++K)
+					{
+						const float Part = (K & 1 ? X.Part : 1.f - X.Part) * (K & 2 ? Y.Part : 1.f - Y.Part) * (K & 4 ? Z.Part : 1.f - Z.Part);
+						const Shot::FCloud::FLook& L = Look[static_cast<size_t>((K & 1 ? X.B : X.A) + (K & 2 ? Y.B : Y.A) + (K & 4 ? Z.B : Z.A))];
+						Sum += FLinearColor(L.Smoke, L.Dust, L.Sun, L.Hot) * Part;
+					}
+					Out.Texels.Add(FFloat16Color(Sum));
+				}
+			}
 		}
 	}
 
@@ -143,6 +197,7 @@ namespace
 		static_assert(sizeof(FVector4f) == 4 * sizeof(float) && sizeof(FVector2f) == 2 * sizeof(float) && sizeof(int32) == sizeof(int));
 		ShotCard::FStart Out;
 		Out.Grid = FIntVector(Shot::FCloud::Nx, Shot::FCloud::Ny, Shot::FCloud::Nz);
+		Out.Finer = Finer;
 		Out.AllCubes = Shot::FCloudPlan::AllCubes;
 		Out.Sums = Shot::FCloudPlan::Sums;
 		Out.Air.Append(reinterpret_cast<const FVector4f*>(From.Air.data()), static_cast<int32>(From.Air.size() / 4));
@@ -201,10 +256,10 @@ namespace
 			{
 				return;
 			}
-			constexpr uint32 Row = Shot::FCloud::Nx * sizeof(FFloat16Color);
+			const uint32 Row = static_cast<uint32>(PictureSize.X) * sizeof(FFloat16Color);
 			RHICmdList.Transition(FRHITransitionInfo(Texture, ERHIAccess::Unknown, ERHIAccess::CopyDest));
-			RHICmdList.UpdateTexture3D(Texture, 0, FUpdateTextureRegion3D(0, 0, 0, 0, 0, 0, Shot::FCloud::Nx, Shot::FCloud::Ny, Shot::FCloud::Nz),
-				Row, Row * Shot::FCloud::Ny, reinterpret_cast<const uint8*>(Texels.GetData()));
+			RHICmdList.UpdateTexture3D(Texture, 0, FUpdateTextureRegion3D(0, 0, 0, 0, 0, 0, PictureSize.X, PictureSize.Y, PictureSize.Z),
+				Row, Row * static_cast<uint32>(PictureSize.Y), reinterpret_cast<const uint8*>(Texels.GetData()));
 			RHICmdList.Transition(FRHITransitionInfo(Texture, ERHIAccess::CopyDest, ERHIAccess::SRVMask));
 		});
 	}
@@ -408,12 +463,18 @@ namespace
 		return Out;
 	}
 
+	ADirectionalLight* SunIn(const UWorld& World)
+	{
+		TActorIterator<ADirectionalLight> It(&World);
+		return It ? *It : nullptr;
+	}
+
 	/** Towards the sun. */
 	Shot::FVec SunOf(const UWorld& World)
 	{
-		for (TActorIterator<ADirectionalLight> It(&World); It; ++It)
+		if (const ADirectionalLight* Sun = SunIn(World))
 		{
-			return Direction(-It->GetActorForwardVector());
+			return Direction(-Sun->GetActorForwardVector());
 		}
 		return Shot::FVec(0.3, 0.3, 0.9).Unit();
 	}
@@ -611,6 +672,8 @@ void UTigerShots::Begin(TFunction<int32(const AActor*, double, double)> Kind, Ti
 	Tracers = Set(Sphere, Material(TEXT("M_ShotTracer")), TracerCount, 3);
 
 	UMaterialInterface* CloudLook = Material(TEXT("M_ShotCloud"));
+	UMaterialInterface* Shade = Material(TEXT("M_ShotShadow"));
+	CloudShade = Shade ? UMaterialInstanceDynamic::Create(Shade, this) : nullptr;
 	for (int32 K = 0; K < CloudCount; ++K)
 	{
 		for (int32 N = 0; N < 2; ++N)
@@ -619,7 +682,7 @@ void UTigerShots::Begin(TFunction<int32(const AActor*, double, double)> Kind, Ti
 			Target->ClearColor = FLinearColor::Transparent;
 			Target->Filter = TF_Bilinear;
 			Target->SRGB = false;
-			Target->Init(Shot::FCloud::Nx, Shot::FCloud::Ny, Shot::FCloud::Nz, PF_FloatRGBA);
+			Target->Init(PictureSize.X, PictureSize.Y, PictureSize.Z, PF_FloatRGBA);
 			Target->UpdateResourceImmediate(true);
 			CloudTextures.Add(Target);
 		}
@@ -634,12 +697,27 @@ void UTigerShots::Begin(TFunction<int32(const AActor*, double, double)> Kind, Ti
 		UMaterialInstanceDynamic* Look = CloudLook ? UMaterialInstanceDynamic::Create(CloudLook, this) : nullptr;
 		if (Look)
 		{
-			Look->SetTextureParameterValue(TEXT("VolA"), CloudTextures[2 * K]);
-			Look->SetTextureParameterValue(TEXT("VolB"), CloudTextures[2 * K + 1]);
+			Look->SetTextureParameterValue(NamesOf(-1).Vol[0], CloudTextures[2 * K]);
+			Look->SetTextureParameterValue(NamesOf(-1).Vol[1], CloudTextures[2 * K + 1]);
 			Box->SetMaterial(0, Look);
 		}
 		CloudLooks.Add(Look);
+		if (CloudShade)
+		{
+			CloudShade->SetTextureParameterValue(NamesOf(K).Vol[0], CloudTextures[2 * K]);
+			CloudShade->SetTextureParameterValue(NamesOf(K).Vol[1], CloudTextures[2 * K + 1]);
+		}
 		State->Clouds.Add(MakeUnique<FCloudWork>());
+	}
+	// for good, not only while there are clouds: a light that changes is made anew, with all its shadows
+	ADirectionalLight* const Sun = SunIn(*World);
+	ULightComponent* const Light = Sun ? Sun->GetLightComponent() : nullptr;
+	if (CloudShade && Light && !Light->LightFunctionMaterial)
+	{
+		Light->SetLightFunctionFadeDistance(1e7f);
+		Light->SetLightFunctionDisabledBrightness(1.f);
+		Light->SetLightFunctionMaterial(CloudShade);
+		Shaded = Light;
 	}
 	if (bCloudsOnCard && ShotCard::Works())
 	{
@@ -662,9 +740,13 @@ void UTigerShots::Clear()
 		C->bJob = C->bUsed = false;
 		ShotCard::End(C->Card);
 	}
-	for (UStaticMeshComponent* Box : CloudBoxes)
+	for (int32 K = 0; K < CloudBoxes.Num(); ++K)
 	{
-		Box->SetVisibility(false);
+		CloudBoxes[K]->SetVisibility(false);
+		if (CloudShade)
+		{
+			CloudShade->SetScalarParameterValue(NamesOf(K).Shade, 0.f);
+		}
 	}
 	State->Shells.Reset();
 	State->Flying.Reset();
@@ -697,6 +779,11 @@ void UTigerShots::Clear()
 void UTigerShots::EndPlay(const EEndPlayReason::Type Reason)
 {
 	Clear();
+	if (IsValid(Shaded) && Shaded->LightFunctionMaterial.Get() == CloudShade.Get())
+	{
+		Shaded->SetLightFunctionMaterial(nullptr);
+	}
+	Shaded = nullptr;
 	State.Reset();
 	Super::EndPlay(Reason);
 }
@@ -1194,6 +1281,10 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 
 	// ---- clouds
 	const Shot::FVec Sun = SunOf(*World);
+	if (CloudShade)
+	{
+		CloudShade->SetVectorParameterValue(TEXT("SunWay"), FLinearColor(static_cast<float>(Sun.X), static_cast<float>(Sun.Y), static_cast<float>(Sun.Z), 0.f));
+	}
 	for (int32 K = 0; K < S.Clouds.Num(); ++K)
 	{
 		FCloudWork& C = *S.Clouds[K];
@@ -1272,6 +1363,10 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			C.bUsed = false;
 			ShotCard::End(C.Card);
 			Box->SetVisibility(false);
+			if (CloudShade)
+			{
+				CloudShade->SetScalarParameterValue(NamesOf(K).Shade, 0.f);
+			}
 			continue;
 		}
 		if (!bSolveClouds && C.Clock > 10.0 && C.FadeRate == 0.0)
@@ -1315,28 +1410,49 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 			Mix = FMath::Clamp((C.ShownTime - C.Start - From.Time) / (To.Time - From.Time), 0.0, 1.0);
 		}
 		FBox Bounds(ForceInit);
-		auto Tell = [&](const FCloudFrame& Q, const TCHAR* Place, const TCHAR* SideName, bool bUse)
+		// the cloud itself, and its shadow
+		UMaterialInstanceDynamic* const Both[2] = {Look, CloudShade};
+		auto Tell = [&](const FCloudFrame& Q, int32 Which, bool bUse)
 		{
 			const Shot::FVec Corner = C.Origin * (1.0 - Grown) + Q.Corner * Grown;
 			const double Side = Q.Side * Grown;
-			Look->SetVectorParameterValue(Place, FLinearColor(static_cast<float>(Corner.X), static_cast<float>(Corner.Y), static_cast<float>(Corner.Z), 0.f));
-			Look->SetScalarParameterValue(SideName, static_cast<float>(Side));
+			for (int32 N = 0; N < 2; ++N)
+			{
+				if (Both[N])
+				{
+					const FCloudNames& Names = NamesOf(N == 0 ? -1 : K);
+					Both[N]->SetVectorParameterValue(Names.Corner[Which], FLinearColor(static_cast<float>(Corner.X), static_cast<float>(Corner.Y), static_cast<float>(Corner.Z), 0.f));
+					Both[N]->SetScalarParameterValue(Names.Side[Which], static_cast<float>(Side));
+				}
+			}
 			if (bUse)
 			{
 				Bounds += ToWorld(Corner + Q.Low * Side);
 				Bounds += ToWorld(Corner + Q.High * Side);
 			}
 		};
-		Tell(C.Shown[0], TEXT("CornerA"), TEXT("SideA"), New1 == 0 || Mix < 1.0);
-		Tell(C.Shown[1], TEXT("CornerB"), TEXT("SideB"), New1 == 1 || Mix < 1.0);
-		Look->SetVectorParameterValue(TEXT("BoxLow"), FLinearColor(FVector(Bounds.Min.X, -Bounds.Max.Y, Bounds.Min.Z) / 100.0));
-		Look->SetVectorParameterValue(TEXT("BoxHigh"), FLinearColor(FVector(Bounds.Max.X, -Bounds.Min.Y, Bounds.Max.Z) / 100.0));
-		Look->SetScalarParameterValue(TEXT("Blend"), static_cast<float>(New1 == 1 ? Mix : 1.0 - Mix));
+		Tell(C.Shown[0], 0, New1 == 0 || Mix < 1.0);
+		Tell(C.Shown[1], 1, New1 == 1 || Mix < 1.0);
+		for (int32 N = 0; N < 2; ++N)
+		{
+			if (Both[N])
+			{
+				const FCloudNames& Names = NamesOf(N == 0 ? -1 : K);
+				Both[N]->SetVectorParameterValue(Names.BoxLow, FLinearColor(FVector(Bounds.Min.X, -Bounds.Max.Y, Bounds.Min.Z) / 100.0));
+				Both[N]->SetVectorParameterValue(Names.BoxHigh, FLinearColor(FVector(Bounds.Max.X, -Bounds.Min.Y, Bounds.Max.Z) / 100.0));
+				Both[N]->SetScalarParameterValue(Names.Blend, static_cast<float>(New1 == 1 ? Mix : 1.0 - Mix));
+			}
+		}
 		Look->SetScalarParameterValue(TEXT("White"), static_cast<float>(C.White));
 		Look->SetScalarParameterValue(TEXT("Fade"), static_cast<float>(FMath::Clamp(C.Fade, 0.0, 1.0)));
 		Look->SetScalarParameterValue(TEXT("Dense"), static_cast<float>(1.0 / (Grown * Grown * Grown)));
 		Box->SetWorldLocationAndRotation(Bounds.GetCenter(), FQuat::Identity);
 		Box->SetWorldScale3D(Bounds.GetSize() / 100.0);
-		Box->SetVisibility(bDrawClouds && Bounds.GetVolume() > 0.0);
+		const bool bThere = Bounds.GetVolume() > 0.0;
+		Box->SetVisibility(bDrawClouds && bThere);
+		if (CloudShade)
+		{
+			CloudShade->SetScalarParameterValue(NamesOf(K).Shade, bDrawClouds && bCloudShadows && bThere ? static_cast<float>(FMath::Clamp(C.Fade, 0.0, 1.0)) : 0.f);
+		}
 	}
 }
