@@ -110,6 +110,8 @@ namespace TigerDrive
 		 */
 		void Mark(double X, double Y, double Ax, double Ay, double Half, double Phase, double Period, double Slip, bool bScraped, int Sd);
 		double PointHeap(int I, int J) const;
+		/** The same as it is drawn: level with the points round it that no track has pressed, for the soil slides off its own steps. */
+		double SeenHeap(int I, int J) const;
 		/** Push so much soil (m3) into a pile with this slope along the way Long (m), from the side Half of a track at (X, Y) outwards; (Ax, Ay) forward, Out 1 to the left, -1 to the right. */
 		void Shove(double X, double Y, double Ax, double Ay, double Half, double Long, int Out, double Volume, double Slope);
 		int Num() const { return Count < Most ? Count : Most; }

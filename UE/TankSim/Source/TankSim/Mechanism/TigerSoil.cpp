@@ -317,7 +317,7 @@ void FTigerSoil::ShapeTile(const TigerDrive::FRuts& Ruts, int32 K, TArray<double
 			const int32 At = I * Out + J;
 			if (Shape[At] >= 0.0)
 			{
-				Heap[At] = static_cast<float>(Ruts.PointHeap(I0 + I - 1, J0 + J - 1));
+				Heap[At] = static_cast<float>(Ruts.SeenHeap(I0 + I - 1, J0 + J - 1));
 				Shape[At] += Heap[At];
 			}
 		}
