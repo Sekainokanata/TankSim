@@ -410,9 +410,11 @@ GROW = {
 }
 
 
-def _grass(meshes: dict) -> dict:
+def _grass(meshes: dict, only=tuple(GROW)) -> dict:
     out = {}
     for name, rows in GROW.items():
+        if name not in only:
+            continue
         path = f"{CONTENT}/Grass_{name}"
         kind = unreal.load_asset(path) if _assets.does_asset_exist(path) else _tool().create_asset(
             f"Grass_{name}", CONTENT, unreal.LandscapeGrassType, unreal.LandscapeGrassTypeFactory())
@@ -444,11 +446,11 @@ def _grass(meshes: dict) -> dict:
     return out
 
 
-def _plants(tex: dict, half: float, pressed) -> dict:
+def _plants(tex: dict, half: float, pressed, only: str = "") -> dict:
     ends = {family: far for rows in GROW.values() for family, _, _, far, *_ in rows}
-    out = {n: _plant(f"M_{n.capitalize()}", k, tex, half, pressed) for k, n in enumerate(("crop", "grass", "flowers", "bush"))}
+    out = {n: _plant(f"M_{n.capitalize()}", k, tex, half, pressed) for k, n in enumerate(("crop", "grass", "flowers", "bush")) if n.startswith(only)}
     before = {"crop_mid": "crop_near", "crop_far": "crop_mid", "grass_far": "grass_near"}      # each begins where the finer one ends
-    return out | {n: _plant("M_" + n.title().replace("_", ""), 0 if n.startswith("crop") else 1, tex, half, pressed, ends[finer]) for n, finer in before.items()}
+    return out | {n: _plant("M_" + n.title().replace("_", ""), 0 if n.startswith("crop") else 1, tex, half, pressed, ends[finer]) for n, finer in before.items() if n.startswith(only)}
 
 
 def _photo_plant(picture: str, tex: dict, half: float, pressed):
@@ -464,6 +466,19 @@ def plant_materials() -> list[str]:
     tex = {n: unreal.load_asset(f"{CONTENT}/Textures/T_{n}") for n in ("fields", *(f"{n}_color" for n in photos))}
     made = [*_plants(tex, half, pressed).values(), *(_photo_plant(n, tex, half, pressed) for n in photos)]
     return [m.get_name() for m in made]
+
+
+def crop() -> list[str]:
+    """Only the crop, after a change of make_plants.py or GROW["Crop"]: its materials, meshes and list of plants."""
+    _wind(_kind()[1])
+    half, pressed = float(_info()["half"]), unreal.load_asset(f"{CONTENT}/RT_Pressed")
+    looks = _plants({"fields": unreal.load_asset(f"{CONTENT}/Textures/T_fields")}, half, pressed, "crop")
+    meshes = {}
+    for file in sorted((OUT / "plants").glob("crop_*.glb")):
+        meshes[file.stem] = _mesh(file, looks[file.stem.rsplit("_", 1)[0].removesuffix("_near")])
+    _grass(meshes, ("Crop",))
+    unreal.SystemLibrary.execute_console_command(None, "grass.FlushCache")
+    return sorted(meshes)
 
 
 def assets(new: bool = False) -> dict:
@@ -860,9 +875,34 @@ def view(name: str) -> None:
     unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).set_level_viewport_camera_info(to(eye), look)
 
 
-def shot(name: str, width: int = 1920, height: int = 1080) -> str:
+_waiting, _keep = set(), [True]                 # pictures that are not taken yet; the setting of the editor before the first one
+
+
+def shot(name: str, width: int = 1920, height: int = 1080, frames: int = 40) -> str:
+    """Takes the picture after some frames, also while another window is in front. In the first frames of a level that was just opened the
+    light of the sky does not know the clouds yet and the ground is blue; behind other windows Unreal draws no frames, and it stayed so."""
     path = OUT / "shots" / f"ue_tunisia_{name}.png"
     path.parent.mkdir(exist_ok=True)
     cam = [c for c in _actors().get_all_level_actors() if c.get_actor_label() == "ViewCamera"][0]
-    unreal.AutomationLibrary.take_high_res_screenshot(width, height, str(path), cam)
+    speed = unreal.get_default_object(unreal.EditorPerformanceSettings)
+    if not _waiting:
+        _keep[0] = speed.get_editor_property("throttle_cpu_when_not_foreground")
+    _waiting.add(name)
+    speed.set_editor_property("throttle_cpu_when_not_foreground", False)
+    state = {"left": frames, "task": None}
+
+    def tick(_):
+        state["left"] -= 1
+        try:
+            if state["left"] == 0:
+                state["task"] = unreal.AutomationLibrary.take_high_res_screenshot(width, height, str(path), cam)
+            if state["left"] > 0 or (state["left"] > -600 and state["task"] and not state["task"].is_task_done()):
+                return
+        except Exception as error:
+            unreal.log_error(f"[tunisia] picture {name}: {error}")
+        unreal.unregister_slate_post_tick_callback(handle)
+        _waiting.discard(name)
+        if not _waiting:
+            speed.set_editor_property("throttle_cpu_when_not_foreground", _keep[0])
+    handle = unreal.register_slate_post_tick_callback(tick)
     return str(path)
