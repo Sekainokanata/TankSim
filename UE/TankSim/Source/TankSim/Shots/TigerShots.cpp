@@ -21,6 +21,7 @@
 #include "Misc/ScopeExit.h"
 #include "RHICommandList.h"
 #include "RenderingThread.h"
+#include "ShaderPipelineCache.h"
 #include "ShotCard.h"
 #include "Tasks/Task.h"
 #include "TextureResource.h"
@@ -281,6 +282,8 @@ struct FTigerShotsState
 	double Cost = 0;                              // ms of the game thread for a frame, the mean of the last ones
 	double Spent[3] = {};                         // of all clouds: ms for steps, ms for pictures, steps
 	TArray<TUniquePtr<FCloudWork>> Clouds;
+	double Waited = 0;                            // s, until the engine has the shaders to draw them
+	bool bCanDraw = false, bSaid = false;
 
 	int32 Loaded = Shot::ArmourPiercing, Wanted = Shot::ArmourPiercing, Fired = Shot::ArmourPiercing;
 	bool bFire = false;
@@ -461,6 +464,14 @@ namespace
 			Out.push_back(Q);
 		}
 		return Out;
+	}
+
+	/** A cloud that is not there stands deep below the world, and is not hidden: the engine prepares the shaders of what is to be seen, and draws nothing
+	 *  of it until they are ready. After the first start of the packaged game that takes a while; hidden boxes would only begin with it at the first shot. */
+	void Park(UStaticMeshComponent& Box)
+	{
+		Box.SetWorldLocationAndRotation(FVector(0, 0, -100000.0), FQuat::Identity);
+		Box.SetWorldScale3D(FVector(0.01));
 	}
 
 	ADirectionalLight* SunIn(const UWorld& World)
@@ -691,8 +702,6 @@ void UTigerShots::Begin(TFunction<int32(const AActor*, double, double)> Kind, Ti
 		Box->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Box->SetCastShadow(false);
 		Box->SetMobility(EComponentMobility::Movable);
-		Box->SetVisibility(false);
-		Box->RegisterComponent();
 		CloudBoxes.Add(Box);
 		UMaterialInstanceDynamic* Look = CloudLook ? UMaterialInstanceDynamic::Create(CloudLook, this) : nullptr;
 		if (Look)
@@ -701,6 +710,8 @@ void UTigerShots::Begin(TFunction<int32(const AActor*, double, double)> Kind, Ti
 			Look->SetTextureParameterValue(NamesOf(-1).Vol[1], CloudTextures[2 * K + 1]);
 			Box->SetMaterial(0, Look);
 		}
+		Park(*Box);
+		Box->RegisterComponent();
 		CloudLooks.Add(Look);
 		if (CloudShade)
 		{
@@ -742,7 +753,7 @@ void UTigerShots::Clear()
 	}
 	for (int32 K = 0; K < CloudBoxes.Num(); ++K)
 	{
-		CloudBoxes[K]->SetVisibility(false);
+		Park(*CloudBoxes[K]);
 		if (CloudShade)
 		{
 			CloudShade->SetScalarParameterValue(NamesOf(K).Shade, 0.f);
@@ -1280,6 +1291,23 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 	S.Drawn[1] = S.Puffs.Num();
 
 	// ---- clouds
+	if (!S.bCanDraw && CloudBoxes.Num() > 0)
+	{
+		S.Waited += Seconds;
+		int32 Ready = 0, Used = 0;
+		for (int32 K = 0; K < CloudBoxes.Num(); ++K)
+		{
+			Ready += CloudBoxes[K]->GetSceneProxy() ? 1 : 0;
+			Used += S.Clouds[K]->bUsed ? 1 : 0;
+		}
+		S.bCanDraw = Ready == CloudBoxes.Num();
+		if (S.bCanDraw || (Used > 0 && !S.bSaid))
+		{
+			S.bSaid = true;
+			UE_LOG(LogTemp, Display, TEXT("TigerShots: %d of %d clouds can be drawn %.1f s after the start, %d in use, %d shaders on the way"), Ready, CloudBoxes.Num(),
+				S.Waited, Used, static_cast<int32>(FShaderPipelineCache::NumPrecompilesRemaining()));
+		}
+	}
 	const Shot::FVec Sun = SunOf(*World);
 	if (CloudShade)
 	{
@@ -1362,7 +1390,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		{
 			C.bUsed = false;
 			ShotCard::End(C.Card);
-			Box->SetVisibility(false);
+			Park(*Box);
 			if (CloudShade)
 			{
 				CloudShade->SetScalarParameterValue(NamesOf(K).Shade, 0.f);
@@ -1446,10 +1474,16 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 		Look->SetScalarParameterValue(TEXT("White"), static_cast<float>(C.White));
 		Look->SetScalarParameterValue(TEXT("Fade"), static_cast<float>(FMath::Clamp(C.Fade, 0.0, 1.0)));
 		Look->SetScalarParameterValue(TEXT("Dense"), static_cast<float>(1.0 / (Grown * Grown * Grown)));
-		Box->SetWorldLocationAndRotation(Bounds.GetCenter(), FQuat::Identity);
-		Box->SetWorldScale3D(Bounds.GetSize() / 100.0);
 		const bool bThere = Bounds.GetVolume() > 0.0;
-		Box->SetVisibility(bDrawClouds && bThere);
+		if (bDrawClouds && bThere)
+		{
+			Box->SetWorldLocationAndRotation(Bounds.GetCenter(), FQuat::Identity);
+			Box->SetWorldScale3D(Bounds.GetSize() / 100.0);
+		}
+		else
+		{
+			Park(*Box);
+		}
 		if (CloudShade)
 		{
 			CloudShade->SetScalarParameterValue(NamesOf(K).Shade, bDrawClouds && bCloudShadows && bThere ? static_cast<float>(FMath::Clamp(C.Fade, 0.0, 1.0)) : 0.f);
