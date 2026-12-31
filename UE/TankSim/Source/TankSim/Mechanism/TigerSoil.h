@@ -56,7 +56,7 @@ private:
 	int32 KindOfTile(int32 I, int32 J) const;
 	void DrawTile(const TigerDrive::FRuts& Ruts, int32 K);
 	void DrawSheet();
-	UProceduralMeshComponent* NewMesh();
+	UProceduralMeshComponent* NewMesh(bool bRays);
 
 	TWeakObjectPtr<AActor> Floor;                     // or the landscape
 	TArray<uint8> LandKinds;                          // rows from north to south; 0 hard, 1 firm, 2 soft

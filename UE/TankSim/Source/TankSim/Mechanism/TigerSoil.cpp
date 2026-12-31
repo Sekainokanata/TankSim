@@ -130,11 +130,13 @@ int32 FTigerSoil::Kind(const AActor* Actor, double X, double Y) const
 	return Actor && Actor == Floor.Get() ? KindOfTile(FMath::FloorToInt32(X / Size), FMath::FloorToInt32(Y / Size)) : 0;
 }
 
-UProceduralMeshComponent* FTigerSoil::NewMesh()
+/** Rays: whether the light that comes back from surfaces (Lumen with hardware ray tracing) sees it. */
+UProceduralMeshComponent* FTigerSoil::NewMesh(bool bRays)
 {
 	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Owner.Get(), NAME_None, RF_Transient);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Mesh->SetCastShadow(false);
+	Mesh->SetVisibleInRayTracing(bRays);
 	Mesh->RegisterComponent();
 	return Mesh;
 }
@@ -180,7 +182,7 @@ void FTigerSoil::Begin(AActor& InOwner, UMaterialInterface* InMaterial)
 	Copy->SetWorldTransform(Place);
 	Below = Copy;
 	From->SetVisibility(false);
-	Sheet = NewMesh();
+	Sheet = NewMesh(true);
 	DrawSheet();
 }
 
@@ -239,7 +241,9 @@ void FTigerSoil::Update(TigerDrive::FRuts& Ruts)
 		{
 			Places.Add(At);
 			Stale.Add(true);
-			Tiles.Add(NewMesh());
+			// Not for the rays: the engine throws out the ray tracing form of a tile that is far away and out of use, and stops the game for
+			// more than a second to report that when the tile is needed again. The land or the floor below stays there for them.
+			Tiles.Add(NewMesh(false));
 			bPlaces = true;
 		}
 		else if (Places[K] != At)

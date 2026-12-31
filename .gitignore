@@ -72,3 +72,6 @@ sim/out/
 # Elevation and satellite data, and what is built from them
 terrain/data/
 terrain/out/
+
+# The packaged game: made again by UE/package.ps1
+/game/
