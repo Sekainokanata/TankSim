@@ -466,6 +466,13 @@ namespace
 		return Out;
 	}
 
+	/** Instances have moved: the engine sends those that changed to what it draws already. "Render state dirty" would make all of them anew in every frame. */
+	void Moved(UInstancedStaticMeshComponent& Part)
+	{
+		Part.UpdateBounds();
+		Part.MarkRenderTransformDirty();
+	}
+
 	/** A cloud that is not there stands deep below the world, and is not hidden: the engine prepares the shaders of what is to be seen, and draws nothing
 	 *  of it until they are ready. After the first start of the packaged game that takes a while; hidden boxes would only begin with it at the first shot. */
 	void Park(UStaticMeshComponent& Box)
@@ -668,6 +675,7 @@ void UTigerShots::Begin(TFunction<int32(const AActor*, double, double)> Kind, Ti
 		}
 		Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Part->SetCastShadow(false);
+		Part->SetVisibleInRayTracing(false);         // too small and too short to be missed in reflected light
 		Part->SetMobility(EComponentMobility::Movable);
 		Part->SetNumCustomDataFloats(Floats);
 		Part->RegisterComponent();
@@ -1187,7 +1195,8 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 	}
 	if (Streaks.Num() > 0)
 	{
-		Tracers->BatchUpdateInstancesTransforms(0, Streaks, true, true, true);
+		Tracers->BatchUpdateInstancesTransforms(0, Streaks, true, false, true);
+		Moved(*Tracers);
 	}
 	S.Drawn[0] = Streaked;
 
@@ -1239,7 +1248,7 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 	}
 	if (bMoved)
 	{
-		Clods->MarkRenderStateDirty();
+		Moved(*Clods);
 	}
 
 	// ---- small round clouds
@@ -1286,7 +1295,8 @@ void UTigerShots::Move(double Seconds, const FTigerGunPose& Gun, bool bCoaxTrigg
 	}
 	if (Places.Num() > 0)
 	{
-		Balls->BatchUpdateInstancesTransforms(0, Places, true, true, true);
+		Balls->BatchUpdateInstancesTransforms(0, Places, true, false, true);
+		Moved(*Balls);
 	}
 	S.Drawn[1] = S.Puffs.Num();
 
