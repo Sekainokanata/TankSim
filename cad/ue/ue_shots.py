@@ -2,7 +2,7 @@
 
     import sys; sys.path.insert(0, r"D:\\TankSim\\cad\\ue")
     import ue_shots as s
-    s.materials()     # /Game/TankSim/Shots: M_ShotCloud, M_ShotBall, M_ShotClod, M_ShotTracer; not while playing
+    s.materials()     # /Game/TankSim/Shots: M_ShotCloud, M_ShotBall, M_ShotClod, M_ShotTracer, M_ShotShadow; not while playing
     s.check()         # while playing (Tiger131 or Tunisia): aims, fires both guns, writes what happened to the log and to s.RESULT
 
 cad/build_shots.py has to have written Content/TankSim/Shots/shots.txt before.
@@ -65,19 +65,41 @@ class _Graph:
 
     def cloud(self, file: str, sources: dict):
         """Colour and cover from the code of this folder."""
-        pins = []
-        for name in sources:
-            pins.append(unreal.CustomInput())
-            pins[-1].set_editor_property("input_name", name)
         cover = unreal.CustomOutput()
         cover.set_editor_property("output_name", "oAlpha")
         cover.set_editor_property("output_type", _float[1])
         code = "".join((CODE / f).read_text(encoding="utf-8") for f in ("shot_light.hlsl", file))
-        e = self.node("Custom", code=code, description=file, output_type=_float[3], inputs=pins, additional_outputs=[cover])
-        for name, source in sources.items():
-            self.join(source, e, name)
+        e = self.custom(sources, code, description=file, output_type=_float[3], additional_outputs=[cover])
         self.out(e, _prop.MP_EMISSIVE_COLOR, "return")
         self.out(e, _prop.MP_OPACITY, "oAlpha")
+
+    def custom(self, sources: dict, code: str, **settings):
+        pins = []
+        for name in sources:
+            pins.append(unreal.CustomInput())
+            pins[-1].set_editor_property("input_name", name)
+        e = self.node("Custom", code=code, inputs=pins, **settings)
+        for name, source in sources.items():
+            self.join(source, e, name)
+        return e
+
+    def volumes(self, more: str = "") -> dict:
+        """Where the two states of a cloud lie, and what they hold; more: its number, when a material knows several."""
+        empty = unreal.load_asset("/Engine/EngineResources/DefaultVolumeTexture")
+        kinds = unreal.MaterialSamplerType                   # as the picture that stands in until the game puts in its own
+        kind = kinds.SAMPLERTYPE_COLOR if empty.get_editor_property("srgb") else kinds.SAMPLERTYPE_LINEAR_COLOR
+        pins = {}
+        for n in "AB":
+            pins[f"Vol{n}{more}"] = self.node("TextureObjectParameter", parameter_name=f"Vol{n}{more}", texture=empty, sampler_type=kind)
+            pins[f"Corner{n}{more}"] = self.three(f"Corner{n}{more}")
+            pins[f"Side{n}{more}"] = self.node("ScalarParameter", parameter_name=f"Side{n}{more}", default_value=1.0)
+        for name in ("BoxLow", "BoxHigh"):
+            pins[name + more] = self.three(name + more)
+        pins[f"Blend{more}"] = self.node("ScalarParameter", parameter_name=f"Blend{more}", default_value=0.0)
+        return pins
+
+    def three(self, name: str):
+        return self.after("ComponentMask", self.node("VectorParameter", parameter_name=name), r=True, g=True, b=True, a=False)
 
     def out(self, source, target, pin: str = ""):
         if not (_lib.connect_material_property(source, pin, target) or _lib.connect_material_property(source, "", target)):
@@ -94,18 +116,8 @@ _CLOUD = {"shading_model": unreal.MaterialShadingModel.MSM_UNLIT, "blend_mode": 
 
 def materials() -> None:
     g = _Graph("M_ShotCloud", **_CLOUD)
-    empty = unreal.load_asset("/Engine/EngineResources/DefaultVolumeTexture")
-    kinds = unreal.MaterialSamplerType                       # as the picture that stands in until the game puts in its own
-    kind = kinds.SAMPLERTYPE_COLOR if empty.get_editor_property("srgb") else kinds.SAMPLERTYPE_LINEAR_COLOR
-    pins = {}
-    for n in "AB":
-        pins[f"Vol{n}"] = g.node("TextureObjectParameter", parameter_name=f"Vol{n}", texture=empty, sampler_type=kind)
-        corner = g.node("VectorParameter", parameter_name=f"Corner{n}")
-        pins[f"Corner{n}"] = g.after("ComponentMask", corner, r=True, g=True, b=True, a=False)
-        pins[f"Side{n}"] = g.node("ScalarParameter", parameter_name=f"Side{n}", default_value=1.0)
-    for name in ("BoxLow", "BoxHigh"):
-        pins[name] = g.after("ComponentMask", g.node("VectorParameter", parameter_name=name), r=True, g=True, b=True, a=False)
-    for name, value in (("Blend", 0.0), ("Fade", 0.0), ("Dense", 1.0), ("White", 0.97)):
+    pins = g.volumes()
+    for name, value in (("Fade", 0.0), ("Dense", 1.0), ("White", 0.97)):
         pins[name] = g.node("ScalarParameter", parameter_name=name, default_value=value)
     g.cloud("shot_cloud.hlsl", pins | g.view())
     g.done()
@@ -129,7 +141,15 @@ def materials() -> None:
     g = _Graph("M_ShotTracer", used_with_instanced_static_meshes=True, shading_model=unreal.MaterialShadingModel.MSM_UNLIT)
     g.out(g.instance(0, True), _prop.MP_EMISSIVE_COLOR)
     g.done()
-    unreal.log("[shots] 4 materials")
+    # of the sun, while playing (UTigerShots)
+    g = _Graph("M_ShotShadow", material_domain=unreal.MaterialDomain.MD_LIGHT_FUNCTION)
+    pins = {"World": g.after("TruncateLWC", g.node("WorldPosition")), "SunWay": g.three("SunWay")}
+    for k in range(8):                                       # CloudCount in TigerShots.cpp
+        pins |= g.volumes(str(k))
+        pins[f"Shade{k}"] = g.node("ScalarParameter", parameter_name=f"Shade{k}", default_value=0.0)
+    g.out(g.custom(pins, (CODE / "shot_shadow.hlsl").read_text(encoding="utf-8"), description="shot_shadow.hlsl", output_type=_float[1]), _prop.MP_EMISSIVE_COLOR)
+    g.done()
+    unreal.log("[shots] 5 materials")
 
 
 NAMES = ("in_the_air", "impacts", "clouds", "clods_flying", "shell", "distance", "time", "speed", "bounced", "burst", "x", "y", "z", "slowest_ms",
@@ -139,7 +159,7 @@ AIM = {"Tiger131": (10.0, 0.0), "Tunisia": (0.0, -7.2)}
 
 
 def check(right: float | None = None, up: float | None = None, seconds: float = 26.0, draw: bool = True, cores: int = 64, solve: bool = True,
-          sound: bool = True, card: bool = True, hull: tuple[float, float] | None = None) -> None:
+          sound: bool = True, card: bool = True, shadow: bool = True, hull: tuple[float, float] | None = None) -> None:
     """Turns the gun (AIM, unless told), fires Pzgr. 39, then Sprgr., then the machine gun for 2 s. Ends by itself; see RESULT.
 
     RESULT["each_second"] tells what the frames cost while clods fly, clouds are drawn or nothing happens (the seconds before 0: aiming).
@@ -147,6 +167,7 @@ def check(right: float | None = None, up: float | None = None, seconds: float = 
     cores: for each cloud that is being solved (64: all there are).
     solve=False: clouds are drawn but stand still, nothing is solved; the difference is what the solving costs, wherever it costs it.
     card=False: the processor solves the clouds, as it did before the graphics card could; cores counts only then.
+    shadow=False: the clouds throw no shadow.
     sound=False: the sound of the vehicle and the shots is off.
     hull=(yaw, pitch): the machine gun in the hull points there (deg, + = left, up) and fires for 2 s as well, half a second after the other one.
     """
@@ -159,6 +180,7 @@ def check(right: float | None = None, up: float | None = None, seconds: float = 
     shots.set_editor_property("cloud_cores", cores)
     shots.set_editor_property("solve_clouds", solve)
     shots.set_editor_property("clouds_on_card", card)
+    shots.set_editor_property("cloud_shadows", shadow)
     heard = tiger.get_editor_property("hearing")
     if not sound:
         tiger.set_editor_property("hearing", unreal.TigerHearing.OFF)
@@ -167,7 +189,7 @@ def check(right: float | None = None, up: float | None = None, seconds: float = 
     rate = {"hand": "hand_traverse_rate", "elevation": "elevation_rate"}
     names = [str(n) for n in tiger.get_channel_names()]
     RESULT.clear()
-    RESULT.update(done=False, aim=goal, draw=draw, cores=cores, solve=solve, card=card, sound=sound and heard != unreal.TigerHearing.OFF, impacts=[], each_second=[], frames=0, longest_frame_ms=0.0)
+    RESULT.update(done=False, aim=goal, draw=draw, cores=cores, solve=solve, card=card, shadow=shadow, sound=sound and heard != unreal.TigerHearing.OFF, impacts=[], each_second=[], frames=0, longest_frame_ms=0.0)
     todo = [(0.5, lambda: shots.next_shell()), (0.6, tiger.fire), (8.0, tiger.fire), (16.0, lambda: tiger.set_coax_trigger(True)),
             (18.0, lambda: tiger.set_coax_trigger(False))]
     if hull:
@@ -218,6 +240,7 @@ def check(right: float | None = None, up: float | None = None, seconds: float = 
             shots.set_editor_property("cloud_cores", 64)
             shots.set_editor_property("solve_clouds", True)
             shots.set_editor_property("clouds_on_card", True)
+            shots.set_editor_property("cloud_shadows", True)
             tiger.set_editor_property("hearing", heard)
             unreal.log(f"[shots] {RESULT}")
         except Exception as error:                       # the game has ended

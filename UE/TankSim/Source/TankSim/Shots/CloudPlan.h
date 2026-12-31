@@ -15,7 +15,8 @@ namespace Shot
 	enum ECloudKernel
 	{
 		CloudFloor, CloudSolid, CloudOpen, CloudShare, CloudCurl, CloudTurn, CloudPush, CloudDiverge, CloudSmooth, CloudZero, CloudRestrict, CloudProlong,
-		CloudProject, CloudForth, CloudCarry, CloudRegrid, CloudColumns, CloudRows, CloudTotal, CloudScale, CloudLook, CloudSoft, CloudSun, CloudPicture, CloudGive, CloudKernels
+		CloudProject, CloudForth, CloudCarry, CloudRegrid, CloudColumns, CloudRows, CloudTotal, CloudScale, CloudLook, CloudSoft, CloudSun, CloudPicture, CloudGive,
+		CloudFineBegin, CloudStir, CloudFineGive, CloudFinePush, CloudFineForth, CloudFineCarry, CloudFineDown, CloudFineRegrid, CloudKernels
 	};
 
 	struct FCloudPass
@@ -40,6 +41,8 @@ namespace Shot
 	public:
 		static constexpr int Levels = 4, AllCubes = 267407;       // of the pressure, with one more cube all round
 		static constexpr int Sums = 4 + 4 * FCloud::Ny + 3 * FCloud::Nx * FCloud::Ny;      // of four numbers; the first four come back
+
+		static constexpr int Finer = 2;                           // small cubes of smoke and dust along a cube of the air; the picture has them too
 
 		/** Goes on from here instead of the cloud. */
 		void Begin(const FCloud& From, FCloudStart& Out);
@@ -67,6 +70,7 @@ namespace Shot
 
 		/** Heard last. */
 		double SmokeMass = 0, DustMass = 0, Fastest = 0, Thick = 0;
+		bool bFine = true;                       // before Begin; false: smoke and dust on the cubes of the air, as FCloud
 		int Margin = 6;                          // cubes; closer to the border the grid grows. The sums come late, so more than in FCloud
 
 	private:
@@ -76,6 +80,7 @@ namespace Shot
 		void Solids(std::vector<FCloudPass>& Out) const;
 		void Pressure(std::vector<FCloudPass>& Out, int AtLevel) const;
 		void Add(std::vector<FCloudPass>& Out, int Kernel) const;
+		void AddFine(std::vector<FCloudPass>& Out, int Kernel, int From, int To, double Last = 0) const;
 		void AddSums(std::vector<FCloudPass>& Out, double Volumes);
 
 		FParams P;
@@ -84,6 +89,10 @@ namespace Shot
 		FVec Origin, Frame, SunWay;
 		double H = 0.2, Clock = 0, Dt = 0;
 		int Number = 0, Grown = 0, Stepped = 0;  // sums asked for; the first ones of the present grid
+		struct FWave { FVec Along, Way; double Phase, Rate; };     // of the eddies between the cubes: radians for each cube, part of the speed, radians, radians for each cube of way
+		std::vector<FWave> Waves;
+		int Half = 0;                            // of the fine cubes that counts
+		double LastVolumes = 0;                  // of the last sums, 0: there are none
 		bool bOver = true, bFirst = true, bSummed = false;
 		struct FGift { FPuff Puff; double Sigma; };
 		std::vector<FGift> Given;                // for the next Run

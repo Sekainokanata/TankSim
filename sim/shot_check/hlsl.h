@@ -21,6 +21,7 @@ using std::abs;
 using std::exp;
 using std::floor;
 using std::log;
+using std::sin;
 using std::sqrt;
 
 inline float2 operator+(float2 A, float2 B) { return {A.x + B.x, A.y + B.y}; }

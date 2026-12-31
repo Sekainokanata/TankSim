@@ -19,13 +19,13 @@ template <class T> struct TBuffer
 struct FPicture
 {
 	std::vector<float4> V;
-	float4& operator[](int3 X) { return V[static_cast<size_t>(X.x + 72 * (X.y + 72 * X.z))]; }
+	float4& operator[](int3 X) { return V[static_cast<size_t>(X.x + 144 * (X.y + 144 * X.z))]; }
 };
 
 static float4 CloudC[Shot::FCloudPass::Slots];
-static TBuffer<float> CloudHeights, CloudPress, CloudRight;
+static TBuffer<float> CloudHeights, CloudPress, CloudRight, CloudStir;
 static TBuffer<int> CloudKinds, CloudFloor, CloudLoose;
-static TBuffer<float2> CloudMatter, CloudMatterNew, CloudForthMatter, CloudOpen;
+static TBuffer<float2> CloudMatter, CloudMatterNew, CloudForthMatter, CloudOpen, CloudFine, CloudFineForth;
 static TBuffer<float4> CloudAir, CloudAirNew, CloudForthAir, CloudSums, CloudLook;
 static FPicture CloudPicture;
 
@@ -56,7 +56,10 @@ void FFakeCard::Begin(const Shot::FCloudStart& Start)
 	CloudForthMatter.V = CloudMatterNew.V;
 	CloudSums.V.assign(static_cast<size_t>(Shot::FCloudPlan::Sums), float4(Bad, Bad, Bad, Bad));
 	CloudLook.V.assign(2 * Size, float4(Bad, Bad, Bad, Bad));
-	CloudPicture.V.assign(Size, float4(Bad, Bad, Bad, Bad));
+	CloudStir.V.assign(Size, Bad);
+	CloudFine.V.assign(2 * ScFine, float2(Bad, Bad));
+	CloudFineForth.V.assign(ScFine, float2(Bad, Bad));
+	CloudPicture.V.assign(ScFine, float4(Bad, Bad, Bad, Bad));
 }
 
 void FFakeCard::Run(const std::vector<Shot::FCloudPass>& Passes)
@@ -64,7 +67,8 @@ void FFakeCard::Run(const std::vector<Shot::FCloudPass>& Passes)
 	// in the order of Shot::ECloudKernel
 	static void (*const Kernels[])(int3) = {ScPassFloor, ScPassSolid, ScPassOpen, ScPassShare, ScPassCurl, ScPassTurn, ScPassPush, ScPassDiverge, ScPassSmooth,
 		ScPassZero, ScPassRestrict, ScPassProlong, ScPassProject, ScPassForth, ScPassCarry, ScPassRegrid, ScPassColumns, ScPassRows, ScPassTotal, ScPassScale,
-		ScPassLook, ScPassSoft, ScPassSun, ScPassPicture, ScPassGive};
+		ScPassLook, ScPassSoft, ScPassSun, ScPassPicture, ScPassGive, ScPassFineBegin, ScPassStir, ScPassFineGive, ScPassFinePush,
+		ScPassFineForth, ScPassFineCarry, ScPassFineDown, ScPassFineRegrid};
 	static_assert(sizeof(Kernels) / sizeof(Kernels[0]) == Shot::CloudKernels);
 	for (const Shot::FCloudPass& Q : Passes)
 	{
@@ -106,5 +110,17 @@ std::vector<Shot::FCloud::FLook> FFakeCard::Picture() const
 {
 	std::vector<Shot::FCloud::FLook> Out;
 	for (const float4& Q : CloudPicture.V) { Out.push_back({Q.x, Q.y, Q.z, Q.w}); }
+	return Out;
+}
+
+std::vector<Shot::FCloud::FLook> FFakeCard::Rough() const
+{
+	std::vector<Shot::FCloud::FLook> Out;
+	const size_t First = CloudC[10].x > 0 ? ScSize : 0;
+	for (size_t N = First; N < First + ScSize; ++N)
+	{
+		const float4& Q = CloudLook.V[N];
+		Out.push_back({Q.x, Q.y, Q.z, Q.w});
+	}
 	return Out;
 }

@@ -575,8 +575,247 @@ void ScPassSun(int3 Id)
 	CloudLook[N + ScTo() * ScSize] = float4(Own.x, Own.y, Arrives, Own.w);
 }
 
-void ScPassPicture(int3 Id)
+// ---- smoke and dust on cubes half as wide
+//
+// The air is solved on the cubes above. What it carries is kept eight times as fine, so that thin folds live on, and is moved by the air
+// between the cubes and by the eddies that the cubes can not show: waves in random directions without divergence (kinematic simulation,
+// Fung and others 1992), as strong as the shear feeds them (ScPassStir). After each step the mean of eight goes back to the cubes of the air.
+static const int ScFx = 144;
+static const int ScFy = 144;
+static const int ScFz = 80;
+static const int ScFine = 1658880;
+static const int ScWaves = 10;                   // CloudC: 12 + 2 n: radians for each cube, phase; 13 + 2 n: way of the air (unit speed all together)
+
+int ScTiny(int I, int J, int K) { return I + ScFx * (J + ScFy * K); }
+/** In cubes of the air, as the readers above want it. */
+float3 ScOfFine(int3 Id) { return float3(0.5f * float(Id.x) - 0.25f, 0.5f * float(Id.y) - 0.25f, 0.5f * float(Id.z) - 0.25f); }
+float3 ScToFine(float3 X)
+{
+	return float3(clamp(2.f * X.x + 0.5f, 0.f, float(ScFx) - 1.001f), clamp(2.f * X.y + 0.5f, 0.f, float(ScFy) - 1.001f), clamp(2.f * X.z + 0.5f, 0.f, float(ScFz) - 1.001f));
+}
+
+/** What the correction of the mass after the last step wants; it is due when the fine cubes are touched next. */
+float2 ScDue()
+{
+	if (CloudC[10].z <= 0.f) { return float2(1.f, 1.f); }
+	const float4 Mass = CloudSums[0];
+	const float Most = ScVolumes() != 1.f ? 1.4f : 10.f;
+	return float2(Mass.z > 0.f ? clamp(Mass.x / Mass.z, 1.f / Most, Most) : 1.f, Mass.w > 0.f ? clamp(Mass.y / Mass.w, 1.f / Most, Most) : 1.f);
+}
+
+float2 ScReadFine(float3 X, int First)
+{
+	const int I = int(X.x), J = int(X.y), K = int(X.z), N = First + ScTiny(I, J, K), Y = ScFx, Z = ScFx * ScFy;
+	const float A = X.x - float(I), B = X.y - float(J), C = X.z - float(K);
+	return lerp(lerp(lerp(CloudFine[N], CloudFine[N + 1], A), lerp(CloudFine[N + Y], CloudFine[N + Y + 1], A), B),
+		lerp(lerp(CloudFine[N + Z], CloudFine[N + Z + 1], A), lerp(CloudFine[N + Z + Y], CloudFine[N + Z + Y + 1], A), B), C);
+}
+
+float ScReadStir(float3 X)
+{
+	const int I = int(X.x), J = int(X.y), K = int(X.z), N = ScAt(I, J, K), Y = ScNx, Z = ScNx * ScNy;
+	const float A = X.x - float(I), B = X.y - float(J), C = X.z - float(K);
+	return lerp(lerp(lerp(CloudStir[N], CloudStir[N + 1], A), lerp(CloudStir[N + Y], CloudStir[N + Y + 1], A), B),
+		lerp(lerp(CloudStir[N + Z], CloudStir[N + Z + 1], A), lerp(CloudStir[N + Z + Y], CloudStir[N + Z + Y + 1], A), B), C);
+}
+
+/** The eddies at a place (cubes of the air), 1 m/s in the mean of the squares along each axis. */
+float3 ScEddies(float3 X)
+{
+	float3 Sum = float3(0.f, 0.f, 0.f);
+	for (int N = 0; N < ScWaves; ++N)
+	{
+		const float4 K = CloudC[12 + 2 * N], Way = CloudC[13 + 2 * N];
+		Sum = Sum + float3(Way.x, Way.y, Way.z) * sin(K.x * X.x + K.y * X.y + K.z * X.z + K.w);
+	}
+	return Sum;
+}
+
+/** Where the air of a small cube was a step ago (Way 1) or will be (-1), in cubes of the air. */
+float3 ScPlaceFine(int3 Id, float Way)
+{
+	const float S = Way * ScDt() / ScSide();
+	const float3 X = ScOfFine(Id), In = ScWithin(X);
+	const float4 V = ScReadAir(In);
+	const float3 Own = ScEddies(X) * ScReadStir(In);
+	const float4 M = ScReadAir(ScWithin(X - (float3(V.x, V.y, V.z) + Own) * (0.5f * S)));
+	return X - (float3(M.x, M.y, M.z) + Own) * S;
+}
+
+bool ScSolidFine(int3 Id) { return ScSolid(Id.x >> 1, Id.y >> 1, Id.z >> 1); }
+
+/** Anything in the eight cubes of the air around. */
+bool ScAnyAt(float3 In)
+{
+	const int N = ScAt(int(In.x), int(In.y), int(In.z)), Y = ScNx, Z = ScNx * ScNy;
+	const float2 Sum = CloudMatter[N] + CloudMatter[N + 1] + CloudMatter[N + Y] + CloudMatter[N + Y + 1] + CloudMatter[N + Z] + CloudMatter[N + Z + 1] + CloudMatter[N + Z + Y] + CloudMatter[N + Z + Y + 1];
+	return Sum.x + Sum.y > 1e-9f;
+}
+
+/** The first state. Its puffs have folded borders already; the eddies below that have folded them too. */
+void ScPassFineBegin(int3 Id)
+{
+	if (Id.x >= ScFx || Id.y >= ScFy || Id.z >= ScFz) { return; }
+	const float3 X = ScOfFine(Id);
+	const bool bIn = !ScSolidFine(Id);
+	float2 Out = float2(0.f, 0.f);
+	if (bIn) { Out = ScReadMatter(ScWithin(X + ScEddies(X) * CloudC[10].w)); }
+	CloudFine[ScTiny(Id.x, Id.y, Id.z) + ScTo() * ScFine] = Out;
+}
+
+/** Speed of the eddies along each axis that two cubes can not show: Smagorinsky, where the shear feeds as much as they lose. */
+void ScPassStir(int3 Id)
 {
 	if (Id.x >= ScNx || Id.y >= ScNy || Id.z >= ScNz) { return; }
-	CloudPicture[Id] = CloudLook[ScAt(Id.x, Id.y, Id.z) + ScFrom() * ScSize];
+	const int N = ScAt(Id.x, Id.y, Id.z), Y = ScNx, Z = ScNx * ScNy;
+	float Out = 0.f;
+	if (Id.x > 0 && Id.y > 0 && Id.z > 0 && Id.x < ScNx - 1 && Id.y < ScNy - 1 && Id.z < ScNz - 1 && !ScSolid(Id.x, Id.y, Id.z))
+	{
+		const float4 X = (CloudAir[N + 1] - CloudAir[N - 1]) * 0.5f, V = (CloudAir[N + Y] - CloudAir[N - Y]) * 0.5f, W = (CloudAir[N + Z] - CloudAir[N - Z]) * 0.5f;
+		const float Xy = X.y + V.x, Xz = X.z + W.x, Yz = V.z + W.y;
+		const float4 Own = CloudAir[N];
+		// 0.25 times twice the cube times the shear; next to a wall no more than a part of what blows there
+		Out = min(0.5f * sqrt(2.f * (X.x * X.x + V.y * V.y + W.z * W.z) + Xy * Xy + Xz * Xz + Yz * Yz), 0.3f * length(float3(Own.x + ScFrame().x, Own.y + ScFrame().y, Own.z)));
+	}
+	CloudStir[N] = Out;
+}
+
+/** Puffs that came later (ScPassGive), before the correction that is still due. */
+void ScPassFineGive(int3 Id)
+{
+	if (Id.x >= ScFx || Id.y >= ScFy || Id.z >= ScFz || ScSolidFine(Id)) { return; }
+	const float3 X = ScOrigin() + (ScOfFine(Id) + float3(0.5f, 0.5f, 0.5f)) * ScSide();
+	const int Puffs = int(CloudC[10].w), N = ScTiny(Id.x, Id.y, Id.z) + ScFrom() * ScFine;
+	float2 M = float2(0.f, 0.f);
+	for (int B = 0; B < Puffs; ++B)
+	{
+		const float4 Q0 = CloudC[12 + 3 * B], Q2 = CloudC[14 + 3 * B];
+		const float3 D = X - float3(Q0.x, Q0.y, Q0.z);
+		const float Far = dot(D, D) * Q0.w;
+		if (Far < 4.5f) { M = M + float2(Q2.x, Q2.y) * exp(-1.f * Far); }
+	}
+	if (M.x + M.y > 0.f)
+	{
+		const float2 Due = ScDue();
+		CloudFine[N] = CloudFine[N] + float2(M.x / Due.x, M.y / Due.y);
+	}
+}
+
+/** What has sunk or has been torn from the ground on the cubes of the air (ScPassPush: from CloudMatter to CloudMatterNew). */
+void ScPassFinePush(int3 Id)
+{
+	if (Id.x >= ScFx || Id.y >= ScFy || Id.z >= ScFz) { return; }
+	const int N = ScTiny(Id.x, Id.y, Id.z), C = ScAt(Id.x >> 1, Id.y >> 1, Id.z >> 1);
+	const float2 Was = CloudMatter[C], Now = CloudMatterNew[C], Due = ScDue(), M = CloudFine[N + ScFrom() * ScFine];
+	const float S = M.x * Due.x, D = M.y * Due.y;
+	CloudFine[N + ScTo() * ScFine] = float2(Now.x < Was.x ? S * Now.x / Was.x : S + Now.x - Was.x, Now.y < Was.y ? D * Now.y / Was.y : D + Now.y - Was.y);
+}
+
+void ScPassFineForth(int3 Id)
+{
+	if (Id.x >= ScFx || Id.y >= ScFy || Id.z >= ScFz) { return; }
+	const int N = ScTiny(Id.x, Id.y, Id.z);
+	float2 Out = float2(0.f, 0.f);
+	if (!ScSolidFine(Id))
+	{
+		const float3 X = ScPlaceFine(Id, 1.f);
+		if (ScAnyAt(ScWithin(X))) { Out = ScReadFine(ScToFine(X), ScFrom() * ScFine); }
+	}
+	CloudFineForth[N] = Out;
+}
+
+void ScPassFineCarry(int3 Id)
+{
+	if (Id.x >= ScFx || Id.y >= ScFy || Id.z >= ScFz) { return; }
+	const int N = ScTiny(Id.x, Id.y, Id.z), First = ScFrom() * ScFine, Y = ScFx, Z = ScFx * ScFy;
+	const float2 Went = CloudFineForth[N], Was = CloudFine[N + First];
+	float2 Out = Went;
+	if (Went.x + Went.y + Was.x + Was.y > 1e-9f && !ScSolidFine(Id))
+	{
+		const float3 S = ScToFine(ScPlaceFine(Id, 1.f)), R = ScToFine(ScPlaceFine(Id, -1.f));
+		const int Ri = int(R.x), Rj = int(R.y), Rk = int(R.z), Rn = ScTiny(Ri, Rj, Rk), Q = First + ScTiny(int(S.x), int(S.y), int(S.z));
+		const float A = R.x - float(Ri), B = R.y - float(Rj), C = R.z - float(Rk);
+		float2 Back = float2(0.f, 0.f), Low = CloudFine[Q], High = CloudFine[Q];
+		for (int L = 0; L < 8; ++L)
+		{
+			const int Lx = L & 1, Ly = (L >> 1) & 1, Lz = L >> 2, Off = Lx + Ly * Y + Lz * Z;
+			const float W = (Lx != 0 ? A : 1.f - A) * (Ly != 0 ? B : 1.f - B) * (Lz != 0 ? C : 1.f - C);
+			Back = Back + CloudFineForth[Rn + Off] * W;
+			Low = min(Low, CloudFine[Q + Off]);
+			High = max(High, CloudFine[Q + Off]);
+		}
+		Out = min(max(Went + (Was - Back) * 0.5f, Low), High);
+	}
+	CloudFine[N + ScTo() * ScFine] = Out;
+}
+
+void ScPassFineDown(int3 Id)
+{
+	if (Id.x >= ScNx || Id.y >= ScNy || Id.z >= ScNz) { return; }
+	const int First = ScFrom() * ScFine;
+	float2 Sum = float2(0.f, 0.f);
+	for (int L = 0; L < 8; ++L) { Sum = Sum + CloudFine[First + ScTiny(2 * Id.x + (L & 1), 2 * Id.y + ((L >> 1) & 1), 2 * Id.z + (L >> 2))]; }
+	CloudMatterNew[ScAt(Id.x, Id.y, Id.z)] = Sum * 0.125f;
+}
+
+/** Into the wider grid, as ScPassRegrid. */
+void ScPassFineRegrid(int3 Id)
+{
+	if (Id.x >= ScFx || Id.y >= ScFy || Id.z >= ScFz) { return; }
+	const float3 X = (ScOrigin() + (ScOfFine(Id) + float3(0.5f, 0.5f, 0.5f)) * ScSide() - ScWas()) * (1.f / ScWasSide()) - float3(0.5f, 0.5f, 0.5f);
+	const bool bIn = X.x >= 0.f && X.y >= 0.f && X.z >= 0.f && X.x < float(ScNx - 1) && X.y < float(ScNy - 1) && X.z < float(ScNz - 1);
+	float2 Out = float2(0.f, 0.f);
+	if (bIn && !ScSolidFine(Id))
+	{
+		const float2 M = ScReadFine(ScToFine(X), ScFrom() * ScFine), Due = ScDue();
+		Out = float2(M.x * Due.x, M.y * Due.y);
+	}
+	CloudFine[ScTiny(Id.x, Id.y, Id.z) + ScTo() * ScFine] = Out;
+}
+
+float4 ScReadLook(float3 X)
+{
+	const int I = int(X.x), J = int(X.y), K = int(X.z), N = ScAt(I, J, K) + ScFrom() * ScSize, Y = ScNx, Z = ScNx * ScNy;
+	const float A = X.x - float(I), B = X.y - float(J), C = X.z - float(K);
+	return lerp(lerp(lerp(CloudLook[N], CloudLook[N + 1], A), lerp(CloudLook[N + Y], CloudLook[N + Y + 1], A), B),
+		lerp(lerp(CloudLook[N + Z], CloudLook[N + Z + 1], A), lerp(CloudLook[N + Z + Y], CloudLook[N + Z + Y + 1], A), B), C);
+}
+
+/** Half of the fine cubes (CloudC[10].y), or only what the cubes of the air know (CloudC[10].w = 0). */
+void ScPassPicture(int3 Id)
+{
+	if (Id.x >= ScFx || Id.y >= ScFy || Id.z >= ScFz) { return; }
+	const float3 X = ScOfFine(Id);
+	float4 Out = ScReadLook(ScWithin(X));
+	if (CloudC[10].w > 0.f)
+	{
+		const int First = ScTo() * ScFine, N = First + ScTiny(Id.x, Id.y, Id.z), Y = ScFx, Z = ScFx * ScFy;
+		const bool bInside = Id.x > 0 && Id.y > 0 && Id.z > 0 && Id.x < ScFx - 1 && Id.y < ScFy - 1 && Id.z < ScFz - 1;
+		if (Out.x + Out.y > 1e-5f && bInside)
+		{
+			const float2 Due = ScDue();
+			float2 M = CloudFine[N] * 0.4f + (CloudFine[N - 1] + CloudFine[N + 1] + CloudFine[N - Y] + CloudFine[N + Y] + CloudFine[N - Z] + CloudFine[N + Z]) * 0.1f;
+			// towards the sun through the small cubes for a while, then what the cubes of the air know
+			const float3 Sun = float3(CloudC[11].x, CloudC[11].y, CloudC[11].z);
+			float Tau = 0.5f * (CloudC[6].z * M.x + CloudC[6].w * M.y);
+			float3 P = float3(float(Id.x), float(Id.y), float(Id.z));
+			const float3 Step = Sun * (1.f / max(abs(Sun.x), max(abs(Sun.y), abs(Sun.z))));
+			bool bOut = false;
+			for (int Row = 0; Row < 10; ++Row)
+			{
+				P = P + Step;
+				if (P.x < 0.f || P.y < 0.f || P.z < 0.f || P.x > float(ScFx) - 1.001f || P.y > float(ScFy) - 1.001f || P.z > float(ScFz) - 1.001f)
+				{
+					bOut = true;
+					break;
+				}
+				const float2 Here = ScReadFine(P, First);
+				Tau += CloudC[6].z * Here.x + CloudC[6].w * Here.y;
+			}
+			const float Beyond = bOut ? 1.f : ScReadLook(ScWithin(float3(0.5f * P.x - 0.25f, 0.5f * P.y - 0.25f, 0.5f * P.z - 0.25f))).z;
+			Out = float4(CloudC[6].z * M.x * Due.x, CloudC[6].w * M.y * Due.y, exp(-0.5f * ScSide() * length(Step) * Tau) * Beyond, Out.w);
+		}
+		else { Out = float4(0.f, 0.f, Out.z, Out.w); }
+	}
+	CloudPicture[Id] = Out;
 }

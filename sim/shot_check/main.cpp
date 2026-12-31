@@ -74,16 +74,22 @@ struct FView
 	const std::vector<FCloud::FLook>& Picture;
 	FVec Low;
 	double Side;
+	int Fine = 1;                                // cubes along one of FCloud
+	FVec Filled[2] = {{0, 0, 0}, {FCloud::Nx, FCloud::Ny, FCloud::Nz}};
+	int Nx = FCloud::Nx * Fine, Ny = FCloud::Ny * Fine, Nz = FCloud::Nz * Fine;
 	const std::vector<FCloud::FLook>& Look() const { return Picture; }
 	FVec Corner() const { return Low; }
 	double Cell() const { return Side; }
 };
 
+/** Of the pictures. */
+static FVec Eye(-6, 17, 2.6), LookTo(0.5, 0, 2.2);
+
 static void Draw(const FView& C, const std::vector<FBox>& Tank, const std::string& Name)
 {
 	constexpr int W = 480, H = 270;
-	const FVec Eye(-6, 17, 2.6), To(0.5, 0, 2.2), Sun = FVec(-0.35, 0.55, 0.62).Unit();
-	const FVec Ahead = (To - Eye).Unit(), Side = Ahead.Cross(FVec(0, 0, 1)).Unit(), Up = Side.Cross(Ahead);
+	const FVec Sun = FVec(-0.35, 0.55, 0.62).Unit();
+	const FVec Ahead = (LookTo - Eye).Unit(), Side = Ahead.Cross(FVec(0, 0, 1)).Unit(), Up = Side.Cross(Ahead);
 	std::vector<unsigned char> Image(W * H * 3);
 	const auto& Look = C.Look();
 	TwoCores(H, [&](int Row)
@@ -105,19 +111,20 @@ static void Draw(const FView& C, const std::vector<FBox>& Tank, const std::strin
 				}
 				if (T0 < T1 && T0 < Far) { Far = T0; Behind = FVec(0.20, 0.17, 0.11); }
 			}
+			if (Far < 200) { Behind = Behind * (0.35 + 0.65 * SunThrough(Look, C.Corner(), C.Cell() * C.Fine, C.Filled[0], C.Filled[1], Eye + D * Far, Sun)); }
 			FVec Sum;
 			double Rest = 1;
 			for (double T = 0.25 * C.Cell(); T < std::min(Far, 80.0) && Rest > 0.01; T += 0.25 * C.Cell())
 			{
 				const FVec X = (Eye + D * T - C.Corner()) * (1 / C.Cell()) - FVec(0.5, 0.5, 0.5);
-				if (X.X < 0 || X.Y < 0 || X.Z < 0 || X.X >= FCloud::Nx - 1 || X.Y >= FCloud::Ny - 1 || X.Z >= FCloud::Nz - 1) { continue; }
+				if (X.X < 0 || X.Y < 0 || X.Z < 0 || X.X >= C.Nx - 1 || X.Y >= C.Ny - 1 || X.Z >= C.Nz - 1) { continue; }
 				const int I = static_cast<int>(X.X), J = static_cast<int>(X.Y), K = static_cast<int>(X.Z);
 				double S = 0, U = 0, L = 0;
 				for (int A = 0; A < 8; ++A)
 				{
 					const int Di = A & 1, Dj = A >> 1 & 1, Dk = A >> 2;
 					const double G = (Di ? X.X - I : 1 - X.X + I) * (Dj ? X.Y - J : 1 - X.Y + J) * (Dk ? X.Z - K : 1 - X.Z + K);
-					const auto& Q = Look[static_cast<size_t>(I + Di + FCloud::Nx * (J + Dj + FCloud::Ny * (K + Dk)))];
+					const auto& Q = Look[static_cast<size_t>(I + Di + C.Nx * (J + Dj + C.Ny * (K + Dk)))];
 					S += G * Q.Smoke;
 					U += G * Q.Dust;
 					L += G * Q.Sun;
@@ -223,14 +230,14 @@ static void Measure(const char* Who, double Time, const FView& V, double Smoke, 
 {
 	// by the light it takes: how much (m2), its middle, how wide, how high, how much sun arrives in it
 	double All = 0, X = 0, Y = 0, Z = 0, X2 = 0, Y2 = 0, Z2 = 0, Sun = 0, Hot = 0, Deep = 0, Top = 0, Out = 0;
-	for (int K = 0; K < FCloud::Nz; ++K)
+	for (int K = 0; K < V.Nz; ++K)
 	{
-		for (int J = 0; J < FCloud::Ny; ++J)
+		for (int J = 0; J < V.Ny; ++J)
 		{
 			double Row = 0;
-			for (int I = 0; I < FCloud::Nx; ++I)
+			for (int I = 0; I < V.Nx; ++I)
 			{
-				const FCloud::FLook& L = V.Picture[static_cast<size_t>(I + FCloud::Nx * (J + FCloud::Ny * K))];
+				const FCloud::FLook& L = V.Picture[static_cast<size_t>(I + V.Nx * (J + V.Ny * K))];
 				const double W = L.Smoke + L.Dust, Px = V.Low.X + (I + 0.5) * V.Side, Py = V.Low.Y + (J + 0.5) * V.Side, Pz = V.Low.Z + (K + 0.5) * V.Side;
 				Row += W * V.Side;
 				All += W;
@@ -242,7 +249,7 @@ static void Measure(const char* Who, double Time, const FView& V, double Smoke, 
 				Z2 += W * Pz * Pz;
 				Sun += W * L.Sun;
 				Hot = std::max(Hot, static_cast<double>(L.Hot));
-				if (I == 0 || J == 0 || K == FCloud::Nz - 1 || I == FCloud::Nx - 1 || J == FCloud::Ny - 1) { Out = std::max(Out, W * V.Side); }
+				if (I == 0 || J == 0 || K == V.Nz - 1 || I == V.Nx - 1 || J == V.Ny - 1) { Out = std::max(Out, W * V.Side); }
 			}
 			Deep = std::max(Deep, Row);
 			if (Row > 0.1) { Top = V.Low.Z + (K + 1) * V.Side; }
@@ -255,7 +262,7 @@ static void Measure(const char* Who, double Time, const FView& V, double Smoke, 
 }
 
 /** The same start for both; the sums of the card come three frames late, as in the game. Same: also the same steps, and the sums at once. */
-static void Compare(const FParams& P, bool bImpact, double Seconds, double Cell, const std::string& Name, bool bSame)
+static void Compare(const FParams& P, bool bImpact, double Seconds, double Cell, const std::string& Name, bool bSame, bool bFine)
 {
 	std::vector<FBox> Tank;
 	FCloud C = Scene(P, bImpact, Cell, Tank);
@@ -264,6 +271,8 @@ static void Compare(const FParams& P, bool bImpact, double Seconds, double Cell,
 	FCloudPlan Plan;
 	FCloudStart Start;
 	if (bSame) { Plan.Margin = 4; }              // as FCloud, which knows at once
+	Plan.bFine = bFine && !bSame;
+	constexpr int Fine = FCloudPlan::Finer;
 	Plan.Boxes(Tank);
 	Plan.Begin(C, Start);
 	FFakeCard Card;
@@ -295,9 +304,9 @@ static void Compare(const FParams& P, bool bImpact, double Seconds, double Cell,
 		FVec Low, High;
 		Plan.Reach(Low, High);
 		const auto Look = Card.Picture();
-		for (int N = 0; N < FCloud::Size; ++N)
+		for (int N = 0; N < static_cast<int>(Look.size()); ++N)
 		{
-			const int I = N % FCloud::Nx, J = N / FCloud::Nx % FCloud::Ny, K = N / (FCloud::Nx * FCloud::Ny);
+			const int I = N % (Fine * FCloud::Nx) / Fine, J = N / (Fine * FCloud::Nx) % (Fine * FCloud::Ny) / Fine, K = N / (Fine * Fine * FCloud::Nx * FCloud::Ny) / Fine;
 			const bool bIn = I >= Low.X && J >= Low.Y && K >= Low.Z && I < High.X && J < High.Y && K < High.Z;
 			const FCloud::FLook& L = Look[static_cast<size_t>(N)];
 			if (!bIn && (L.Smoke + L.Dust) * Plan.Cell() > 0.004) { ++Missed; }
@@ -307,13 +316,15 @@ static void Compare(const FParams& P, bool bImpact, double Seconds, double Cell,
 			while (!bSame && C.Time() < T - 1e-6 && !C.Over()) { C.Run(T - C.Time(), 1, TwoCores); }
 			C.Shine(Sun);
 			Measure("cpu", C.Time(), {C.Look(), C.Corner(), C.Cell()}, C.SmokeMass(), C.DustMass(), C.Fastest());
-			Measure("gpu", Plan.Time(), {Look, Plan.Corner(), Plan.Cell()}, Plan.SmokeMass, Plan.DustMass, Plan.Fastest);
+			const auto Rough = Card.Rough();
+			if (bSame) { Measure("gpu", Plan.Time(), {Rough, Plan.Corner(), Plan.Cell()}, Plan.SmokeMass, Plan.DustMass, Plan.Fastest); }
+			else { Measure("gpu", Plan.Time(), {Look, Plan.Corner(), Plan.Cell() / Fine, Fine, {Low, High}}, Plan.SmokeMass, Plan.DustMass, Plan.Fastest); }
 			std::printf("steps %d %d passes %d missed %d over %d %d\n", C.Steps(), Plan.Steps(), static_cast<int>(Passes.size()), Missed, C.Over(), Plan.Over());
 			std::fflush(stdout);
 			if (Name != "-")
 			{
 				Draw({C.Look(), C.Corner(), C.Cell()}, Tank, Name + "_cpu_" + std::to_string(Shot) + ".ppm");
-				Draw({Look, Plan.Corner(), Plan.Cell()}, Tank, Name + "_gpu_" + std::to_string(Shot++) + ".ppm");
+				Draw({Look, Plan.Corner(), Plan.Cell() / Fine, Fine, {Low, High}}, Tank, Name + "_gpu_" + std::to_string(Shot++) + ".ppm");
 			}
 			Next = Next < 0.35 ? Next + 0.2 : Next < 0.75 ? 1 : Next < 1.5 ? 2 : Next + 2;
 			Next = std::min(Next, Seconds);
@@ -324,8 +335,9 @@ static void Compare(const FParams& P, bool bImpact, double Seconds, double Cell,
 }
 
 /** The machine gun gives a cloud puff by puff, as in the game. */
-static void Stream(FParams P, double Fires, double Seconds, double Cell, const std::string& Name)
+static void Stream(FParams P, double Fires, double Seconds, double Cell, const std::string& Name, bool bFine)
 {
+	constexpr int Fine = FCloudPlan::Finer;
 	P.Wind[0] = P.Wind[1] = 0;
 	const FVec Tip(0, 0, 2.27), Bore(1, 0, 0), Sun = FVec(-0.35, 0.55, 0.62).Unit();
 	FDice Dice(3);
@@ -345,6 +357,7 @@ static void Stream(FParams P, double Fires, double Seconds, double Cell, const s
 	Count();
 	FCloudPlan Plan;
 	FCloudStart Start;
+	Plan.bFine = bFine;
 	Plan.Begin(C, Start);
 	Plan.Give(Gas, MachineParts);
 	FFakeCard Card;
@@ -380,9 +393,9 @@ static void Stream(FParams P, double Fires, double Seconds, double Cell, const s
 		const auto Look = Card.Picture();
 		FVec Low, High;
 		Plan.Reach(Low, High);
-		for (int N = 0; N < FCloud::Size; ++N)
+		for (int N = 0; N < static_cast<int>(Look.size()); ++N)
 		{
-			const int I = N % FCloud::Nx, J = N / FCloud::Nx % FCloud::Ny, K = N / (FCloud::Nx * FCloud::Ny);
+			const int I = N % (Fine * FCloud::Nx) / Fine, J = N / (Fine * FCloud::Nx) % (Fine * FCloud::Ny) / Fine, K = N / (Fine * Fine * FCloud::Nx * FCloud::Ny) / Fine;
 			const bool bIn = I >= Low.X && J >= Low.Y && K >= Low.Z && I < High.X && J < High.Y && K < High.Z;
 			const FCloud::FLook& L = Look[static_cast<size_t>(N)];
 			Missed += !bIn && (L.Smoke + L.Dust) * Plan.Cell() > 0.004;
@@ -390,10 +403,15 @@ static void Stream(FParams P, double Fires, double Seconds, double Cell, const s
 		if (T > Say - 1e-6)
 		{
 			Say += 0.5;
-			std::printf("shots %d steps %d missed %d given %.4g smoke_given %.4g speed_5m %.3f ", Shots, Plan.Steps(), Missed, Given, Shots * P.MgCharge * P.MgSmoke, Card.Along(Tip + Bore * 5, Plan.Corner(), Plan.Cell()));
+			double Shade = 0;                    // light that does not come down to the ground, m2 across the sun
+			for (double X = -20; X < 20; X += 0.1)
+			{
+				for (double Y = -20; Y < 20; Y += 0.1) { Shade += 0.01 * Sun.Z * (1 - SunThrough(Look, Plan.Corner(), Plan.Cell(), Low, High, {X, Y, 0}, Sun)); }
+			}
+			std::printf("shade %.4g shots %d steps %d missed %d given %.4g smoke_given %.4g speed_5m %.3f ", Shade, Shots, Plan.Steps(), Missed, Given, Shots * P.MgCharge * P.MgSmoke, Card.Along(Tip + Bore * 5, Plan.Corner(), Plan.Cell()));
 			std::fflush(stdout);
-			Measure("card", Plan.Time(), {Look, Plan.Corner(), Plan.Cell()}, Plan.SmokeMass, Plan.DustMass, Plan.Fastest);
-			if (Name != "-") { Draw({Look, Plan.Corner(), Plan.Cell()}, TankBoxes(), Name + "_" + std::to_string(Picture++) + ".ppm"); }
+			Measure("card", Plan.Time(), {Look, Plan.Corner(), Plan.Cell() / Fine, Fine, {Low, High}}, Plan.SmokeMass, Plan.DustMass, Plan.Fastest);
+			if (Name != "-") { Draw({Look, Plan.Corner(), Plan.Cell() / Fine, Fine, {Low, High}}, TankBoxes(), Name + "_" + std::to_string(Picture++) + ".ppm"); }
 		}
 	}
 	std::printf("end\n");
@@ -651,7 +669,11 @@ int main(int Count, char** Words)
 			In >> Kind >> Seconds >> Cell >> Name;
 			std::string Same;
 			In >> Same;
-			Compare(P, Kind != 0, Seconds, Cell, Name, Same == "same");
+			Compare(P, Kind != 0, Seconds, Cell, Name, Same == "same", Same != "plain");
+		}
+		else if (Word == "eye")
+		{
+			In >> Eye.X >> Eye.Y >> Eye.Z >> LookTo.X >> LookTo.Y >> LookTo.Z;
 		}
 		else if (Word == "nonsense")
 		{
@@ -662,7 +684,9 @@ int main(int Count, char** Words)
 			double Fires = 2, Seconds = 3, Cell = 0.1;
 			std::string Name = "-";
 			In >> Fires >> Seconds >> Cell >> Name;
-			Stream(P, Fires, Seconds, Cell, Name);
+			std::string How;
+			In >> How;
+			Stream(P, Fires, Seconds, Cell, Name, How != "plain");
 		}
 		else if (Word == "cloud")
 		{

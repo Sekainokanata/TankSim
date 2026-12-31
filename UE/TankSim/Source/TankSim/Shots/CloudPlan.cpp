@@ -12,6 +12,7 @@ namespace Shot
 		constexpr int PlanNx = FCloud::Nx, PlanNy = FCloud::Ny, PlanNz = FCloud::Nz;
 		constexpr double PlanKeepsTurn = 0.25;       // as in Cloud.cpp
 		constexpr double PlanAirHeat = 1005;     // J/(kg K), as in Cloud.cpp
+		constexpr int WaveCount = 10;            // as in ShotCloud.ush
 		constexpr int Coarsest = 14;             // rounds on the smallest level
 
 		/** By its bits: compilers may take every number for a finite one. */
@@ -43,6 +44,21 @@ namespace Shot
 		Number = Grown = Stepped = 0;
 		bOver = From.bOver;
 		bFirst = true;
+		Half = 0;
+		LastVolumes = 0;
+		// from five cubes, which the flow of the cubes shows badly, to one and a quarter; the smaller the slower (Kolmogorov)
+		Waves.clear();
+		FDice Dice = From.Dice;
+		double Power = 0;
+		for (int K = 0; K < WaveCount; ++K)
+		{
+			const double Length = 5.0 * std::pow(0.25, (K + 0.5) / WaveCount), Share = std::cbrt(Length);
+			const FVec D = FVec(Dice.Normal(), Dice.Normal(), Dice.Normal()).Unit();
+			const FVec Way = D.Cross(FVec(Dice.Normal(), Dice.Normal(), Dice.Normal())).Unit() * Share;
+			Waves.push_back({D * (2 * Pi / Length), Way, 2 * Pi * Dice.Flat(), 2 * Pi / Length});
+			Power += Share * Share / 2 / 3;
+		}
+		for (FWave& W : Waves) { W.Way = W.Way * (1 / std::sqrt(Power)); }
 		bNear = false;
 		Marks.clear();
 		Given.clear();
@@ -129,6 +145,21 @@ namespace Shot
 
 	void FCloudPlan::Add(std::vector<FCloudPass>& Out, int Kernel) const { Out.push_back(Make(Kernel, PlanNx, PlanNy, PlanNz)); }
 
+	/** A pass over the small cubes, from one half of them to the other. */
+	void FCloudPlan::AddFine(std::vector<FCloudPass>& Out, int Kernel, int From, int To, double Last) const
+	{
+		Out.push_back(Make(Kernel, PlanNx * Finer, PlanNy * Finer, PlanNz * Finer));
+		FCloudPass& Q = Out.back();
+		Four(Q, 10, From, To, LastVolumes > 0 ? 1 : 0, Last);
+		if (LastVolumes > 0) { Q.C[4 * 2 + 3] = static_cast<float>(LastVolumes); }
+		for (int K = 0; K < WaveCount && Kernel != CloudFineGive; ++K)
+		{
+			const FWave& W = Waves[static_cast<size_t>(K)];
+			Four(Q, 12 + 2 * K, W.Along.X, W.Along.Y, W.Along.Z, std::fmod(W.Phase, 2 * Pi));
+			Four(Q, 13 + 2 * K, W.Way.X, W.Way.Y, W.Way.Z, 0);
+		}
+	}
+
 	/** Where ground and tank are, on all levels. */
 	void FCloudPlan::Solids(std::vector<FCloudPass>& Out) const
 	{
@@ -207,6 +238,7 @@ namespace Shot
 		Out.back().C[4 * 2 + 3] = static_cast<float>(Volumes);
 		Add(Out, CloudScale);
 		Out.back().C[4 * 2 + 3] = static_cast<float>(Volumes);
+		LastVolumes = Volumes;
 	}
 
 	void FCloudPlan::Give(const FPuff* Parts, int Count)
@@ -255,6 +287,7 @@ namespace Shot
 			bFirst = false;
 			for (int K = 0; K < Levels; ++K) { Empty(K); }
 			Solids(Out);
+			if (bFine) { AddFine(Out, CloudFineBegin, 0, Half, 0.8); }
 		}
 		double Done = 0;
 		if (bNear && !bOver)
@@ -277,6 +310,14 @@ namespace Shot
 			Empty(0);
 			Add(Out, CloudRegrid);
 			Four(Out.back(), 3, Was.X, Was.Y, Was.Z, Old);
+			if (bFine)
+			{
+				AddFine(Out, CloudFineRegrid, Half, 1 - Half);
+				Four(Out.back(), 3, Was.X, Was.Y, Was.Z, Old);
+				Half = 1 - Half;
+				Add(Out, CloudFineDown);
+				Four(Out.back(), 10, Half, 0, 0, 0);
+			}
 			AddSums(Out, (Old * Old * Old) / (Wider * Wider * Wider));
 			bSummed = true;
 			Grown = Number + 1;
@@ -299,6 +340,12 @@ namespace Shot
 				News.push_back({Number + 1, Clock, Q.Place, 3 * Wide});
 				Fastest = std::max(Fastest, Q.Speed.Size());
 			}
+			if (bFine)
+			{
+				const FCloudPass Same = Out.back();
+				AddFine(Out, CloudFineGive, Half, 0, static_cast<double>(Count));
+				std::copy(Same.C + 4 * 12, Same.C + 4 * FCloudPass::Slots, Out.back().C + 4 * 12);
+			}
 		}
 		if (Most > 0) { Given.clear(); }
 		for (int K = 0; K < Most && Done < Seconds - 1e-6 && !bOver; ++K)
@@ -307,12 +354,23 @@ namespace Shot
 			Add(Out, CloudCurl);
 			Add(Out, CloudTurn);
 			Add(Out, CloudPush);
+			if (bFine) { AddFine(Out, CloudFinePush, Half, 1 - Half); }
 			Add(Out, CloudDiverge);
 			Pressure(Out, 0);
 			Pressure(Out, 0);
 			Add(Out, CloudProject);
 			Add(Out, CloudForth);
 			Add(Out, CloudCarry);
+			if (bFine)
+			{
+				Add(Out, CloudStir);
+				AddFine(Out, CloudFineForth, 1 - Half, 0);
+				AddFine(Out, CloudFineCarry, 1 - Half, Half);
+				Add(Out, CloudFineDown);
+				Four(Out.back(), 10, Half, 0, 0, 0);
+				// eddies pass by about as fast as they turn
+				for (FWave& W : Waves) { W.Phase += W.Rate * 0.1 * Fastest * Dt / H; }
+			}
 			AddSums(Out, 1);
 			bSummed = true;
 			Origin = Origin + Frame * Dt;
@@ -326,18 +384,17 @@ namespace Shot
 		if (Marks.size() > 16) { Marks.erase(Marks.begin()); }
 		// the picture
 		Add(Out, CloudLook);
-		int Half = 0;
+		int Side = 0;
 		auto Turn = [&](int Kernel, int Axis)
 		{
 			Add(Out, Kernel);
-			Four(Out.back(), 10, Half, 1 - Half, Axis, 0);
-			Half = 1 - Half;
+			Four(Out.back(), 10, Side, 1 - Side, Axis, 0);
+			Side = 1 - Side;
 		};
 		for (int A = 0; A < 3; ++A) { Turn(CloudSoft, A); }
 		Turn(CloudSun, 0);
 		for (int A = 3; A < 6; ++A) { Turn(CloudSoft, A); }
-		Add(Out, CloudPicture);
-		Out.back().C[4 * 10] = static_cast<float>(Half);
+		AddFine(Out, CloudPicture, Side, Half, bFine ? 1 : 0);
 		return Done;
 	}
 
@@ -401,13 +458,13 @@ namespace Shot
 		}
 		for (const FNews& Q : News)
 		{
-			const double Half = Q.Half / H + 2 + Fastest * (Clock - Q.Clock) / H;
+			const double Room = Q.Half / H + 2 + Fastest * (Clock - Q.Clock) / H;
 			const FVec X = (Q.Place + Frame * (Clock - Q.Clock) - Origin) * (1 / H);
 			const double At[3] = {X.X, X.Y, X.Z};
 			for (int K = 0; K < 3; ++K)
 			{
-				A[K] = std::max(std::min(A[K], std::floor(At[K] - Half)), 0.0);
-				B[K] = std::min(std::max(B[K], std::ceil(At[K] + Half)), Count[K]);
+				A[K] = std::max(std::min(A[K], std::floor(At[K] - Room)), 0.0);
+				B[K] = std::min(std::max(B[K], std::ceil(At[K] + Room)), Count[K]);
 			}
 		}
 		From = {A[0], A[1], A[2]};
