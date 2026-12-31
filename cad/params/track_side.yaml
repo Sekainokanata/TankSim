@@ -1,0 +1,36 @@
+# 曲がるときに履帯が横へ押しのける土(H2)。sim/track_side/build.py が読み、sim/track_side/data に書き出す。
+# status: confirmed = 一次資料 / derived = 資料から計算 / estimated = 推定
+# 2 つ並ぶ値は順に、乾いた畑、軟らかい土。土のほかの値と深さは track_print.yaml、Bekker の式と摩擦は drive.yaml から読む。
+#
+# 主な資料
+#   SR 98-8       Halvorson ほか、M1A2 のわだちの実測(米陸軍 CRREL、1998)。https://www.icedrill.org/sites/default/files/SR-98-8.pdf
+#   TR-05-12      Affleck、訓練の車両が解けかけた土に残す跡(ERDC/CRREL、2005)。https://apps.dtic.mil/sti/pdfs/ADA464712.pdf
+#   Liu 2009      曲がり方とわだち(テネシー大学の博士論文)。https://trace.tennessee.edu/utk_graddiss/620
+#   Li 2006       車両が荒らす地面の幅(同)。https://core.ac.uk/download/268767009.pdf
+
+cases:
+  ways:            {value: [0, 0.05, 0.1, 0.2, 0.4, 0.8], unit: m, status: confirmed, source: "依頼文。横ずれ s"}
+  distance_step:   {value: 0.05, unit: m, status: confirmed, source: "依頼文。表の距離の刻み"}
+  distance_most:   {value: 2.0, unit: m, status: confirmed, source: "依頼文"}
+
+soil:
+  cohesion_left:   {value: 0.04, unit: "", status: derived, source: "大きくずれてほぐれた土に残る粘着力の割合。ほぐれた土の傾き(track_print.yaml の stands_loose、畑 40°・軟らかい土 45°、推定)に、高さ 0.2 m の山が立つ粘着力から。斜面の安定数 c/(γH) は約 0.03〜0.04 で、c = 0.1〜0.15 kPa = 元の 3〜4 %"}
+  shear_to_loose:  {value: 1.0, unit: "", status: estimated, source: "粘着力がそこまで落ちるずれのひずみ。資料なし。ひび割れて離れた土はすぐ落とす"}
+  swells:          {value: 0.3, unit: "", status: estimated, source: "ほぐれる速さ。ずれのひずみ 1 あたりの体積の増え = √3 sin ψ、ψ = 内部摩擦角の 1/3(約 10°)。締まった砂質土で 5〜15° が一般的"}
+  # ほぐれて増える体積は track_print.yaml の swell(畑 1.15、軟らかい土 1.0)
+
+track:
+  rub_sole:        {value: 0.5, unit: "", status: estimated, source: "底と土の横の摩擦。drive.yaml ground.friction_lat と同じ"}
+  rub_side:        {value: 0.4, unit: "", status: estimated, source: "履板の端と土の摩擦。鋼と土で 0.3〜0.5(内部摩擦角の 2/3 前後)"}
+  wall:            {value: 0, unit: m, status: estimated, source: "横の面の高さ。0 = 上へ限りなし。履板は 0.1 m だが、その上に重なり合う転輪(直径 0.8 m)がほぼ同じ幅で載っているので、土は乗り越えないとした"}
+  side_speed:      {value: 1.0, unit: m/s, status: estimated, source: "横へ動く速さ。5 m/s で半径 10 m を曲がるとき、接地の端で 5 × 1.8 / 10 = 0.9 m/s"}
+  contact_length:  {value: 3.6, unit: m, status: confirmed, source: "依頼文。接地の長さ"}
+
+grid:                    # 計算の格子。深さごと(浅い順)
+  cell_field:      {value: [0.0072, 0.0090, 0.0145], unit: m, status: derived, source: "深さが格子 3〜5 個分になる大きさ"}
+  cell_soft:       {value: [0.0145, 0.0128, 0.0145], unit: m, status: derived, source: "同、5〜17 個分。深いほど崩れ方が格子に敏感で、18.1 mm では山の体積が 2〜3 割多く出たので細かくした"}
+  still:           {value: 1.2, unit: m, status: derived, source: "履帯の動く範囲の両側でこれより遠い土は、横へ動く間は動かないとした。広げた試しで差を見た(check.py)"}
+  still_deep_field: {value: [0.35, 0.40, 0.60], unit: m, status: derived, source: "同、これより深い土"}
+  still_deep_soft: {value: [0.50, 0.80, 1.00], unit: m, status: derived, source: "同"}
+  settle:          {value: 0.3, unit: s, status: derived, source: "履帯が離れた後、山が落ち着くまで計算を続ける時間"}
+  courant:         {value: 0.6, unit: "", status: derived, source: "時間の刻み ÷(格子 ÷ 土の中の音の速さ)。W9 は 0.4。0.3 でも同じになることを試しで見た"}
