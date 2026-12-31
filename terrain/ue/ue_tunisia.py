@@ -875,9 +875,34 @@ def view(name: str) -> None:
     unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).set_level_viewport_camera_info(to(eye), look)
 
 
-def shot(name: str, width: int = 1920, height: int = 1080) -> str:
+_waiting, _keep = set(), [True]                 # pictures that are not taken yet; the setting of the editor before the first one
+
+
+def shot(name: str, width: int = 1920, height: int = 1080, frames: int = 40) -> str:
+    """Takes the picture after some frames, also while another window is in front. In the first frames of a level that was just opened the
+    light of the sky does not know the clouds yet and the ground is blue; behind other windows Unreal draws no frames, and it stayed so."""
     path = OUT / "shots" / f"ue_tunisia_{name}.png"
     path.parent.mkdir(exist_ok=True)
     cam = [c for c in _actors().get_all_level_actors() if c.get_actor_label() == "ViewCamera"][0]
-    unreal.AutomationLibrary.take_high_res_screenshot(width, height, str(path), cam)
+    speed = unreal.get_default_object(unreal.EditorPerformanceSettings)
+    if not _waiting:
+        _keep[0] = speed.get_editor_property("throttle_cpu_when_not_foreground")
+    _waiting.add(name)
+    speed.set_editor_property("throttle_cpu_when_not_foreground", False)
+    state = {"left": frames, "task": None}
+
+    def tick(_):
+        state["left"] -= 1
+        try:
+            if state["left"] == 0:
+                state["task"] = unreal.AutomationLibrary.take_high_res_screenshot(width, height, str(path), cam)
+            if state["left"] > 0 or (state["left"] > -600 and state["task"] and not state["task"].is_task_done()):
+                return
+        except Exception as error:
+            unreal.log_error(f"[tunisia] picture {name}: {error}")
+        unreal.unregister_slate_post_tick_callback(handle)
+        _waiting.discard(name)
+        if not _waiting:
+            speed.set_editor_property("throttle_cpu_when_not_foreground", _keep[0])
+    handle = unreal.register_slate_post_tick_callback(tick)
     return str(path)
