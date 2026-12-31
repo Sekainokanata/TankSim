@@ -1,0 +1,848 @@
+{
+ "calm": {
+  "SceneRender - ViewFamilies": [
+   10.75,
+   1
+  ],
+  "Scene": [
+   10.66,
+   1
+  ],
+  "Nanite::VisBuffer": [
+   0.23,
+   2
+  ],
+  "Nanite::DrawGeometry": [
+   0.71,
+   3
+  ],
+  "NaniteBasePass": [
+   0.09,
+   2
+  ],
+  "Nanite::EmitDepthTargets": [
+   0.03,
+   1
+  ],
+  "LightFunctionAtlasGeneration": [
+   0.0,
+   1
+  ],
+  "LightFunctionAtlas Generation": [
+   0.0,
+   1
+  ],
+  "VolumetricCloudShadow": [
+   1.39,
+   1
+  ],
+  "Nanite::RasterizeLumenCards": [
+   0.05,
+   1
+  ],
+  "RayTracingScene": [
+   0.31,
+   1
+  ],
+  "BasePass": [
+   2.13,
+   1
+  ],
+  "BasePassParallel": [
+   2.06,
+   1
+  ],
+  "Nanite::BasePass": [
+   0.06,
+   1
+  ],
+  "VirtualShadowMapMarkPages": [
+   0.05,
+   1
+  ],
+  "ShadowDepths": [
+   2.19,
+   1
+  ],
+  "DiffuseIndirectAndAO": [
+   0.3,
+   2
+  ],
+  "Lights": [
+   0.38,
+   1
+  ],
+  "DirectLighting": [
+   0.38,
+   1
+  ],
+  "VirtualShadowMapProjection(SMRT,Input:Su": [
+   0.27,
+   1
+  ],
+  "LightFunction Material=M_ShotShadow": [
+   0.01,
+   1
+  ],
+  "TranslucencyLightingVolume": [
+   0.12,
+   1
+  ],
+  "VolumetricCloud": [
+   0.29,
+   1
+  ],
+  "PostProcessing": [
+   0.72,
+   1
+  ],
+  "TemporalSuperResolution(sg.AntiAliasingQ": [
+   0.54,
+   1
+  ],
+  "TSR RejectShading(## TileSize=# PaddingC": [
+   0.17,
+   1
+  ],
+  "TSR UpdateHistory(## Quality=Epic #bit R": [
+   0.3,
+   1
+  ],
+  "TSR ResolveHistory(## WaveSize=# #bit Ou": [
+   0.06,
+   1
+  ]
+ },
+ "shadow": {
+  "WorldTick": [
+   1.63,
+   2
+  ],
+  "RenderGraphExecute - TigerCloud": [
+   1.63,
+   2
+  ],
+  "SceneRender - ViewFamilies": [
+   11.78,
+   1
+  ],
+  "Scene": [
+   11.68,
+   1
+  ],
+  "Nanite::VisBuffer": [
+   0.24,
+   2
+  ],
+  "Nanite::DrawGeometry": [
+   0.57,
+   2
+  ],
+  "NaniteBasePass": [
+   0.08,
+   2
+  ],
+  "Nanite::EmitDepthTargets": [
+   0.03,
+   1
+  ],
+  "LightFunctionAtlasGeneration": [
+   0.0,
+   1
+  ],
+  "LightFunctionAtlas Generation": [
+   0.0,
+   1
+  ],
+  "VolumetricCloudShadow": [
+   1.43,
+   1
+  ],
+  "RayTracingScene": [
+   0.29,
+   1
+  ],
+  "BasePass": [
+   2.27,
+   1
+  ],
+  "BasePassParallel": [
+   2.21,
+   1
+  ],
+  "Nanite::BasePass": [
+   0.05,
+   1
+  ],
+  "VirtualShadowMapMarkPages": [
+   0.06,
+   1
+  ],
+  "ShadowDepths": [
+   2.37,
+   1
+  ],
+  "DiffuseIndirectAndAO": [
+   0.22,
+   2
+  ],
+  "Lights": [
+   0.39,
+   1
+  ],
+  "DirectLighting": [
+   0.39,
+   1
+  ],
+  "VirtualShadowMapProjection(SMRT,Input:Su": [
+   0.27,
+   1
+  ],
+  "LightFunction Material=M_ShotShadow": [
+   0.02,
+   1
+  ],
+  "TranslucencyLightingVolume": [
+   0.16,
+   1
+  ],
+  "VolumetricCloud": [
+   0.29,
+   1
+  ],
+  "Translucency": [
+   0.78,
+   1
+  ],
+  "Translucency(AfterDOF Parallel) #x#": [
+   0.77,
+   1
+  ],
+  "PostProcessing": [
+   0.73,
+   1
+  ],
+  "TemporalSuperResolution(sg.AntiAliasingQ": [
+   0.55,
+   1
+  ],
+  "TSR RejectShading(## TileSize=# PaddingC": [
+   0.18,
+   1
+  ],
+  "TSR UpdateHistory(## Quality=Epic #bit R": [
+   0.31,
+   1
+  ],
+  "TSR ResolveHistory(## WaveSize=# #bit Ou": [
+   0.06,
+   1
+  ]
+ },
+ "no_shadow": {
+  "SceneRender - ViewFamilies": [
+   11.64,
+   1
+  ],
+  "Scene": [
+   11.55,
+   1
+  ],
+  "Nanite::VisBuffer": [
+   0.25,
+   2
+  ],
+  "Nanite::DrawGeometry": [
+   0.61,
+   2
+  ],
+  "NaniteBasePass": [
+   0.09,
+   2
+  ],
+  "Nanite::EmitDepthTargets": [
+   0.03,
+   1
+  ],
+  "LightFunctionAtlasGeneration": [
+   0.0,
+   1
+  ],
+  "LightFunctionAtlas Generation": [
+   0.0,
+   1
+  ],
+  "VolumetricCloudShadow": [
+   1.41,
+   1
+  ],
+  "RayTracingScene": [
+   0.27,
+   1
+  ],
+  "BasePass": [
+   2.24,
+   1
+  ],
+  "BasePassParallel": [
+   2.19,
+   1
+  ],
+  "Nanite::BasePass": [
+   0.05,
+   1
+  ],
+  "VirtualShadowMapMarkPages": [
+   0.06,
+   1
+  ],
+  "ShadowDepths": [
+   2.33,
+   1
+  ],
+  "DiffuseIndirectAndAO": [
+   0.22,
+   2
+  ],
+  "Lights": [
+   0.38,
+   1
+  ],
+  "DirectLighting": [
+   0.38,
+   1
+  ],
+  "VirtualShadowMapProjection(SMRT,Input:Su": [
+   0.26,
+   1
+  ],
+  "LightFunction Material=M_ShotShadow": [
+   0.01,
+   1
+  ],
+  "TranslucencyLightingVolume": [
+   0.12,
+   1
+  ],
+  "VolumetricCloud": [
+   0.29,
+   1
+  ],
+  "Translucency": [
+   0.67,
+   1
+  ],
+  "Translucency(AfterDOF Parallel) #x#": [
+   0.67,
+   1
+  ],
+  "PostProcessing": [
+   0.75,
+   1
+  ],
+  "TemporalSuperResolution(sg.AntiAliasingQ": [
+   0.55,
+   1
+  ],
+  "TSR RejectShading(## TileSize=# PaddingC": [
+   0.18,
+   1
+  ],
+  "TSR UpdateHistory(## Quality=Epic #bit R": [
+   0.3,
+   1
+  ],
+  "TSR ResolveHistory(## WaveSize=# #bit Ou": [
+   0.05,
+   1
+  ]
+ },
+ "drive shadow": {
+  "WorldTick": [
+   0.78,
+   2
+  ],
+  "RenderGraphExecute - TigerCloud": [
+   0.78,
+   1
+  ],
+  "SceneRender - ViewFamilies": [
+   10.81,
+   1
+  ],
+  "Scene": [
+   10.72,
+   1
+  ],
+  "Nanite::VisBuffer": [
+   0.27,
+   2
+  ],
+  "Nanite::DrawGeometry": [
+   0.65,
+   2
+  ],
+  "NaniteBasePass": [
+   0.1,
+   2
+  ],
+  "Nanite::EmitDepthTargets": [
+   0.03,
+   1
+  ],
+  "LightFunctionAtlasGeneration": [
+   0.0,
+   1
+  ],
+  "LightFunctionAtlas Generation": [
+   0.0,
+   1
+  ],
+  "VolumetricCloudShadow": [
+   1.41,
+   1
+  ],
+  "RayTracingScene": [
+   0.27,
+   1
+  ],
+  "BasePass": [
+   1.88,
+   1
+  ],
+  "BasePassParallel": [
+   1.81,
+   1
+  ],
+  "Nanite::BasePass": [
+   0.06,
+   1
+  ],
+  "VirtualShadowMapMarkPages": [
+   0.05,
+   1
+  ],
+  "ShadowDepths": [
+   2.42,
+   1
+  ],
+  "DiffuseIndirectAndAO": [
+   0.22,
+   2
+  ],
+  "Lights": [
+   0.41,
+   1
+  ],
+  "DirectLighting": [
+   0.41,
+   1
+  ],
+  "VirtualShadowMapProjection(SMRT,Input:Su": [
+   0.26,
+   1
+  ],
+  "LightFunction Material=M_ShotShadow": [
+   0.02,
+   1
+  ],
+  "TranslucencyLightingVolume": [
+   0.13,
+   1
+  ],
+  "VolumetricCloud": [
+   0.28,
+   1
+  ],
+  "Translucency": [
+   0.37,
+   1
+  ],
+  "Translucency(AfterDOF Parallel) #x#": [
+   0.36,
+   1
+  ],
+  "PostProcessing": [
+   0.71,
+   1
+  ],
+  "TemporalSuperResolution(sg.AntiAliasingQ": [
+   0.54,
+   1
+  ],
+  "TSR RejectShading(## TileSize=# PaddingC": [
+   0.17,
+   1
+  ],
+  "TSR UpdateHistory(## Quality=Epic #bit R": [
+   0.3,
+   1
+  ],
+  "TSR ResolveHistory(## WaveSize=# #bit Ou": [
+   0.05,
+   1
+  ]
+ },
+ "drive no_shadow": {
+  "SceneRender - ViewFamilies": [
+   10.09,
+   1
+  ],
+  "Scene": [
+   9.99,
+   1
+  ],
+  "Nanite::VisBuffer": [
+   0.25,
+   2
+  ],
+  "Nanite::DrawGeometry": [
+   0.79,
+   3
+  ],
+  "NaniteBasePass": [
+   0.1,
+   2
+  ],
+  "Nanite::EmitDepthTargets": [
+   0.03,
+   1
+  ],
+  "LightFunctionAtlasGeneration": [
+   0.0,
+   1
+  ],
+  "LightFunctionAtlas Generation": [
+   0.0,
+   1
+  ],
+  "VolumetricCloudShadow": [
+   1.42,
+   1
+  ],
+  "Nanite::RasterizeLumenCards": [
+   0.05,
+   1
+  ],
+  "RayTracingScene": [
+   0.29,
+   1
+  ],
+  "BasePass": [
+   1.78,
+   1
+  ],
+  "BasePassParallel": [
+   1.72,
+   1
+  ],
+  "Nanite::BasePass": [
+   0.06,
+   1
+  ],
+  "VirtualShadowMapMarkPages": [
+   0.06,
+   1
+  ],
+  "ShadowDepths": [
+   2.09,
+   1
+  ],
+  "DiffuseIndirectAndAO": [
+   0.23,
+   2
+  ],
+  "Lights": [
+   0.37,
+   1
+  ],
+  "DirectLighting": [
+   0.37,
+   1
+  ],
+  "VirtualShadowMapProjection(SMRT,Input:Su": [
+   0.26,
+   1
+  ],
+  "LightFunction Material=M_ShotShadow": [
+   0.01,
+   1
+  ],
+  "TranslucencyLightingVolume": [
+   0.13,
+   1
+  ],
+  "VolumetricCloud": [
+   0.28,
+   1
+  ],
+  "Translucency": [
+   0.06,
+   1
+  ],
+  "Translucency(AfterDOF Parallel) #x#": [
+   0.05,
+   1
+  ],
+  "PostProcessing": [
+   0.72,
+   1
+  ],
+  "TemporalSuperResolution(sg.AntiAliasingQ": [
+   0.55,
+   1
+  ],
+  "TSR RejectShading(## TileSize=# PaddingC": [
+   0.17,
+   1
+  ],
+  "TSR UpdateHistory(## Quality=Epic #bit R": [
+   0.3,
+   1
+  ],
+  "TSR ResolveHistory(## WaveSize=# #bit Ou": [
+   0.05,
+   1
+  ]
+ },
+ "drive shadow_2": {
+  "SceneRender - ViewFamilies": [
+   10.16,
+   1
+  ],
+  "Scene": [
+   10.06,
+   1
+  ],
+  "Nanite::VisBuffer": [
+   0.23,
+   2
+  ],
+  "Nanite::DrawGeometry": [
+   0.73,
+   3
+  ],
+  "NaniteBasePass": [
+   0.1,
+   2
+  ],
+  "Nanite::EmitDepthTargets": [
+   0.03,
+   1
+  ],
+  "LightFunctionAtlasGeneration": [
+   0.0,
+   1
+  ],
+  "LightFunctionAtlas Generation": [
+   0.0,
+   1
+  ],
+  "VolumetricCloudShadow": [
+   1.41,
+   1
+  ],
+  "Nanite::RasterizeLumenCards": [
+   0.06,
+   1
+  ],
+  "RayTracingScene": [
+   0.36,
+   1
+  ],
+  "BasePass": [
+   1.72,
+   1
+  ],
+  "BasePassParallel": [
+   1.65,
+   1
+  ],
+  "Nanite::BasePass": [
+   0.06,
+   1
+  ],
+  "VirtualShadowMapMarkPages": [
+   0.05,
+   1
+  ],
+  "ShadowDepths": [
+   2.15,
+   1
+  ],
+  "DiffuseIndirectAndAO": [
+   0.22,
+   2
+  ],
+  "Lights": [
+   0.36,
+   1
+  ],
+  "DirectLighting": [
+   0.36,
+   1
+  ],
+  "VirtualShadowMapProjection(SMRT,Input:Su": [
+   0.25,
+   1
+  ],
+  "LightFunction Material=M_ShotShadow": [
+   0.01,
+   1
+  ],
+  "TranslucencyLightingVolume": [
+   0.12,
+   1
+  ],
+  "VolumetricCloud": [
+   0.3,
+   1
+  ],
+  "Translucency": [
+   0.05,
+   1
+  ],
+  "Translucency(AfterDOF Parallel) #x#": [
+   0.05,
+   1
+  ],
+  "PostProcessing": [
+   0.71,
+   1
+  ],
+  "TemporalSuperResolution(sg.AntiAliasingQ": [
+   0.54,
+   1
+  ],
+  "TSR RejectShading(## TileSize=# PaddingC": [
+   0.17,
+   1
+  ],
+  "TSR UpdateHistory(## Quality=Epic #bit R": [
+   0.3,
+   1
+  ],
+  "TSR ResolveHistory(## WaveSize=# #bit Ou": [
+   0.06,
+   1
+  ]
+ },
+ "drive no_shadow_2": {
+  "SceneRender - ViewFamilies": [
+   10.43,
+   1
+  ],
+  "Scene": [
+   10.34,
+   1
+  ],
+  "Nanite::VisBuffer": [
+   0.24,
+   2
+  ],
+  "Nanite::DrawGeometry": [
+   0.63,
+   2
+  ],
+  "NaniteBasePass": [
+   0.1,
+   2
+  ],
+  "Nanite::EmitDepthTargets": [
+   0.03,
+   1
+  ],
+  "LightFunctionAtlasGeneration": [
+   0.0,
+   1
+  ],
+  "LightFunctionAtlas Generation": [
+   0.0,
+   1
+  ],
+  "VolumetricCloudShadow": [
+   1.42,
+   1
+  ],
+  "RayTracingScene": [
+   0.28,
+   1
+  ],
+  "BasePass": [
+   1.93,
+   1
+  ],
+  "BasePassParallel": [
+   1.86,
+   1
+  ],
+  "Nanite::BasePass": [
+   0.06,
+   1
+  ],
+  "VirtualShadowMapMarkPages": [
+   0.05,
+   1
+  ],
+  "ShadowDepths": [
+   2.27,
+   1
+  ],
+  "DiffuseIndirectAndAO": [
+   0.23,
+   2
+  ],
+  "Lights": [
+   0.36,
+   1
+  ],
+  "DirectLighting": [
+   0.36,
+   1
+  ],
+  "VirtualShadowMapProjection(SMRT,Input:Su": [
+   0.25,
+   1
+  ],
+  "LightFunction Material=M_ShotShadow": [
+   0.01,
+   1
+  ],
+  "TranslucencyLightingVolume": [
+   0.12,
+   1
+  ],
+  "VolumetricCloud": [
+   0.3,
+   1
+  ],
+  "Translucency": [
+   0.06,
+   1
+  ],
+  "Translucency(AfterDOF Parallel) #x#": [
+   0.05,
+   1
+  ],
+  "PostProcessing": [
+   0.73,
+   1
+  ],
+  "TemporalSuperResolution(sg.AntiAliasingQ": [
+   0.55,
+   1
+  ],
+  "TSR RejectShading(## TileSize=# PaddingC": [
+   0.18,
+   1
+  ],
+  "TSR UpdateHistory(## Quality=Epic #bit R": [
+   0.31,
+   1
+  ],
+  "TSR ResolveHistory(## WaveSize=# #bit Ou": [
+   0.05,
+   1
+  ]
+ }
+}
