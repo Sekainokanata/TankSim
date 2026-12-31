@@ -49,6 +49,7 @@ ball:
   stroke:      {value: 0.9, unit: mil, status: estimated, source: "線の太さ。図の線の太さ(写しなので推定)"}
   pupil:       {value: 4.4, unit: mm, status: derived, source: "入射瞳の半径 = 射出瞳 5 mm(TM-E 30-451)× 1.75 / 2"}
   fastest:     {value: 40, unit: deg/s, status: estimated, source: "頭と手で振れる速さ"}
+  exposure:    {value: 0.25, unit: EV100, status: estimated, source: "目が暗さに慣れる限り。レンズのまわりの暗い球に合わせて景色が白飛びしない値。UE で見て決めた(12-31)"}
 
 # 目の位置。pivot は首の軸(砲塔の人は砲塔の座標 u 前・v 左・w 底から上、車体の人は車両座標 X・Y・Z)。
 # 目は pivot から、見る向きへ forward だけ水平に離れる。stoop: 上を見るとき頭を下げ、下を見るとき上げる(細い孔からのぞくため)。目の高さは -tan(上向きの角) × stoop だけ動く。
@@ -127,7 +128,7 @@ radio:
   white:       {value: 5500, unit: K, status: estimated, source: "同"}
 
 view:
-  wide:        {value: 80, unit: deg, status: estimated, source: "肉眼の視点の、画面の横の角"}
+  wide:        {value: 80, unit: deg, status: estimated, source: "肉眼の視点の、16:9 の画面での横の角(縦は 50.5°)。もっと横長の画面では、縦をそのままにして左右が広がる"}
   near:        {value: 2, unit: cm, status: estimated, source: "目のすぐ前の物が切れない距離"}
   hatch_time:  {value: 1.2, unit: s, status: estimated, source: "車長ハッチを開け閉めする時間"}
   # レベルの太陽は 8 lx で、実際(約 10 万 lx)よりずっと暗い。灯を実際の明るさの比にすると車内が見えないので、灯(各席の lamp)は見やすさで決める

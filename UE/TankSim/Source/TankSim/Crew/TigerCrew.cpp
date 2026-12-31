@@ -240,7 +240,7 @@ bool FTigerCrew::Load(const Shot::FParams& Shots)
 
 	TSharedPtr<FTigerSightState> Fresh = MakeShared<FTigerSightState>();
 	bool bGood = Fresh->Optic.Init(V, Shots) && Fresh->Ball.Init(V, Fresh->Optic) && Hands.Init(V);
-	bGood = bGood && V.Has("ball.at", 3) && V.Has("ball.pupil", 1) && V.Has("ball.fastest", 1) && V.Has("radio.lamp_at", 3);
+	bGood = bGood && V.Has("ball.at", 3) && V.Has("ball.pupil", 1) && V.Has("ball.fastest", 1) && V.Has("ball.exposure", 1) && V.Has("radio.lamp_at", 3);
 	bGood = bGood && V.Has("sight.objective", 3) && V.Has("sight.hole_front", 4) && V.Has("sight.hole_rear", 1) && V.Has("sight.glare", 1);
 	bGood = bGood && V.Has("view.wide", 1) && V.Has("view.near", 1) && V.Has("view.hatch_time", 1) && V.Has("driver.lamp_at", 3) && V.Has("driver.slit", 2) && V.Has("driver.back", 3) && V.Has("driver.back_forward", 1) && V.Has("driver.back_exposure", 1)
 		&& V.Has("view.slit_exposure", 1) && V.Has("view.lamps", 12);
@@ -274,6 +274,7 @@ bool FTigerCrew::Load(const Shot::FParams& Shots)
 		Ball = FVector(At[0], At[1], At[2]);
 		BallObjective = FVector(Lens[0], Lens[1], Lens[2]);
 		BallPupil = V.One("ball.pupil");
+		BallExposure = V.One("ball.exposure");
 		Shoulder.Limit(V.One("ball.fastest"), V.One("ball.fastest"));
 		FSeat& Driver = Seats[static_cast<int32>(ETigerCrewView::Driver)];
 		const std::vector<double>& B = V.List("driver.back");
@@ -355,6 +356,12 @@ void FTigerCrew::Go(ETigerCrewView To)
 		Look.DepthOfFieldSensorWidth = 24.576f;
 		Look.bOverride_DepthOfFieldFstop = true;
 	}
+	if (To == ETigerCrewView::HullSight)
+	{
+		// the dark ball around the lens lies in the picture too, behind the black; the land shall not burn out for it
+		Look.bOverride_AutoExposureMinBrightness = true;
+		Look.AutoExposureMinBrightness = static_cast<float>(BallExposure);
+	}
 	if (To != ETigerCrewView::None && !bSight)
 	{
 		// eyes get used to the yellow light of the lamps, as far as they see nothing else
@@ -362,6 +369,10 @@ void FTigerCrew::Go(ETigerCrewView To)
 		Look.WhiteTemp = static_cast<float>(S.White);
 	}
 	Cam->PostProcessSettings = Look;
+	// A sight is scaled to the screen (Through) and needs the angle across as given, on every shape of screen.
+	// For the bare eye the engine keeps the angle upright (view.wide is the one across at 16:9), and a wider screen shows more at the sides.
+	Cam->bOverrideAspectRatioAxisConstraint = bSight;
+	Cam->AspectRatioAxisConstraint = AspectRatio_MaintainXFOV;
 	if (To == ETigerCrewView::None)
 	{
 		Cam->SetFieldOfView(OutsideFov);

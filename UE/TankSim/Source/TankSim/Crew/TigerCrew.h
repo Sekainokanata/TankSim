@@ -106,6 +106,7 @@ private:
 	FVector Ball = FVector::ZeroVector, BallObjective = FVector::ZeroVector;       // m: vehicle frame; from there with the gun straight
 	double ClipSight = 17, ClipNear = 2;          // cm
 	double Pupil = 0.0075, BallPupil = 0.004, Glare = 0, Wide = 80, HatchSeconds = 1, SlitExposure = 0, BackExposure = 0;
+	double BallExposure = 0.0;                    // EV100, the darkest that the eye behind the KZF 2 gets used to
 	ETigerCrewView Now = ETigerCrewView::None;
 	double Yaw = 0, Pitch = 0;                    // of the look, deg, + = left, up
 	double Ranges[2] = {1000, 400};               // m, set on each scale

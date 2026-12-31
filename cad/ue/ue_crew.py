@@ -11,6 +11,7 @@ Tunisia is the better place for check(): there is ground at all distances.
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import unreal
 
@@ -108,11 +109,21 @@ def _kzf(distance: float) -> float:
     return 0.0
 
 
-def hull(bursts: int = 6, want: float = 200.0) -> None:
+def _aside(world, tiger, s, distance: float) -> float:
+    """Where the bullet of the hull gun should pass beside the spike there, + = right, mil: lens beside the bore, tilt of the vehicle, wind (sim, 1.6 m above ground)."""
+    text = (Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir())) / "TankSim/Shots/shots.txt").read_text(encoding="utf-8")
+    east, north = (float(v) for v in next(line for line in text.splitlines() if line.startswith("air.wind")).split()[1:3])
+    across = east * s["right"].x - north * s["right"].y                                    # m/s at 10 m, towards the right; y of the level = south
+    lean = tiger.get_component_by_class(unreal.CameraComponent).get_up_vector().dot(s["right"])
+    return 0.357 * (200 / distance - 1) + 1.935 * lean + 0.0673 * across * distance / 200
+
+
+def hull(bursts: int = 12, want: float = 200.0) -> None:
     """The radio operator's work: looks for ground about that far within the swing of his gun, lays the spike on it and fires short bursts.
 
     RESULT["bursts"]: for each one where a bullet struck, seen from the spike (mil), and what is expected at that distance; RESULT["mean_mil"]:
-    the mean of the differences. Single bursts scatter by some tenths of a mil and more, only the mean says something about the sight.
+    the mean of the differences, with its standard error. Single bullets scatter by 0.7 mil to the side and 0.9 up, only the mean says something about
+    the sight. Bullets seen more than a tenth of the distance away from the spike have bounced before; they are listed, but not counted.
     """
     world, tiger = _tiger()
     shots = tiger.get_editor_property("shots")
@@ -124,9 +135,12 @@ def hull(bursts: int = 6, want: float = 200.0) -> None:
 
     def end(why: str = "") -> bool:
         tiger.set_hull_gun_trigger(False)
-        n = len(RESULT["bursts"])
-        if n:
-            RESULT["mean_mil"] = {k: round(sum(b[k] for b in RESULT["bursts"]) / n, 2) for k in ("up_less_expected", "right")}
+        good = [b for b in RESULT["bursts"] if not b["bounced"]]
+        RESULT["counted"] = n = len(good)
+        if n > 1:
+            for k in ("up_less_expected", "right", "right_less_expected"):
+                mean = sum(b[k] for b in good) / n
+                RESULT.setdefault("mean_mil", {})[k] = [round(mean, 2), round(math.sqrt(sum((b[k] - mean) ** 2 for b in good) / (n - 1) / n), 2)]
         if why:
             RESULT["error"] = why
         tiger.set_crew_view(0)
@@ -156,10 +170,13 @@ def hull(bursts: int = 6, want: float = 200.0) -> None:
             RESULT.update(gun_left_deg=yaw, gun_up_deg=pitch)
             state.update(step="rest", t=0.0)
         elif state["step"] == "rest" and state["t"] > 1.5:
-            if len(RESULT["bursts"]) >= bursts or state["try"] >= 2 * bursts:
+            if sum(not b["bounced"] for b in RESULT["bursts"]) >= bursts or state["try"] >= 3 * bursts:
                 return end("" if RESULT["bursts"] else "no bullet was seen to strike")
             seen = dict(zip(ue_shots.NAMES, shots.get_shot_state()))
-            state.update(step="fly", t=0.0, spike=_spike(world, tiger), impacts=int(seen["impacts"]))
+            s = _spike(world, tiger)
+            up = tiger.get_component_by_class(unreal.CameraComponent).get_up_vector()
+            RESULT.update(heading_deg=round(math.degrees(math.atan2(-s["way"].y, s["way"].x)), 1), leans_right_deg=round(math.degrees(math.asin(up.dot(s["right"]))), 1))
+            state.update(step="fly", t=0.0, spike=s, impacts=int(seen["impacts"]))
             state["try"] += 1
             tiger.set_hull_gun_trigger(True)
         elif state["step"] == "fly":
@@ -175,7 +192,8 @@ def hull(bursts: int = 6, want: float = 200.0) -> None:
             far = at.dot(s["way"]) / 100
             up, right = (at.dot(s[k]) / 100 / far * 1018.6 for k in ("up", "right"))
             RESULT["bursts"].append({"spike_m": round(s["distance"], 1), "hit_m": round(far, 1), "up": round(up, 2), "expected_up": round(_kzf(far), 2),
-                                     "up_less_expected": round(up - _kzf(far), 2), "right": round(right, 2)})
+                                     "up_less_expected": round(up - _kzf(far), 2), "right": round(right, 2),
+                                     "right_less_expected": round(right - _aside(world, tiger, s, max(far, 50.0)), 2), "bounced": abs(far / s["distance"] - 1) > 0.1})
             state.update(step="rest", t=0.0)
         return False
 

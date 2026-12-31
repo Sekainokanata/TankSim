@@ -30,6 +30,7 @@ ball.gap 18.9
 ball.stroke 0.9
 ball.pupil 0.0044
 ball.fastest 40
+ball.exposure 0.25
 gunner.frame 1
 gunner.pivot -1.628 0.48 2.37
 gunner.forward 0.06
