@@ -75,6 +75,8 @@ driver:
   glass_thickness: {value: 90, unit: mm, status: estimated, source: "厚いガラス。視察口 80 用の一般値"}
   handwheel_y:     {value: 345, unit: mm, status: derived, source: "盾を動かす輪。ハンドルの輪の右上(Fibel)"}
   handwheel_z:     {value: 1500, unit: mm, status: estimated, source: "同"}
+  shield_lift:     {value: 30, unit: mm, status: derived, source: "外の盾1枚が閉から全開まで動く量。偏心カムの動き 30 mm(sites.google.com/view/panzerfibel の図)を全部の動きと読んだ。上下の盾は同じだけ反対へ動く(同、tiger1.info Drivers-vision-port)。全開で隙間 60 mm"}
+  shield_cam:      {value: 30, unit: deg, status: derived, source: "輪1回転でカムが回る角。ウォームホイールが 12 枚(同 panzerfibel)。ウォームは1条、輪とウォームの軸は同じ速さとした"}
   compass_x:       {value: 170, unit: mm, status: estimated, source: "羅針儀 Kurskreisel。左の上(Fibel)"}
   compass_y:       {value: 850, unit: mm, status: estimated, source: "同"}
   compass_z:       {value: 1470, unit: mm, status: estimated, source: "同"}
@@ -135,6 +137,8 @@ use:
   wheel_large:     {value: 45, unit: deg, status: estimated, source: "大きい半径で曲がるときのハンドルの角。小さい半径は wheel.turn"}
   wheel_rate:      {value: 240, unit: deg/s, status: estimated, source: "ハンドルを切る速さ。油圧なので軽い"}
   foot_time:       {value: 0.15, unit: s, status: estimated, source: "足がペダルに追いつくまでの時間"}
+  visor_rate:      {value: 540, unit: deg/s, status: estimated, source: "視察口の輪を回す速さ。毎秒 1.5 回転"}
+  lever_time:      {value: 0.3, unit: s, status: estimated, source: "手ブレーキと左右のブレーキのレバーをいっぱいに引く時間"}
   hand_rate:       {value: 8, unit: 1/s, status: estimated, source: "変速と前後進のレバー。1秒に動かす段の数"}
   needle_time:     {value: 0.25, unit: s, status: estimated, source: "針の遅れ"}
   oil_idle:        {value: [800, 2.0], unit: rpm / kg/cm2, status: estimated, source: "アイドルの油圧"}

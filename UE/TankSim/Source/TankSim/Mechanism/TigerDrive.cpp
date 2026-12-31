@@ -1001,7 +1001,17 @@ namespace TigerDrive
 			SteerGrip = 0;
 			Lambda[1] = 0;
 		}
-		SteerGrip = Clamp(SteerGrip + Dt / P.SteerTime, 0, 1);
+		// a pull at an emergency lever takes the oil pressure from all clutches of the steering gear (D 656/23 p. 28), and
+		// without the engine there is none: the halves of the gear then turn as in a differential
+		if (In.SideBrake[0] > 0.05 || In.SideBrake[1] > 0.05 || Rpm < 300)
+		{
+			SteerGrip = 0;
+			Lambda[1] = 0;
+		}
+		else
+		{
+			SteerGrip = Clamp(SteerGrip + Dt / P.SteerTime, 0, 1);
+		}
 
 		// inertia of crank, left and right side, coupled by the differential parts
 		const double Jd = P.DeltaInertia * P.OutPerSprocket * P.OutPerSprocket / 4, Ji = P.InputInertia, Jm = P.MainInertia;
@@ -1034,10 +1044,13 @@ namespace TigerDrive
 		}
 		SlowBrake += Clamp(Fast - SlowBrake, -Dt / 0.2, Dt / 0.4);       // a foot, as fast as the one of the brake key
 		Braking = Braking > SlowBrake ? Braking : SlowBrake;
-		const double Brake = P.BrakeCapacity * Braking;
+		for (int K = 0; K < 2; ++K)
+		{
+			BrakeOn[K] = Clamp(Braking + In.HandBrake + In.SideBrake[K], 0, 1);      // they pull at the same lever of the brake
+		}
 		const double Most[4] = {Gear != 0 && !In.bShifting ? P.ClutchCapacity * Clutch * Dt : 0, SteerMost * Dt,
-			(Brake + P.Rolling * Roll[0] * BeltRadius) * Dt + P.GearLoss * std::fabs(Lambda[0] * Ratio[0]),
-			(Brake + P.Rolling * Roll[1] * BeltRadius) * Dt + P.GearLoss * std::fabs(Lambda[0] * Ratio[1])};
+			(P.BrakeCapacity * BrakeOn[0] + P.Rolling * Roll[0] * BeltRadius) * Dt + P.GearLoss * std::fabs(Lambda[0] * Ratio[0]),
+			(P.BrakeCapacity * BrakeOn[1] + P.Rolling * Roll[1] * BeltRadius) * Dt + P.GearLoss * std::fabs(Lambda[0] * Ratio[1])};
 		double Back[4][3], Mass[4];
 		for (int K = 0; K < 4; ++K)
 		{

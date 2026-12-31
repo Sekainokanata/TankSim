@@ -191,7 +191,9 @@ namespace TigerDrive
 	struct FInput
 	{
 		double Throttle = 0;                 // 0..1
-		double Brake = 0;                    // 0..1
+		double Brake = 0;                    // 0..1, the pedal: both brakes
+		double HandBrake = 0;                // 0..1, both brakes
+		double SideBrake[2] = {};            // 0..1, the emergency steering lever of the left and the right brake
 		int Gear = 0;                        // -4..8
 		int Steer = 0;                       // 0 straight, 1 left large, 2 left small, 3 right large, 4 right small
 		bool bShifting = false;              // rings are out: no drive
@@ -298,7 +300,8 @@ namespace TigerDrive
 		double Clutch = 0;                   // 0..1, how far the main clutch is closed
 		double EngineTorque = 0;             // N m
 		double Fuel = 0;                     // 0..1 of the full torque curve, with governor and idling
-		double Braking = 0;                  // 0..1, both brakes, with what the driver does by himself
+		double Braking = 0;                  // 0..1, the pedal, with what the driver does by himself
+		double BrakeOn[2] = {};              // 0..1, each brake, by the pedal, the hand brake and its lever together
 		double Traction[2] = {};             // forward force of the ground on each track (N)
 		FWheel Wheels[2][Stations];
 		double Compaction = 0;               // force that making the ruts costs (N)

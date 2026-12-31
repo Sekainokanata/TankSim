@@ -54,9 +54,11 @@ def checks(out_dir: Path, cache: Path, only: set[str]):
     theirs, steps, missing = bh.others(out_dir)
     listed = lambda d: json.loads((out_dir / d / f"assembly_{d}.json").read_text(encoding="utf-8"))["instances"]  # noqa: E731
     hull = [(i["name"], f"hull/{i['part']}", np.array(i["matrix"], float), "hull") for i in listed("hull")]
+    shields = [("hull_" + i[0], *i[1:3]) for i in hull if "hull_" + i[0] in ct.SHIELDS]                    # of the visor: they move with its handwheel
+    hull = [i for i in hull if "hull_" + i[0] not in ct.SHIELDS]
     inside = [(i["name"], f"interior/{i['part']}", np.array(i["matrix"], float), "interior " + i["moves"]) for i in listed("interior")]
     carried = [(i["name"], f"fittings/{i['part']}", np.array(i["matrix"], float), "fittings") for i in listed("fittings") if i["part"] != "track_link"]
-    for i in hull + inside + carried:
+    for i in hull + shields + inside + carried:
         d, p = i[1].split("/")
         steps[i[1]] = out_dir / d / "parts" / f"{p}.step"
     keep = cache / "others"
@@ -81,7 +83,9 @@ def checks(out_dir: Path, cache: Path, only: set[str]):
             pairs.extend((label, i, j) for j, bj in bb if near(bi, bj) and wanted(i, j))
 
     def mine(q=None, names=None):
-        return [(n, f"controls/{p}", m, g) for n, p, m, g in ct.assembly(q) if names is None or n in names]
+        moved = ct.pose(q or {})
+        own = [(n, f"controls/{p}", m, g) for n, p, m, g in ct.assembly(q)] + [(n, p, moved[n] @ m, "moves") for n, p, m in shields]
+        return [i for i in own if names is None or i[0] in names]
 
     turning = lambda i: (i[3] == "turret" and not i[0].startswith(bh.HULL_SIDE)) or i[3] in ("interior turret", "interior elevating", "interior linked") or (i[3] == "fittings" and i[0].startswith(fi.ON_TURRET))  # noqa: E731
     rest = theirs + inside + carried

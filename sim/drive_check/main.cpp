@@ -9,7 +9,7 @@
 // ground: flat | slope:<deg> (up along X from 10 m) | step:<x>:<height> | side:<deg> (left side higher) |
 //         waves:<length>:<height> | one:<x>:<length>:<height> (bumps under the left track only)
 //         soil:<0 hard | 1 firm field | 2 soft>:<any of these> , for example soil:2:flat
-// events: t=<s> with any of throttle= brake= gear= steer= fan= hold= auto= traverse= elevation=<deg>
+// events: t=<s> with any of throttle= brake= hand= lever_l= lever_r= (0..1) engine=<0|1> gear= steer= fan= hold= auto= traverse= elevation=<deg>
 //         turret=<0|1, cone clutch of its drive> fire=1 end=1, for example
 //         t=0 gear=1 throttle=1 t=3 gear=2 t=10 end=1
 //         shape=<file>: from here on also the shape of both tracks, 50 times per second, for cad/check_clearance.py:
@@ -142,6 +142,10 @@ int main(int Argc, char** Argv)
 			}
 			else if (Key == "throttle") { Input.Throttle = X; }
 			else if (Key == "brake") { Input.Brake = X; }
+			else if (Key == "hand") { Input.HandBrake = X; }
+			else if (Key == "lever_l") { Input.SideBrake[0] = X; }
+			else if (Key == "lever_r") { Input.SideBrake[1] = X; }
+			else if (Key == "engine") { Input.bIgnition = X != 0; }
 			else if (Key == "steer") { Input.Steer = static_cast<int>(X); }
 			else if (Key == "fan") { Input.FanStage = static_cast<int>(X); }
 			else if (Key == "gear") { Input.Gear = static_cast<int>(X); Shift = 0.8; }

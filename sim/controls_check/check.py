@@ -22,7 +22,7 @@ def built() -> Path:
 
 def run(*states) -> list[dict]:
     text = "".join(f"value {k} {len(v)} {' '.join(map(repr, v))}\n" for k, v in VALUES.items())
-    rest = dict(gear=1, steer=0, shifting=0, runs=1, throttle=0, hand=0, brake=0, clutch=0, rpm=800, kmh=0)
+    rest = dict(gear=1, steer=0, shifting=0, runs=1, throttle=0, hand=0, brake=0, clutch=0, rpm=800, kmh=0, heat=0, water=0, oil=0, handbrake=0, lever_l=0, lever_r=0, visor=0)
     for s in states:
         q = rest | s
         text += "run " + " ".join(str(q[k]) for k in ("seconds", *rest)) + "\n"
@@ -46,8 +46,19 @@ near(changes["wheel"], -VALUES["wheel_small"][0]); near(changes["pedal_clutch"],
 near(back["direction"], -1); near(back["gear_select"], 1); near(back["pedal_gas"], 0.4); near(back["hand_gas"], 0.4); near(back["needle_speed"], 5)
 near(off["direction"], 0); near(off["gear_select"], 1); near(off["pedal_brake"], 1); near(off["pedal_clutch"], 0); near(off["needle_oil"], 0)
 assert 20 < off["needle_temp"] < 35
-for q in (stands, goes, left, changes, back, off):          # within what the rig allows
+
+# the hands: levers in their time, the visor from the rest place of the CAD to both ends, and the shields that belong to it
+cab, eased, shut, wide = run(dict(seconds=0.15, handbrake=1), dict(seconds=1, handbrake=1, lever_r=0.5), dict(seconds=5, visor=-1), dict(seconds=7, visor=1))
+near(cab["hand_brake"], 0.15 / VALUES["lever_time"][0], 0.06); near(eased["hand_brake"], 1); near(eased["lever_R"], 0.5); near(eased["lever_L"], 0); near(eased["open"], 0.5)
+near(shut["hand_brake"], 0); near(shut["lever_R"], 0); near(shut["visor_wheel"], VALUES["visor_limits"][0]); near(shut["open"], 0)
+near(wide["visor_wheel"], VALUES["visor_limits"][1]); near(wide["open"], 1)
+# the heat from outside
+cold, = run(dict(seconds=3, rpm=1000, heat=1, water=25, oil=6.5))
+near(cold["needle_temp"], 25); near(cold["needle_oil"], 6.5)
+for q in (stands, goes, left, changes, back, off, cab, eased, shut, wide):          # within what the rig allows
     for k, v in q.items():
+        if k == "open":
+            continue
         lo, hi = RIG["limits"][k]
         assert k.startswith("needle") or lo - 1e-6 <= v <= hi + 1e-6, (k, v)
 print("controls: all right")
