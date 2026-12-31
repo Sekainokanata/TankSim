@@ -1,0 +1,41 @@
+{
+ "level": "Tiger131",
+ "viewport": [
+  2035.0,
+  711.0
+ ],
+ "stand": {
+  "s": 10.0,
+  "fps": 65.8,
+  "longest_ms": 21.7,
+  "p99_ms": 19.1,
+  "over_33": 0,
+  "over_100": 0,
+  "missing_samples": 0,
+  "top_kmh": 0.0
+ },
+ "stand_unit": {
+  "frameMs": 14.29,
+  "gameThreadMs": 14.38,
+  "renderThreadMs": 0.0,
+  "rhiThreadMs": 0.08,
+  "gpuMs": 4.16
+ },
+ "drive": {
+  "s": 12.0,
+  "fps": 57.1,
+  "longest_ms": 25.2,
+  "p99_ms": 23.0,
+  "over_33": 0,
+  "over_100": 0,
+  "missing_samples": 0,
+  "top_kmh": 19.9
+ },
+ "drive_unit": {
+  "frameMs": 16.39,
+  "gameThreadMs": 16.58,
+  "renderThreadMs": 0.0,
+  "rhiThreadMs": 0.11,
+  "gpuMs": 4.18
+ }
+}

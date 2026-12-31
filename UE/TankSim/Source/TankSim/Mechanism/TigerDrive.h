@@ -103,7 +103,7 @@ namespace TigerDrive
 		bool Has(int TileI, int TileJ) const { return Find(TileI, TileJ) >= 0; }
 		/** Press a line across the track down to this depth: Half to each side of (X, Y) along the unit (Lx, Ly). Track: 0 left, 1 right, -1 something else.
 		 *  Returns the loose soil that lay there (m3) and is gone now. */
-		double Press(double X, double Y, double Lx, double Ly, double Half, double To, int Track = -1);
+		double Press(double X, double Y, double Lx, double Ly, double Half, double Down, int Track = -1);
 		/**
 		 * The links that leave the ground on this line keep their print: (Ax, Ay) forward, Phase the place of the line
 		 * in a link (0 rear pin .. 1 front pin), Period the length of a print (m), Slip as in TigerPrint.h. Only where it is pressed.
@@ -112,6 +112,8 @@ namespace TigerDrive
 		double PointHeap(int I, int J) const;
 		/** The same as it is drawn: level with the points round it that no track has pressed, for the soil slides off its own steps. */
 		double SeenHeap(int I, int J) const;
+		/** Mean depth of the points just outside the side of a track (as for Shove), those that it does not press itself. */
+		double Ahead(double X, double Y, double Ax, double Ay, double Half, double Long, int Out) const;
 		/** Push so much soil (m3) into a pile with this slope along the way Long (m), from the side Half of a track at (X, Y) outwards; (Ax, Ay) forward, Out 1 to the left, -1 to the right. */
 		void Shove(double X, double Y, double Ax, double Ay, double Half, double Long, int Out, double Volume, double Slope);
 		int Num() const { return Count < Most ? Count : Most; }

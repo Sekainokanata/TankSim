@@ -1,0 +1,82 @@
+{
+ "level": "Tunisia",
+ "viewport": [
+  2035.0,
+  711.0
+ ],
+ "check": {
+  "done": false,
+  "shots": [
+   {
+    "gun": "8.8 cm",
+    "right_deg": -35,
+    "wanted_m": 1600,
+    "set_m": 1506.4,
+    "ground_m": 1506.4,
+    "hit": true,
+    "hit_m": 1507.3,
+    "spike_down_mil": 14.14,
+    "up_m": 0.26,
+    "right_m": -2.46,
+    "up_mil": 0.17,
+    "right_mil": -1.66
+   },
+   {
+    "gun": "8.8 cm",
+    "right_deg": -35,
+    "wanted_m": 1600,
+    "set_m": 1511.9,
+    "ground_m": 1511.9,
+    "hit": true,
+    "hit_m": 1494.2,
+    "spike_down_mil": 14.2,
+    "up_m": -0.45,
+    "right_m": -2.55,
+    "up_mil": -0.3,
+    "right_mil": -1.74
+   },
+   {
+    "gun": "8.8 cm",
+    "right_deg": -35,
+    "wanted_m": 1600,
+    "set_m": 1517.7,
+    "ground_m": 1517.7,
+    "hit": true,
+    "hit_m": 1516.9,
+    "spike_down_mil": 14.26,
+    "up_m": 0.2,
+    "right_m": -2.24,
+    "up_mil": 0.13,
+    "right_mil": -1.5
+   },
+   {
+    "gun": "8.8 cm",
+    "right_deg": -35,
+    "wanted_m": 1600,
+    "set_m": 3148.3,
+    "ground_m": 3148.2,
+    "hit": true,
+    "hit_m": 3157.0,
+    "spike_down_mil": 33.8,
+    "up_m": 1.06,
+    "right_m": -13.08,
+    "up_mil": 0.34,
+    "right_mil": -4.22
+   },
+   {
+    "gun": "mg",
+    "right_deg": -45,
+    "wanted_m": 480,
+    "set_m": 536.4,
+    "ground_m": 536.4,
+    "hit": true,
+    "hit_m": 540.8,
+    "spike_down_mil": 6.26,
+    "up_m": 0.14,
+    "right_m": -0.32,
+    "up_mil": 0.27,
+    "right_mil": -0.6
+   }
+  ]
+ }
+}

@@ -53,8 +53,13 @@ namespace TigerPrint
 					const double Away = Grid * std::sqrt(static_cast<double>(Best)), End = Reach * Grid;
 					// in the softest soil it goes on a little further than the points looked at: let it run out
 					const double Fade = Away < 0.75 * End ? 1 : (End - Away) / (0.25 * End);
-					const int At = Ni * Wide + Near[Ni][Y];
-					Out[I * Row + J] += Beside(Kind[At], Depth[At], Away) * Fade;
+					const int Nj = Near[Ni][Y];
+					double Deep = 0;                          // of the rut, not of its edge
+					for (int A = Ni > 0 ? Ni - 1 : 0; A <= Ni + 1 && A < Wide; ++A)
+					{
+						for (int B = Nj > 0 ? Nj - 1 : 0; B <= Nj + 1 && B < Wide; ++B) { Deep = Depth[A * Wide + B] > Deep ? Depth[A * Wide + B] : Deep; }
+					}
+					Out[I * Row + J] += Beside(Kind[Ni * Wide + Nj], Deep, Away) * Fade;
 				}
 			}
 		}

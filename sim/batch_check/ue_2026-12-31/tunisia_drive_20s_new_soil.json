@@ -1,0 +1,15 @@
+{
+ "result": {
+  "rest_pitch_roll_deg": [
+   -6.29,
+   -2.63
+  ],
+  "way_m": 71.1,
+  "climbed_m": 0.13,
+  "fastest_kmh": 32.7,
+  "sunk_mm": 62.6,
+  "tiles": 4,
+  "above_ground_m": 0.17,
+  "ok": true
+ }
+}

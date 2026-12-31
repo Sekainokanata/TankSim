@@ -286,9 +286,27 @@ namespace TigerDrive
 		return Of > 0 ? Sum / Of : 0;
 	}
 
+	double FRuts::Ahead(double X, double Y, double Ax, double Ay, double Half, double Long, int Out) const
+	{
+		const int Lines = static_cast<int>(std::ceil(Long / Grid));
+		const double Lx = -Ay * Out, Ly = Ax * Out;
+		double Sum = 0;
+		int Of = 0;
+		for (int K = 0; K < Lines; ++K)
+		{
+			const double U = ((K + 0.5) / Lines - 0.5) * Long, L = Half + 1.01 * Grid;
+			const int I = FloorInt((X + Ax * U + Lx * L) / Grid + 0.5), J = FloorInt((Y + Ay * U + Ly * L) / Grid + 0.5);
+			const double Off = (I * Grid - X) * Lx + (J * Grid - Y) * Ly - Half;
+			if (Off <= 0.5 * Grid) { continue; }
+			Sum += PointDepth(I, J);
+			++Of;
+		}
+		return Of ? Sum / Of : 0;
+	}
+
 	void FRuts::Shove(double X, double Y, double Ax, double Ay, double Half, double Long, int Out, double Volume, double Slope)
 	{
-		constexpr int Far = 10;                       // points outwards
+		constexpr int Far = 12;                       // points outwards
 		const int Lines = static_cast<int>(std::ceil(Long / Grid));
 		const double Step = Long / Lines, Lx = -Ay * Out, Ly = Ax * Out;
 		for (int K = 0; K < Lines; ++K)
@@ -346,7 +364,7 @@ namespace TigerDrive
 		}
 	}
 
-	double FRuts::Press(double X, double Y, double Lx, double Ly, double Half, double To, int Track)
+	double FRuts::Press(double X, double Y, double Lx, double Ly, double Half, double Down, int Track)
 	{
 		double Picked = 0;
 		const int N = static_cast<int>(std::ceil(2 * Half / (0.5 * Grid)));
@@ -359,6 +377,9 @@ namespace TigerDrive
 			if (T < 0) { T = Make(A, B); }
 			float& D = Tiles[T].Depth[I - A * Cells][J - B * Cells];
 			float& Loose = Tiles[T].Heap[I - A * Cells][J - B * Cells];
+			// a point at the edge stands for a square that the track covers in part: without this the edge of a rut that runs aslant has steps of 0.1 m
+			const double Cover = (Half + 0.5 * Grid - std::fabs((I * Grid - X) * Lx + (J * Grid - Y) * Ly)) / Grid;
+			const double To = Half < Grid || Cover >= 1 ? Down : Down * (Cover > 0.3 ? Cover : 0.3);
 			if (Loose > 0 && To > 0)
 			{
 				Picked += Loose * Grid * Grid;
@@ -829,10 +850,17 @@ namespace TigerDrive
 					W.Way += std::fabs(Slide[0] + Belt) * Dt;
 					if (std::fabs(W.Side) > 0.01 || W.Way > 0.25)
 					{
-						const double Aside = std::fabs(W.Side), New = Aside * W.Sink * Pitch * TigerPrint::UpShare[W.Soil], Old = W.Picked * Aside / (Aside + W.Way + 1e-9);
+						const int Out = W.Side > 0 ? 1 : -1;
+						// where the wheels before it have been already there is nothing to push but what this one stands deeper: the front of the
+						// track goes inwards in a turn, the rear comes back and pushes only from the old edge on
+						const double Fresh = W.Sink - Ruts.Ahead(Point.X, Point.Y, Heading.X, Heading.Y, P.TrackWidth / 2, Pitch, Out);
+						const double Aside = std::fabs(W.Side), New = Fresh > 0 ? Aside * Fresh * Pitch * TigerPrint::UpShare(W.Soil, W.Sink) : 0;
+						// loose soil that it meets goes along; only the first wheel rolls onto a pile, and packs most of it
+						const bool bFirst = I == (Belt < 0 ? Stations - 1 : 0);
+						const double Old = W.Picked * (bFirst ? Aside / (Aside + W.Way + 1e-9) : 1);
 						if (New + Old > 1e-5)      // a hundredth of a litre
 						{
-							Ruts.Shove(Point.X, Point.Y, Heading.X, Heading.Y, P.TrackWidth / 2, Pitch, W.Side > 0 ? 1 : -1, New + Old, TigerPrint::HeapSlope[W.Soil]);
+							Ruts.Shove(Point.X, Point.Y, Heading.X, Heading.Y, P.TrackWidth / 2, Pitch, Out, New + Old, TigerPrint::HeapSlope);
 						}
 						W.Side = W.Way = W.Picked = 0;
 					}

@@ -34,11 +34,19 @@ namespace TigerPrint
 	}
 
 	/**
-	 * What a track that slides sideways (in a turn) pushes out of its rut: UpShare of the volume depth x way lies beside it as
-	 * loose soil, the rest is packed; the pile stands at HeapSlope. By kind of ground: hard, field, soft. Estimated: the shares are those of
-	 * the soil beside a straight rut in the calculation of W9 (50-64 %, 31-60 %), the slopes loose dry and moist loam (40 and 31 deg).
+	 * What a track that slides sideways (in a turn) pushes out of its rut: UpShare of the volume depth x way comes to lie beside it, the pile is a
+	 * wedge with HeapSlope. From sim/track_side (H2, docs/duet_report_2026-12-31_曲がるときの土.md), to about 30 %: in the field the soil gets looser and
+	 * more comes from under the track, so that more lies there than was pushed; in deep soft soil a part falls back. The slope is not the one at
+	 * which soil stands (40 deg) but that of the wedge with the height and the volume of the calculated pile, whose top lies off the edge.
 	 */
-	constexpr double UpShare[3] = {0, 0.55, 0.50}, HeapSlope[3] = {0, 0.84, 0.60};
+	constexpr double HeapSlope = 0.27;
+	/** Kind: 0 hard, 1 field, 2 soft. Depth: m, of the rut. */
+	inline double UpShare(int Kind, double Depth)
+	{
+		if (Kind != 2) { return Kind == 1 ? 1.5 : 0.0; }
+		const double S = (Depth - 0.08) / (0.153 - 0.08);
+		return S < 0 ? 1.0 : S > 1 ? 0.7 : 1.0 - 0.3 * S;
+	}
 
 	/** Points that lie further from the rut than this get no soil from it. */
 	constexpr int Reach = 16;                         // points of the grid of 0.1 m
