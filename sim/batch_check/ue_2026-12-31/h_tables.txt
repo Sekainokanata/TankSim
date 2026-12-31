@@ -1,0 +1,95 @@
+== 03298eb Tiger131
+fire_1 calm_1 fire_2 calm_2
+                                   270101_020846 270101_020955 270101_021022 270101_021130
+fps                                        71.15         76.27         71.09         74.76
+FrameTime                                  14.06         13.11         14.07         13.38
+GameThreadTime                             14.05         13.11         14.06         13.37
+GPUTime                                     5.40          4.17          5.37          4.18
+UI                                          4.89          4.74          4.90          4.71
+TickActors                                  2.57          2.29          2.61          2.29
+EndOfFrameUpdates                           1.33          0.94          1.28          0.94
+DeferredTickTime                            1.40          1.38          1.39          1.70
+Landscape                                   0.02          0.02          0.02          0.02
+DrawCall/SlateUI                          198.00        198.00        198.00        198.00
+RHI/DrawCalls                             312.20        308.31        319.44        317.65
+ViewportMisc                                0.20          0.19          0.20          0.19
+DebugHUD                                    0.19          0.18          0.19          0.18
+Tickables                                   0.13          0.13          0.13          0.13
+WorldTickMisc                               0.14          0.13          0.15          0.14
+EventWait/EndPhysics                        0.11          0.10          0.11          0.10
+== d29d161 Tiger131 (1)
+fire_1 calm_1 fire_2 calm_2
+                                   270101_021746 270101_021855 270101_021922 270101_022030
+fps                                        64.50         68.46         64.54         68.41
+FrameTime                                  15.50         14.61         15.49         14.62
+GameThreadTime                             15.51         14.60         15.49         14.61
+GPUTime                                     5.46          4.15          5.50          4.16
+UI                                          5.07          4.94          5.09          4.95
+TickActors                                  2.74          2.37          2.70          2.35
+EndOfFrameUpdates                           1.30          1.06          1.31          1.05
+DeferredTickTime                            2.70          2.63          2.70          2.64
+Landscape                                   0.02          0.02          0.02          0.02
+DrawCall/SlateUI                          198.00        198.00        198.00        198.00
+RHI/DrawCalls                             309.96        306.34        315.53        312.44
+ViewportMisc                                0.21          0.20          0.21          0.20
+DebugHUD                                    0.19          0.19          0.20          0.19
+Tickables                                   0.13          0.13          0.13          0.13
+WorldTickMisc                               0.13          0.13          0.14          0.14
+EventWait/EndPhysics                        0.12          0.11          0.11          0.11
+== d29d161 Tiger131 (2)
+fire_1 calm_1 fire_2 calm_2
+                                   270101_023142 270101_023251 270101_023319 270101_023427
+fps                                        68.20         72.20         68.92         72.88
+FrameTime                                  14.66         13.85         14.51         13.72
+GameThreadTime                             14.66         13.85         14.50         13.72
+GPUTime                                     5.39          4.14          5.34          4.14
+UI                                          5.11          4.99          5.08          4.97
+TickActors                                  2.76          2.40          2.70          2.37
+EndOfFrameUpdates                           1.31          1.07          1.30          1.06
+DeferredTickTime                            1.49          1.45          1.44          1.43
+Landscape                                   0.02          0.02          0.02          0.02
+DrawCall/SlateUI                          198.00        198.00        198.00        198.00
+RHI/DrawCalls                             310.55        306.52        315.68        312.78
+ViewportMisc                                0.20          0.19          0.20          0.19
+DebugHUD                                    0.19          0.19          0.19          0.19
+Tickables                                   0.13          0.13          0.13          0.13
+WorldTickMisc                               0.14          0.14          0.14          0.15
+EventWait/EndPhysics                        0.11          0.10          0.11          0.10
+== 03298eb Tunisia
+fire_1 calm_1 fire_2 calm_2
+                                   270101_021249 270101_021359 270101_021427 270101_021537
+fps                                        61.62         66.55         61.74         64.13
+FrameTime                                  16.23         15.03         16.20         15.59
+GameThreadTime                             16.21         15.02         16.17         15.59
+GPUTime                                    12.74         11.13         12.84         11.16
+UI                                          5.16          5.03          5.18          5.10
+TickActors                                  2.81          2.46          2.83          2.45
+EndOfFrameUpdates                           1.86          1.40          1.91          1.41
+DeferredTickTime                            1.44          1.43          1.43          2.02
+Landscape                                   1.12          1.07          1.12          1.05
+DrawCall/SlateUI                          195.27        192.81        195.61        196.32
+RHI/DrawCalls                            1195.59       1192.16       1196.47       1191.95
+ViewportMisc                                0.20          0.19          0.20          0.19
+DebugHUD                                    0.18          0.17          0.18          0.17
+Tickables                                   0.14          0.13          0.14          0.13
+WorldTickMisc                               0.15          0.14          0.13          0.15
+EventWait/EndPhysics                        0.11          0.11          0.12          0.11
+== d29d161 Tunisia
+fire_1 calm_1 fire_2 calm_2
+                                   270101_022149 270101_022258 270101_022327 270101_022436
+fps                                        59.09         63.41         60.41         63.25
+FrameTime                                  16.92         15.77         16.55         15.81
+GameThreadTime                             16.92         15.76         16.53         15.81
+GPUTime                                    12.84         10.90         12.82         10.95
+UI                                          5.48          5.42          5.34          5.42
+TickActors                                  3.20          2.58          3.17          2.60
+EndOfFrameUpdates                           1.56          1.51          1.55          1.52
+DeferredTickTime                            1.64          1.50          1.50          1.49
+Landscape                                   1.14          1.09          1.13          1.09
+DrawCall/SlateUI                          195.60        195.53        193.63        194.48
+RHI/DrawCalls                            1207.10       1201.98       1206.87       1202.78
+ViewportMisc                                0.20          0.19          0.19          0.19
+DebugHUD                                    0.19          0.18          0.18          0.18
+Tickables                                   0.14          0.13          0.14          0.13
+WorldTickMisc                               0.16          0.14          0.14          0.15
+EventWait/EndPhysics                        0.12          0.11          0.11          0.11
