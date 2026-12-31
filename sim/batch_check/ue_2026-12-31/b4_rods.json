@@ -1,0 +1,112 @@
+{
+ "level": "Tiger131",
+ "viewport": [
+  2035.0,
+  711.0
+ ],
+ "rods": {
+  "parts": 2060,
+  "left_brake_lever": [
+   [
+    "ct_brake_cam_L",
+    7.4,
+    7.6
+   ],
+   [
+    "ct_brake_lever_L",
+    3.0,
+    1.6
+   ],
+   [
+    "ct_brake_rod_L",
+    0.8,
+    0.6
+   ],
+   [
+    "ct_steer_grip_L",
+    24.2,
+    25.0
+   ],
+   [
+    "ct_steer_lever_L",
+    24.2,
+    25.0
+   ]
+  ],
+  "right_brake_lever": [
+   [
+    "ct_brake_cam_R",
+    7.4,
+    7.6
+   ],
+   [
+    "ct_brake_lever_R",
+    3.0,
+    1.6
+   ],
+   [
+    "ct_brake_rod_R",
+    0.8,
+    0.6
+   ],
+   [
+    "ct_steer_grip_R",
+    24.2,
+    25.0
+   ],
+   [
+    "ct_steer_lever_R",
+    24.2,
+    25.0
+   ]
+  ],
+  "hand_brake": [
+   [
+    "ct_brake_cam_L",
+    7.4,
+    7.6
+   ],
+   [
+    "ct_brake_cam_R",
+    7.4,
+    7.6
+   ],
+   [
+    "ct_brake_lever_L",
+    3.0,
+    1.6
+   ],
+   [
+    "ct_brake_lever_R",
+    3.0,
+    1.6
+   ],
+   [
+    "ct_brake_rod_L",
+    0.8,
+    0.6
+   ],
+   [
+    "ct_brake_rod_R",
+    0.8,
+    0.6
+   ],
+   [
+    "ct_brake_shaft",
+    7.4,
+    7.6
+   ],
+   [
+    "ct_hand_brake",
+    34.9,
+    32.0
+   ],
+   [
+    "ct_hand_link",
+    2.5,
+    1.5
+   ]
+  ],
+  "quiet": 2059
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "level": "Tunisia",
+ "viewport": [
+  2035.0,
+  711.0
+ ],
+ "stand": {
+  "s": 10.0,
+  "fps": 59.3,
+  "longest_ms": 23.8,
+  "p99_ms": 22.4,
+  "over_33": 0,
+  "over_100": 0,
+  "missing_samples": 0,
+  "top_kmh": 0.0
+ },
+ "stand_unit": {
+  "frameMs": 15.65,
+  "gameThreadMs": 15.88,
+  "renderThreadMs": 0.0,
+  "rhiThreadMs": 0.1,
+  "gpuMs": 10.63
+ },
+ "drive": {
+  "s": 12.0,
+  "fps": 56.3,
+  "longest_ms": 28.7,
+  "p99_ms": 23.3,
+  "over_33": 0,
+  "over_100": 0,
+  "missing_samples": 0,
+  "top_kmh": 40.0
+ },
+ "drive_unit": {
+  "frameMs": 22.64,
+  "gameThreadMs": 21.77,
+  "renderThreadMs": 0.0,
+  "rhiThreadMs": 0.09,
+  "gpuMs": 11.89
+ }
+}

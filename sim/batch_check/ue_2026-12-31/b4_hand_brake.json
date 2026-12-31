@@ -1,0 +1,46 @@
+{
+ "level": "Tiger131",
+ "viewport": [
+  2035.0,
+  711.0
+ ],
+ "on_slope": {
+  "after_s": 31.65,
+  "state": [
+   83.2312,
+   0.4404,
+   2.7079,
+   -0.3862,
+   -0.0015,
+   0.0046,
+   -0.0003,
+   800.0,
+   0.0,
+   0.0,
+   0.0,
+   39.0
+  ],
+  "pitch_deg": -22.13,
+  "hand_brake": true
+ },
+ "engine": [
+  0.0,
+  0.0,
+  -1.0,
+  0.0,
+  0.0
+ ],
+ "held": {
+  "moved_m": 0.0,
+  "in_s": 10,
+  "speed": -0.0
+ },
+ "let_go": {
+  "moved_m": 17.531,
+  "in_s": 6,
+  "speed_kmh": -4.49,
+  "hand_brake": false
+ },
+ "held_again_kmh": 0.31,
+ "home_hand_brake": false
+}

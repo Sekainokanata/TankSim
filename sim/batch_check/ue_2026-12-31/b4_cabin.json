@@ -1,0 +1,91 @@
+{
+ "level": "Tiger131",
+ "viewport": [
+  2035.0,
+  711.0
+ ],
+ "start": {
+  "st_steer_in": 22393.7,
+  "pedal_brake": 0.0,
+  "pedal_clutch": 1.0,
+  "pedal_gas": 0.0,
+  "lever_L": 0.0,
+  "lever_R": 0.0,
+  "hand_brake": 0.0,
+  "needle_rev": 800.0,
+  "needle_speed": 0.0,
+  "needle_temp": 80.472,
+  "needle_oil": 2.415,
+  "visor_wheel": 0.0
+ },
+ "visor_open": {
+  "st_steer_in": 80283.617,
+  "pedal_brake": 0.0,
+  "pedal_clutch": 1.0,
+  "pedal_gas": 0.0,
+  "lever_L": 0.0,
+  "lever_R": 0.0,
+  "hand_brake": 0.0,
+  "needle_rev": 800.0,
+  "needle_speed": 0.0,
+  "needle_temp": 80.631,
+  "needle_oil": 2.432,
+  "visor_wheel": 1080.0
+ },
+ "visor_closed": {
+  "st_steer_in": 152496.918,
+  "pedal_brake": 0.0,
+  "pedal_clutch": 1.0,
+  "pedal_gas": 0.0,
+  "lever_L": 0.0,
+  "lever_R": 0.0,
+  "hand_brake": 0.0,
+  "needle_rev": 800.0,
+  "needle_speed": 0.0,
+  "needle_temp": 81.228,
+  "needle_oil": 2.461,
+  "visor_wheel": -1080.0
+ },
+ "visor_half": {
+  "st_steer_in": 176606.223,
+  "pedal_brake": 0.0,
+  "pedal_clutch": 1.0,
+  "pedal_gas": 0.0,
+  "lever_L": 0.0,
+  "lever_R": 0.0,
+  "hand_brake": 0.0,
+  "needle_rev": 800.0,
+  "needle_speed": 0.0,
+  "needle_temp": 81.163,
+  "needle_oil": 2.47,
+  "visor_wheel": 1080.0
+ },
+ "levers_pulled": {
+  "st_steer_in": 195898.149,
+  "pedal_brake": 0.0,
+  "pedal_clutch": 1.0,
+  "pedal_gas": 0.0,
+  "lever_L": 1.0,
+  "lever_R": 1.0,
+  "hand_brake": 0.0,
+  "needle_rev": 800.0,
+  "needle_speed": 0.0,
+  "needle_temp": 81.105,
+  "needle_oil": 2.477,
+  "visor_wheel": 1080.0
+ },
+ "hand_pulled": {
+  "st_steer_in": 217650.605,
+  "pedal_brake": 0.0,
+  "pedal_clutch": 1.0,
+  "pedal_gas": 0.0,
+  "lever_L": 0.0,
+  "lever_R": 0.0,
+  "hand_brake": 1.0,
+  "needle_rev": 800.0,
+  "needle_speed": 0.0,
+  "needle_temp": 81.054,
+  "needle_oil": 2.484,
+  "visor_wheel": 1080.0
+ }
+}

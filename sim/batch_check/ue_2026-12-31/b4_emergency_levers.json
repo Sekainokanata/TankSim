@@ -1,0 +1,97 @@
+{
+ "level": "Tiger131",
+ "viewport": [
+  2035.0,
+  711.0
+ ],
+ "field_1": {
+  "gear": 1,
+  "radius_m": 9.42,
+  "turned_deg": 40.7,
+  "kmh": 2.5,
+  "rpm_end": 2651,
+  "wheel_after": {
+   "radius_m_turned_deg": [
+    16.82,
+    -6.2
+   ]
+  },
+  "sunk_mm": 40.3,
+  "end": [
+   12.0423,
+   7.6587
+  ]
+ },
+ "field_3": {
+  "gear": 3,
+  "radius_m": 11.06,
+  "turned_deg": 65.5,
+  "kmh": 5.3,
+  "rpm_end": 2618,
+  "wheel_after": {
+   "radius_m_turned_deg": [
+    20.9,
+    -4.6
+   ]
+  },
+  "sunk_mm": 0.0,
+  "end": [
+   18.7445,
+   18.2145
+  ]
+ },
+ "field_1_key_Q": {
+  "gear": 1,
+  "radius_m": 9.41,
+  "turned_deg": 40.8,
+  "kmh": 2.5,
+  "rpm_end": 2651,
+  "wheel_after": {
+   "radius_m_turned_deg": [
+    16.64,
+    -6.2
+   ]
+  },
+  "sunk_mm": 40.2,
+  "end": [
+   11.4924,
+   7.6784
+  ]
+ },
+ "hard_1": {
+  "gear": 1,
+  "radius_m": 41.26,
+  "turned_deg": 11.9,
+  "kmh": 2.5,
+  "rpm_end": 2651,
+  "wheel_after": {
+   "radius_m_turned_deg": [
+    8.54,
+    -7.3
+   ]
+  },
+  "sunk_mm": 0.0,
+  "end": [
+   17.7682,
+   2.4497
+  ]
+ },
+ "hard_3": {
+  "gear": 3,
+  "radius_m": 25.8,
+  "turned_deg": 38.9,
+  "kmh": 5.3,
+  "rpm_end": 2620,
+  "wheel_after": {
+   "radius_m_turned_deg": [
+    28.88,
+    -6.1
+   ]
+  },
+  "sunk_mm": 0.0,
+  "end": [
+   33.2078,
+   13.5753
+  ]
+ }
+}

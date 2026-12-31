@@ -1,0 +1,25 @@
+{
+ "level": "Tunisia",
+ "viewport": [
+  2035.0,
+  711.0
+ ],
+ "bare": {
+  "with_log": [
+   54.9
+  ],
+  "without": [
+   59.7,
+   59.9
+  ],
+  "drive_without": 55.9
+ },
+ "tzf": {
+  "fov": 66.044,
+  "own_axis": true
+ },
+ "kzf": {
+  "fov": 85.753,
+  "own_axis": true
+ }
+}
