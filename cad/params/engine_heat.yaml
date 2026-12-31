@@ -1,0 +1,114 @@
+# エンジンの熱: 冷却水と油の温度、暖機、ファンと放熱器、油圧。
+# 使う所: cad/tiger_cad/engine_heat.py の values() → UE の Mechanism/EngineHeat.cpp。検査は sim/heat_check/check.py。
+# 値の形式は shots.yaml と同じ。status: confirmed = 一次資料 / derived = 資料から計算 / estimated = 推定
+# トルク曲線と摩擦は tools/tank_drivetrain_sound/params/drivetrain.yaml(engine_standin)、ファンと放熱器の寸法は hull.yaml から取り、ここには写さない。
+#
+# 主な資料
+#   D656/21   D 656/21(Tiger E 車体取扱書、1943年3月)。頁は印刷された頁
+#   D656/23   D 656/23(Tiger E 操縦手の手引き、1944年5月)。本拠が読んだ内容を duet_paste_2026-12-31.md から引いた(原典は見ていない)
+#   D655/31c  D 655/31c(Panther 用 HL 230 P 30 の整備書、1944年5月)
+#   D655/1a   D 655/1a(Panther、HL 230 P 30)。本拠が読んだ内容を同じ依頼から引いた(原典は見ていない)
+#   NACA 46   NACA Report 46(1919)。飛行機用 V8 ガソリンエンジンの実測。https://ntrs.nasa.gov/api/citations/19930091075/downloads/19930091075.pdf
+#   Jacket    NACA の報告 "Jacket Heat Losses in Airplane Engines"。https://ntrs.nasa.gov/api/citations/19930091171/downloads/19930091171.pdf
+#   NACA 719  NACA Report 719(1940)。https://ntrs.nasa.gov/api/citations/19930091797/downloads/19930091797.pdf
+#   CM 1929   Commercial Motor 1929-12-24 "The Work of the Radiator"。https://archive.commercialmotor.com/article/24th-december-1929/49/the-work-of-the-radiator
+#   NACA 86   NACA Report 86。放熱器の芯の実測。https://digital.library.unt.edu/ark:/67531/metadc65736/m2/1/high_res_d/19930091149.pdf
+
+# 燃料の熱と、その行き先
+fuel:
+  heat:             {value: 4.3e+7, unit: J/kg, status: confirmed, source: "ガソリンの低位発熱量。始動の計算(intake_start.yaml fuel_lhv)と同じ"}
+  density:          {value: 0.74, unit: kg/L, status: estimated, source: "ガソリンの一般的な値"}
+  load:             {value: [0.0, 0.12, 0.30, 0.60, 0.85, 1.0], unit: "", status: derived, source: "下の work の横軸。その回転の全開に対する燃料の割合(TigerDrive の Fuel)"}
+  work:             {value: [0.14, 0.19, 0.27, 0.32, 0.32, 0.30], unit: "", status: estimated, source: "燃料の熱のうち、ピストンの仕事(摩擦を引く前)になる割合。全開 3,000 rpm で 340 g/kWh(250 g/PSh)、アイドル 800 rpm で毎時 約 12 L になる値。圧縮比 6.8 の気化器のエンジンとして普通の範囲。HL 230 の消費率の資料は見つからなかった。全開は濃い混合気で下がる"}
+  metal_share:      {value: 0.17, unit: "", status: estimated, source: "全開 3,000 rpm で、燃えたガスから燃焼室の壁と排気の通り道へ入る割合(摩擦の熱は別に足す)。飛行機用のガソリンエンジンの実測: 水に入る熱は燃料の 17 %、回転によらない(NACA 46)、摩擦を除いて約 15 %(Jacket)。摩擦を足すと水と油で 全開 約 22 %、道路の巡航で 約 25 %。1929 年の車の雑誌の目安は軸の仕事の 1.5 倍(CM 1929)で、これより多い"}
+  metal_exponent:   {value: 0.8, unit: "", status: derived, source: "壁へ入る熱は燃料の量の 0.8 乗(NACA 719: 指示馬力の 0.8 乗。乱流の熱伝達)。負荷が小さいほど割合が増える"}
+  friction_oil:     {value: 0.4, unit: "", status: estimated, source: "摩擦の熱のうち直接油へ入る割合。残りはピストンとシリンダーから水へ"}
+  piston_oil:       {value: 0.04, unit: "", status: estimated, source: "壁へ入る熱のうち、ピストンの裏にかかる油へ直接入る割合"}
+
+# 熱をためる所
+mass:
+  engine:           {value: 1250, unit: kg, status: confirmed, source: "HL 230 の質量(D656/21 1 頁)。D655/31c 8 頁の P 30 は約 1,400"}
+  hot_iron:         {value: 146, unit: kg, status: estimated, source: "燃焼室まわりの熱い鋳鉄: ライナー 12 本 36 kg(engine_body.yaml の寸法から)、ヘッドの燃焼室側の半分 約 110 kg"}
+  pistons:          {value: 30, unit: kg, status: estimated, source: "軽合金のピストン 12 個(engine.yaml の寸法で 1 個 約 2.5 kg)"}
+  piston_hotter:    {value: 2.0, unit: "", status: estimated, source: "ピストンは平均 約 230 °C で、水との差がライナーやヘッド(約 80 K)の約 2 倍ある。1 つの温度で表すので、その分だけ多く熱をためるとした。止めた直後の沸き方に効く"}
+  iron_heat:        {value: 460, unit: J/kg/K, status: confirmed, source: "鋳鉄の一般的な値"}
+  piston_heat:      {value: 900, unit: J/kg/K, status: confirmed, source: "軽合金の一般的な値"}
+  radiator_metal:   {value: 100, unit: kg, status: estimated, source: "1 つ。銅と黄銅。hull.yaml の見かけの密度から水の分を引いた"}
+  radiator_heat:    {value: 385, unit: J/kg/K, status: confirmed, source: "銅の一般的な値"}
+water:
+  total:            {value: 114, unit: L, status: confirmed, source: "エンジンを含む全部(D656/21 44 頁)"}
+  radiator:         {value: 30, unit: L, status: estimated, source: "放熱器 1 つと管。芯の体積 77 L の約 14 % と上下のタンク 約 19 L。残り 54 L がエンジンとオイルクーラー(下の jacket を含む)"}
+  jacket:           {value: 25, unit: L, status: estimated, source: "シリンダーの上半分とヘッドのまわりの水。残りはクランクケースの側、オイルクーラー、ポンプ、管。止めた直後に沸くのはこの水"}
+  heat:             {value: 4190, unit: J/kg/K, status: confirmed, source: "水"}
+  flow:             {value: 0.0035, unit: kg/s/rpm, status: estimated, source: "3,000 rpm で毎分 630 L。水の出口の管(内径 60、2 本)で 1.9 m/s、吸い込みの管(内径 76)で 2.3 m/s、エンジンでの温度の上がりが全開で約 12 K。ポンプの資料はない"}
+  still:            {value: 0.0015, unit: kg/s/K, status: estimated, source: "止まったポンプを通って自然に回る水。上下の差 約 0.5 m と管の抵抗から大まかに"}
+  boils:            {value: 105, unit: "°C", status: confirmed, source: "右の放熱器の安全弁で約 105 °C まで沸かない(D656/23 10 頁)"}
+  latent:           {value: 2.245e+6, unit: J/kg, status: confirmed, source: "水の蒸発熱、105 °C"}
+  hot_mark:         {value: [95, 92], unit: "°C", status: estimated, source: "過熱の印が付く温度と消える温度。走行中は 80〜85(D656/23 45 頁)、Panther の油圧の表は 90 まで(D655/1a 17 頁)。その上に少し余裕"}
+
+# 熱の渡り方(run = 3,000 rpm、still = 止まっているとき)
+conduct:
+  hot_water:        {value: [4600, 500], unit: W/K, status: estimated, source: "熱い金属 → 水。触れる面 約 1.3 m2 × 約 6,000 W/m2K と、壁の厚さの半分(鋳鉄 5 mm)を通る分の直列。全開で水より約 80 K 高い。止まると自然対流で約 1/10"}
+  hot_block:        {value: 250, unit: W/K, status: estimated, source: "熱い金属 → 残りの金属。鋳鉄の断面 約 0.05 m2、長さ 0.1 m で 25 W/K × ボルト・座面の数"}
+  block_water:      {value: [3000, 600], unit: W/K, status: estimated, source: "残りの金属 → 水。水室の壁 約 1 m2"}
+  block_oil:        {value: [800, 80], unit: W/K, status: estimated, source: "残りの金属 → 油。はねかかる面 約 3 m2 × 250 W/m2K"}
+  speed_exponent:   {value: 0.5, unit: "", status: estimated, source: "run の値の回転による増え方。水室は流れと沸騰が混じるので、管の 0.8 より小さくした"}
+  oil_cooler:       {value: 1500, unit: W/K, status: estimated, source: "3,000 rpm。蛇管の面 約 1.8 m2(engine_aux.yaml の筒 210 × 500 に巻く太さ 14 の管 約 40 m)× 約 800 W/m2K(油の側で決まる)。回転に比例の 0.5 乗"}
+  oil_bypass:       {value: 150, unit: mm2/s, status: estimated, source: "油の粘りがこの値のとき、半分がクーラーを通らない。冷えた油では 7〜8 atü で開く弁を通って流れる(D655/31c 10 頁)"}
+  block_air:        {value: 60, unit: W/K, status: estimated, source: "エンジンの外側 約 5 m2 × 12 W/m2K(自然対流とふく射)"}
+  radiator_air:     {value: 15, unit: W/K, status: estimated, source: "放熱器 1 つの外側 約 1.2 m2"}
+
+# 放熱器の芯。外形は hull.yaml(912 × 632 × 200)
+core:
+  width:            {value: 850, unit: mm, status: estimated, source: "912 から枠の分"}
+  height:           {value: 500, unit: mm, status: estimated, source: "632 から足 18、上のタンク 60、下のタンク 約 54"}
+  depth:            {value: 180, unit: mm, status: estimated, source: "200 から前後の縁"}
+  surface:          {value: 735, unit: m2/m3, status: estimated, source: "空気の側の面。平たい管にひれを 1 インチに 9〜10 枚(間隔 2.6〜2.8 mm)付けた芯の普通の値。Tiger のひれの間隔の資料は見つからなかった。3 mm なら約 600、2.2 mm なら約 890"}
+  open:             {value: 0.75, unit: "", status: estimated, source: "空気の通る面の割合"}
+  colburn:          {value: 0.0055, unit: "", status: estimated, source: "熱伝達の j(St Pr^2/3)、Re 約 5,000 の管とひれ。芯全体の NTU は 0.8〜1.0。飛行機用の粗い芯(ひれの間隔 6 mm)の実測の式(NACA 86)なら約 0.35 で、ひれの細かさの差に当たる"}
+  fit:              {value: 1.3, unit: "", status: estimated, source: "**合わせた係数**。熱伝達に掛ける。1.0 だと、外気 20 °C・ファン 1 段・道路 約 30 km/h で水温が 89 °C に落ち着き、手引きの 80〜85(D656/23 45 頁、ファンは普通 2,800 rpm = 1 段、11 頁)を超える。放熱が約 1 割足りない。芯の形(波形のひれ、管の並び)の資料がなく、平らなひれの値を使っているので、そこに掛けた"}
+  friction:         {value: 0.013, unit: "", status: estimated, source: "同じ所の摩擦係数"}
+  flow_exponent:    {value: 0.6, unit: "", status: derived, source: "空気の側の熱伝達は流量の約 0.6 乗(NACA 719: 0.6〜0.7)"}
+  fin:              {value: 0.8, unit: "", status: estimated, source: "ひれの効率"}
+  water_side:       {value: [30000, 1000], unit: W/K, status: estimated, source: "水の側。管の内側 約 7 m2(空気の側の 1/8)× 4,000 W/m2K(流量 10.5 kg/s のとき、流量の 0.8 乗)と、流れがないとき"}
+
+# ファンと空気の道。寸法と、回転から見積もった(音の計算の ref_flow は使わない)
+fan:
+  per_radiator:     {value: 2, unit: "", status: confirmed, source: "4 個を左右に 2 個ずつ(D656/21 45 頁)"}
+  stages:           {value: [1.0, 1.5], unit: "", status: confirmed, source: "継手 3,000 か 4,500 rpm(D656/21 45 頁)"}
+  gears:            {value: [124, 110, 70, 66], unit: "", status: confirmed, source: "110:124 と 70:66(同)。エンジン 3,000 rpm でファン 3,587 と 5,380"}
+  pressure_none:    {value: 0.25, unit: "", status: estimated, source: "全圧の係数 ψ = Δp /(ρ U²)(U は羽根の先の速さ)を ψ = これ − pressure_drop × φ² とした、流れ 0 への延長。案内羽根つき 8 枚(D656/21 47 頁)の設計点 φ 0.30・ψ 0.15 を通す。羽根の弦 約 100 mm、揚力係数 0.8、効率 0.75 のオイラーの式で 約 1,250 Pa(3,587 rpm、2.7 m3/s)。羽根の角の資料はない"}
+  pressure_drop:    {value: 1.11, unit: "", status: estimated, source: "同。φ = 軸流の速さ / U"}
+air:
+  inlet_open:       {value: 0.328, unit: m2, status: derived, source: "吸気格子 1 つのすき間。hull.yaml の枠 45、桟 30・28、4 列 × 9 段から 456 × 720 mm"}
+  inlet_loss:       {value: 1.6, unit: "", status: estimated, source: "厚い桟(110 mm)と金網。すき間の動圧に対して"}
+  duct_open:        {value: 0.45, unit: m2, status: derived, source: "導風路 900 × 500(hull.yaml)"}
+  duct_loss:        {value: 1.0, unit: "", status: estimated, source: "上から入って後ろへ約 90° 曲がる"}
+  core_ends:        {value: 0.9, unit: "", status: estimated, source: "芯の入口と出口。芯のすき間の動圧に対して"}
+  vane_loss:        {value: 0.4, unit: "", status: estimated, source: "放熱器の後ろから案内羽根を通ってファンへ上へ曲がる。ファンの輪の動圧に対して"}
+  outlet_open:      {value: 0.24, unit: m2, status: estimated, source: "排気格子 1 つのすき間。同じ桟、5 列 × 5 段"}
+  outlet_loss:      {value: 1.5, unit: "", status: estimated, source: "外へ出て失う 1.0 と桟 0.5"}
+  slow_loss:        {value: 27, unit: Pa s/m3, status: estimated, source: "ごく遅い流れでの芯の抵抗(層流)、ファン 1 個あたり。ファンを切ったときの自然の流れにだけ効く"}
+  chimney:          {value: 0.8, unit: m, status: estimated, source: "暖まった空気が上る高さ。放熱器の中ほどから排気格子まで"}
+  speed_share:      {value: 0.1, unit: "", status: estimated, source: "車速の動圧のうち、上向きの格子の前後の差になる割合の上限。39 km/h で 7 Pa、ファンの約 1,200 Pa の 1 % 未満なので計算には入れない(check.py が比べる)"}
+
+oil:
+  volume:           {value: 25, unit: L, status: confirmed, source: "D656/21 38 頁"}
+  density:          {value: 0.87, unit: kg/L, status: estimated, source: "鉱物油"}
+  heat:             {value: 2000, unit: J/kg/K, status: estimated, source: "鉱物油、約 60 °C"}
+  viscosity:        {value: [40, 128, 100, 13.2], unit: "°C, mm2/s, °C, mm2/s", status: derived, source: "鹵獲した III 号戦車の油は SAE 30 と 40 の間で 40 寄り、粘度指数 95(米軍 Tactical and Technical Trends 9 号、https://lonesentry.com/articles/ttt09/gas-and-oil.html)。その等級の普通の値。間は Walther の式"}
+  gain:             {value: 0.0030, unit: kg/cm2/rpm, status: derived, source: "調整弁が開く前の油圧。Panther の最低の表(D655/1a 17 頁: 1,200 rpm で 3、2,500 rpm で 6)が回転に比例しているので、それを約 2 割上回る健康なエンジンとした"}
+  gain_at:          {value: 90, unit: "°C", status: estimated, source: "gain の油温。水温 80 °C のときの油として"}
+  gain_exponent:    {value: 0.57, unit: "", status: derived, source: "油の粘りの何乗か。同じ表の 2,500 rpm で水温 80 → 90 °C のとき 6 → 5 から"}
+  set:              {value: 6.0, unit: kg/cm2, status: derived, source: "調整弁が開く圧。Panther の最低 6(2,500 rpm、80 °C)から。D656/21 3 頁: フィルターの調整弁のため、油圧は回転にあまりよらない"}
+  rise:             {value: 2.0, unit: kg/cm2, status: estimated, source: "冷えた油で弁が流しきれずに上がる分の上限。ポンプの安全弁と、クーラーの 7〜8 atü の弁(D655/31c 10 頁)から"}
+  drag_warm:        {value: 180, unit: N m, status: estimated, source: "暖まった油の摩擦(始動の計算 intake_start.yaml friction_torque_warm と同じ)"}
+  drag_cold:        {value: 260, unit: N m, status: estimated, source: "冷えた油の摩擦(同 friction_torque_cold)"}
+  drag_at:          {value: [15, 85], unit: "°C", status: estimated, source: "上の 2 つの油温。始動の計算に温度の指定はないので、冷えた方を 15 °C とした。間は粘りの約 0.1 乗になる。文献の 0.19〜0.24 乗(乗用車)なら 15 °C で +180〜260 N·m で、始動の計算の値の 2〜3 倍"}
+
+# 調節器を手で動かす操縦手(Regulator が負のとき)
+driver:
+  keep:             {value: [80, 85], unit: "°C", status: confirmed, source: "走行中の水温(D656/23 45 頁)"}
+  rate:             {value: 0.05, unit: 1/s, status: estimated, source: "レバーを動かす速さ。端から端まで 20 秒"}
+warm:
+  start:            {value: [88, 82, 82, 76, 77, 71, 90], unit: "°C", status: estimated, source: "暖まった状態で始めるときの温度: 熱い金属、残りの金属、シリンダーのまわりの水、下の水、右と左の放熱器、油。水温は controls.yaml の water と同じ"}
