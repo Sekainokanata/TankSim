@@ -23,7 +23,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogTigerCrew, Log, All);
 namespace
 {
 	const TCHAR* CrewFile = TEXT("TankSim/Crew/crew.txt");
-	constexpr double Filled = 0.48;               // radius of the field, part of the height of the screen
+	constexpr double Filled = 0.48;               // radius of the field of the TZF 9b, part of the height of the screen
 	constexpr double PlateSpeed = 240.0;          // deg/s that the range plate turns at most
 
 	FVector ToUE(const FVector& M) { return FVector(M.X, -M.Y, M.Z) * 100.0; }
@@ -31,10 +31,13 @@ namespace
 	FVector2f To2(double X, double Y) { return FVector2f(static_cast<float>(X), static_cast<float>(Y)); }
 
 	/** Half of the field of the sight against its distance. */
-	double Slope(const Sight::FSight& S) { return FMath::Tan(S.Radius() / Sight::MilPerRad); }
+	double Slope(const Sight::FPicture& S) { return FMath::Tan(S.Radius() / Sight::MilPerRad); }
+
+	/** Radius of the field, part of the height of the screen. Things look larger in the one sight than in the other by their magnifications. */
+	double Part(const Sight::FPicture& S, const Sight::FSight& Large) { return Filled * S.Power() * Slope(S) / (Large.Power() * Slope(Large)); }
 }
 
-/** The two plates of the sight, the light that the stepped hole lets through, and the dark around. */
+/** The two plates of the sight, the light that the stepped hole lets through, and the dark around; or the lines of the KZF 2. */
 class SGunSight : public SLeafWidget
 {
 public:
@@ -62,8 +65,9 @@ public:
 		Mesh.White = Proxy ? Proxy->StartUV + Proxy->SizeUV * 0.5f : FVector2f::ZeroVector;
 		const FVector2f Size(Geometry.GetLocalSize());
 		Mesh.Middle = Size * 0.5f;
-		const Sight::FSight& S = State->Optic;
-		const double Edge = Filled * Size.Y;
+		const Sight::FSight& Large = State->Optic;
+		const Sight::FPicture& S = State->bBall ? static_cast<const Sight::FPicture&>(State->Ball) : Large;
+		const double Edge = Part(S, Large) * Size.Y;
 		Mesh.Focal = Edge / Slope(S);
 		Mesh.Point = 1.0 / FMath::Max(Geometry.Scale, 0.01f);
 
@@ -73,9 +77,9 @@ public:
 		int32 Before = INDEX_NONE;
 		for (int32 R = 0; R <= Rings + 2; ++R)
 		{
-			const double Part = FMath::Min(static_cast<double>(R) / Rings, 1.0);
-			const double Radius = R <= Rings ? Part * Edge : R == Rings + 1 ? Edge + 1.5 * Mesh.Point : Size.Size();
-			const double Dark = R <= Rings ? 1.0 - FMath::Pow(S.Light(Part * S.Radius()), 1.0 / 2.2) : 1.0;
+			const double Out01 = FMath::Min(static_cast<double>(R) / Rings, 1.0);
+			const double Radius = R <= Rings ? Out01 * Edge : R == Rings + 1 ? Edge + 1.5 * Mesh.Point : Size.Size();
+			const double Dark = R <= Rings ? 1.0 - FMath::Pow(S.Light(Out01 * S.Radius()), 1.0 / 2.2) : 1.0;
 			const int32 First = Mesh.Verts.Num();
 			for (int32 K = 0; K < Around; ++K)
 			{
@@ -90,9 +94,25 @@ public:
 			Before = First;
 		}
 
+		const double Width = S.Stroke;
+		if (State->bBall)
+		{
+			const double Right = State->Ball.Right, Low = State->Ball.Down;
+			for (const Sight::FStroke& P : S.Spikes)
+			{
+				// from edge to edge of the round field
+				Mesh.Draw(P, Width, [&](const Sight::FPoint& Q)
+				{
+					const double Y = FMath::Max(Q.Y - Low, -S.Radius()), Wide = FMath::Sqrt(FMath::Max(S.Radius() * S.Radius() - Y * Y, 0.0));
+					return Sight::FPoint{FMath::Clamp(Q.X + Right, -Wide - 0.5 * Width, Wide + 0.5 * Width), Y};
+				});
+			}
+			FSlateDrawElement::MakeCustomVerts(Out, Layer, Handle, Mesh.Verts, Mesh.Indices, nullptr, 0, 0);
+			return Layer + 1;
+		}
 		const double C = FMath::Cos(FMath::DegreesToRadians(State->Turn)), N = FMath::Sin(FMath::DegreesToRadians(State->Turn));
-		const double Down = S.Drop(State->Turn), Width = S.Stroke;
-		for (const Sight::FStroke& P : S.Plate)
+		const double Down = Large.Drop(State->Turn);
+		for (const Sight::FStroke& P : Large.Plate)
 		{
 			Mesh.Draw(P, Width, [&](const Sight::FPoint& Q) { return Sight::FPoint{Q.X * C - Q.Y * N, Q.X * N + Q.Y * C}; });
 		}
@@ -100,7 +120,7 @@ public:
 		{
 			Mesh.Draw(P, Width, [&](const Sight::FPoint& Q) { return Sight::FPoint{Q.X, FMath::Max(Q.Y - Down, -S.Radius())}; });
 		}
-		for (const Sight::FStroke& P : S.Pointer)
+		for (const Sight::FStroke& P : Large.Pointer)
 		{
 			Mesh.Draw(P, Width, [&](const Sight::FPoint& Q) { return Q; });
 		}
@@ -219,7 +239,8 @@ bool FTigerCrew::Load(const Shot::FParams& Shots)
 	}
 
 	TSharedPtr<FTigerSightState> Fresh = MakeShared<FTigerSightState>();
-	bool bGood = Fresh->Optic.Init(V, Shots) && Hands.Init(V);
+	bool bGood = Fresh->Optic.Init(V, Shots) && Fresh->Ball.Init(V, Fresh->Optic) && Hands.Init(V);
+	bGood = bGood && V.Has("ball.at", 3) && V.Has("ball.pupil", 1) && V.Has("ball.fastest", 1) && V.Has("radio.lamp_at", 3);
 	bGood = bGood && V.Has("sight.objective", 3) && V.Has("sight.hole_front", 4) && V.Has("sight.hole_rear", 1) && V.Has("sight.glare", 1);
 	bGood = bGood && V.Has("view.wide", 1) && V.Has("view.near", 1) && V.Has("view.hatch_time", 1) && V.Has("driver.lamp_at", 3) && V.Has("driver.slit", 2) && V.Has("driver.back", 3) && V.Has("driver.back_forward", 1) && V.Has("driver.back_exposure", 1)
 		&& V.Has("view.slit_exposure", 1) && V.Has("view.lamps", 12);
@@ -239,8 +260,21 @@ bool FTigerCrew::Load(const Shot::FParams& Shots)
 		const std::vector<double>& L = V.List("view.lamps");
 		LampPlaces.Reset();
 		for (size_t K = 0; K < 4; ++K) { LampPlaces.Add(FVector(L[3 * K], L[3 * K + 1], L[3 * K + 2])); }
-		const std::vector<double>& D = V.List("driver.lamp_at");
-		LampPlaces.Add(FVector(D[0], D[1], D[2]));
+		for (const char* Name : {"driver.lamp_at", "radio.lamp_at"})
+		{
+			const std::vector<double>& D = V.List(Name);
+			LampPlaces.Add(FVector(D[0], D[1], D[2]));
+		}
+		for (int32 K = 0; K < 2; ++K)
+		{
+			Seats[static_cast<int32>(ETigerCrewView::Driver)].Lamps[K] = 4 + K;
+			Seats[static_cast<int32>(ETigerCrewView::Radio)].Lamps[K] = 5 + K;
+		}
+		const std::vector<double>&At = V.List("ball.at"), &Lens = V.List("ball.objective");
+		Ball = FVector(At[0], At[1], At[2]);
+		BallObjective = FVector(Lens[0], Lens[1], Lens[2]);
+		BallPupil = V.One("ball.pupil");
+		Shoulder.Limit(V.One("ball.fastest"), V.One("ball.fastest"));
 		FSeat& Driver = Seats[static_cast<int32>(ETigerCrewView::Driver)];
 		const std::vector<double>& B = V.List("driver.back");
 		Driver.bBack = true;
@@ -248,9 +282,13 @@ bool FTigerCrew::Load(const Shot::FParams& Shots)
 		Driver.BackForward = V.One("driver.back_forward");
 		for (size_t K = 0; K < 2; ++K) { Driver.Slit[K] = V.List("driver.slit")[K]; }
 	}
-	static const char* const Names[] = {"", "", "gunner", "commander", "hatch", "loader", "driver"};
+	static const char* const Names[] = {"", "", "gunner", "commander", "hatch", "loader", "driver", "", "radio"};
 	for (int32 K = static_cast<int32>(ETigerCrewView::Gunner); K < static_cast<int32>(ETigerCrewView::Count) && bGood; ++K)
 	{
+		if (!*Names[K])                               // a sight, not a seat
+		{
+			continue;
+		}
 		const std::string Name = std::string(Names[K]) + ".";
 		bGood = V.Has(Name + "frame", 1) && V.Has(Name + "pivot", 3) && V.Has(Name + "forward", 1) && V.Has(Name + "stoop", 1)
 			&& V.Has(Name + "yaw", 2) && V.Has(Name + "pitch", 2) && V.Has(Name + "look", 2)
@@ -299,9 +337,11 @@ void FTigerCrew::Go(ETigerCrewView To)
 	Yaw = S.Look[0];
 	Pitch = S.Look[1];
 	Hands.Stop();
+	Shoulder.Stop();
+	const bool bSight = To == ETigerCrewView::Sight || To == ETigerCrewView::HullSight;
 
 	FPostProcessSettings Look;
-	if (To == ETigerCrewView::Sight)
+	if (bSight)
 	{
 		// light that strays in the many lenses, as bright as this part of a grey field
 		Look.bOverride_ColorOffset = true;
@@ -315,7 +355,7 @@ void FTigerCrew::Go(ETigerCrewView To)
 		Look.DepthOfFieldSensorWidth = 24.576f;
 		Look.bOverride_DepthOfFieldFstop = true;
 	}
-	if (To != ETigerCrewView::None && To != ETigerCrewView::Sight)
+	if (To != ETigerCrewView::None && !bSight)
 	{
 		// eyes get used to the yellow light of the lamps, as far as they see nothing else
 		Look.bOverride_WhiteTemp = true;
@@ -327,7 +367,8 @@ void FTigerCrew::Go(ETigerCrewView To)
 		Cam->SetFieldOfView(OutsideFov);
 	}
 	Light(To);
-	Shown->bPicture = To == ETigerCrewView::Sight;
+	Shown->bPicture = bSight;
+	Shown->bBall = To == ETigerCrewView::HullSight;
 	Shown->Text.Reset();
 	ShowCorner(To != ETigerCrewView::None);
 	const UWorld* World = Cam->GetWorld();
@@ -365,7 +406,7 @@ void FTigerCrew::Light(ETigerCrewView For)
 	{
 		if (UPointLightComponent* Lamp = Lamps[K].Get())
 		{
-			const bool bNear = (K == LampPlaces.Num() - 1) == (For == ETigerCrewView::Driver);
+			const bool bNear = K >= Seat.Lamps[0] && K < Seat.Lamps[1];
 			Lamp->SetIntensity(static_cast<float>(Seat.Lamp[0]));
 			Lamp->SetTemperature(static_cast<float>(Seat.Lamp[1]));
 			Lamp->SetVisibility(bOn && bNear);
@@ -433,6 +474,27 @@ FVector2D FTigerCrew::Turn(double Dt)
 	return FVector2D(Hands.Rate[0], Hands.Rate[1]);
 }
 
+FVector2D FTigerCrew::TurnHullGun(double Dt)
+{
+	if (Now != ETigerCrewView::HullSight)
+	{
+		return FVector2D::ZeroVector;
+	}
+	Shoulder.Step(Dt);
+	return FVector2D(Shoulder.Rate[0], Shoulder.Rate[1]);
+}
+
+void FTigerCrew::Through(const Sight::FPicture& Sight, const FTigerGunPose& Gun, const FVector& Eye, const FQuat& Aim, double Lens)
+{
+	UCameraComponent* Cam = Camera.Get();
+	const FVector2D Size = Screen();
+	Cam->SetWorldLocationAndRotation(Gun.Vehicle.TransformPosition(Eye), Gun.Vehicle.GetRotation() * Aim);
+	const double Half = 0.5 * Size.X / Size.Y * Slope(Sight) / Part(Sight, Shown->Optic);       // tangent, to the side of the screen
+	Cam->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2.0 * FMath::Atan(Half))));
+	// the opening of the front lens
+	Cam->PostProcessSettings.DepthOfFieldFstop = static_cast<float>(0.024576 / (2.0 * Half) / (2.0 * Lens));
+}
+
 void FTigerCrew::Move(double Seconds, const FTigerGunPose& Gun, APlayerController& Player, double MouseX, double MouseY, const FString& Below)
 {
 	UCameraComponent* Cam = Camera.Get();
@@ -442,23 +504,28 @@ void FTigerCrew::Move(double Seconds, const FTigerGunPose& Gun, APlayerControlle
 	}
 	const FVector Axis(Gun.AxisX, 0.0, 0.0);      // of the turret, m
 	const FQuat Traverse(FVector::UpVector, -Gun.Traverse);
-	const FVector2D Size = Screen();
 	if (Now == ETigerCrewView::Sight)
 	{
 		Hands.Want(-0.12 * MouseX, 0.12 * MouseY);
 		const FQuat Aim = Traverse * FQuat(FVector(0, 1, 0), -Gun.Elevation);
 		const FVector Eye = ToUE(Axis) + Traverse.RotateVector(ToUE(Gun.Trunnion - Axis)) + Aim.RotateVector(ToUE(Objective));
-		Cam->SetWorldLocationAndRotation(Gun.Vehicle.TransformPosition(Eye), Gun.Vehicle.GetRotation() * Aim);
-		const double Half = 0.5 * Size.X / Size.Y * Slope(Shown->Optic) / Filled;       // tangent, to the side of the screen
-		Cam->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2.0 * FMath::Atan(Half))));
-		// the opening of the front lens
-		Cam->PostProcessSettings.DepthOfFieldFstop = static_cast<float>(0.024576 / (2.0 * Half) / (2.0 * Pupil));
+		Through(Shown->Optic, Gun, Eye, Aim, Pupil);
 
 		const Sight::FSight& S = Shown->Optic;
 		const double Range = S.RangeAt(Shown->Turn);
 		Shown->Text = (S.ScaleAt(Shown->Turn) == Sight::Gun
 			? FString::Printf(TEXT("8.8 cm: %.0f m   (Sprgr.: %.0f m)"), Range, S.Reach(Shot::HighExplosive, S.Drop(Shown->Turn)))
 			: FString::Printf(TEXT("M.G.: %.0f m"), Range)) + TEXT("\n") + Below;
+		return;
+	}
+
+	if (Now == ETigerCrewView::HullSight)
+	{
+		Shoulder.Want(-0.12 * MouseX, 0.12 * MouseY);
+		const FQuat Aim = FQuat(FVector::UpVector, -Gun.HullYaw) * FQuat(FVector(0, 1, 0), -Gun.HullPitch);
+		Through(Shown->Ball, Gun, ToUE(Ball) + Aim.RotateVector(ToUE(BallObjective)), Aim, BallPupil);
+		Shown->Text = FString::Printf(TEXT("M.G. in the hull: sight set for %.0f m   %.1f deg to the left, %.1f up\n"), Shown->Ball.Zero,
+			FMath::RadiansToDegrees(Gun.HullYaw), FMath::RadiansToDegrees(Gun.HullPitch)) + Below;
 		return;
 	}
 
@@ -470,13 +537,13 @@ void FTigerCrew::Move(double Seconds, const FTigerGunPose& Gun, APlayerControlle
 	const FVector Aside(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw)), 0.0);
 	// Forward < 0, for the driver: the head goes to the other side, so that he goes on looking through the visor.
 	const double Nod = S.bBack ? FMath::Clamp(Pitch, -S.Slit[1], S.Slit[1]) : Pitch;
-	const double Part = Away(S);
-	FVector Eye = FMath::Lerp(S.Pivot + Aside * S.Forward + FVector(0.0, 0.0, -S.Stoop * FMath::Tan(FMath::DegreesToRadians(Nod))), S.Back + Aside * S.BackForward, Part);
-	if (Now == ETigerCrewView::Commander || Now == ETigerCrewView::Driver)
+	const double Gone = Away(S);
+	FVector Eye = FMath::Lerp(S.Pivot + Aside * S.Forward + FVector(0.0, 0.0, -S.Stoop * FMath::Tan(FMath::DegreesToRadians(Nod))), S.Back + Aside * S.BackForward, Gone);
+	if (Now == ETigerCrewView::Commander || Now == ETigerCrewView::Driver || Now == ETigerCrewView::Radio)
 	{
 		// The dark wall fills most of the picture; without a limit the land in the slit would burn out. With the head back the eyes get used to the dark.
 		Cam->PostProcessSettings.bOverride_AutoExposureMinBrightness = true;
-		Cam->PostProcessSettings.AutoExposureMinBrightness = static_cast<float>(FMath::Lerp(SlitExposure, S.bBack ? BackExposure : SlitExposure, Part));
+		Cam->PostProcessSettings.AutoExposureMinBrightness = static_cast<float>(Now == ETigerCrewView::Radio ? BackExposure : FMath::Lerp(SlitExposure, S.bBack ? BackExposure : SlitExposure, Gone));
 	}
 	if (Now == ETigerCrewView::Hatch)
 	{
@@ -493,7 +560,7 @@ void FTigerCrew::Move(double Seconds, const FTigerGunPose& Gun, APlayerControlle
 	{
 		if (Lamps[K].IsValid())
 		{
-			const bool bTurret = K < Lamps.Num() - 1;
+			const bool bTurret = K < 4;
 			Lamps[K]->SetWorldLocation(Gun.Vehicle.TransformPosition(bTurret ? ToUE(Axis) + Traverse.RotateVector(ToUE(LampPlaces[K] - Axis)) : ToUE(LampPlaces[K])));
 		}
 	}
@@ -515,7 +582,7 @@ void FTigerCrew::Clip(FMinimalViewInfo& Info) const
 {
 	if (Now != ETigerCrewView::None)
 	{
-		Info.PerspectiveNearClipPlane = static_cast<float>(Now == ETigerCrewView::Sight ? ClipSight : ClipNear);
+		Info.PerspectiveNearClipPlane = static_cast<float>(Now == ETigerCrewView::Sight ? ClipSight : Now == ETigerCrewView::HullSight ? 0.5 : ClipNear);
 	}
 }
 
@@ -544,9 +611,10 @@ TArray<double> FTigerCrew::State() const
 	{
 		return {};
 	}
-	const double Down = Shown->Optic.Drop(Shown->Turn);
+	const bool bBall = Now == ETigerCrewView::HullSight;
+	const double Down = bBall ? Shown->Ball.Down : Shown->Optic.Drop(Shown->Turn), Right = bBall ? Shown->Ball.Right : 0.0;
 	const FVector Eye = Camera->GetComponentLocation();
-	const FVector Over = Camera->GetComponentQuat().RotateVector(FVector(1.0, 0.0, -FMath::Tan(Down / Sight::MilPerRad)).GetSafeNormal());
-	return {static_cast<double>(Now), static_cast<double>(Shown->Optic.ScaleAt(Shown->Turn)), Shown->Optic.RangeAt(Shown->Turn), Down,
+	const FVector Over = Camera->GetComponentQuat().RotateVector(FVector(1.0, FMath::Tan(Right / Sight::MilPerRad), -FMath::Tan(Down / Sight::MilPerRad)).GetSafeNormal());
+	return {static_cast<double>(Now), bBall ? 1.0 : static_cast<double>(Shown->Optic.ScaleAt(Shown->Turn)), bBall ? Shown->Ball.Zero : Shown->Optic.RangeAt(Shown->Turn), Down,
 		Eye.X, Eye.Y, Eye.Z, Over.X, Over.Y, Over.Z};
 }

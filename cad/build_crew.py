@@ -15,7 +15,7 @@ from tiger_cad import params
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "UE" / "TankSim" / "Content" / "TankSim" / "Crew" / "crew.txt"
-VIEWS = ("gunner", "commander", "hatch", "loader", "driver")
+VIEWS = ("gunner", "commander", "hatch", "loader", "driver", "radio")
 
 
 def port_x() -> float:
@@ -32,6 +32,14 @@ def lamps(base: tuple[float, float]) -> list[float]:
         at = interior._roof_frame(*q) @ [0, 0, -90, 1]
         out += [(float(at[0]) + base[0]) / 1000, float(at[1]) / 1000, (float(at[2]) + base[1]) / 1000]
     return out
+
+
+def ball_sight() -> list[str]:
+    """Where the machine gun in the front plate turns, and the front lens of its sight from there with the gun straight."""
+    from tiger_cad import controls
+    at = controls.eye_and_objective()
+    m = lambda p: " ".join(f"{float(x) / 1000:.9g}" for x in p)  # noqa: E731
+    return [f"ball.at {m(at['ball'])}", f"ball.objective {m([a - b for a, b in zip(at['objective'], at['ball'])])}"]
 
 
 def lines(data: dict) -> list[str]:
@@ -52,6 +60,7 @@ def lines(data: dict) -> list[str]:
     for name, key in (("radius", "radii"), ("front", "fronts"), ("rear", "rear")):       # the hole of the sight in the mantlet
         v = getattr(turret["mantlet"], f"sight_hole_{key}")
         out.append(f"sight.hole_{name} " + " ".join(f"{float(x) / 1000:.9g}" for x in (v if isinstance(v, list) else [v])))
+    out += ball_sight()
     out.append("view.lamps " + " ".join(f"{x:.9g}" for x in lamps(base)))
     return out
 

@@ -3,6 +3,7 @@
     import sys; sys.path.insert(0, r"D:\\TankSim\\cad\\ue")
     import ue_crew as c
     c.tour()      # goes through the views and takes a picture of each, with the sight's plates (UE/TankSim/Saved/Screenshots)
+    c.hull()      # the same for the machine gun in the hull and its sight KZF 2: bursts at ground about 200 m away; c.RESULT
     c.check()     # lays the middle spike on the ground, sets the range to there, fires: does the shell hit where the spike was? c.RESULT
 
 Tunisia is the better place for check(): there is ground at all distances.
@@ -15,10 +16,11 @@ import unreal
 
 import ue_shots
 
-VIEWS = ("outside", "sight", "gunner", "commander", "hatch", "loader", "driver")
+VIEWS = ("outside", "sight", "gunner", "commander", "hatch", "loader", "driver", "hull_sight", "radio")
 # what tour() goes through: name of the picture, number of the view, and where to look if not straight on (deg to the right, up)
 TOUR = [(name, k, None) for k, name in enumerate(VIEWS) if k] + [("driver_wheel", 6, (0, -40)), ("driver_panel", 6, (75, -20)), ("driver_panel_right", 6, (118, -25)),
-                                                                ("driver_left", 6, (-70, -20))]
+                                                                ("driver_left", 6, (-70, -20)), ("commander_side", 3, (72, 0)), ("gunner_port", 2, (-80, -5)),
+                                                                ("radio_set", 8, (-60, -8)), ("radio_gun", 8, (0, -25)), ("radio_right", 8, (70, -10))]
 RESULT: dict = {}
 
 
@@ -91,6 +93,91 @@ def tour(wait: float = 4.0) -> None:
         tiger.set_crew_view(0)
         RESULT["done"] = True
         return True
+
+    _run(tick)
+
+
+# m: how far above the spike of the KZF 2 the bullet passes there, mil (sim/sight_check, "ball")
+KZF = ((100, 1.01), (150, 0.52), (200, 0.0), (250, -0.55), (300, -1.12), (400, -2.37), (500, -3.77), (600, -5.34), (800, -9.13))
+
+
+def _kzf(distance: float) -> float:
+    for (a, u), (b, v) in zip(KZF, KZF[1:]):
+        if distance <= b or b == KZF[-1][0]:
+            return u + (v - u) * (distance - a) / (b - a)
+    return 0.0
+
+
+def hull(bursts: int = 6, want: float = 200.0) -> None:
+    """The radio operator's work: looks for ground about that far within the swing of his gun, lays the spike on it and fires short bursts.
+
+    RESULT["bursts"]: for each one where a bullet struck, seen from the spike (mil), and what is expected at that distance; RESULT["mean_mil"]:
+    the mean of the differences. Single bursts scatter by some tenths of a mil and more, only the mean says something about the sight.
+    """
+    world, tiger = _tiger()
+    shots = tiger.get_editor_property("shots")
+    RESULT.clear()
+    RESULT.update(done=False, bursts=[])
+    tiger.set_crew_view(7)
+    state = {"step": "look", "t": 0.0, "try": 0}
+    ways = sorted(((y, p * 0.25) for y in range(-14, 15, 2) for p in range(-26, 41)), key=lambda w: abs(w[0]))
+
+    def end(why: str = "") -> bool:
+        tiger.set_hull_gun_trigger(False)
+        n = len(RESULT["bursts"])
+        if n:
+            RESULT["mean_mil"] = {k: round(sum(b[k] for b in RESULT["bursts"]) / n, 2) for k in ("up_less_expected", "right")}
+        if why:
+            RESULT["error"] = why
+        tiger.set_crew_view(0)
+        RESULT["done"] = True
+        return True
+
+    def tick(dt: float) -> bool:
+        state["t"] += dt
+        if state["step"] == "look" and state["t"] > 1.5:
+            tiger.set_editor_property("hull_gun_yaw", 0.0)
+            tiger.set_editor_property("hull_gun_pitch", 0.0)
+            state.update(step="find", t=0.0)
+        elif state["step"] == "find" and state["t"] > 0.5:
+            s = _spike(world, tiger)
+            found = []
+            for yaw, pitch in ways:                                                       # + = left, up
+                y, p = math.radians(yaw), math.radians(pitch)
+                way = (s["way"] * math.cos(y) - s["right"] * math.sin(y)) * math.cos(p) + s["up"] * math.sin(p)
+                d = _ground(world, tiger, s["eye"], way)
+                if d and 120 < d < 700:
+                    found.append((abs(math.log(d / want)), yaw, pitch))
+            if not found:
+                return end("no ground between 120 and 700 m in front of the gun")
+            _, yaw, pitch = min(found)
+            tiger.set_editor_property("hull_gun_yaw", float(yaw))
+            tiger.set_editor_property("hull_gun_pitch", float(pitch))
+            RESULT.update(gun_left_deg=yaw, gun_up_deg=pitch)
+            state.update(step="rest", t=0.0)
+        elif state["step"] == "rest" and state["t"] > 1.5:
+            if len(RESULT["bursts"]) >= bursts or state["try"] >= 2 * bursts:
+                return end("" if RESULT["bursts"] else "no bullet was seen to strike")
+            seen = dict(zip(ue_shots.NAMES, shots.get_shot_state()))
+            state.update(step="fly", t=0.0, spike=_spike(world, tiger), impacts=int(seen["impacts"]))
+            state["try"] += 1
+            tiger.set_hull_gun_trigger(True)
+        elif state["step"] == "fly":
+            if state["t"] > 0.3:
+                tiger.set_hull_gun_trigger(False)
+            seen = dict(zip(ue_shots.NAMES, shots.get_shot_state()))
+            s = state["spike"]
+            if int(seen["impacts"]) == state["impacts"] or not s["distance"]:
+                if state["t"] > 4:
+                    state.update(step="rest", t=0.0)
+                return False
+            at = unreal.Vector(100 * seen["x"], -100 * seen["y"], 100 * seen["z"]) - s["eye"]
+            far = at.dot(s["way"]) / 100
+            up, right = (at.dot(s[k]) / 100 / far * 1018.6 for k in ("up", "right"))
+            RESULT["bursts"].append({"spike_m": round(s["distance"], 1), "hit_m": round(far, 1), "up": round(up, 2), "expected_up": round(_kzf(far), 2),
+                                     "up_less_expected": round(up - _kzf(far), 2), "right": round(right, 2)})
+            state.update(step="rest", t=0.0)
+        return False
 
     _run(tick)
 
