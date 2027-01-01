@@ -59,8 +59,7 @@ namespace DriveSound
 			}
 		}
 		Out.Input.driver.throttle = Drive.Fuel;
-		// while shifting the model lets go at once; in neutral the foot is off the pedal and the shafts of the gearbox turn
-		Out.Input.driver.clutch_pedal = In.bShifting ? 1 : In.Gear == 0 ? 0 : 1 - Drive.Clutch;
+		Out.Input.driver.clutch_pedal = In.bShifting ? 1 : 1 - Drive.Clutch;       // the model lets go at once
 		Out.Input.driver.brake_l = Drive.BrakeOn[0];
 		Out.Input.driver.brake_r = Drive.BrakeOn[1];
 		Out.Input.driver.steer = SteerOf(In.Steer);

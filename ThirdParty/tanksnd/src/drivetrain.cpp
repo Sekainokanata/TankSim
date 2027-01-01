@@ -198,7 +198,7 @@ double DrivetrainChain::fanLoad() const {
     return fans_.taken ? p[K_AUX_FAN] * w * w : 2.0 * fans_.torque * P_->auxFanRatio[fanStage_ - 1] / P_->auxFanEfficiency;
 }
 
-void DrivetrainChain::follow(double crank, double left, double right, bool atOnce) {
+void DrivetrainChain::follow(double crank, double left, double right, bool atOnce, bool clutchIn) {
     const double rs = p[K_RS], bh = p[K_BH];
     fTo_[0] = crank;
     fTo_[1] = rs * (left + right) / 2;
@@ -210,7 +210,7 @@ void DrivetrainChain::follow(double crank, double left, double right, bool atOnc
         om[3] = side * p[K_IBS];
         om[4] = (left - right) / 2 * ifd;
         om[5] = left; om[6] = right; om[7] = fTo_[1]; om[8] = fTo_[2];
-        om[2] = st[S_DOGON] > 0.5 ? om[3] * st[S_DOGRATIO] : wasIn;
+        om[2] = st[S_DOGON] > 0.5 ? om[3] * st[S_DOGRATIO] : clutchIn ? crank : wasIn;      // in neutral the clutch turns the input shaft
         for (int z = S_ZMC; z <= S_ZBR; ++z) st[z] = 0.0;
         st[S_IDLEI] = 0.0;
         // no wind-up left in the shafts and tracks: it would let go with a bang
@@ -622,7 +622,7 @@ void DrivetrainSim::processBlock(const DriverInput& in, DrivetrainBlock& o, cons
     olvarUpdate(t, o);
     if (m) {
         const double way = mirrored_ ? -1.0 : 1.0;
-        ch_.follow(m->crank, way * m->sprocket[0], way * m->sprocket[1], begins);
+        ch_.follow(m->crank, way * m->sprocket[0], way * m->sprocket[1], begins, std::min(hyd_, 1.0 - in.pedal) > 0.5);
     } else {
         ch_.followEnd();
         mirrored_ = false;

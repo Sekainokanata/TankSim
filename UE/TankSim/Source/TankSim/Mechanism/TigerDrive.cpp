@@ -474,7 +474,8 @@ namespace TigerDrive
 		Position = FVec(X, Y, Level) + Turn.Rotate(Centre);
 		Velocity = Spin = Acceleration = SpinRate = Shake = MeanAcceleration = MeanSpinRate = FVec();
 		Crank = P.IdleRpm / ToRpm;
-		Side[0] = Side[1] = Clutch = EngineTorque = 0;
+		Side[0] = Side[1] = EngineTorque = 0;
+		Clutch = -1;                         // the first step puts it where the gear wants it
 		Turret = FTurret();
 		Turret.Shaft = Crank;
 		TurretTorque = 0;
@@ -1457,7 +1458,8 @@ namespace TigerDrive
 		const double InputRpm = (Ratio[0] * Side[0] + Ratio[1] * Side[1]) * ToRpm;
 
 		// the driver's foot on the clutch
-		double Want = 0;
+		// in neutral the foot comes off gently: the clutch only has to turn the shafts of the gearbox up to the engine
+		double Want = Gear == 0 && !In.bShifting ? 1 : 0;
 		if (Gear != 0 && !In.bShifting && In.bIgnition && In.StartTime < 0)
 		{
 			const double Bite = Clamp((Rpm - P.BiteRpm) / (P.FullRpm - P.BiteRpm), 0, 1);
@@ -1466,7 +1468,7 @@ namespace TigerDrive
 			const double Rolling = Clamp((InputRpm - (In.Throttle > 0.02 ? P.BiteRpm - 50 : P.IdleRpm + 100)) / 100, 0, 1);
 			Want = Want > Rolling ? Want : Rolling;
 		}
-		Clutch += Clamp(Want - Clutch, -Dt / 0.1, Dt / 0.4);
+		Clutch = Clutch < 0 ? Want : Clutch + Clamp(Want - Clutch, -Dt / 0.1, Dt / (Gear == 0 ? 1.5 : 0.4));
 
 		// engine: throttle, governor, idling; while shifting the driver matches the speed of the next gear
 		const double Loss = P.EngineFriction + P.EngineFrictionPerRpm * Rpm;

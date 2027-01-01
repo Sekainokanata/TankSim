@@ -24,6 +24,7 @@ SCENES = {
     "hand": ("flat", "gear=0 hold=1 t=1 engine=0 t=3 crank=1 t=18 lever=1 t=28 crank=1 t=62 lever=1 t=74 end=1"),
     "gun": ("flat", "azimuth=20 elevation=3 " + START + "".join(f"t={t} fire=1 " for t in SHOTS) + "t=17 end=1"),
     "echo": ("flat", "gear=0 hold=1 t=3 fire=1 t=6 end=1"),
+    "neutral": ("flat", "gear=0 hold=1 t=2 gear=1 t=5 gear=0 t=9 end=1"),
     "coax": ("flat", "gear=0 hold=1 t=2 coax=1 t=3 coax=0 t=5 end=1"),
     "bow": ("flat", "gear=0 hold=1 t=2 bow=1 t=3 bow=0 t=5 end=1"),
     "impact": ("flat", "gear=0 hold=1 t=2 hit=Sprgr:500:40 t=5 hit=Pzgr39:400:-60 t=8 coax=1 belt=0 t=9 belt=8 coax=0 "
@@ -77,8 +78,11 @@ def main() -> int:
                 check(fall[0] > db(-1, -0.1) + 3 and all(a > b - 0.5 for a, b in zip(fall, fall[1:])),
                       f"gun: played at {', '.join(f'{v:.0f}' for v in fall)} dBFS (to 50, 100, 200, 400 ms); the engine before it {db(-1, -0.1):.0f}")
             check(np.abs(played).max() < 0.85, f"gun: played with room for a mixer ({np.abs(played).max():.2f} of full scale)")
+        elif name == "neutral":
+            first, later = (float(np.abs(d["prop_torque"][(t > lo) & (t < hi)]).max()) for lo, hi in ((0, 2), (5, 9)))
+            check(first < 600 and later < 700, f"neutral: no blow in the shafts as it begins ({first:.0f} N m) and back from first gear, the foot off the clutch ({later:.0f} N m)")
+            check(d["clutch"][t > 8.5].min() > 0.99, "neutral: the clutch is closed in the end")
         elif name == "echo":
-            check(d["clutch"][(t > 1.5) & (t < 2.5)].min() > 0.99, "echo: in neutral the clutch is closed, the gearbox turns with the engine")
             on = int(np.argmax(np.abs(raw).max(1) > 300))
 
             def heard(x: np.ndarray, a: float, b: float) -> float:

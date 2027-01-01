@@ -124,7 +124,7 @@ public:
     // its speed by a soft torque, and C_THR is the part of the full torque curve that the engine
     // gives (governor and idling included). Everything between, clutch, gears, shafts, backlash,
     // brakes, stays this chain's own. at once: put the speeds there now, without a jolt.
-    void follow(double crank, double left, double right, bool atOnce);
+    void follow(double crank, double left, double right, bool atOnce, bool clutchIn);
     void followEnd() { follow_ = false; }
     void mirror();                             // the other direction of travel (reverse gears drive "forward" here)
     double w(int i) const { return st[S_OM + i]; }
