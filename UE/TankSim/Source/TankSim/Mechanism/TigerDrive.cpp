@@ -126,6 +126,12 @@ namespace TigerDrive
 		return false;
 	}
 
+	double FParams::WallForce(int Soil, double Depth, double Heap) const
+	{
+		const double Mu = FrictionLong[Soil], Kp = 1 + 2 * Mu * Mu + 2 * Mu * std::sqrt(1 + Mu * Mu), High = Depth + Heap;
+		return Depth > 0 ? High * (0.5 * SoilWeight * High * Kp + 2 * Cohesion[Soil] * std::sqrt(Kp)) : 0;
+	}
+
 	double FParams::FloorAt(double Traverse) const
 	{
 		const double Turns = Traverse / (2 * Pi), At = (Turns - std::floor(Turns)) * FloorPoints;
@@ -305,6 +311,27 @@ namespace TigerDrive
 			++Of;
 		}
 		return Of ? Sum / Of : 0;
+	}
+
+	double FRuts::Bank(double X, double Y, double Ax, double Ay, double Half, double Long, int Out) const
+	{
+		if (Count == 0) { return 0; }
+		const int Lines = static_cast<int>(std::ceil(Long / Grid));
+		const double Lx = -Ay * Out, Ly = Ax * Out;
+		double Sum = 0;
+		for (int K = 0; K < Lines; ++K)
+		{
+			const double U = ((K + 0.5) / Lines - 0.5) * Long;
+			double Crest = 0;
+			for (int N = 0; N < 3; ++N)            // the point next to the track may be pressed with it
+			{
+				const double L = Half + (N + 0.75) * Grid;
+				const double Lies = PointHeap(FloorInt((X + Ax * U + Lx * L) / Grid + 0.5), FloorInt((Y + Ay * U + Ly * L) / Grid + 0.5));
+				Crest = Lies > Crest ? Lies : Crest;
+			}
+			Sum += Crest;
+		}
+		return Sum / Lines;
 	}
 
 	void FRuts::Shove(double X, double Y, double Ax, double Ay, double Half, double Long, int Out, double Volume, double Slope)
@@ -1095,10 +1122,12 @@ namespace TigerDrive
 					const FVec Along = Unit(FVec(1, 0, 0) - N * N.X);
 					const FVec Across = Cross(N, Along);
 					const double Slide[2] = {Dot(V, Along) - Belt, Dot(V, Across)};
-					const double Skew = P.FrictionLat[W.Soil] / P.FrictionLong[W.Soil], Kp = 1 + 2 * P.FrictionLong[W.Soil] * P.FrictionLong[W.Soil]
-						+ 2 * P.FrictionLong[W.Soil] * std::sqrt(1 + P.FrictionLong[W.Soil] * P.FrictionLong[W.Soil]);     // passive earth pressure
+					const double Skew = P.FrictionLat[W.Soil] / P.FrictionLong[W.Soil];
 					const double Stuck = P.Cohesion[W.Soil] * P.TrackWidth * P.PatchLength;
-					const double Wall = W.Sink * (0.5 * P.SoilWeight * W.Sink * Kp + 2 * P.Cohesion[W.Soil] * std::sqrt(Kp)) * Pitch;
+					// the soil that lies on the side to which it is pushed; while it is not pushed there is no force either, so this comes and goes smoothly
+					const double Pushed = Clamp(W.Slip[1] / P.ShearLength[W.Soil], -1, 1);
+					const double Heap = Pushed > 0 ? Pushed * W.Bank[0] : -Pushed * W.Bank[1];
+					const double Wall = P.WallForce(W.Soil, W.Sink, Heap) * Pitch;
 					const double Limit[2] = {P.FrictionLong[W.Soil] * Load + Stuck, P.FrictionLat[W.Soil] * Load + Skew * Stuck + Wall};
 					const int From = Belt >= 0 ? I - 1 : I + 1;
 					for (int K = 0; K < 2; ++K)
@@ -1144,6 +1173,13 @@ namespace TigerDrive
 							Ruts.Shove(Point.X, Point.Y, Heading.X, Heading.Y, P.TrackWidth / 2, Pitch, Out, New + Old, TigerPrint::HeapSlope);
 						}
 						W.Side = W.Way = W.Picked = 0;
+						for (int To = 0; To < 2; ++To) { W.Beside[To] = Ruts.Bank(Point.X, Point.Y, Heading.X, Heading.Y, P.TrackWidth / 2, Pitch, To == 0 ? 1 : -1); }
+					}
+					if (W.Sink > 0)
+					{
+						// over half a wheel's length of way
+						const double New = Clamp((std::fabs(Slide[0] + Belt) + std::fabs(Slide[1])) * Dt / (0.5 * Pitch), 0, 1);
+						for (int To = 0; To < 2; ++To) { W.Bank[To] += (W.Beside[To] - W.Bank[To]) * New; }
 					}
 					Loosely = std::sqrt(Slide[0] * Slide[0] + Slide[1] * Slide[1]) * (1 - Loose);
 					// behind the last wheel the links leave the ground: what they leave is what one sees
@@ -1156,11 +1192,12 @@ namespace TigerDrive
 					}
 					Traction[Sd] += F[0];
 					W.Grip = F[0];
+					W.Across = F[1];
 					Grip = Along * F[0] + Across * F[1];
 				}
 				else
 				{
-					W.Grip = 0;
+					W.Grip = W.Across = 0;
 					if (Deep < -0.02) { W.Slip[0] = W.Slip[1] = 0; }       // not when it only bounces
 				}
 				W.Pull += (W.Grip - W.Pull) * Dt / (Dt + 0.03);

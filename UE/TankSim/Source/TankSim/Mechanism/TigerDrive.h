@@ -115,6 +115,8 @@ namespace TigerDrive
 		double SeenHeap(int I, int J) const;
 		/** Mean depth of the points just outside the side of a track (as for Shove), those that it does not press itself. */
 		double Ahead(double X, double Y, double Ax, double Ay, double Half, double Long, int Out) const;
+		/** Height of the soil that lies beside a track (as for Shove): of its crest near the edge, mean along the way Long. */
+		double Bank(double X, double Y, double Ax, double Ay, double Half, double Long, int Out) const;
 		/** Push so much soil (m3) into a pile with this slope along the way Long (m), from the side Half of a track at (X, Y) outwards; (Ax, Ay) forward, Out 1 to the left, -1 to the right. */
 		void Shove(double X, double Y, double Ax, double Ay, double Half, double Long, int Out, double Volume, double Slope);
 		int Num() const { return Count < Most ? Count : Most; }
@@ -199,6 +201,8 @@ namespace TigerDrive
 		/** Name of a value that is still missing (0 where it must not be), or null. */
 		const char* Missing() const;
 
+		/** Force of the soil on the side of a track that is pushed against it (N per m of its length): the passive earth pressure on the wall of a rut of this depth with this much soil heaped up on its edge (m). */
+		double WallForce(int Soil, double Depth, double Heap) const;
 		/** Lowest elevation (rad) at this traverse (rad, + = left) over what stands on the hull. */
 		double FloorAt(double Traverse) const;
 		/** How far the turret must turn (rad, + = left) until a gun at this elevation is free; 0 when it is. */
@@ -238,11 +242,13 @@ namespace TigerDrive
 		double Slip[2] = {};                 // how far the track has been sheared against the ground, along and across (m)
 		double Slide = 0;                    // speed at which it slides over the ground, for the sound (m/s, over 20 ms)
 		double Grip = 0;                     // force of the ground along the track (N)
-		double Pull = 0;                     // the same in the stretching track, a little later
+		double Across = 0;                   // the same across it, + = to the left (N)
+		double Pull = 0;                     // the one along it in the stretching track, a little later
 		double Sink = 0;                     // depth of the pressed ground under the wheel (m)
 		int Soil = 0;
 		double AxleX = 0, AxleZ = 0;         // vehicle frame
 		double Deep = 0;                     // how far tyre and ground are pressed together (m)
+		double Bank[2] = {}, Beside[2] = {};       // soil heaped up beside the track there, left and right: as it works, and as last looked at (m)
 		double Side = 0, Way = 0, Picked = 0;      // since soil was last pushed aside: slid to the left (m), rolled (m), loose soil met (m3)
 	};
 

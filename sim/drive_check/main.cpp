@@ -2,6 +2,9 @@
 //
 //   drive_check <drive.txt> <ground> [events...]
 //   drive_check <drive.txt> belt <pitches...>     pins of the left track after this travel, wheels at rest
+//   drive_check <drive.txt> wall <soil> <depth> <way> <steps>
+//                                                 a track that stands this deep (m) is pushed to the left by this way: way (m), heap beside it (m),
+//                                                 force of the soil on its side without and with the heap, and with that on the other side (N per m)
 //   drive_check <drive.txt> antenna <deg/s> <elevation> <from> <to>
 //                                                 the turret sweeps past the antenna on a standing vehicle, then 3 s of rest:
 //                                                 t, traverse (deg), rod as a unit vector, depth of the rod in the gun or turret (m)
@@ -21,10 +24,12 @@
 //         t, side (0 left), 8 arm angles (rad against the CAD, + about Y), then X and Z of the pins (m, vehicle)
 // Output: CSV, 50 lines per second. The last columns: up, the upward part of the vehicle's Z axis (1 upright, -1 upside down), body_depth, how deep hull or turret are in
 //         the ground (m), and the energy
-//         (kJ, see FEnergy): e_sum what there is, e_engine what the engine gave, e_error what neither explains, lost_* where it went
+//         (kJ, see FEnergy): e_sum what there is, e_engine what the engine gave, e_error what neither explains, lost_* where it went;
+//         across_* force of the ground across each track (N, + to the left), bank_* the highest soil beside one of its wheels, heap the highest anywhere (m)
 
 #include "Antenna.h"
 #include "TigerDrive.h"
+#include "TigerPrint.h"
 
 #include <chrono>
 #include <cmath>
@@ -114,6 +119,24 @@ int main(int Argc, char** Argv)
 		return 0;
 	}
 
+	if (Ground.Kind == "wall")
+	{
+		if (Argc < 7) { std::fprintf(stderr, "wall needs 4 numbers\n"); return 2; }
+		const int Soil = std::atoi(Argv[3]), Steps = std::atoi(Argv[6]);
+		const double Depth = std::atof(Argv[4]), Way = std::atof(Argv[5]), Half = P.TrackWidth / 2, Long = 0.515, Off = 0.033;
+		auto Ruts = std::make_unique<FRuts>();
+		auto Press = [&](double Y) { double Loose = 0; for (double X = -2; X <= 2; X += 0.05) { const double L = Ruts->Press(X, Y, 0, 1, Half, Depth, 0); Loose += std::fabs(X) <= Long / 2 ? L : 0; } return Loose; };
+		Press(Off);
+		for (int K = 1; K <= Steps; ++K)
+		{
+			const double Y = Off + Way * K / Steps, Loose = Press(Y);
+			for (int I = -3; I <= 3; ++I) { Ruts->Shove(I * Long, Y, 1, 0, Half, Long, 1, Way / Steps * Depth * Long * TigerPrint::UpShare(Soil, Depth) + Loose, TigerPrint::HeapSlope); }
+			const double Heap = Ruts->Bank(0, Y, 1, 0, Half, Long, 1);
+			std::printf("%.4f %.4f %.1f %.1f %.1f\n", Way * K / Steps, Heap, P.WallForce(Soil, Depth, 0), P.WallForce(Soil, Depth, Heap), P.WallForce(Soil, Depth, Ruts->Bank(0, Y, 1, 0, Half, Long, -1)));
+		}
+		return 0;
+	}
+
 	if (Ground.Kind == "antenna")
 	{
 		if (Argc < 7) { std::fprintf(stderr, "antenna needs 4 numbers\n"); return 2; }
@@ -153,7 +176,7 @@ int main(int Argc, char** Argv)
 	for (int Sd = 0; Sd < 2; ++Sd) { for (int I = 1; I <= Stations; ++I) { std::printf(",rise_%c%d,load_%c%d,sink_%c%d,slip_%c%d", "lr"[Sd], I, "lr"[Sd], I, "lr"[Sd], I, "lr"[Sd], I); } }
 	std::printf(",up,body_depth,e_sum,e_engine,e_error,e_motion,e_height,lost_drive");
 	for (int K = 0; K < FEnergy::Parts; ++K) { std::printf(",lost_%s", FEnergy::Name(K)); }
-	std::printf("\n");
+	std::printf(",across_l,across_r,bank_l,bank_r,heap\n");
 	const double Dt = 1.0 / 60;
 	for (double T = 0; T < End; T += Dt)
 	{
@@ -241,6 +264,10 @@ int main(int Argc, char** Argv)
 			std::printf(",%.5f,%.4f,%.2f,%.2f,%.3f,%.2f,%.2f,%.2f", Q.Rotate({0, 0, 1}).Z, Drive->BodyDepth(), (Energy.Sum() - EnergyStart) / 1000, Energy.Engine / 1000,
 				(Energy.Sum() + Lost - Energy.Engine - EnergyStart) / 1000, Energy.Motion / 1000, -Energy.Fallen / 1000, Energy.Drive / 1000);
 			for (double L : Energy.Lost) { std::printf(",%.2f", L / 1000); }
+			double Across[2] = {}, Bank[2] = {}, Heap = 0;
+			for (int Sd = 0; Sd < 2; ++Sd) { for (const FWheel& W : Drive->Wheels[Sd]) { Across[Sd] += W.Across; Bank[Sd] = std::fmax(Bank[Sd], std::fmax(W.Bank[0], W.Bank[1])); } }
+			for (int K = 0; K < Drive->Ruts.Num(); ++K) { for (const auto& Row : Drive->Ruts.Tile(K).Heap) { for (float H : Row) { Heap = std::fmax(Heap, H); } } }
+			std::printf(",%.0f,%.0f,%.4f,%.4f,%.4f", Across[0], Across[1], Bank[0], Bank[1], Heap);
 			std::printf("\n");
 			for (int Sd = 0; Shape.is_open() && Sd < 2; ++Sd)
 			{
