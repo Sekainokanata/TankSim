@@ -6,6 +6,7 @@
 // -TankBench on the command line (packaged game, or UnrealEditor.exe TankSim.uproject <level> -game): the vehicle
 // waits until all shaders are ready, stands, then drives straight on at full throttle; the frame times go to
 // Saved/Bench/<level>.json, or to the file of -TankBenchOut=<file>, and the game closes. Keys and mouse are not needed.
+// With -TankBenchPictures also a picture every 12 s, beside the file of -TankBenchOut.
 
 #pragma once
 
@@ -38,6 +39,7 @@ private:
 	int32 Left = 0;                           // shaders that the driver still builds: only after the first start, and after a new driver
 	bool bLeft = false;
 	bool bBench = false;
+	bool bPictures = false;
 	int32 Now = INDEX_NONE;                   // part of the measurement
 	double PartStart = 0, Before = 0;         // s
 	double Waited = 0;                        // s

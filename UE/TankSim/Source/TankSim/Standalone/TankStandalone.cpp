@@ -21,6 +21,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "ShaderPipelineCache.h"
+#include "UnrealClient.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogTankStandalone, Log, All);
 
@@ -55,6 +56,7 @@ void UTankStandalone::OnWorldBeginPlay(UWorld& World)
 {
 	Super::OnWorldBeginPlay(World);
 	bBench = FParse::Param(FCommandLine::Get(), TEXT("TankBench"));
+	bPictures = FParse::Param(FCommandLine::Get(), TEXT("TankBenchPictures"));
 	Now = INDEX_NONE;
 	Began = Changed = Since = Told = FPlatformTime::Seconds();
 	Left = 0;
@@ -150,6 +152,15 @@ void UTankStandalone::Bench()
 		return;
 	}
 	Frames[Now].Add({Before - PartStart, 1000.0 * (Time - Before), Ms(GGameThreadTime), Ms(GRenderThreadTime), Ms(GRHIThreadTime), Ms(RHIGetGPUFrameCycles())});
+	// for what only shows while moving; the frame after it is a long one, so not in a measurement to be compared with others
+	constexpr double PictureEvery = 12.0;
+	const int32 Picture = FMath::FloorToInt32((Time - PartStart) / PictureEvery);
+	FString File;
+	if (bPictures && Picture > FMath::FloorToInt32((Before - PartStart) / PictureEvery) && FParse::Value(FCommandLine::Get(), TEXT("TankBenchOut="), File))
+	{
+		FScreenshotRequest::RequestScreenshot(FPaths::ConvertRelativePathToFull(FPaths::GetBaseFilename(File, false)
+			+ FString::Printf(TEXT("_%s_%d.png"), BenchParts[Now].Name, Picture)), false, false);
+	}
 	Before = Time;
 	if (Tiger)
 	{

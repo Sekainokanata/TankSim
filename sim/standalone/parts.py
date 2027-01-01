@@ -38,20 +38,21 @@ def main(folder: Path) -> str:
         except (OSError, ValueError) as error:
             got.append({})
             print(f"{file}: {error}")
-    plain = [k for k, t in enumerate(tries) if t["name"] == "plain"]
+    views = [t.get("view", "usual") for t in tries]
+    plain = [k for k, t in enumerate(tries) if t["name"] == "plain" and views[k] == views[0]]
     lines = [f"{folder.name}, {tries[0]['viewport']}", "", "without any setting, one after the other:"]
-    for k in plain:
+    for k in [k for k, t in enumerate(tries) if t["name"] == "plain"]:
         t = tries[k]
-        lines.append(f"  {1000 / t['ms']:6.1f} fps  {t['ms']:6.2f} ms  game {t['game_ms']:5.2f}  render {t['render_ms']:5.2f}  gpu {t['gpu_ms']:5.2f}   last input {t['input_s_ago']:.0f} s ago")
-    lines += ["", "without any setting, mean, all rows of 0.05 ms and more, and the counts:"]
+        lines.append(f"  {1000 / t['ms']:6.1f} fps  {t['ms']:6.2f} ms  game {t['game_ms']:5.2f}  render {t['render_ms']:5.2f}  gpu {t['gpu_ms']:5.2f}   last input {t['input_s_ago']:.0f} s ago   view: {views[k]}")
+    lines += ["", f"without any setting, view: {views[0]}, mean, all rows of 0.05 ms and more, and the counts:"]
     rows = {n: sum(got[k].get(n, 0) for k in plain) / len(plain) for n in {n for k in plain for n in got[k]}}
     for start in ("Exclusive/RenderThread", "Exclusive/RHIThread", "RHIThread", "Exclusive/GameThread", "Exclusive/AllWorkers", "GPU", "DrawCall", "RHI/", "SceneCulling", "RayTracingGeometry"):
         for n in sorted((n for n in rows if n.startswith(start) and rows[n] >= 0.05), key=lambda n: -rows[n]):
             lines.append(f"  {rows[n]:12.2f}  {n}")
     lines += ["", "saved against the mean of the two measurements beside it, ms (+ = faster):",
-              f"  {'':28}{'frame':>8}{'render':>8}{'gpu':>8}{'spread':>8}   rows that changed most"]
+              f"  {'':38}{'frame':>8}{'render':>8}{'gpu':>8}{'spread':>8}   rows that changed most"]
     for k, t in enumerate(tries):
-        if t["name"] == "plain" or k + 1 >= len(tries):
+        if t["name"] == "plain" or k + 1 >= len(tries) or views[k + 1] != views[k]:
             continue
         a, b = tries[k - 1], tries[k + 1]
         saved = [(a[n] + b[n]) / 2 - t[n] for n in ("ms", "render_ms", "gpu_ms")]
@@ -60,7 +61,7 @@ def main(folder: Path) -> str:
             if n.startswith(("Exclusive/RenderThread", "Exclusive/GameThread", "GPU/")):
                 parts[n] = (got[k - 1].get(n, 0) + got[k + 1].get(n, 0)) / 2 - got[k].get(n, 0)
         most = sorted(parts, key=lambda n: -abs(parts[n]))[:5]
-        lines.append(f"  {t['name'][:27]:28}{saved[0]:8.2f}{saved[1]:8.2f}{saved[2]:8.2f}{abs(a['ms'] - b['ms']):8.2f}   "
+        lines.append(f"  {(t['name'] if views[k] == views[0] else views[k] + ': ' + t['name'])[:37]:38}{saved[0]:8.2f}{saved[1]:8.2f}{saved[2]:8.2f}{abs(a['ms'] - b['ms']):8.2f}   "
                      + ", ".join(f"{n.removeprefix('Exclusive/')} {parts[n]:+.2f}" for n in most if abs(parts[n]) >= 0.05)
                      + (f"   NOT SET: {t['unknown']}" if t["unknown"] else ""))
     text = "\n".join(lines) + "\n"

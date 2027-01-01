@@ -1,0 +1,29 @@
+# For -TankTry (UE/TankSim/Source/TankSim/Standalone/TankTry.h), after what try_tunisia.txt showed: the card needs 10.3 of the 12.6 ms,
+# and of these the shadows of the plants 1.6, the shadow of the clouds 1.4, the motion of the plants 1.0 and forms for the rays that change 0.5.
+# ---- one by one
+shadows sway until 15 m | r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange 1500
+shadows do not sway | r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange 1
+no plants in coarse pages | r.Shadow.Virtual.NonNanite.IncludeInCoarsePages 0
+cloud shadow 32 steps | r.VolumetricCloud.ShadowMap.RaySampleMaxCount 32
+cloud shadow 12 steps | r.VolumetricCloud.ShadowMap.RaySampleMaxCount 12
+cloud shadow 512 | r.VolumetricCloud.ShadowMap.MaxResolution 512
+ground not for the rays | r.RayTracing.Geometry.Landscape 0
+instances not for the rays | r.RayTracing.Geometry.InstancedStaticMeshes 0
+# ---- together
+together | r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange 1500 ; r.Shadow.Virtual.NonNanite.IncludeInCoarsePages 0 ; r.VolumetricCloud.ShadowMap.RaySampleMaxCount 32 ; r.AllowSubPrimitiveQueries 0
+together and no motion | r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange 1500 ; r.Shadow.Virtual.NonNanite.IncludeInCoarsePages 0 ; r.VolumetricCloud.ShadowMap.RaySampleMaxCount 32 ; r.AllowSubPrimitiveQueries 0 ; r.Velocity.EnableVertexDeformation 0
+together, no motion, no async | r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange 1500 ; r.Shadow.Virtual.NonNanite.IncludeInCoarsePages 0 ; r.VolumetricCloud.ShadowMap.RaySampleMaxCount 32 ; r.AllowSubPrimitiveQueries 0 ; r.Velocity.EnableVertexDeformation 0 ; r.RDG.AsyncCompute 0
+# ---- the same in the sun (without clouds), where the shadows show; for the pictures
+sun | r.VolumetricCloud 0
+sun, shadows sway until 15 m | r.VolumetricCloud 0 ; r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange 1500 ; r.Shadow.Virtual.NonNanite.IncludeInCoarsePages 0
+# ---- low over the grass beside the vehicle
+view low 2 8 1.2 20 -6
+together and no motion | r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange 1500 ; r.Shadow.Virtual.NonNanite.IncludeInCoarsePages 0 ; r.VolumetricCloud.ShadowMap.RaySampleMaxCount 32 ; r.AllowSubPrimitiveQueries 0 ; r.Velocity.EnableVertexDeformation 0
+sun | r.VolumetricCloud 0
+sun, together and no motion | r.VolumetricCloud 0 ; r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange 1500 ; r.Shadow.Virtual.NonNanite.IncludeInCoarsePages 0 ; r.AllowSubPrimitiveQueries 0 ; r.Velocity.EnableVertexDeformation 0
+# ---- from above into the distance: the shadow of the clouds on the land
+view high -10 0 40 0 -8
+cloud shadow 32 steps | r.VolumetricCloud.ShadowMap.RaySampleMaxCount 32
+cloud shadow 12 steps | r.VolumetricCloud.ShadowMap.RaySampleMaxCount 12
+cloud shadow 512 | r.VolumetricCloud.ShadowMap.MaxResolution 512
+together and no motion | r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange 1500 ; r.Shadow.Virtual.NonNanite.IncludeInCoarsePages 0 ; r.VolumetricCloud.ShadowMap.RaySampleMaxCount 32 ; r.AllowSubPrimitiveQueries 0 ; r.Velocity.EnableVertexDeformation 0

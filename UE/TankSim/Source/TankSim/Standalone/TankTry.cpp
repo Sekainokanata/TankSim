@@ -1,8 +1,12 @@
 #include "TankTry.h"
 
+#include "../Mechanism/TigerMechanism.h"
+
+#include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
@@ -28,7 +32,17 @@ namespace
 {
 	constexpr double TryWait = 20.0, TryWaitMost = 300.0;      // s, for shaders, plants and sound
 	constexpr double TrySettle = 3.0, TryMeasure = 6.0, TryPicture = 0.5;      // s
+	constexpr double TryMoved = 10.0;                          // s, for the plants around another view
 	const TCHAR* const Plain = TEXT("plain");
+
+	UCameraComponent* VehicleCamera(const UWorld* World)
+	{
+		for (TActorIterator<ATigerMechanism> It(World); It; ++It)
+		{
+			return It->FindComponentByClass<UCameraComponent>();
+		}
+		return nullptr;
+	}
 
 	/** s since somebody used the mouse or the keys, also in other windows; -1: not known. */
 	double SinceInput()
@@ -72,11 +86,25 @@ void UTankTry::OnWorldBeginPlay(UWorld& World)
 		return;
 	}
 	Order.Reset();
-	Order.Add({Plain, {}});
+	Order.Add({Plain, {}, 0});
+	Views.Reset();
+	Views.AddDefaulted();
 	for (const FString& Line : Lines)
 	{
 		FTry Try;
 		FString All;
+		TArray<FString> Words;
+		Line.ParseIntoArrayWS(Words);
+		if (Words.Num() == 7 && Words[0] == TEXT("view"))
+		{
+			FTryView& View = Views.AddDefaulted_GetRef();
+			View.Name = Words[1];
+			View.Place = FVector(FCString::Atod(*Words[2]), FCString::Atod(*Words[3]), FCString::Atod(*Words[4]));
+			View.Yaw = FCString::Atod(*Words[5]);
+			View.Pitch = FCString::Atod(*Words[6]);
+			Order.Add({Plain, {}, Views.Num() - 1});
+			continue;
+		}
 		if (Line.TrimStart().StartsWith(TEXT("#")) || !Line.Split(TEXT("|"), &Try.Name, &All))
 		{
 			continue;
@@ -92,8 +120,9 @@ void UTankTry::OnWorldBeginPlay(UWorld& World)
 				Try.Values.Emplace(Name, Value.TrimStartAndEnd());
 			}
 		}
+		Try.View = Views.Num() - 1;
 		Order.Add(MoveTemp(Try));
-		Order.Add({Plain, {}});
+		Order.Add({Plain, {}, Views.Num() - 1});
 	}
 	if (!FParse::Value(FCommandLine::Get(), TEXT("TankTryOut="), Folder))
 	{
@@ -116,6 +145,26 @@ void UTankTry::OnWorldBeginPlay(UWorld& World)
 	Were.Reset();
 	Began = Since = FPlatformTime::Seconds();
 	Step = EStep::Wait;
+}
+
+/** The mechanism puts its camera in place before, in every frame; the view is taken from it afterwards. */
+void UTankTry::Look()
+{
+	UCameraComponent* const Camera = VehicleCamera(GetWorld());
+	if (!Camera || !Order.IsValidIndex(Now) || Order[Now].View == 0)
+	{
+		return;
+	}
+	const FTryView& View = Views[Order[Now].View];
+	const FRotator Heading(0.0, Usual.Rotator().Yaw, 0.0);
+	FVector Eye = Usual.GetLocation() + Heading.RotateVector(100.0 * FVector(View.Place.X, View.Place.Y, 0.0));
+	FHitResult Hit;
+	if (GetWorld()->LineTraceSingleByObjectType(Hit, Eye + FVector(0.0, 0.0, 10000.0), Eye - FVector(0.0, 0.0, 10000.0), FCollisionObjectQueryParams(ECC_WorldStatic)))
+	{
+		Eye.Z = Hit.ImpactPoint.Z;
+	}
+	Eye.Z += 100.0 * View.Place.Z;
+	Camera->SetWorldLocationAndRotation(Eye, FRotator(View.Pitch, Heading.Yaw + View.Yaw, 0.0));
 }
 
 void UTankTry::Set(const FTry& Try)
@@ -178,9 +227,9 @@ void UTankTry::Write()
 		GEngine->GameViewport->GetViewportSize(Size);
 	}
 	const FString Line = FString::Printf(
-		TEXT("{\"k\": %d, \"name\": \"%s\", \"csv\": \"%02d.csv\", \"frames\": %d, \"ms\": %.4f, \"p99_ms\": %.3f, \"game_ms\": %.3f, \"render_ms\": %.3f, \"gpu_ms\": %.3f, ")
+		TEXT("{\"k\": %d, \"name\": \"%s\", \"view\": \"%s\", \"csv\": \"%02d.csv\", \"frames\": %d, \"ms\": %.4f, \"p99_ms\": %.3f, \"game_ms\": %.3f, \"render_ms\": %.3f, \"gpu_ms\": %.3f, ")
 		TEXT("\"viewport\": \"%.0f x %.0f\", \"input_s_ago\": %.1f, \"unknown\": \"%s\"}\n"),
-		Now, *Order[Now].Name, Now, Frames.Num(), Sum / N, Frames.Num() > 0 ? Frames[FMath::Min(Frames.Num() - 1, Frames.Num() * 99 / 100)] : 0.0,
+		Now, *Order[Now].Name, *Views[Order[Now].View].Name, Now, Frames.Num(), Sum / N, Frames.Num() > 0 ? Frames[FMath::Min(Frames.Num() - 1, Frames.Num() * 99 / 100)] : 0.0,
 		Game / N, Render / N, Gpu / N, Size.X, Size.Y, SinceInput(), *FString::Join(Unknown, TEXT(", ")));
 	FFileHelper::SaveStringToFile(Line, *(Folder / TEXT("tries.jsonl")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append);
 	UE_LOG(LogTankTry, Display, TEXT("%d of %d: %s"), Now + 1, Order.Num(), *Line);
@@ -199,13 +248,17 @@ void UTankTry::Tick(float DeltaTime)
 	case EStep::Wait:
 		if (Time - Began > TryWait && (FShaderPipelineCache::NumPrecompilesRemaining() == 0 || Time - Began > TryWaitMost))
 		{
+			if (const UCameraComponent* const Camera = VehicleCamera(GetWorld()))
+			{
+				Usual = Camera->GetComponentTransform();
+			}
 			Set(Order[Now]);
 			Since = Time;
 			Step = EStep::Settle;
 		}
 		break;
 	case EStep::Settle:
-		if (Time - Since > TrySettle)
+		if (Time - Since > (Now > 0 && Order[Now].View != Order[Now - 1].View ? TryMoved : TrySettle))
 		{
 			Begin();
 			Since = Time;
@@ -248,4 +301,8 @@ void UTankTry::Tick(float DeltaTime)
 		break;
 	}
 	Before = Time;
+	if (Step != EStep::Off)
+	{
+		Look();
+	}
 }
