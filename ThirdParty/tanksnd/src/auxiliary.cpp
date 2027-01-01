@@ -197,11 +197,12 @@ void CoolingFans::init(const AuxParams& P, int stage, uint64_t seed) {
     for (int k = 0; k < K_; ++k) sigma_[k] = sg[size_t(k)];
     nRef_ = F["n_ref"].num(); aAnn_ = F["a_ann"].num(); kAero_ = F["k_aero"].num(); iTail_ = F["i_tail"].num();
     qRef_ = P.p("fan", "ref_flow"); dpRef_ = P.p("fan", "ref_dp");
-    J_ = 2 * P.p("fan", "inertia") + 0.01;
-    cap_ = P.p("fan", "clutch_capacity");
-    aEng_ = std::exp(-1.0 / (P.p("fan", "clutch_ramp") / 3 * FS));
     std::vector<double> fl = P.pa("fan", "ratio_flange");
     flange_[0] = fl[0]; flange_[1] = fl[1];
+    for (FanClutch& c : side_)
+        c.init(F["j_side"].num(), P.p("fan", "clutch_capacity"), P.p("fan", "clutch_ramp"), kAero_, P.p("fan", "coast_torque"), F["w_full"].num());
+    aOver_ = std::exp(-1.0 / (0.005 * FS));
+    over_ = 0;
     lws_ = P.p("fan", "Lws"); peakRatio_ = P.p("fan", "broadband_peak_ratio"); curv_ = P.p("fan", "broadband_curvature");
     gArea_ = P.p("fan", "grille_open_area"); gBar_ = P.p("fan", "grille_bar"); gK_ = P.p("fan", "grille_K");
     split_ = P.p("fan", "split_outlet");
@@ -222,8 +223,6 @@ void CoolingFans::init(const AuxParams& P, int stage, uint64_t seed) {
     gearDyn_ = P.p("fan", "gear_dyn_fraction");
     gearFloor_ = P.p("fan", "gear_stiffness") * P.p("fan", "gear_te") * 1e-6 * 0.05;
     rng_.reseed(seed);
-    for (int s = 0; s < 2; ++s) { side_[s] = Side(); side_[s].eng.a = aEng_; }
-    first_ = true;
     for (int f = 0; f < 4; ++f) {
         Fan& fn = fan_[f];
         fn.phOff = rng_.uniform(0, TWO_PI);
@@ -246,6 +245,7 @@ void CoolingFans::init(const AuxParams& P, int stage, uint64_t seed) {
     bankInit(gbBank_, P.bank("fan_gearbox"), {"mesh1", "mesh2"}, P.rhoC * 0.5);
     fs_[0].name = "fan_gearbox/mesh1"; fs_[1].name = "fan_gearbox/mesh2";
     stage_ = stage == 2 ? 2 : 1;
+    gearFlange_ = flange_[stage_ - 1];
     pendingStage_.store(0);
 }
 
@@ -258,52 +258,18 @@ void CoolingFans::process(const AuxInput& in, double* const* out) {
     for (int s = 0; s < COUNT; ++s) std::fill(out[s], out[s] + n, 0.0);
     if (const int ps = pendingStage_.exchange(0)) stage_ = ps;   // stage switch at the block boundary
     const double iFan = flange_[stage_ - 1] * iTail_;
-    const double dt = 1.0 / 48000.0;
 
-    // --- slip clutch per side (fan._side_dynamics, literal)
+    // --- clutch and run of the fans per side (clutch.py, literal)
     for (int s = 0; s < 2; ++s) {
-        Side& sd = side_[s];
+        FanClutch& c = side_[s];
         for (int k = 0; k < n; ++k) {
-            const double cmd = in.fanClutch[s] ? in.fanClutch[s][k] : 1.0;
-            if (first_) sd.eng.y = cmd;                    // lfilter zi = cmd[0] * a
-            const double engage = sd.eng.tick(cmd);
-            const double wd = we[k] * iFan;
-            if (first_) {
-                sd.wf = engage > 0.5 ? wd : 0.0;
-                sd.locked = engage > 0.5;
-                sd.wdPrev = wd;
-            }
-            const double tcap = cap_ * engage;
-            const double tAero = 2.0 * kAero_ * sd.wf * std::fabs(sd.wf);
-            slip_[s][k] = 0.0;
-            bool done = false;
-            if (sd.locked) {
-                const double tNeed = J_ * (wd - sd.wdPrev) / dt + 2.0 * kAero_ * wd * std::fabs(wd);
-                if (std::fabs(tNeed) <= tcap) {
-                    sd.wf = wd;
-                    sideW_[s][k] = sd.wf;
-                    done = true;
-                } else {
-                    sd.locked = false;
-                }
-            }
-            if (!done) {
-                const double sg = wd >= sd.wf ? 1.0 : -1.0;
-                const double tc = tcap * sg;
-                double wfNew = sd.wf + dt * (tc - tAero) / J_;
-                if (wd != sd.wf && (wd - sd.wf) * (wd - wfNew) <= 0.0 && tcap > 0.0) {
-                    wfNew = wd;
-                    sd.locked = true;
-                }
-                slip_[s][k] = std::fabs(tc * (wd - sd.wf));
-                sd.wf = wfNew;
-                sideW_[s][k] = sd.wf;
-            }
-            sd.wdPrev = wd;
-            if (s == 1) {}  // first_ is cleared after both sides
+            c.step(we[k] * iFan, in.fanClutch[s] ? in.fanClutch[s][k] : 1.0);
+            sideW_[s][k] = c.w;
+            slip_[s][k] = c.slip;
+            torque_[s][k] = c.torque;
+            taken_[k] = (s && taken_[k]) || c.taken;
         }
     }
-    first_ = false;
 
     const double p2half = P_->rhoC / (2 * PI);
     const double so = std::sqrt(split_), si = std::sqrt(1 - split_);
@@ -403,13 +369,20 @@ void CoolingFans::process(const AuxInput& in, double* const* out) {
         const double sl = slip_[0][k] + slip_[1][k];
         const double pcl = std::sqrt(P_->rhoC * clutchNoise_ * sl / (4 * PI));
         og[k] = clutchBp_.tick(rng_.normal()) * pcl;
-        phSh_ += we[k] * flange_[stage_ - 1];
+        // out of the clutch the gears run down with the fans: as if an engine of this speed drove them
+        if (taken_[k]) gearFlange_ = flange_[stage_ - 1];
+        const double wg = taken_[k] ? we[k] : 0.5 * (sideW_[0][k] + sideW_[1][k]) / (iTail_ * gearFlange_);
+        phSh_ += wg * gearFlange_;
         const double phS = phSh_ / FS / (2 * PI);
         const double phM = phS * shaftToMain_;
         const double wm = 0.5 * (sideW_[0][k] + sideW_[1][k]);
-        const double tSide = 2 * kAero_ * wm * wm;
+        // they carry what the fans take; while the clutch slips or is out, what it passes on (eased over 5 ms)
+        const double tFans = 2 * kAero_ * wm * wm;
+        const double now = taken_[k] ? 0.0 : 0.5 * (std::fabs(torque_[0][k]) + std::fabs(torque_[1][k])) - tFans;
+        over_ = now + (over_ - now) * aOver_;
+        const double tSide = tFans + over_;
         const double Fd = gearDyn_ * (2 * tSide / r50) + gearFloor_;
-        const double run = clip(std::fabs(we[k]) / 50.0, 0, 1);
+        const double run = clip(std::fabs(wg) / 50.0, 0, 1);
         f1_[k] = Fd * (std::cos(zs_ * 2 * PI * phS + pe_[0]) + 0.35 * std::cos(2 * zs_ * 2 * PI * phS + pe_[1])) * run;
         f2_[k] = Fd * (std::cos(zf_ * 2 * PI * phM + pe_[2]) + 0.35 * std::cos(2 * zf_ * 2 * PI * phM + pe_[3])) * run;
     }

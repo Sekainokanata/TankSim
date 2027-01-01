@@ -90,7 +90,12 @@ namespace TankVehicleSound
 		void SetSqueal(int State, double GainDb) { tanksnd_vehicle_set_squeal(Vehicle, State, GainDb); }
 		/** A projectile arrives. False without the data or when there are too many at a time. */
 		bool Impact(const tanksnd_hit& Hit) { return tanksnd_vehicle_hit(Vehicle, &Hit) == 0; }
-		void SetFanStage(int Stage) { tanksnd_vehicle_set_fan_stage(Vehicle, Stage); }
+		/** Stage 1 or 2 of the cooling fans; 0: their clutches are out, they run down and are silent. */
+		void SetFanStage(int Stage)
+		{
+			if (Stage > 0) { tanksnd_vehicle_set_fan_stage(Vehicle, Stage); }
+			tanksnd_vehicle_set_fans(Vehicle, Stage > 0 ? 1 : 0);
+		}
 		bool SetHatches(const char* State, double FadeSeconds = 0.3);
 		void SetHeadset(bool bOn);
 		/** TANKSND_ENGINE_*: only while the host moves the vehicle (tanksnd_vehicle_follow). */
@@ -111,7 +116,8 @@ namespace TankVehicleSound
 			double CrankAngle = 0.0;          // 0..720, as AEngineCrankDriver
 			double Speed = 0.0;               // m/s
 			double Pose[3] = {0.0, 0.0, 0.0}; // x, y (m), yaw (rad, + = left), tanksnd world
-			int Gear = 0, FanStage = 1;
+			int Gear = 0, FanStage = 1;       // stage 0: clutches out
+			double FanSpeed = 0.0;            // rad/s, of the fans on the left
 			long long FiredCount = 0;
 		};
 		const FState& State() const { return Heard; }

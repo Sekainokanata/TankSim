@@ -124,9 +124,13 @@ v1(PC の D:\TankSim、コミット ad936a4)の中身はクラウドから見え
 - 変速の手順のイベント(レバー、弁、ドグ、シンクロなど)は `tanksnd_drivetrain_event` で取れる
   (画面の表示や振動に使える)。
 - 2026-12-18(API 5、本拠レビュー v4 の 4): 冷却ファンの段を走行中に替えられる。`tanksnd_drivetrain_set_fan_stage(t, 1|2)` で
-  補機のクランクトルク(ファン 4 基の分)の係数が段 1 の 0.001026 から段 2 の 0.003463 N·m·s²(1.5³ = 3.375 倍)になる。
+  補機のクランクトルク(ファン 4 基の分)の係数が段 1 の 0.000831 から段 2 の 0.002806 N·m·s²(2027-01-01 に風量を走りの計算にそろえた。前は 0.001026 と 0.003463)(1.5³ = 3.375 倍)になる。
   初期値は段 1(`drivetrain.yaml` aux_load.fan_stage を焼いた値)。どのスレッドから呼んでもよく、次の `tanksnd_drivetrain_process` の頭で効く。
   今の段は `tanksnd_drivetrain_fan_stage`。**補機の `tanksnd_aux_set_fan_stage` にも同じ段を渡す**(音と負荷が別々の部品なので)。
+- 2027-01-01(API 20): 冷却ファンのクラッチ。`tanksnd_drivetrain_set_fans(t, 0|1)` で切る・つなぐ(初期値 1)。どのスレッドからでもよく、次の process の頭で効く。
+  切ると補機のクランクトルクのファンの分がレバーの動く 0.35 s で抜け、つなぐとファンが回転に追いつくまで滑りクラッチの伝えるトルクが掛かる。
+  今のファンの速さは `tanksnd_drivetrain_fan_speed`(rad/s)、クランクが受けるトルクは `tanksnd_drivetrain_fan_load`。
+  部品を別々に使うときは、補機の `fan_clutch`(毎標本)にも同じ 0/1 を渡す。車両まるごと(`tanksnd_vehicle_*`)なら `tanksnd_vehicle_set_fans` の 1 回で両方に届く。
 
 ### 補機
 - 入力: エンジン角速度 [rad/s](毎標本、必須)、左右のファンのクラッチ(0〜1、無ければつながった状態)、
@@ -138,7 +142,7 @@ v1(PC の D:\TankSim、コミット ad936a4)の中身はクラウドから見え
   (古い呼び出しは切れた状態・0° になる)。止まって 400 ブロック(約 2 s)たつと計算しない。計算量は鳴っている間 1.8 %。
 - 2026-12-18(API 5、本拠レビュー v4 の 4): `tanksnd_aux_set_fan_stage(a, 1|2)` は走行中に呼んでよい(以前はエンジンを止めてから)。
   どのスレッドからでもよく、次の `tanksnd_aux_process` の頭で段が替わる。そのブロックの境でフランジの比が 1 ↔ 1.5 に一度に変わり、
-  左右のすべりクラッチが滑ってファンを新しい速さへ運ぶ(2500 rpm で 1 → 2 は約 0.25 s、2 → 1 は約 0.13 s。滑っている間はクラッチのすべりの音)。
+  左右のすべりクラッチが滑ってファンを新しい速さへ運ぶ(2500 rpm で 1 → 2 は約 0.3 s、2 → 1 は約 0.17 s。滑っている間はクラッチのすべりの音)。
   初期値は `tanksnd_aux_create` の fan_stage(1 を渡す)。今の段は `tanksnd_aux_fan_stage`。駆動系の `tanksnd_drivetrain_set_fan_stage` にも同じ段を渡す。
   UE からは、例えば部品のプロパティ「ファンの段」が変わったら両方を呼ぶ。
 
@@ -338,7 +342,7 @@ tank_weapon_sound の blast.py・shock.py・dsp.bl_event・gunmech.recoil_sim �
   Steam Audio をまだ入れていないので仮に使う。
 - 車内: §10 の焼いた伝達関数。車体を伝わる力(エンジンと変速機の取付、腕の軸受、トーションバー、起動輪)と
   機関室の中のエンジン本体の音も入る。このために、履帯の接触力・取付の力・エンジンのトルクを C API に出した。
-- 冷却ファンの段は `tanksnd_vehicle_set_fan_stage` 1 回で、負荷と音の両方が替わる。
+- 冷却ファンの段は `tanksnd_vehicle_set_fan_stage`、クラッチの入・切は `tanksnd_vehicle_set_fans`(API 20)の 1 回で、負荷と音の両方が替わる。
 - 設定は `data/vehicle_mix.json`(`tools/bake_vehicle_mix.py`)。車内の yaml・座標・伝搬の設定・気筒の間隔などを変えたら焼き直す。
 - Python と違うところ: 車外の「機関室からの漏れ」に、代用の動弁の音の代わりにエンジン本体の音を入れた。砲手のペダルは 0.05 s でならす
   (Python の車内の場面は階段状なので、旋回の始めと終わりの砲塔の殻の音は Python のほうが 1.6〜4.4 dB 大きい)。
@@ -447,3 +451,9 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
 - 2027-01-01(API は 19 のまま): 主砲の爆風が、閉めた車内へ 7 つのすき間から入る(`docs/gun_inside_2027-01-01.md`)。呼び方は変わらない。`data/gun_shot.json`・`gun_shot.i16`(LFS)を
   ライブラリと一緒に入れ替える。`data/interior` に点が 6 つ要る: `python tools/bake_interior.py --add`(乗員 1 人・状態 1 つで約 2 分、ほとんどは音源の一覧作り)。
   「these points are somewhere else now」と出て止まったら、全部を焼き直す。足すまでは、装填手のハッチからの分だけが鳴る。
+- 2027-01-01(API 20): 冷却ファンのクラッチ(`tools/tank_aux_sound/作業メモ_2027-01-01_ファンのクラッチ.md`)。
+  - `tanksnd_vehicle_set_fans(v, 0|1)` で切る・つなぐ。何も呼ばなければつながったままで、1 標本も違わない。今の状態は `tanksnd_vehicle_fans(v)`。
+  - 切るとファンと、その歯車(かさ歯車も)が惰性で回って止まり、羽根の音・風の音・歯車の音が全部消える。つなぐと滑りクラッチがファンを回転まで連れて行く。
+  - `tanksnd_vehicle_fan_speed(v, 0|1)` は左・右のファンの今の速さ [rad/s]。見た目の回転はこれに合わせると、音と止まり方がそろう。
+  - ホストに付いて走るとき(`tanksnd_vehicle_follow`)は、ファンの負荷はホストの燃料にもう入っているので、ライブラリは v1 の負荷に足さない。ホストは燃料の計算からファンの分を抜くだけでよい。
+  - `data/auxiliary.json` と `data/drivetrain.json` に欄が増えた。ライブラリと data を同じコミットでそろえる(古い data では読み込みに失敗する)。`data/interior` は焼き直さなくてよい。

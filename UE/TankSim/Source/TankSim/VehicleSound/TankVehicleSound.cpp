@@ -94,7 +94,8 @@ namespace TankVehicleSound
 		const tanksnd_drivetrain* D = tanksnd_vehicle_drivetrain(Vehicle);
 		S.Speed = tanksnd_drivetrain_vehicle_speed(D)[BlockSize - 1];
 		S.Gear = tanksnd_drivetrain_gear(D);
-		S.FanStage = tanksnd_vehicle_fan_stage(Vehicle);
+		S.FanStage = tanksnd_vehicle_fans(Vehicle) ? tanksnd_vehicle_fan_stage(Vehicle) : 0;
+		S.FanSpeed = tanksnd_vehicle_fan_speed(Vehicle, 0);
 		tanksnd_vehicle_pose(Vehicle, S.Pose);
 	}
 

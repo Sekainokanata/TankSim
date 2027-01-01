@@ -188,6 +188,18 @@ def aux_load_coeffs(fan_stage=None, clutch=None):
     return kf, gp, AP("generator", "cut_in_engine_rpm"), gnl
 
 
+def fan_clutch():
+    """The clutch of the cooling fans and their run after it, one side (../tank_aux_sound/auxsound/clutch.py)."""
+    _aux_module()
+    import importlib
+    return importlib.import_module("auxsound.clutch")
+
+
+CLUTCH = fan_clutch()
+_fan_step = CLUTCH.step
+FAN_TAKEN, FAN_TORQUE = CLUTCH.TAKEN, CLUTCH.TORQUE
+
+
 def aux_torque(rpm, p=None):
     """Crank torque (N m) of the auxiliaries along an rpm series, as the chain computes it."""
     if p is None:
@@ -266,7 +278,7 @@ def _mu(vsurf, muk, mus, vs, slope):
 
 
 @njit(cache=True)
-def step_block(st, p, c0, c1, n, rec, i0, tq_rpm, tq_nm, rng_cyl):
+def step_block(st, p, c0, c1, n, rec, i0, tq_rpm, tq_nm, rng_cyl, fan_st, fan_q, fan_in, fan_ratio, fan_eff):
     dt = 1.0 / 48000.0
     th = st[0:9]
     om = st[9:18]
@@ -325,7 +337,11 @@ def step_block(st, p, c0, c1, n, rec, i0, tq_rpm, tq_nm, rng_cyl):
             st[S_GENON] = 0.0
         T_aux = 0.0
         if om[0] > 1.0:
-            T_aux = p[K_AUX_FAN] * om[0] * om[0]
+            # while the clutch takes the fans along or lets them go (fan_st, 2027-01-01): what it passes on
+            if fan_st[FAN_TAKEN] > 0.5:
+                T_aux = p[K_AUX_FAN] * om[0] * om[0]
+            else:
+                T_aux = 2.0 * fan_st[FAN_TORQUE] * fan_ratio / fan_eff
             if st[S_GENON] > 0.5:
                 T_aux += p[K_AUX_GEN_P] / om[0]
             else:
@@ -455,6 +471,7 @@ def step_block(st, p, c0, c1, n, rec, i0, tq_rpm, tq_nm, rng_cyl):
         for d in range(9):
             om[d] += dt * T[d] / J[d]
             th[d] += dt * om[d]
+        _fan_step(fan_st, fan_q, om[0] * fan_ratio, fan_in)
         # ---------------- record
         row = rec[i0 + k]
         row[0] = om[0]; row[1] = om[1]; row[2] = om[2]; row[3] = om[3]; row[4] = om[4]
@@ -486,6 +503,9 @@ class Chain:
         self.st[S_OM + 1] = self.st[S_OM + 0]
         self.st[S_OM + 2] = self.st[S_OM + 0]
         self.st[S_TH + 5] = 0.0
+        self.fan_st = np.array(CLUTCH.START)
+        self.fan_in = 1.0
+        self.fan_stage = int(P("aux_load", "fan_stage"))
         rng = np.random.default_rng(seed)
         self.rng_cyl = np.concatenate([rng.normal(0, 1, 6), rng.uniform(0, 2 * np.pi, 6)])
 
@@ -500,13 +520,19 @@ class Chain:
         """Cooling fan stage (1 = 1:1, 2 = 1:1.5; D 656/21 p.82) switched while running
         (review v4, 2026-12-18): only the fans' crank torque coefficient changes. The fans'
         own slip clutches (tank_aux_sound fan.py) carry the speed change; their slip is not
-        a crank load here (aux_load uses the steady fan power, as before)."""
+        a crank load here (aux_load uses the steady fan power, as before), unless they
+        are just being taken along (set_fans)."""
         stage = 2 if int(stage) == 2 else 1
         self.p[K_AUX_FAN] = aux_load_coeffs(fan_stage=stage)[0]
         self.fan_stage = stage
 
+    def set_fans(self, on):
+        """The clutch of the cooling fans in / out (2027-01-01), as tanksnd_drivetrain_set_fans."""
+        self.fan_in = 1.0 if on else 0.0
+
     def run(self, c0, c1, rec, i0, n):
-        step_block(self.st, self.p, c0, c1, n, rec, i0, TQ_RPM, TQ_NM, self.rng_cyl)
+        step_block(self.st, self.p, c0, c1, n, rec, i0, TQ_RPM, TQ_NM, self.rng_cyl, self.fan_st, CLUTCH.PARAMS,
+                   self.fan_in, CLUTCH.drive_ratio(self.fan_stage), float(_aux_module().ETA_DRIVE))
 
     # helpers for the sequencer
     def w(self, i):

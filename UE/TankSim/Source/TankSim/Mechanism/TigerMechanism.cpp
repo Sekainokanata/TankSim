@@ -953,9 +953,19 @@ void ATigerMechanism::Advance(float Seconds)
 		Channels[RingChannels[K]] = bStays ? RingsTo[K] : Out + RingsTo[K] * Part(Shift, 0.8, 1.0);
 	}
 	Channels[ChCrank] += Crank;
-	// the slipping clutch takes the fans along in about a second, they run out in some more: both guesses
-	FansTurn = FMath::Clamp(FansTurn + (bFans ? Dt / 1.0 : -Dt / 4.0), 0.0, 1.0);
-	Channels[ChFan] += Crank * FansTurn * FanStages[FMath::Clamp(FanStage, 1, 2) - 1];
+	// The slipping clutch takes the fans along and they run out again as the sound has it; where it does not run, in about the same time.
+	const double FanGear = FanStages[FMath::Clamp(FanStage, 1, 2) - 1];
+	if (Hearing != ETigerHearing::Off && TimeScale >= 0.999f && Sound->bReady && Sound->EngineRpm > 100.f)
+	{
+		constexpr double FanOverShaft = 124.0 / 110.0 * 70.0 / 66.0;              // D 656/21, as in build_rig.py
+		FansTurn = FMath::Clamp(Sound->FanSpeed / (Sound->EngineRpm * UE_DOUBLE_PI / 30.0 * FanGear * FanOverShaft), 0.0, 1.0);
+		FansTurn = bFans && FansTurn > 0.97 ? 1.0 : FansTurn;                     // the sound is a little behind
+	}
+	else
+	{
+		FansTurn = FMath::Clamp(FansTurn + (bFans ? Dt / 3.0 : -Dt / 10.0), 0.0, 1.0);
+	}
+	Channels[ChFan] += Crank * FansTurn * FanGear;
 
 	StepTurret(Dt, WasShaft);
 	const FVector2D Hands = Crew ? Crew->Turn(Dt) : FVector2D::ZeroVector;       // of the gunner at the sight
@@ -1512,7 +1522,7 @@ void ATigerMechanism::SendSound(float Seconds)
 		M.Input.driver.throttle = Drive.FuelToTurn(EffectiveRpm(), FansOn(), bHasHeat ? Heat.ColdDrag : 0.0);
 		M.Input.driver.clutch_pedal = bGearChange && Shift < 1.0 ? 1.0 : 0.0;
 		M.Input.driver.steer = DriveSound::SteerOf(static_cast<int32>(ShownSteer));
-		M.FanStage = FanStage;
+		M.FanStage = FansOn();
 	}
 	M.Motion.drive.jump = bSoundJump ? 1 : 0;
 	bSoundJump = false;

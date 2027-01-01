@@ -8,7 +8,7 @@
 // options (before the events): fps=<mean> (55)  jitter=<0..1> (0.4)  view=chase|side|far|driver (chase; far: 200 m to the left)
 //         lift=1 (the played file with the quiet parts turned up)  groups=<mask>  azimuth=<deg> elevation=<deg> (turret and gun when it fires, 0)
 //         squeal=dry|wet|mud[:<dB>] (off)
-// events: t=<s> with any of cruise=<km/h> (throttle to hold it, 0: off) throttle= brake= gear= steer= hold= auto= home=1 fire=1 coax=0|1, bow=0|1 (triggers of the machine guns) belt=<s> (until a new
+// events: t=<s> with any of cruise=<km/h> (throttle to hold it, 0: off) throttle= brake= gear= steer= hold= auto= fan=0|1|2 home=1 fire=1 coax=0|1, bow=0|1 (triggers of the machine guns) belt=<s> (until a new
 // belt lies in the coaxial one) hit=<Sprgr|Pzgr39|sS>:<x>:<y> (a shell bursts there, a bullet flies on) engine=0|1 (off, starter)
 // crank=0|1 lever=1 (engine off: two men at the hand crank, the lever of the inertia starter) end=1, as
 // sim/drive_check
@@ -146,7 +146,7 @@ int main(int Argc, char** Argv)
 
 	std::FILE* Csv = std::fopen((std::string(Argv[4]) + ".csv").c_str(), "w");
 	if (!Csv) { return 1; }
-	std::fprintf(Csv, "t,x,game_t,game_rpm,rpm,game_gear,gear,game_speed,speed,game_torque,torque,fuel,load,clutch,prop_torque,brake,yaw_rate,rise_l1,rate_l1,load_l1,stop_l1,peak,ms,blows,due,hits,wrong_hits,slide,accel_x\n");
+	std::fprintf(Csv, "t,x,game_t,game_rpm,rpm,game_gear,gear,game_speed,speed,game_torque,torque,fuel,load,clutch,prop_torque,brake,yaw_rate,rise_l1,rate_l1,load_l1,stop_l1,peak,ms,blows,due,hits,wrong_hits,slide,accel_x,fans\n");
 
 	constexpr int N = TANKSND_BLOCK;
 	const double Block = static_cast<double>(N) / TANKSND_SAMPLE_RATE;
@@ -162,7 +162,7 @@ int main(int Argc, char** Argv)
 	const float FullScale = Playback.bInside ? 200.f : 50.f;      // of the level Tiger131
 	FInput Input;
 	double Cruise = 0, Shift = 0, Since = 0, End = 1e9, Game = 0, Heard = 0;
-	double WasOff = 0;
+	double WasOff = 0, FanGear = 1;
 	bool bAuto = false, bJump = true, bOpen = true, bFires = false, bCoax = false, bBow = false;
 	FHandCrank Crank;
 	int Engine = TANKSND_ENGINE_RUN, Blows = 0, Due = 0, Hits = 0, WrongHits = 0;
@@ -185,6 +185,7 @@ int main(int Argc, char** Argv)
 			else if (Key == "brake") { Input.Brake = X; }
 			else if (Key == "steer") { Input.Steer = static_cast<int>(X); }
 			else if (Key == "gear") { Input.Gear = static_cast<int>(X); Shift = 0.8; }
+			else if (Key == "fan") { Input.FanStage = static_cast<int>(X); FanGear = X > 1 ? 1.5 : X > 0 ? 1 : FanGear; }
 			else if (Key == "hold") { Input.bHold = X != 0; }
 			else if (Key == "auto") { bAuto = X != 0; }
 			else if (Key == "home") { Drive->Place(0, 0, 0, Ground); bJump = true; }
@@ -283,6 +284,7 @@ int main(int Argc, char** Argv)
 			float L[N], R[N];
 			tanksnd_vehicle_follow(Sound->Get(), &Now.Motion);
 			const auto T0 = std::chrono::steady_clock::now();
+			Sound->SetFanStage(Now.FanStage);
 			if (Engine != Now.Engine) { Sound->SetEngine(Now.Engine, Now.HandCrankRpm); Engine = Now.Engine; }
 			if (Now.bFires && !Sound->Fire(Now.Shot)) { std::fprintf(stderr, "no data of the gun\n"); return 1; }
 			if (!Sound->SetCoax(Now.Coax.bFires, Now.Coax.BeltChange, Now.Shot.elevation)
@@ -327,13 +329,14 @@ int main(int Argc, char** Argv)
 				WrongHits += std::fabs(Hit - Hardest[K]) > 1e-9;
 			}
 			for (int K = 0; K < 16; ++K) { Slide += W.slide[K / 8][K % 8]; }
-			std::fprintf(Csv, "%.5f,%.4f,%.5f,%.2f,%.2f,%d,%d,%.4f,%.4f,%.1f,%.1f,%.4f,%.4f,%.3f,%.1f,%.3f,%.4f,%.5f,%.4f,%.3f,%.0f,%.4f,%.3f,%d,%d,%d,%d,%.4f,%.2f\n", Heard, W.pose[0], Now.Time,
+			std::fprintf(Csv, "%.5f,%.4f,%.5f,%.2f,%.2f,%d,%d,%.4f,%.4f,%.1f,%.1f,%.4f,%.4f,%.3f,%.1f,%.3f,%.4f,%.5f,%.4f,%.3f,%.0f,%.4f,%.3f,%d,%d,%d,%d,%.4f,%.2f,%.4f\n", Heard, W.pose[0], Now.Time,
 				W.drive.crank * 30 / Pi, tanksnd_drivetrain_engine_omega(Chain)[N - 1] * 30 / Pi, W.drive.gear, tanksnd_drivetrain_gear(Chain),
 				(W.drive.sprocket[0] + W.drive.sprocket[1]) / 2 * P.Pitch * P.SprocketTeeth / (2 * Pi), tanksnd_drivetrain_vehicle_speed(Chain)[N - 1],
 				Drive->EngineTorque, Mean(tanksnd_drivetrain_engine_torque(Chain)), Now.Input.driver.throttle, tanksnd_drivetrain_v1_load(Chain)[N - 1],
 				1 - Now.Input.driver.clutch_pedal, Mean(tanksnd_drivetrain_propshaft_torque(Chain)), Now.Input.driver.brake_l,
 				tanksnd_drivetrain_yaw_rate(Chain)[N - 1], W.wheel_rise[0][0], W.wheel_rate[0][0], W.wheel_load[0][0], W.stop_force[0][0], Peak, Ms,
-				Blows, Due, Hits, WrongHits, Slide / 16, W.accel[0]);
+				Blows, Due, Hits, WrongHits, Slide / 16, W.accel[0],
+				Sound->State().FanSpeed / (Sound->State().Rpm * Pi / 30 * FanGear * 124 / 110 * 70 / 66));       // as TigerMechanism turns them
 		}
 	}
 	std::fclose(Csv);

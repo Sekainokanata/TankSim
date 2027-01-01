@@ -12,6 +12,8 @@
 #include <vector>
 
 #include "check.hpp"
+#include "tanksnd/auxiliary.hpp"
+#include "tanksnd/drivetrain.hpp"
 #include "tanksnd/tanksnd_c.h"
 
 #if defined(__GNUC__) && !defined(__clang__)
@@ -556,6 +558,158 @@ int main() {
         CHECK(std::fabs(tanksnd_drivetrain_track_pull(tanksnd_vehicle_drivetrain(A), 0)) < 4e5, "pull of the sprocket");
         tanksnd_vehicle_destroy(A);
         tanksnd_vehicle_destroy(B);
+    }
+    // the clutch of the cooling fans (API 20)
+    {
+        const double w0 = 3.14159265358979323846 / 30, ratio = 124.0 / 110 * 70 / 66;
+        // what the fans do is one thing for the load and for the sound: the same speed, sample for sample; out, every
+        // sound of theirs is zero once they stand, the load at once; nothing clicks, however it is switched
+        tanksnd::dt::DrivetrainParams Q;
+        Q.load(tanksnd::Json::load(root + "/data/drivetrain.json"));
+        auto T = std::make_unique<tanksnd::dt::DrivetrainSim>();
+        auto block = std::make_unique<tanksnd::dt::DrivetrainBlock>();
+        T->init(Q, 0, 2000);
+        auto fans = std::make_unique<tanksnd::auxil::CoolingFans>();
+        tanksnd::auxil::AuxParams P;
+        P.load(tanksnd::Json::load(root + "/data/auxiliary.json"));
+        fans->init(P, 1, 11);
+        constexpr int S = tanksnd::auxil::CoolingFans::COUNT;
+        std::vector<std::vector<double>> of(static_cast<size_t>(S), std::vector<double>(N));
+        double* pf[S];
+        for (size_t i = 0; i < size_t(S); ++i) pf[i] = of[i].data();
+        std::vector<double> lever(N, 1.0);
+        double apart = 0, steepest = 0, steady = 0, loud = 0, least = 1e9, most = 0, last[S] = {}, clock = 0;
+        int rest = -1, back = -1;
+        tanksnd::dt::Motion m;
+        m.jump = true;
+        auto speed = [&] { return T->chain().fans().w; };
+        auto load = [&] { return T->chain().fanLoad(); };
+        auto run = [&](double rpm, double seconds, bool watch) {
+            loud = 0;
+            for (int b = 0; b < int(seconds * 48000 / N); ++b, clock += N / 48000.0) {
+                tanksnd::dt::DriverInput di;
+                di.throttle = 0.15;
+                m.crank = rpm * w0;
+                T->processBlock(di, *block, &m);
+                m.jump = false;
+                std::fill(lever.begin(), lever.end(), T->fansIn() ? 1.0 : 0.0);
+                if (fans->stage() != T->fanStage()) fans->setStage(T->fanStage());
+                tanksnd::auxil::AuxInput ai;
+                ai.engineRadPerSec = block->rec.v[tanksnd::dt::R_W0];
+                ai.fanClutch[0] = ai.fanClutch[1] = lever.data();
+                fans->process(ai, pf);
+                apart = std::max({apart, std::fabs(speed() - fans->sideW(0)[N - 1]), std::fabs(fans->sideW(0)[N - 1] - fans->sideW(1)[N - 1])});
+                for (size_t i = 0; i < size_t(S); ++i) for (double x : of[i]) {
+                    if (clock > 0.1) (watch ? steepest : steady) = std::max(watch ? steepest : steady, std::fabs(x - last[i]));
+                    last[i] = x;
+                    loud = std::max(loud, std::fabs(x));
+                }
+                least = std::min(least, load()); most = std::max(most, load());
+                if (rest < 0 && speed() == 0) rest = b;
+                if (back < 0 && std::fabs(speed() / (rpm * w0 * ratio * (T->fanStage() == 2 ? 1.5 : 1)) - 1) < 5e-3) back = b;
+            }
+        };
+        run(2000, 1, false);
+        T->setFanStage(2); run(2000, 3, false);                // the loudest steady state: the yardstick
+        const double full2 = load();
+        T->setFanStage(1); run(2000, 3, true);
+        const double full = load();
+        CHECK(std::fabs(full2 / full - 3.375) < 0.05, "load of the two stages %.1f, %.1f N m", full, full2);
+        rest = -1; T->setFans(false); least = 1e9; run(2000, 14, true);
+        const double stop = rest * N / 48000.0;
+        CHECK(rest > 0 && stop > 3 && stop < 13.5 && load() < 1e-9 && least >= 0, "out: they stand after %.1f s, load %.2g N m", stop, load());
+        run(2000, 1, true);
+        CHECK(loud < 1e-12, "out: no sound of the fans is left (%.2g)", loud);
+        back = -1; most = 0; T->setFans(true); run(2000, 4, true);
+        const double start = back * N / 48000.0;
+        CHECK(back > 0 && start < 3 && most > 1.2 * full && most < 2 * full && std::fabs(load() / full - 1) < 0.01,
+              "in: up to speed after %.1f s, load up to %.0f N m, then %.1f", start, most, load());
+        for (int i = 0; i < 24; ++i) {                                              // again and again, the stage in between
+            T->setFans(i % 2);
+            if (i % 3 == 0) T->setFanStage(1 + i / 3 % 2);
+            run(2000, 0.11 + 0.07 * (i % 5), true);
+        }
+        CHECK(steepest <= 1.1 * steady, "no step in their sound: %.3g from sample to sample, %.3g steadily in stage 2", steepest, steady);
+        // the engine stops and starts, the stage is changed while it stands, with the clutch out and in
+        T->setFanStage(1); T->setFans(true);
+        run(800, 6, true); run(0, 1, true);
+        CHECK(speed() < 0.5 && load() == 0, "the engine stands: so do the fans (%.2g rad/s)", speed());
+        T->setFans(false); run(0, 0.5, true);
+        T->setFanStage(2); run(0, 0.5, true); run(800, 2, true); run(800, 0.5, true);
+        CHECK(speed() == 0 && loud < 1e-12 && load() == 0, "it starts with the clutch out: they stand (%.2g rad/s, %.2g)", speed(), loud);
+        T->setFans(true); run(800, 6, true);
+        CHECK(std::fabs(speed() / (800 * w0 * ratio * 1.5) - 1) < 0.01, "in again: the stage set meanwhile");
+        T->setFans(false); run(0, 20, true);
+        CHECK(speed() == 0, "out and the engine off: they run down");
+        T->setFans(true); run(0, 1, true); run(800, 6, true);
+        CHECK(std::fabs(speed() / (800 * w0 * ratio * 1.5) - 1) < 0.01, "in before the start: the engine takes them along (%.1f rad/s)", speed());
+        CHECK(apart == 0, "load and sound have one speed of the fans (%.2g rad/s apart)", apart);
+        REPORT("cooling fans at 2000 rpm, stage 1: at rest %.1f s after the clutch is out, up to speed %.1f s after it is in; load %.0f N m, %.0f at most while it slips",
+               stop, start, full, most);
+
+        // the whole vehicle behind a host: the switch reaches both; the engine's load is the host's (its fuel has the fans in
+        // it, they do not count twice); the rest stays as it was; three frames as one; no allocation
+        std::vector<float> l[3], r(N);
+        double share[3] = {}, fan[3] = {}, turn[3] = {};
+        int ins[3] = {};
+        for (int q = 0; q < 3; ++q) {                                               // in; out, and in after 250 blocks; the same with three frames
+            tanksnd_vehicle* F = tanksnd_vehicle_create(D, 0, 800, 7, err, sizeof err);
+            tanksnd_vehicle_hold_pose(F, 1);
+            tanksnd_vehicle_listener near{};
+            near.pos[0] = -2; near.pos[1] = 20; near.pos[2] = 1.6; near.left[0] = 1;
+            tanksnd_vehicle_input vi{};
+            vi.driver.throttle = 0.2;
+            tanksnd_vehicle_motion vm{};
+            vm.drive.crank = 800 * w0;
+            for (int s = 0; s < 2; ++s) for (int i = 0; i < 8; ++i) vm.wheel_load[s][i] = 3e4;
+            const int frames = q == 2 ? 3 : 1, blocks = 400;
+            tanksnd_vehicle_separate_auxiliaries(F, q == 2);
+            l[q].assign(size_t(blocks * N), 0.f);
+            float silent[N] = {};
+            const long before = g_allocs.load();
+            for (int b = 0; b < blocks + frames - 1; ++b) {
+                if (q && (b == 0 || b == 250)) tanksnd_vehicle_set_fans(F, b > 0);
+                tanksnd_vehicle_follow(F, &vm);
+                if (b < blocks) tanksnd_vehicle_begin(F, b % frames, &vi);
+                if (q == 2 && b >= 1 && b <= blocks) tanksnd_vehicle_auxiliaries(F, (b - 1) % 3);
+                const int o = b - frames + 1;
+                if (o < 0) continue;
+                tanksnd_vehicle_render(F, o % frames, silent, silent, silent, &near, &l[q][size_t(o * N)], r.data());
+                if (o == 245) { turn[q] = tanksnd_vehicle_fan_speed(F, 0) + tanksnd_vehicle_fan_speed(F, 1) + tanksnd_vehicle_fan_speed(F, 2); ins[q] = tanksnd_vehicle_fans(F); }
+                if (o < 150 || o >= 245) continue;
+                share[q] = tanksnd_vehicle_v1_load(F, o % frames)[N - 1];
+                for (int i = 0; i < tanksnd_vehicle_emitter_count(F); ++i)
+                    if (!std::strncmp(tanksnd_vehicle_emitter_name(F, i), "fan", 3))
+                        for (int k = 0; k < N; ++k) fan[q] = std::max(fan[q], double(std::fabs(tanksnd_vehicle_emitter_dry(F, i)[k])));
+            }
+            CHECK(g_allocs.load() == before, "no allocation when the fans are switched");
+            CHECK(ins[q] == !q && tanksnd_vehicle_fans(F) == 1, "in or out");
+            CHECK(!q || (tanksnd_vehicle_fan_speed(F, 0) > 5 && tanksnd_vehicle_fan_speed(F, 0) < 90), "they come up to speed: %.0f rad/s", tanksnd_vehicle_fan_speed(F, 0));
+            tanksnd_vehicle_destroy(F);
+        }
+        auto level = [](const std::vector<float>& x) { return 20 * std::log10(rms({x.begin() + 150 * N, x.begin() + 245 * N}, 0) / 2e-5); };
+        REPORT("vehicle without its exhaust at 20 m, 800 rpm: %.1f dB with the fans, %.1f without", level(l[0]), level(l[1]));
+        CHECK(fan[0] > 0.01 && fan[1] == 0, "the fans are out of the sound (%.2g, %.2g)", fan[0], fan[1]);
+        CHECK(std::fabs(turn[0] / (2 * 800 * w0 * ratio) - 1) < 0.01 && turn[1] == 0, "their speed for the eye");
+        CHECK(std::fabs(share[1] - share[0]) < 2e-3, "behind a host the load of the engine is the host's: %.4f, %.4f", share[0], share[1]);
+        CHECK(l[1] == l[2], "the fans out, with three frames and apart: the same samples");
+
+        // without a host the engine here has less to do
+        double own[2];
+        std::vector<std::vector<float>> od(static_cast<size_t>(tanksnd_drivetrain_source_count()), std::vector<float>(N));
+        std::vector<float*> pd;
+        for (auto& x : od) pd.push_back(x.data());
+        for (int q = 0; q < 2; ++q) {
+            tanksnd_drivetrain* X = tanksnd_drivetrain_create(D, 0, 800, 3);
+            tanksnd_drivetrain_set_fans(X, !q);
+            tanksnd_driver_input di{};
+            for (int b = 0; b < 700; ++b) tanksnd_drivetrain_process(X, &di, pd.data());
+            own[q] = 0;
+            for (int b = 0; b < 200; ++b) { tanksnd_drivetrain_process(X, &di, pd.data()); for (int k = 0; k < N; ++k) own[q] += tanksnd_drivetrain_engine_torque(X)[k] / (200 * N); }
+            if (!q) CHECK(std::fabs(tanksnd_drivetrain_fan_load(X) - 7.2) < 2, "fans at idling speed: %.1f N m", tanksnd_drivetrain_fan_load(X));
+            tanksnd_drivetrain_destroy(X);
+        }
+        CHECK(own[0] - own[1] > 4 && own[0] - own[1] < 10, "idling: the engine gives %.1f N m less with the clutch out", own[0] - own[1]);
     }
     tanksnd_vehicle_destroy(V);
     tanksnd_vehicle_destroy(W);

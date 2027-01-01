@@ -63,7 +63,7 @@ namespace DriveSound
 		Out.Input.driver.brake_l = Drive.BrakeOn[0];
 		Out.Input.driver.brake_r = Drive.BrakeOn[1];
 		Out.Input.driver.steer = SteerOf(In.Steer);
-		Out.FanStage = In.FanStage == 2 ? 2 : 1;             // tanksnd has no fans at rest: with the clutches out they are still heard
+		Out.FanStage = In.FanStage;
 		Out.Engine = !In.bIgnition ? (In.bHandCranks ? TANKSND_ENGINE_HAND_CRANK : TANKSND_ENGINE_STOP) : In.StartTime < 0 ? TANKSND_ENGINE_RUN
 			: In.StartLevel < 0 ? TANKSND_ENGINE_START : TANKSND_ENGINE_HAND_LEVER;
 		Out.HandCrankRpm = In.HandCrankRpm;

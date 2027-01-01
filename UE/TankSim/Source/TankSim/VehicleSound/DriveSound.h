@@ -40,7 +40,7 @@ namespace DriveSound
 		FLand Land;                               // from Next: Land.Most places as far as the listener
 		bool bListenerFollows = false;            // the listener is a camera tied to the vehicle
 		int Squeal = TANKSND_SQUEAL_DRY;          // state of the tracks' pins and teeth, TANKSND_SQUEAL_*
-		int FanStage = 1;
+		int FanStage = 1;                         // 0: their clutches are out
 		int Engine = TANKSND_ENGINE_RUN;          // TANKSND_ENGINE_*
 		double HandCrankRpm = 0;                  // of the inertia starter; stays while the lever is in
 		bool bFires = false;                      // the main gun is fired in this frame; from Next: now

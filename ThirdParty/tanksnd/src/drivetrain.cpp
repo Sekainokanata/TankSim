@@ -60,6 +60,12 @@ void DrivetrainParams::load(const Json& j) {
         auxFanStageDefault = 1;
         auxFanK[0] = pBase[K_AUX_FAN]; auxFanK[1] = pBase[K_AUX_FAN] * 3.375;   // (1.5 / 1)^3, fan power ~ n^3
     }
+    const Json& fc = ch["aux_fan_clutch"];
+    auxFans.init(fc["j_side"].num(), fc["capacity"].num(), fc["ramp"].num(), fc["k_aero"].num(), fc["coast_torque"].num(), fc["w_full"].num());
+    auto fr = fc["ratio_by_stage"].numArray();
+    if (fr.size() != 2) throw std::runtime_error("drivetrain.json: aux_fan_clutch");
+    auxFanRatio[0] = fr[0]; auxFanRatio[1] = fr[1];
+    auxFanEfficiency = fc["efficiency"].num();
     tqRpm = ch["torque_curve_rpm"].numArray();
     tqNm = ch["torque_curve_nm"].numArray();
     auto rc = ch["rng_cyl"].numArray();
@@ -166,6 +172,8 @@ void DrivetrainChain::init(const DrivetrainParams& P, double rpm0, int arr) {
     p[K_J2] = P.J2[DrivetrainParams::at(arr)];
     follow_ = false;
     fanStage_ = P.auxFanStageDefault;
+    fansIn_ = true;
+    fans_ = P.auxFans;
     std::fill(st, st + NSTATE, 0.0);
     st[S_OM + 0] = rpm0 * 2 * PI / 60;
     st[S_OM + 1] = st[S_OM + 0];
@@ -182,6 +190,12 @@ void DrivetrainChain::setFanStage(int stage) {
     stage = stage == 2 ? 2 : 1;
     p[K_AUX_FAN] = P_->auxFanK[stage - 1];
     fanStage_ = stage;
+}
+
+double DrivetrainChain::fanLoad() const {
+    const double w = st[S_OM];
+    if (w <= 1.0) return 0.0;
+    return fans_.taken ? p[K_AUX_FAN] * w * w : 2.0 * fans_.torque * P_->auxFanRatio[fanStage_ - 1] / P_->auxFanEfficiency;
 }
 
 void DrivetrainChain::follow(double crank, double left, double right, bool atOnce) {
@@ -229,6 +243,7 @@ void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord
     double T[9];
     const double sig0 = p[K_SIG0];
     const auto& rc = P_->rngCyl;
+    const double fanRatio = P_->auxFanRatio[fanStage_ - 1], fansIn = fansIn_ ? 1.0 : 0.0;
     rec.n = n;
     for (int k = 0; k < n; ++k) {
         double f = (k + 0.5) / n;
@@ -266,7 +281,7 @@ void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord
         else if (rpm < 0.9 * p[K_AUX_GEN_CUT]) st[S_GENON] = 0.0;
         double T_aux = 0.0;
         if (om[0] > 1.0) {
-            T_aux = p[K_AUX_FAN] * om[0] * om[0];
+            T_aux = fanLoad();
             T_aux += st[S_GENON] > 0.5 ? p[K_AUX_GEN_P] / om[0] : p[K_AUX_GEN_NL];
         }
         T[0] += T_eng - T_aux;
@@ -392,6 +407,7 @@ void DrivetrainChain::run(const double* c0, const double* c1, int n, ChainRecord
             if (follow_ && d >= 7) om[d] = fNow_[d - 6] + (k + 1.0) / n * (fTo_[d - 6] - fNow_[d - 6]);
             th[d] += dt * om[d];
         }
+        fans_.step(om[0] * fanRatio, fansIn);
         // ---- the host's shafts are rigid and carry the load at once. Here it has to wind them up, and that pull on
         // the crank would carry it meanwhile (over a second in the low gears): the track end gives way instead
         if (follow_ && st[S_DOGON] > 0.5 && std::fabs(v) < 1.0) {
@@ -432,7 +448,7 @@ void DrivetrainSim::init(const DrivetrainParams& P, int gear0, double rpm0) {
     qn_ = 0;
     for (double& f : frac_) f = 0;
     feeder_ = 0;
-    pendingFan_.store(0);
+    pendingFan_.store(0); pendingFansIn_.store(-1);
     for (auto& f : v1Lp_) { f.set(10.0); f.y = 0; }
     v1LpFirst_ = true;
     steerCmd_ = Steer::None;
@@ -587,6 +603,7 @@ void DrivetrainSim::processBlock(const DriverInput& in, DrivetrainBlock& o, cons
     o.nEv = 0;
     o.jump = m && m->jump;
     if (const int fs = pendingFan_.exchange(0)) ch_.setFanStage(fs);   // fan stage at the block boundary
+    if (const int put = pendingFansIn_.exchange(-1); put >= 0) ch_.setFans(put == 1);
     const bool begins = m && (!following_ || m->jump);
     if (begins) {
         if (m->jump) {                       // in the gear at once, no shift runs on

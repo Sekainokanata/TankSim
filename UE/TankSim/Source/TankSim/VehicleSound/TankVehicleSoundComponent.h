@@ -15,7 +15,7 @@
 // wheel movements. Without new calls it fades out.
 //
 // Console (also usable without a possessed tank):
-//   TankSim.VehicleSound.Throttle <0..1>, .Clutch <0..1>, .Gear <-1..8>, .FanStage <1|2>,
+//   TankSim.VehicleSound.Throttle <0..1>, .Clutch <0..1>, .Gear <-1..8>, .FanStage <0|1|2>,
 //   .Inside <0|1>, .Traverse <-1..1>            override the properties (-100 = use the property)
 //   TankSim.VehicleSound.Capture <s>            next <s> seconds in Pa (before Playback.h), 32-bit float WAV:
 //                                               Saved/VehicleSound/capture.wav
@@ -78,8 +78,8 @@ public:
 	int32 Gear = 0;
 
 	// ---- auxiliaries
-	/** Cooling fan stage (D 656/21 p.82): 1 = 1:1, 2 = 1:1.5. Changes the fans' sound and their load on the engine together. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tank Sound|Auxiliaries", meta = (ClampMin = "1", ClampMax = "2"))
+	/** Cooling fan stage (D 656/21 p.82): 1 = 1:1, 2 = 1:1.5, 0 = clutches out. Changes the fans' sound and their load on the engine together. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tank Sound|Auxiliaries", meta = (ClampMin = "0", ClampMax = "2"))
 	int32 FanStage = 1;
 	/** Gunner's traverse pedal, -1..1. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tank Sound|Auxiliaries", meta = (ClampMin = "-1", ClampMax = "1"))
@@ -146,6 +146,9 @@ public:
 	float SpeedKmh = 0.f;
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Tank Sound|State")
 	int32 CurrentGear = 0;
+	/** Of the cooling fans, rad/s; runs down when their clutches are out. */
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Tank Sound|State")
+	float FanSpeed = 0.f;
 	/** Unweighted level at the ears (dB re 20 uPa), and the highest pressure of the last second over the full scale. */
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Transient, Category = "Tank Sound|State")
 	float LevelDb = 0.f;

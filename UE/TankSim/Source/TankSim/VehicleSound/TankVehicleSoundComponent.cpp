@@ -30,7 +30,7 @@ namespace VehicleSoundConsole
 	static TAutoConsoleVariable<float> Throttle(TEXT("TankSim.VehicleSound.Throttle"), UseProperty, TEXT("0..1, -100 = the component's property"));
 	static TAutoConsoleVariable<float> Clutch(TEXT("TankSim.VehicleSound.Clutch"), UseProperty, TEXT("Clutch pedal 0..1 (1 = down), -100 = property"));
 	static TAutoConsoleVariable<float> Gear(TEXT("TankSim.VehicleSound.Gear"), UseProperty, TEXT("-1 reverse, 0 neutral, 1..8, -100 = property"));
-	static TAutoConsoleVariable<float> FanStage(TEXT("TankSim.VehicleSound.FanStage"), UseProperty, TEXT("Cooling fan stage 1 or 2, -100 = property"));
+	static TAutoConsoleVariable<float> FanStage(TEXT("TankSim.VehicleSound.FanStage"), UseProperty, TEXT("Cooling fan stage 1 or 2, 0 = clutches out, -100 = property"));
 	static TAutoConsoleVariable<float> Inside(TEXT("TankSim.VehicleSound.Inside"), UseProperty, TEXT("1 = at the crew position, 0 = at the camera, -100 = property"));
 	static TAutoConsoleVariable<float> Traverse(TEXT("TankSim.VehicleSound.Traverse"), UseProperty, TEXT("Traverse pedal -1..1, -100 = property"));
 
@@ -432,7 +432,7 @@ private:
 
 	struct FApplied
 	{
-		int32 Gear = MIN_int32, FanStage = 0, Ground = -1, Hatches = -1, Headset = -1, Hold = -1, Engine = TANKSND_ENGINE_RUN, Squeal = -1;
+		int32 Gear = MIN_int32, FanStage = -1, Ground = -1, Hatches = -1, Headset = -1, Hold = -1, Engine = TANKSND_ENGINE_RUN, Squeal = -1;
 		float SquealDb = 0.f;
 	};
 
@@ -780,7 +780,7 @@ void UTankVehicleSoundComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	C.Input.turret_azimuth = FMath::DegreesToRadians(TurretAzimuthDeg);
 	C.Input.smoke_fan = bSmokeExtractor ? 1 : 0;
 	C.Gear = FMath::Clamp(FMath::RoundToInt(Get(VehicleSoundConsole::Gear, static_cast<float>(Gear))), -1, 8);
-	C.FanStage = FMath::Clamp(FMath::RoundToInt(Get(VehicleSoundConsole::FanStage, static_cast<float>(FanStage))), 1, 2);
+	C.FanStage = FMath::Clamp(FMath::RoundToInt(Get(VehicleSoundConsole::FanStage, static_cast<float>(FanStage))), 0, 2);
 	C.Ground = static_cast<int32>(Ground);               // the same order as TANKSND_PROP_GROUND_*
 	C.Hatches = static_cast<int32>(Hatches);
 	C.bHeadset = bHeadset;
@@ -812,6 +812,7 @@ void UTankVehicleSoundComponent::TickComponent(float DeltaTime, ELevelTick TickT
 	EngineLoad = static_cast<float>(S.State.Load);
 	SpeedKmh = static_cast<float>(S.State.Speed * 3.6);
 	CurrentGear = S.State.Gear;
+	FanSpeed = static_cast<float>(S.State.FanSpeed);
 	LevelDb = Worker->PlayedDb;
 	MissingSamples = Worker->MissingFrames;
 	WorkShare = S.WorkMs * TANKSND_SAMPLE_RATE / (1000.f * TANKSND_BLOCK);

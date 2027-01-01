@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "tanksnd/dsp.hpp"
+#include "tanksnd/fan_clutch.hpp"
 #include "tanksnd/json.hpp"
 #include "tanksnd/pulse.hpp"
 #include "tanksnd/rng.hpp"
@@ -51,7 +52,7 @@ struct AuxParams {
 // One block of inputs. Every pointer is BLOCK samples; nullptr = the default.
 struct AuxInput {
     const double* engineRadPerSec = nullptr;   // required (engine crank speed)
-    const double* fanClutch[2] = {nullptr, nullptr};  // 0..1 command per side, default 1 (engaged)
+    const double* fanClutch[2] = {nullptr, nullptr};  // command per side, 0 out / 1 in, default in
     const double* pedal = nullptr;             // gunner's pedal -1..1 (already smoothed), default 0
     const double* manual = nullptr;            // 1 = manual traverse (hydraulic motor declutched), default 0
     const double* handAngle = nullptr;         // handwheel angle [rad] (the hand), default 0
@@ -142,14 +143,13 @@ private:
     Rng rng_;
     // parameters
     int B_ = 8, K_ = 6;
-    double sigma_[8] = {}, nRef_ = 0, qRef_ = 0, dpRef_ = 0, aAnn_ = 0, kAero_ = 0, iTail_ = 0, J_ = 0, cap_ = 0;
-    double flange_[2] = {1, 1.5}, aEng_ = 0, lws_ = 0, peakRatio_ = 0, curv_ = 0, gArea_ = 0, gBar_ = 0, gK_ = 0;
+    double sigma_[8] = {}, nRef_ = 0, qRef_ = 0, dpRef_ = 0, aAnn_ = 0, kAero_ = 0, iTail_ = 0;
+    double flange_[2] = {1, 1.5}, lws_ = 0, peakRatio_ = 0, curv_ = 0, gArea_ = 0, gBar_ = 0, gK_ = 0;
     double split_ = 0.5, jitD_ = 0, jitP_ = 0, gIlHf_ = 0, rIlLf_ = 0, rIlHf_ = 0, clutchNoise_ = 0;
     double shOut_[29] = {}, shIn_[29] = {}, fc_[29] = {};
     double zs_ = 62, zf_ = 35, shaftToMain_ = 0, gearDyn_ = 0, gearFloor_ = 0;
-    // clutch sides
-    struct Side { OnePoleLP eng; double wf = 0, wdPrev = 0; bool locked = false; } side_[2];
-    bool first_ = true;
+    FanClutch side_[2];
+    bool taken_[BLOCK] = {};               // the gears turn with the engine
     // per fan
     struct Fan {
         double phOff = 0, phSum = 0;
@@ -165,10 +165,11 @@ private:
     // clutch noise, gearbox
     Sos clutchBp_;
     double phSh_ = 0, pe_[4] = {};
+    double gearFlange_ = 1, over_ = 0, aOver_ = 0;      // flange ratio when the clutch was last in; torque through the gears above the fans' own
     ModalBankMulti gbBank_;
     ForceStat fs_[2];
     // block buffers
-    double sideW_[2][BLOCK] = {}, slip_[2][BLOCK] = {};
+    double sideW_[2][BLOCK] = {}, slip_[2][BLOCK] = {}, torque_[2][BLOCK] = {};
     double f1_[BLOCK], f2_[BLOCK];
 };
 

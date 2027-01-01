@@ -65,6 +65,10 @@ FORCE_RANDOM = ("/race_", "/relief", "/worm", "/chain", "/detent", "/brush", "/m
 # and much more in a tone band.  Measured: C++ seeds 1..8 give inlet levels
 # 63.8..66.8 dB, Python seeds 63.3..65.1 dB (fan_stage1_idle).
 COHERENT = {"fan_inlet_L": (4.0, 12.0), "fan_inlet_R": (4.0, 12.0)}
+# The blade tones of the outlets waver at random (8 Hz), which moves the level of one render by 0.13 dB (one sigma: Python
+# seeds 100..111, C++ seeds 0..15 of fan_stage2_high, means 102.35 and 102.38 dB), so two differ by more than 0.5 dB once in a
+# hundred times, and there are 32 pairs. 0.7 dB is 3.6 sigma of the difference.
+COHERENT |= {f"fan{i}_outlet": (0.7, 2.0) for i in (1, 2, 3, 4)}
 
 
 def ftol(name):

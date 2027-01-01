@@ -51,6 +51,7 @@ from tiger_cad import engine_aux as ea
 from tiger_cad import engine_bay as bay
 from tiger_cad import engine_body as eb
 from tiger_cad import engine_heat
+from tiger_cad import hull_contact
 from tiger_cad import fittings as fi
 from tiger_cad import interior as it
 from tiger_cad import layout as lo
@@ -365,7 +366,7 @@ def drive_values(cases: list[dict], more: dict) -> dict:
     ratio = [0.0 if g == 0 else dt.motion(abs(g), "straight", g < 0) for g in GEARS]
     fan = yaml.safe_load(AUX.read_text(encoding="utf-8"))["fan"]
     fan = {a: v["value"] for a, v in fan.items() if isinstance(v, dict)}
-    # flow and pressure of the fans from the heat of the engine; the sound keeps its own rounder guess (3.5 m3/s, 31.8 kW)
+    # flow and pressure of the fans from the heat of the engine; the sound has the same values (ref_flow, ref_dp of AUX)
     flow, rise = engine_heat.fan_point()
     power = fan["count"] * flow * rise / fan["efficiency"] / fan["drive_efficiency"]
     print(f"  fans at 3000 rpm: {flow:.2f} m3/s and {rise:.0f} Pa each, {power / 1000:.1f} kW from the engine")
@@ -414,7 +415,7 @@ def drive_values(cases: list[dict], more: dict) -> dict:
         "gear_ratio": [0.0 if g == 0 else float(m["ol_L1"][1] / m["ol_OUT"][1]) for g, m in zip(GEARS, ratio)],
         "steer_ratio": [next(c for c in cases if c["gear"] == 1 and c["steer"] == s)["speeds"]["st_support"] for s in STEERS],
     }
-    return {a: [float(x) for x in np.atleast_1d(v)] for a, v in out.items()}
+    return {a: [float(x) for x in np.atleast_1d(v)] for a, v in out.items()} | hull_contact.values()       # where hull and turret touch the ground
 
 
 def turret_values(T) -> dict:

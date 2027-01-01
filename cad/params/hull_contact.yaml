@@ -1,0 +1,22 @@
+# 車体・履帯の側面・砲塔が地面に触れる点(横へ落ちたとき、横倒し、逆さま)。cad/tiger_cad/hull_contact.py が読む。
+# 点の位置は hull.yaml、turret.yaml、running_gear.yaml、layout.yaml、fittings.yaml の寸法から出し、ここには点の数と、
+# 接触の強さだけを書く。値の形式は drive.yaml と同じ。主砲の砲身は点に入れていない。
+# ふだんの走りでは、どの点も地面に触れない(底板の下 470 mm)
+spots:
+  belly_rows:       {value: 7, unit: "", status: estimated, source: "底板の点の列(前後)。間隔 約 0.8 m = 履帯の接地長の約 1/5。各列に左右の縁と中央の 3 点"}
+  deck_rows:        {value: 6, unit: "", status: estimated, source: "上部車体の左右の上の縁の点(前面板と後面板の角を含む)"}
+  track_rows:       {value: 6, unit: "", status: estimated, source: "履帯の外の側面の点。下の縁と上の縁に 1 列ずつ"}
+  turret_ring:      {value: 6, unit: "", status: estimated, source: "砲塔の壁の丸い所の、屋根の縁の点"}
+  track_gauge:      {value: 2822, unit: mm, status: confirmed, source: "D 656/21 p.72 Kettenspurweite(725 mm の履帯の中心間)。drivetrain.py の TRACK_GAUGE と同じ"}
+  track_low_z:      {value: 50, unit: mm, status: estimated, source: "履帯の下の縁の点の高さ。履板の高さ 100 の半分"}
+  edge_width:       {value: 250, unit: mm, status: estimated, source: "縁が土を押し始めるときの幅。縁の長さ(点の間隔)を掛けて、点 1 つの面積にする"}
+  edge_spread:      {value: 2.0, unit: "", status: estimated, source: "縁が沈むと、土に触れる幅が深さの何倍ずつ広がるか。45° に傾いた角は左右へ深さと同じだけ広がるので 2"}
+
+contact:
+  stiffness:        {value: 2.0e7, unit: N/m, status: estimated, source: "点 1 つのばね。資料なし。車体の重さの半分が 1 点に載って 14 mm、8.9 m/s(4 m の落下)で 5 点が当たって約 0.2 m。大きいほど速く硬く当たるが、跳ね返りは rebound で決まり、ほとんど変わらない"}
+  slide_stiffness:  {value: 1.0e7, unit: N/m, status: estimated, source: "地面に沿うばね。滑り出すまで止めておく分。法線の半分とした"}
+  rebound:          {value: 0.2, unit: "", status: estimated, source: "ぶつかる前と後の速さの比(固い地面)。乗用車の屋根がコンクリートに当たった横転試験の逆算で 0 と 0.17(SAE 2008-01-0178)。鋼の厚い箱はそれよりつぶれにくいので上側の 0.2。土では、沈みで失う分がこれに加わる"}
+  rest_speed:       {value: 0.2, unit: m/s, status: estimated, source: "押し込みと戻りの力を切り替える速さの幅。これより遅い動きは強く減衰して止まる。計算の刻みで決めた値"}
+  friction:         {value: [0.5, 0.5, 0.5], unit: "", status: estimated, source: "順に、固い地面、畑、軟らかい土。車体が地面を滑るときの値 0.5(SAE 2008-01-0194 が使った値)。土を掘る分は入れていない"}
+  lean_from:        {value: 35, unit: deg, status: estimated, source: "地面に対してこれ以上横に傾いた履帯は、転輪でなく履帯の外の縁で立つとみなし始める。重心の高さ 1.24 m と履帯の外の縁 1.77 m から、固い地面で倒れ始める傾き 55° より手前"}
+  lean_to:          {value: 55, unit: deg, status: estimated, source: "同、転輪の接触がなくなる傾き。atan(1.774 / 1.243) = 55°"}

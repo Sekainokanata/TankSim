@@ -207,7 +207,7 @@ def main():
         "bands": {"fc": L(dsp.THIRD_OCT), "unit": L(dsp.BAND_UNIT),
                   "sos": [[L(row) for row in s] for s in dsp.BAND_SOS]},
         "fan": {"k_aero": float(fan.K_AERO), "a_ann": float(fan.A_ANN), "i_tail": float(fan.I_TAIL),
-                "n_ref": float(fan.N_REF)},
+                "n_ref": float(fan.N_REF), "j_side": float(fan.clutch.J_SIDE), "w_full": float(fan.clutch.W_FULL)},
         "smoke_fan": smoke_fan_derived(),
         "turret_pack": {k: float(v) for k, v in zip(names, pk)},
         "turret_derived": {k: float(v) for k, v in turret.derived().items()},

@@ -7,25 +7,40 @@
 from __future__ import annotations
 
 import csv
+import json
 import io
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cad"))
+from tiger_cad import hull_contact                       # noqa: E402
 from tiger_cad import layout as lo                       # noqa: E402
 
 PROGRAM, VALUES = str(Path(sys.argv[1]).resolve()), sys.argv[2]
 P = {k: [float(x) for x in v] for k, _, *v in (line.split() for line in Path(VALUES).read_text().splitlines())}
+FOLDER = tempfile.TemporaryDirectory()
+
+
+def write(name: str, values: dict[str, list[float]]) -> str:
+    path = Path(FOLDER.name) / name
+    path.write_text("".join(f"{k} {len(v)} {' '.join(map(repr, v))}\n" for k, v in values.items()), encoding="utf-8")
+    return str(path)
+
+
+if "hull_spots" not in P:                                # a rig file from before params/hull_contact.yaml
+    P.update(hull_contact.values())
+    VALUES = write("drive.txt", P)
 PITCH_RADIUS = P["pitch"][0] * P["sprocket_teeth"][0] / (2 * np.pi)
 RESULTS = []
 
 
-def run(ground: str, events: str) -> dict[str, np.ndarray]:
-    p = subprocess.run([PROGRAM, VALUES, ground, *events.split()], capture_output=True, text=True, check=True)
+def run(ground: str, events: str, values: str = "") -> dict[str, np.ndarray]:
+    p = subprocess.run([PROGRAM, values or VALUES, ground, *events.split()], capture_output=True, text=True, check=True)
     rows = list(csv.reader(io.StringIO(p.stdout)))
     data = np.array(rows[1:], float)
     assert np.isfinite(data).all()
@@ -310,8 +325,147 @@ def turret_weight():
     return "gun to the rear", front[1] < 0.8 * front[0] and lean < -0.3, f"first wheels {front[0] / 1000:.0f} to {front[1] / 1000:.0f} kN, nose up {-lean:.2f} deg"
 
 
+GROUNDS = ("hard", "field", "soft")
+TIPPED = "t=0 brake=1 t=16 end=1"                                                    # it stands, and the ground under its right half falls away
+DRIVEN = "t=0 gear=3 throttle=1 t=12 throttle=0 brake=1 t=24 end=1"                   # it drives aslant over the edge of a terrace
+
+
+def fall(r, height: float, since: float = 0) -> dict[str, float]:
+    """What a fall comes to: speeds of the centre of gravity (m/s), energy made (kJ), time until it lies still (s), depth of hull and turret in the ground (m)."""
+    k = r["t"] >= since
+    t, z = r["t"][k], r["e_height"][k] * 1000 / (P["mass"][0] * 9.81)
+    v, there = np.gradient(z, t), (r["e_sum"] - r["e_engine"])[k]
+    down = int(v.argmin())
+    moves = np.flatnonzero(r["e_motion"][k] > 0.1)
+    return {"down": -v[down], "up": v[down:].max(), "free": np.sqrt(2 * 9.81 * height), "made": (there - np.minimum.accumulate(there)).max(),
+            "still": t[moves[-1]] - t[down], "deep": r["body_depth"][k].max(), "left": r["body_depth"][-1], "ends": r["up"][-1], "high": z[-1] - z[0]}
+
+
+def sideways(soil: int, ground: str, height: float):
+    """Over the side of a terrace: it lands with less than it fell with, comes to rest and does not sink in."""
+    tips = ground == "trap"
+    f = fall(run(f"soil:{soil}:" + (f"trap:0.3:{height}" if tips else f"edge:2.5:{height}:{ground}"), TIPPED if tips else DRIVEN), height, 0 if tips else 3)
+    fell = P["mass"][0] * 9.81 * height / 1000
+    ok = f["made"] < 0.04 * fell and f["up"] < 0.5 * f["free"] and f["still"] < 10 and f["left"] <= 0.3
+    return f"{'tips' if tips else f'drives at {ground} deg'} off {height} m, {GROUNDS[soil]}", ok, \
+        f"down {f['down']:.1f}, then up {f['up']:.1f} m/s ({100 * f['up'] / f['free']:.0f} % of a free fall), still after {f['still']:.1f} s with up = {f['ends']:.2f}, " \
+        f"{1000 * f['left']:.0f} mm in the ground (at most {1000 * f['deep']:.0f}), energy made {f['made']:.0f} of {fell:.0f} kJ"
+
+
+def as_in_the_game():
+    """The same falls over heights that are kept every 0.1 m, as Unreal does: a wall is a slope of 0.1 m."""
+    text, ok = [], True
+    for soil, ground, height in ((0, "trap:0.3", 1.5), (0, "trap:0.3", 4), (1, "trap:0.3", 4), (0, "edge:2.5", 4)):
+        tips = ground.startswith("trap")
+        f = fall(run(f"soil:{soil}:grid:{ground}:{height}" + ("" if tips else ":30"), TIPPED if tips else DRIVEN), height, 0 if tips else 3)
+        ok &= f["made"] < 0.04 * P["mass"][0] * 9.81 * height / 1000 and f["up"] < 0.5 * f["free"] and f["still"] < 10 and f["left"] <= 0.3
+        text.append(f"{GROUNDS[soil]} {height} m up {f['up']:.1f} m/s, still after {f['still']:.1f} s, made {f['made']:.0f} kJ")
+    return "falls over heights on a grid", ok, "; ".join(text)
+
+
+def mirrored():
+    """To the left as to the right, once what differs between the sides of the vehicle is made the same."""
+    even = dict(P, pivot_x_right=P["pivot_x_left"], turret_offset=[P["turret_offset"][0], 0.0])
+    even["main_per_side"] = [P["main_per_side"][0]] * 2
+    even["support_per_side"] = [P["support_per_side"][0], -P["support_per_side"][0]]
+    even["steer_ratio"] = [0.0] + P["steer_ratio"][1:]
+    spots = np.array(P["turret_spots"]).reshape(-1, 5)
+    round_ = 6                                           # of them are even anyway: the edge round the rear
+    spots[round_:, 1] = [0.8, -0.8, 0.8, 0.8, -0.8, -0.8, 0.4, 0, -0.4, 0, 0.5, -0.5, 0]
+    even["turret_spots"] = spots.ravel().tolist()
+    path = write("even.txt", even)
+    off = []
+    for height, until in ((1.5, 10), (4, 1.2)):          # a vehicle that rolls over balances on an edge for a moment: there the smallest rounding decides how it rocks
+        a, b = (run(f"soil:0:{kind}:0.3:{height}", f"t=0 brake=1 t={until} end=1", path) for kind in ("trap", "trapl"))
+        off.append(1000 * max(np.abs(a["z"] - b["z"]).max(), np.abs(a["y"] + b["y"]).max()))
+    return "falls to the left as to the right", max(off) < 1, f"{off[0]:.4f} mm apart off 1.5 m until it lies still, {off[1]:.4f} off 4 m until it lands"
+
+
+def finer():
+    """Half the step gives the same fall."""
+    text, ok = [], True
+    for soil, height in ((0, 1.5), (0, 4), (1, 4)):
+        a, b = (fall(run(f"soil:{soil}:trap:0.3:{height}", f"t=0 step={s} brake=1 t=16 end=1"), height) for s in (0.5, 0.25))
+        ok &= abs(a["up"] - b["up"]) < 0.15 * a["free"] and abs(a["ends"] - b["ends"]) < 0.1 and abs(a["high"] - b["high"]) < 0.3
+        text.append(f"{GROUNDS[soil]} {height} m: up {a['up']:.2f} / {b['up']:.2f} m/s, ends {a['high']:.2f} / {b['high']:.2f} m lower")
+    return "fall with half the step", ok, "; ".join(text)
+
+
+def straight():
+    """Put down from above, upright: springs, stops and dampers alone."""
+    text, ok = [], True
+    for soil in (0, 1):
+        for height in (0.5, 1, 2, 4):
+            f = fall(run(f"soil:{soil}:drop:{height}", "t=0 brake=1 t=10 end=1"), height)
+            ok &= f["up"] < 0.65 * f["free"] and f["made"] < 0.02 * P["mass"][0] * 9.81 * height / 1000 and f["ends"] > 0.999 and f["still"] < 5
+            text.append(f"{GROUNDS[soil]} {height} m {f['up']:.1f}")
+    return "dropped upright", ok, "up again with m/s: " + ", ".join(text)
+
+
+def no_body():
+    """Without the spots (an older rig file) it still drives."""
+    path = write("bare.txt", {k: v for k, v in P.items() if not k.startswith(("hull_spots", "track_spots", "turret_spots", "spot_", "lean_"))})
+    r, q = (run("step:6:0.5", "t=0 gear=1 throttle=1 t=20 end=1", v) for v in (path, VALUES))
+    return "without hull contact in the values", abs(r["x"][-1] - q["x"][-1]) < 0.05, f"over a step of 0.5 m to x = {r['x'][-1]:.2f} m, with it {q['x'][-1]:.2f}"
+
+
+def wall(name: str):
+    """Force of the soil on the side of a track against the slip-line sums of sim/track_side, without and with the soil heaped up there. Nothing is fitted."""
+    case = json.loads((Path(__file__).resolve().parents[2] / "sim/track_side/data/side.json").read_text(encoding="utf-8"))[name]
+    kind = {"field": 1, "soft": 2}[name.split()[0]]
+    ways = (0.05, 0.1, 0.2, 0.4, 0.8)
+    out = subprocess.run([PROGRAM, VALUES, "wall", str(kind), str(case["depth_m"]), "0.8", "80"], capture_output=True, text=True, check=True).stdout
+    rows = np.array([line.split() for line in out.splitlines()], float)
+    at = [round(w / 0.01) - 1 for w in ways]
+    want = np.array([case["cases"][f"0_{w:g}"]["ahead_N"] for w in ways])
+    bare, heaped = rows[at, 2], rows[at, 3]
+    off = [np.exp(np.abs(np.log(want / f)).mean()) for f in (bare, heaped)]
+    ok = off[1] < off[0] and (rows[:, 4] == rows[:, 2]).all() and (np.diff(rows[:, 3]) > -1).all()
+    return (f"soil beside a track, {name} mm", ok, f"kN/m without the heap {bare[0] / 1000:.1f}, with it " + " ".join(f"{x / 1000:.1f}" for x in heaped)
+            + ", sum " + " ".join(f"{x / 1000:.1f}" for x in want) + f"; off by a factor of {off[0]:.2f} / {off[1]:.2f} in the mean")
+
+
+def soft_turns(kind: int):
+    """It keeps turning in every gear in which it can go on that ground."""
+    at, text, ok = [0, 2.5, 4.5, 7], [], True
+    for gear in range(1, 5):
+        for steer in (1, 2):
+            start = at[gear - 1] + 5
+            up = " ".join(f"t={at[g - 1]} gear={g}" for g in range(1, gear + 1))
+            r = run(f"soil:{kind}:flat", f"t=0 hold=1 throttle=1 {up} t={start} steer={steer} t={start + 12} end=1")
+            k = r["t"] > start + 4
+            ok &= r["speed"][k].min() > 0.3 * r["speed"][k].mean() > 0 and r["yaw_rate"][k].min() > 0
+            text.append(f"{abs(r['speed'][k].mean() / r['yaw_rate'][k].mean()):.1f}")
+    return f"turns on {GROUNDS[kind]}", ok, "radius in gears 1 to 4, large and small, m: " + " ".join(text)
+
+
+def soft_side():
+    """Across a slope and after a turn (once it has rocked itself out): no creeping where it stands, no shaking where it drives."""
+    text, ok = [], True
+    for kind in (1, 2):
+        stands = run(f"soil:{kind}:side:20", "t=0 brake=1 t=20 end=1")
+        drives = run(f"soil:{kind}:side:15", "t=0 hold=1 auto=1 gear=1 throttle=1 t=25 end=1")
+        turned = run(f"soil:{kind}:flat", "t=0 hold=1 gear=1 throttle=1 t=6 steer=2 t=12 throttle=0 brake=1 steer=0 t=40 end=1")
+        creep = [1000 * max(np.ptp(r[a][r["t"] > r["t"][-1] - 8]) for a in "xy") for r in (stands, turned)]
+        shake = np.degrees(drives["yaw_rate"][drives["t"] > 20].std())
+        ok &= max(creep) < 1 and shake < 0.2
+        text.append(f"{GROUNDS[kind]}: in 8 s on 20 deg {creep[0]:.2f} mm, after a turn {creep[1]:.2f} mm, yaw rate across 15 deg +-{shake:.3f} deg/s")
+    return "soil beside the tracks at rest", ok, "; ".join(text)
+
+
+def along_its_own_ruts():
+    """Straight on, and back in its own ruts: the soil beside them pushes it nowhere."""
+    text, ok = [], True
+    for kind in (1, 2):
+        r = run(f"soil:{kind}:flat", "t=0 hold=1 gear=1 throttle=1 t=3 gear=2 t=14 throttle=0 brake=1 t=18 brake=0 gear=-2 throttle=0.7 t=28 end=1")
+        ok &= np.abs(r["y"]).max() < 0.02 and np.degrees(np.abs(r["yaw_rate"]).max()) < 0.1
+        text.append(f"{GROUNDS[kind]} {1000 * np.abs(r['y']).max():.1f} mm aside, at most {np.degrees(np.abs(r['yaw_rate']).max()):.3f} deg/s")
+    return "straight on and back in its ruts", ok, "; ".join(text)
+
+
 if __name__ == "__main__":
-    jobs = [losses, hand_brake, lambda: lever(1, "l"), lambda: lever(3, "r"), both_levers, belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, part_throttle, downhill, traverse, traverse_clutch, gun_stop, antenna, antenna_sway, wheel_limit, traverse_slope, turret_weight, lambda: soil(1), lambda: soil(2), second_pass, pull, deep_ruts, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
+    falls = [(s, g, h) for s in (0, 1) for g, h in (("trap", 1.5), ("trap", 2), ("trap", 3), ("trap", 4), ("trap", 5), (10, 4), (30, 1.5), (30, 4))]
+    jobs = [*(lambda a=a: sideways(*a) for a in falls), as_in_the_game, mirrored, finer, straight, no_body, *(lambda n=n: wall(n) for n in ("field 20", "field 39", "field 80", "soft 80", "soft 153", "soft 250")), lambda: soft_turns(1), lambda: soft_turns(2), soft_side, along_its_own_ruts, losses, hand_brake, lambda: lever(1, "l"), lambda: lever(3, "r"), both_levers, belt, rest, top, neutral, step, one_side, shot, gentle, hill_start, part_throttle, downhill, traverse, traverse_clutch, gun_stop, antenna, antenna_sway, wheel_limit, traverse_slope, turret_weight, lambda: soil(1), lambda: soil(2), second_pass, pull, deep_ruts, lambda: slope(20, True), lambda: slope(35, False), lambda: slope(30, True)]
     turns = [(g, s) for g in range(1, 9) for s in (1, 2)]
     with ThreadPoolExecutor(3) as pool:
         for r in pool.map(lambda f: f(), jobs):

@@ -15,6 +15,7 @@
 //       pre - lead (as scenarios.cut), the clip is written from pre on.
 //   tanksnd_render aux fan_stage1_idle|...|smoke_fan_on_off|all_aux_idle [--raw dir] [--wav out.wav]
 //   (drivetrain and aux) --fan-switch t stage [t stage ...]: cooling fan stage 1/2 at time t (s)
+//   (drivetrain) --fans t 0|1 [t 0|1 ...]: their clutch out / in
 //       auxiliary units, the scenes of tank_aux_sound/scenarios.py (baked into
 //       data/auxiliary.json, inputs rebuilt here exactly as scene_list() does)
 //   (more modules: see --help)
@@ -58,11 +59,11 @@ static Args parse(int argc, char** argv) {
 
 // --fan-switch t1 stage1 [t2 stage2 ...]: cooling fan stage switches (s, 1|2), applied at the
 // first block that starts at or after t (as tanksnd_*_set_fan_stage between blocks; review v4)
-static std::vector<std::pair<double, int>> fanSwitches(const Args& a) {
+static std::vector<std::pair<double, int>> fanSwitches(const Args& a, const char* key = "fan-switch") {
     std::vector<std::pair<double, int>> v;
-    if (a.has("fan-switch"))
-        for (size_t i = 0; i + 1 < a.kv.at("fan-switch").size(); i += 2)
-            v.push_back({a.d("fan-switch", 0, int(i)), int(a.d("fan-switch", 1, int(i + 1)))});
+    if (a.has(key))
+        for (size_t i = 0; i + 1 < a.kv.at(key).size(); i += 2)
+            v.push_back({a.d(key, 0, int(i)), int(a.d(key, 1, int(i + 1)))});
     std::stable_sort(v.begin(), v.end(), [](auto& x, auto& y) { return x.first < y.first; });
     return v;
 }
@@ -291,7 +292,7 @@ static int runDrivetrain(const Args& a) {
     }
     std::stable_sort(shifts.begin(), shifts.end(), [](auto& x, auto& y) { return x < y; });
     size_t si = 0;
-    auto fsw = fanSwitches(a); size_t fi = 0;
+    auto fsw = fanSwitches(a), fcl = fanSwitches(a, "fans"); size_t fi = 0, ci = 0;
     const long long nClip = n - kClip;
     std::vector<std::vector<float>> raw(DrivetrainSound::COUNT, std::vector<float>(size_t(std::max(0LL, nClip))));
     // traces every 48 samples (1 ms) for the test
@@ -312,6 +313,7 @@ static int runDrivetrain(const Args& a) {
         double t = b * dtB;
         while (si < shifts.size() && shifts[si].first <= t) sim.requestGear(shifts[si++].second);
         while (fi < fsw.size() && fsw[fi].first <= t) sim.setFanStage(fsw[fi++].second);
+        while (ci < fcl.size() && fcl[ci].first <= t) sim.setFans(fcl[ci++].second != 0);
         DriverInput in;
         for (auto& st : steers) if (st.first <= t) in.steer = st.second;
         in.throttle = pw(S["throttle"], t + dtB);

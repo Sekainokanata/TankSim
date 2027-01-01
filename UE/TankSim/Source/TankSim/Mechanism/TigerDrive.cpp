@@ -90,6 +90,9 @@ namespace TigerDrive
 			Many("gun_trunnion", P.GunTrunnion, 2);
 			One("barrel_from", P.BarrelFrom, true); One("barrel_step", P.BarrelStep); Many("barrel", P.Barrel, BarrelPoints);
 			Many("body_normals", P.BodyNormals, 3 * BodyPlanes); Many("body_reach", P.BodyReach, Bodies * BodyPlanes);
+			Many("hull_spots", P.HullSpot, 5 * HullSpots); Many("track_spots", P.TrackSpot, 5 * TrackSpots); Many("turret_spots", P.TurretSpot, 5 * TurretSpots);
+			One("spot_stiffness", P.SpotStiffness, true); One("spot_slide", P.SpotSlide, true); One("spot_return", P.SpotReturn, true); One("spot_slow", P.SpotSlow, true);
+			Many("spot_friction", P.SpotFriction, Soils); One("lean_from", P.LeanFrom, true); One("lean_to", P.LeanTo, true);
 			Many("main_per_side", P.MainPerSide, 2); One("out_per_sprocket", P.OutPerSprocket); Many("support_per_side", P.SupportPerSide, 2);
 			Many("gear_ratio", P.GearRatio, 13); Many("steer_ratio", P.SteerRatio, 5);
 			return N;
@@ -121,6 +124,12 @@ namespace TigerDrive
 			}
 		}
 		return false;
+	}
+
+	double FParams::WallForce(int Soil, double Depth, double Heap) const
+	{
+		const double Mu = FrictionLong[Soil], Kp = 1 + 2 * Mu * Mu + 2 * Mu * std::sqrt(1 + Mu * Mu), High = Depth + Heap;
+		return Depth > 0 ? High * (0.5 * SoilWeight * High * Kp + 2 * Cohesion[Soil] * std::sqrt(Kp)) : 0;
 	}
 
 	double FParams::FloorAt(double Traverse) const
@@ -304,6 +313,27 @@ namespace TigerDrive
 		return Of ? Sum / Of : 0;
 	}
 
+	double FRuts::Bank(double X, double Y, double Ax, double Ay, double Half, double Long, int Out) const
+	{
+		if (Count == 0) { return 0; }
+		const int Lines = static_cast<int>(std::ceil(Long / Grid));
+		const double Lx = -Ay * Out, Ly = Ax * Out;
+		double Sum = 0;
+		for (int K = 0; K < Lines; ++K)
+		{
+			const double U = ((K + 0.5) / Lines - 0.5) * Long;
+			double Crest = 0;
+			for (int N = 0; N < 3; ++N)            // the point next to the track may be pressed with it
+			{
+				const double L = Half + (N + 0.75) * Grid;
+				const double Lies = PointHeap(FloorInt((X + Ax * U + Lx * L) / Grid + 0.5), FloorInt((Y + Ay * U + Ly * L) / Grid + 0.5));
+				Crest = Lies > Crest ? Lies : Crest;
+			}
+			Sum += Crest;
+		}
+		return Sum / Lines;
+	}
+
 	void FRuts::Shove(double X, double Y, double Ax, double Ay, double Half, double Long, int Out, double Volume, double Slope)
 	{
 		constexpr int Far = 12;                       // points outwards
@@ -462,13 +492,16 @@ namespace TigerDrive
 				FWheel& W = Wheels[Sd][I];
 				W = FWheel();
 				W.Load = RestLoad[I];
+				W.Deep = 1;                   // whatever the first step finds
 				W.AxleX = P.StationX[I];
 				W.AxleZ = P.WheelZ;
 			}
-			for (int K = 0; K < 6; ++K) { NoseSink[Sd][K] = NoseLoad[Sd][K] = 0; }
+			for (int K = 0; K < 6; ++K) { NoseSink[Sd][K] = NoseLoad[Sd][K] = 0; NoseDeep[Sd][K] = 1; }
 			for (FHit& Blow : Hits[Sd]) { Blow = FHit(); }
 			for (bool& B : bMeets[Sd]) { B = true; }       // it stands there already
 		}
+		for (FSpot& Each : Touching) { Each = FSpot(); }
+		Clock = NextLook = 0;
 		Ruts.Clear();
 		Compaction = SoilDrag = 0;
 		// on soil it stands in its own ruts from the start
@@ -628,11 +661,88 @@ namespace TigerDrive
 		Moment = Moment + Cross(Point - Centre, InForce);
 	}
 
+	// ----------------------------------------------- where the energy goes ----
+
+	const char* FEnergy::Name(int Part)
+	{
+		static const char* const Names[Parts] = {"wheel", "end", "body", "ground", "soil", "bar", "damper", "stop", "track", "other"};
+		return Names[Part];
+	}
+
+	double FEnergy::Sum() const
+	{
+		double All = Motion + Turning - Fallen;
+		for (double E : Stored) { All += E; }
+		return All;
+	}
+
+	/** Enter a force on the hull in the Book, and one that acts on a wheel upward. */
+	void FDrive::Note(int Part, const FVec& InForce, const FVec& Point)
+	{
+		if (Book)
+		{
+			FEnergy::FWrench& D = Book->Did[Part];
+			D.Force = D.Force + InForce;
+			D.Moment = D.Moment + Cross(Point - Centre, InForce);
+		}
+	}
+
+	void FDrive::Note(int Part, int Sd, int I, double Up)
+	{
+		if (Book) { Book->Did[Part].Up[Sd][I] += Up; }
+	}
+
+	/**
+	 * Work of the step: each force times the mean of the speeds before and after it, which is what it changes the
+	 * energy of the motion by. Was: speeds before the step, in the vehicle frame of then.
+	 */
+	void FDrive::Enter(double Dt, const FVec& WasSpeed, const FVec& WasSpin, const double WasRate[2][Stations], const double WasSide[2], const FVec& Weight)
+	{
+		FEnergy& B = *Book;
+		const FVec V = WasSpeed + Acceleration * (0.5 * Dt), W = (WasSpin + Spin) * 0.5, Now = Turn.Unrotate(Velocity);
+		double Up[2][Stations], Lifted = 0;
+		for (int Sd = 0; Sd < 2; ++Sd)
+		{
+			for (int I = 0; I < Stations; ++I)
+			{
+				const double Rx = Wheels[Sd][I].AxleX - Centre.X, Ry = Sd == 0 ? P.TrackY : -P.TrackY;
+				Up[Sd][I] = V.Z + W.X * Ry - W.Y * Rx + 0.5 * (WasRate[Sd][I] + Wheels[Sd][I].Rate);
+				const double U = Now.Z + Spin.X * Ry - Spin.Y * Rx + Wheels[Sd][I].Rate;
+				Lifted += P.Unsprung * U * U;
+				B.Fallen += P.Unsprung * Weight.Z * Up[Sd][I] * Dt;
+			}
+		}
+		B.Motion = 0.5 * (P.Mass * (Now.X * Now.X + Now.Y * Now.Y) + SprungMass * Now.Z * Now.Z + Lifted
+			+ Inertia.X * Spin.X * Spin.X + Inertia.Y * Spin.Y * Spin.Y + Inertia.Z * Spin.Z * Spin.Z);
+		B.Fallen += (P.Mass * (Weight.X * V.X + Weight.Y * V.Y) + SprungMass * Weight.Z * V.Z) * Dt;
+		const double BeltRadius = P.Pitch * P.SprocketTeeth / (2 * Pi);
+		for (int Part = 0; Part < FEnergy::Parts; ++Part)
+		{
+			FEnergy::FWrench& D = B.Did[Part];
+			double Work = Dot(D.Force, V) + Dot(D.Moment, W);
+			for (int Sd = 0; Sd < 2; ++Sd)
+			{
+				for (int I = 0; I < Stations; ++I) { Work += D.Up[Sd][I] * Up[Sd][I]; }
+				// the ground also pushes the track back
+				if (Part == FEnergy::Ground) { Work -= Traction[Sd] * BeltRadius * 0.5 * (WasSide[Sd] + Side[Sd]); }
+			}
+			B.Lost[Part] -= Work * Dt + B.Held[Part] - B.Stored[Part];
+			B.Stored[Part] = B.Held[Part];
+			B.Held[Part] = 0;
+			D = FEnergy::FWrench();
+		}
+	}
+
 	/**
 	 * How deep a circle in the plane of travel (world) stands in the ground, mean of three lines across the
 	 * track. Reach: how far before and behind the axle the ground is looked at.
+	 *
+	 * Rough: where the ground is a wall or an edge, heights alone do not say how deep the track stands in it. There only the part
+	 * of the circle that can meet it counts: an edge below the axle pushes away from itself, a wall before or behind the axle
+	 * pushes back; Far: the same way for these, for between the wheels it is the next one or the track that meets them. A third of the track that stands beside a wall, or over an edge, carries nothing.
+	 * Tilt: slope of the ground across the track, + = up to the left.
 	 */
-	double FDrive::Contact(IGround& Ground, const FVec& C, double Radius, double Reach, FVec& Normal, FVec& Point) const
+	double FDrive::Contact(IGround& Ground, const FVec& C, double Radius, double Reach, double Far, FVec& Normal, FVec& Point, double& Tilt, bool& bRough) const
 	{
 		FVec F = Turn.Rotate({1, 0, 0});
 		F.Z = 0;
@@ -640,11 +750,14 @@ namespace TigerDrive
 		const FVec L(-F.Y, F.X, 0);
 		constexpr int N = 4;                     // steps to each side
 		constexpr double Across = 0.24;
+		constexpr double Steep = 1.5;            // rise over run of what counts as an edge
 		double Sum = 0;
 		FVec Mean;
+		double Middle[3];
+		bRough = false;
 		for (int R = -1; R <= 1; ++R)
 		{
-			double Depth[2 * N + 1], Drop[2 * N + 1];
+			double Depth[2 * N + 1], Drop[2 * N + 1], Least = 1e9, Most = -1e9;
 			int Best = 0;
 			for (int K = -N; K <= N; ++K)
 			{
@@ -653,7 +766,16 @@ namespace TigerDrive
 				Drop[K + N] = Down;
 				Depth[K + N] = Down > 0 ? Radius - std::sqrt(U * U + Down * Down) : Radius - Down;
 				if (Depth[K + N] > Depth[Best]) { Best = K + N; }
+				Least = Down < Least ? Down : Least;
+				Most = Down > Most ? Down : Most;
 			}
+			bRough |= Least < 0.02;
+			if (Most - Least > Steep * Reach / N)
+			{
+				for (int K = 1; K <= 2 * N; ++K) { bRough |= std::fabs(Drop[K] - Drop[K - 1]) > Steep * Reach / N; }
+			}
+			Middle[R + 1] = Drop[N];
+			bRough |= R > -1 && std::fabs(Drop[N] - Middle[R]) > Steep * Across;
 			double At = Best, Deep = Depth[Best], Down = Drop[Best];
 			if (Best > 0 && Best < 2 * N)
 			{
@@ -671,9 +793,163 @@ namespace TigerDrive
 			Sum += Deep / 3;
 			Mean = Mean + (Down > 0.02 ? Unit(FVec(-F.X * U, -F.Y * U, Down)) : FVec(0, 0, 1)) * (W + 1e-9);
 		}
-		Normal = Unit(Mean);
-		Point = C - Normal * Radius;
-		return Sum;
+		Tilt = (Middle[0] - Middle[2]) / (2 * Across);
+		if (!bRough)
+		{
+			Normal = Unit(Mean);
+			Point = C - Normal * Radius;
+			return Sum;
+		}
+
+		double All = 0, Off = 0, Near = -1e9;
+		Mean = FVec();
+		for (int R = -1; R <= 1; ++R)
+		{
+			if (Middle[R + 1] < 0) { continue; }     // the wall is beside it
+			double U = 0, Down = Middle[R + 1], Deep = Radius - Down;
+			auto Try = [&](double To)
+			{
+				const double D = C.Z - Ground.Height(C.X + F.X * To + L.X * R * Across, C.Y + F.Y * To + L.Y * R * Across), Low = D > 0 ? D : 0;
+				const double New = Radius - std::sqrt(To * To + Low * Low);
+				if (New > Deep) { U = To; Down = Low; Deep = New; }
+			};
+			for (int K = 1; K <= 6; ++K) { Try(Far * K / 6.0); Try(-Far * K / 6.0); }
+			for (double Half = Far / 12; Half > 0.004; Half /= 2) { const double At = U; Try(Clamp(At + Half, -Far, Far)); Try(Clamp(At - Half, -Far, Far)); }
+			Near = Deep > Near ? Deep : Near;
+			if (Deep > 0)
+			{
+				All += Deep / 3;
+				Off += Deep / 3 * R * Across;
+				Mean = Mean + (Down > 1e-6 || U != 0 ? Unit(FVec(-F.X * U, -F.Y * U, Down)) : FVec(0, 0, 1)) * Deep;
+			}
+		}
+		Normal = All > 0 ? Unit(Mean) : FVec(0, 0, 1);
+		Point = C - Normal * Radius + (All > 0 ? L * (Off / All) : FVec());
+		return All > 0 ? All : Near;
+	}
+
+	/**
+	 * How far two bodies are pressed together now. Deep: how far they overlap; Away: speed at which they part. The springs between them
+	 * can only take up what the motion puts into them: where the overlap grows faster than that, because an edge came under the
+	 * track or a wall beside it, the rest follows slowly (Follow, m/s). Otherwise each such jump would be energy from nowhere.
+	 */
+	double FDrive::Pressed(double Was, double Deep, double Away, double Dt, double Follow)
+	{
+		const double Most = (Was > 0 ? Was : 0) + (Follow - Away) * Dt;
+		return Deep < Most ? Deep : Most;
+	}
+
+	double FDrive::BodyDepth() const
+	{
+		double Most = 0;
+		for (const FSpot& S : Touching) { Most = S.Under > Most ? S.Under : Most; }
+		return Most;
+	}
+
+	/**
+	 * Hull, turret and the sides of the tracks on the ground. Each spot has a spring into the ground that gives back only a part of the
+	 * energy of a blow (SpotReturn squared), one along the ground that holds up to the limit of the friction, and soil under it that yields.
+	 */
+	void FDrive::Touch(double Dt, const FInput& In, IGround& Ground, const FVec& Speed)
+	{
+		if (!(P.SpotStiffness > 0)) { return; }
+		Clock += Dt;
+		if (Clock < NextLook) { return; }
+		NextLook = 1e30;
+		constexpr double Rest = 0.01;            // s, the longest time without a look
+		const double Az = Turret.Angle + In.HandAngle, Ca = std::cos(Az), Sa = std::sin(Az);
+		const double Fast = 1 + Length(Speed) + 4 * Length(Spin), Keep = P.SpotReturn * P.SpotReturn, Leant = std::sin(P.LeanFrom);
+		const FVec Level = Turn.Unrotate({0, 0, 1});
+		const bool bStands = Level.Z > 0.5 && std::fabs(Level.Y) < Leant;
+		for (int K = 0; K < Spots; ++K)
+		{
+			FSpot& S = Touching[K];
+			if (S.Next > Clock)
+			{
+				NextLook = S.Next < NextLook ? S.Next : NextLook;
+				continue;
+			}
+			const bool bTrack = K >= HullSpots && K < HullSpots + TrackSpots, bTurret = K >= HullSpots + TrackSpots;
+			const double* Of = bTurret ? P.TurretSpot + 5 * (K - HullSpots - TrackSpots) : bTrack ? P.TrackSpot + 5 * (K - HullSpots) : P.HullSpot + 5 * K;
+			const FVec At = bTurret ? FVec(P.TurretAxisX + Ca * Of[0] - Sa * Of[1], Sa * Of[0] + Ca * Of[1], Of[2]) : FVec(Of[0], Of[1], Of[2]);
+			const FVec R = Position + Turn.Rotate(At - Centre);
+			double Gap = R.Z - Ground.Height(R.X, R.Y);
+			const int Soil = Gap < 0.5 ? static_cast<int>(Clamp(Ground.Soil(R.X, R.Y), 0, Soils - 1)) : 0;
+			if (Soil > 0) { Gap += Ruts.Depth(R.X, R.Y); }
+			if (Gap > 0)
+			{
+				S = FSpot();
+				S.Next = Clock + Clamp((Gap - 0.02) / Fast, 0, Rest);
+				NextLook = S.Next < NextLook ? S.Next : NextLook;
+				continue;
+			}
+			// the plane of the ground here; over a wall it stands upright, and the way out is to the side
+			constexpr double H = 0.1;
+			const double Sx = (Ground.Height(R.X + H, R.Y) - Ground.Height(R.X - H, R.Y)) / (2 * H), Sy = (Ground.Height(R.X, R.Y + H) - Ground.Height(R.X, R.Y - H)) / (2 * H);
+			FVec N = Unit(FVec(-Sx, -Sy, 1));
+			const FVec V = Speed + Cross(Spin, At - Centre), Vw = Turn.Rotate(V);
+			double Deep = -Gap * (N.Z > 0.05 ? N.Z : 0.05);
+			if (Gap < -0.4 && N.Z > 0.7)
+			{
+				// further inside a wall than one sees from here: out on the side on which it came in, or the shortest way
+				const bool bKnown = S.Deep > 0;
+				const int Ways = bKnown ? 1 : 8;
+				for (double Way = H; Way < Deep; Way += H)
+				{
+					for (int W = 0; W < Ways && Way < Deep; ++W)
+					{
+						const FVec To = bKnown ? S.Normal : FVec(std::cos(W * Pi / 4), std::sin(W * Pi / 4), 0);
+						if (R.Z + To.Z * Way > Ground.Height(R.X + To.X * Way, R.Y + To.Y * Way)) { Deep = Way; N = To; }
+					}
+				}
+			}
+			const FVec Out = Turn.Unrotate(N);
+			if (bTrack && bStands && std::fabs(Out.Y) < Leant && Out.Z > -0.5)
+			{
+				S = FSpot();                     // it stands on its wheels
+				S.Next = Clock + Rest;
+				NextLook = S.Next < NextLook ? S.Next : NextLook;
+				continue;
+			}
+			NextLook = 0;
+			const double Away = Dot(Vw, N);
+			S.Normal = N;
+			S.Under = Deep;
+			S.Deep = Pressed(S.Deep, Deep - S.Sink, Away, Dt, (P.SoilModulus[Soil] > 0 && N.Z > 0.7) || P.SpotStiffness * S.Deep > 0.2 * P.Mass * G ? 0 : 0.005);
+			if (S.Deep <= 0) { S.Deep = 0; S.Slip = FVec(); continue; }
+			double Yield = 0;
+			if (P.SoilModulus[Soil] > 0)
+			{
+				if (N.Z > 0.7 && Deep - S.Deep > S.Sink) { S.Sink = Deep - S.Deep; }     // where it came down deeper than it was pressed, there is a hole
+				const double Down = S.Sink > 0.002 ? S.Sink : 0.002, E = P.SoilExponent[Soil], Press = P.SoilModulus[Soil] * std::pow(Down, E), Area = Of[3] + Of[4] * Down;
+				const double Over = P.SpotStiffness * S.Deep - Area * Press;
+				if (Over > 0)
+				{
+					const double Rise = (Area * E / Down + Of[4]) * Press, More = Over / (P.SpotStiffness + Rise);
+					Yield = P.SpotStiffness * (S.Deep - 0.5 * More) * More;
+					S.Sink += More;
+					S.Deep -= More;
+				}
+			}
+			const double Load = P.SpotStiffness * S.Deep * 0.5 * (1 + Keep - (1 - Keep) * std::tanh(Away / P.SpotSlow));
+			S.Slip = S.Slip - N * Dot(S.Slip, N) + (Vw - N * Away) * Dt;
+			const double Most = P.SpotFriction[Soil] * Load / P.SpotSlide, Far = Length(S.Slip);
+			if (Far > Most) { S.Slip = S.Slip * (Most / Far); }
+			FVec Along = (S.Slip * P.SpotSlide + (Vw - N * Away) * (0.02 * P.SpotSlide)) * -1.0;
+			const double Size = Length(Along), Hold = P.SpotFriction[Soil] * Load;
+			if (Size > Hold) { Along = Along * (Hold / Size); }
+			const FVec Up = Turn.Unrotate(N * Load), Drag = Turn.Unrotate(Along);
+			Push(Up + Drag, At);
+			if (Book)
+			{
+				Note(FEnergy::Body, Up, At);
+				Note(FEnergy::Ground, Drag, At);
+				Book->Held[FEnergy::Body] += 0.5 * P.SpotStiffness * S.Deep * S.Deep;
+				Book->Held[FEnergy::Ground] += 0.5 * P.SpotSlide * Dot(S.Slip, S.Slip);
+				Book->Lost[FEnergy::Body] -= Yield;
+				Book->Lost[FEnergy::Soil] += Yield;
+			}
+		}
 	}
 
 	/**
@@ -736,7 +1012,7 @@ namespace TigerDrive
 		{
 			return;
 		}
-		const int N = static_cast<int>(std::ceil(Clamp(Seconds, 0.0, 0.25) / 0.0005 - 1e-9));
+		const int N = static_cast<int>(std::ceil(Clamp(Seconds, 0.0, 0.25) / LongestStep - 1e-9));
 		const double Dt = Clamp(Seconds, 0.0, 0.25) / N;
 		FInput Now = In;
 		MeanAcceleration = MeanSpinRate = FVec();
@@ -759,6 +1035,10 @@ namespace TigerDrive
 
 	void FDrive::SubStep(double Dt, const FInput& In, IGround& Ground)
 	{
+		const double WasSide[2] = {Side[0], Side[1]};
+		const FVec WasSpin = Spin;
+		double WasRate[2][Stations];
+		for (int I = 0; Book && I < 2 * Stations; ++I) { WasRate[I / Stations][I % Stations] = Wheels[I / Stations][I % Stations].Rate; }
 		const FVec Speed = Turn.Unrotate(Velocity);
 		const FVec Down = Turn.Unrotate({0, 0, -G});
 		const double BeltRadius = P.Pitch * P.SprocketTeeth / (2 * Pi);
@@ -773,6 +1053,19 @@ namespace TigerDrive
 		Heading = Unit(Heading);
 
 		auto At = [&](const FVec& R) { return Speed + Cross(Spin, R - Centre); };
+		// a track that leans far over no longer stands on its wheels but on its edge, see Touch: 0 .. 1
+		const FVec Level = Turn.Unrotate({0, 0, 1});       // world Z in the vehicle
+		constexpr double Slow = 0.005, Free = 2.0;          // m/s, see Pressed
+		const bool bLeans = P.SpotStiffness > 0 && Level.Z < 0.98;
+		const double Roll = bLeans ? std::atan2(Level.Y, Level.Z) : 0;
+		const bool bLies = bLeans && (Level.Z < 0.17 || std::fabs(Roll) > P.LeanFrom + P.LeanTo);
+		auto Lean = [&](double Tilt, bool& bRough)
+		{
+			const double Off = std::fabs(Roll - Clamp(std::atan(Tilt), -P.LeanFrom, P.LeanFrom));
+			const double Nod = Clamp((0.5 - Level.Z) / 0.33, 0, 1), Tips = Clamp((Off - P.LeanFrom) / (P.LeanTo - P.LeanFrom), 0, 1);
+			bRough |= Off > 0.2 || Nod > 0;
+			return Nod > Tips ? Nod : Tips;
+		};
 
 		for (int Sd = 0; Sd < 2; ++Sd)
 		{
@@ -787,18 +1080,33 @@ namespace TigerDrive
 			const double Pass = std::fabs(Belt) / Pitch;
 			Push({PullX[0], 0, PullZ[0]}, {P.SprocketX, Y, P.SprocketZ});
 			Push({PullX[Stations + 1], 0, PullZ[Stations + 1]}, {P.IdlerX, Y, P.IdlerZ});
+			Note(FEnergy::Track, {PullX[0], 0, PullZ[0]}, {P.SprocketX, Y, P.SprocketZ});
+			Note(FEnergy::Track, {PullX[Stations + 1], 0, PullZ[Stations + 1]}, {P.IdlerX, Y, P.IdlerZ});
 			for (int I = 0; I < Stations; ++I)
 			{
 				FWheel& W = Wheels[Sd][I];
 				const FVec Axle(W.AxleX, Y, W.AxleZ);
 				FVec Normal, Point;
-				double Deep = Contact(Ground, Position + Turn.Rotate(Axle - Centre), P.WheelZ, 0.3, Normal, Point) + RestSag[I];
+				double Tilt = 0, Deep = -1;
+				bool bRough = false;
 				FVec Hold;
-				Deep -= Settle(Ground, Sd, Point, Heading, W.Load, Dt, W.Sink, W.Soil, Hold, W.Picked);
+				const double Sunk = W.Sink;
+				if (!bLies)
+				{
+					Deep = Contact(Ground, Position + Turn.Rotate(Axle - Centre), P.WheelZ, 0.3, 0.3, Normal, Point, Tilt, bRough) + RestSag[I];
+					Deep -= bLeans ? Lean(Tilt, bRough) * P.WheelZ : 0;
+					Settle(Ground, Sd, Point, Heading, W.Load, Dt, W.Sink, W.Soil, Hold, W.Picked);
+				}
+				W.Sink = bRough && W.Deep > 0 && W.Sink < Sunk ? Sunk : W.Sink;
+				Deep -= W.Sink;
 				const FVec N = Turn.Unrotate(Normal);
 				const FVec Foot = Axle - N * P.WheelZ;
 				FVec V = At(Foot);
 				V.Z += W.Rate;
+				// what the force moves, for its vertical part acts on the axle
+				const FVec Va = At(Axle);
+				Deep = Pressed(W.Deep, Deep, N.X * V.X + N.Y * V.Y + N.Z * (Va.Z + W.Rate) + (W.Sink - Sunk) / Dt, Dt, !bRough ? Free : W.Load < 0.1 * P.Mass * G ? Slow : 0);
+				W.Deep = Deep;
 
 				double Load = 0, Loosely = 0;
 				FVec Grip;
@@ -814,10 +1122,12 @@ namespace TigerDrive
 					const FVec Along = Unit(FVec(1, 0, 0) - N * N.X);
 					const FVec Across = Cross(N, Along);
 					const double Slide[2] = {Dot(V, Along) - Belt, Dot(V, Across)};
-					const double Skew = P.FrictionLat[W.Soil] / P.FrictionLong[W.Soil], Kp = 1 + 2 * P.FrictionLong[W.Soil] * P.FrictionLong[W.Soil]
-						+ 2 * P.FrictionLong[W.Soil] * std::sqrt(1 + P.FrictionLong[W.Soil] * P.FrictionLong[W.Soil]);     // passive earth pressure
+					const double Skew = P.FrictionLat[W.Soil] / P.FrictionLong[W.Soil];
 					const double Stuck = P.Cohesion[W.Soil] * P.TrackWidth * P.PatchLength;
-					const double Wall = W.Sink * (0.5 * P.SoilWeight * W.Sink * Kp + 2 * P.Cohesion[W.Soil] * std::sqrt(Kp)) * Pitch;
+					// the soil that lies on the side to which it is pushed; while it is not pushed there is no force either, so this comes and goes smoothly
+					const double Pushed = Clamp(W.Slip[1] / P.ShearLength[W.Soil], -1, 1);
+					const double Heap = Pushed > 0 ? Pushed * W.Bank[0] : -Pushed * W.Bank[1];
+					const double Wall = P.WallForce(W.Soil, W.Sink, Heap) * Pitch;
 					const double Limit[2] = {P.FrictionLong[W.Soil] * Load + Stuck, P.FrictionLat[W.Soil] * Load + Skew * Stuck + Wall};
 					const int From = Belt >= 0 ? I - 1 : I + 1;
 					for (int K = 0; K < 2; ++K)
@@ -863,6 +1173,13 @@ namespace TigerDrive
 							Ruts.Shove(Point.X, Point.Y, Heading.X, Heading.Y, P.TrackWidth / 2, Pitch, Out, New + Old, TigerPrint::HeapSlope);
 						}
 						W.Side = W.Way = W.Picked = 0;
+						for (int To = 0; To < 2; ++To) { W.Beside[To] = Ruts.Bank(Point.X, Point.Y, Heading.X, Heading.Y, P.TrackWidth / 2, Pitch, To == 0 ? 1 : -1); }
+					}
+					if (W.Sink > 0)
+					{
+						// over half a wheel's length of way
+						const double New = Clamp((std::fabs(Slide[0] + Belt) + std::fabs(Slide[1])) * Dt / (0.5 * Pitch), 0, 1);
+						for (int To = 0; To < 2; ++To) { W.Bank[To] += (W.Beside[To] - W.Bank[To]) * New; }
 					}
 					Loosely = std::sqrt(Slide[0] * Slide[0] + Slide[1] * Slide[1]) * (1 - Loose);
 					// behind the last wheel the links leave the ground: what they leave is what one sees
@@ -875,11 +1192,12 @@ namespace TigerDrive
 					}
 					Traction[Sd] += F[0];
 					W.Grip = F[0];
+					W.Across = F[1];
 					Grip = Along * F[0] + Across * F[1];
 				}
 				else
 				{
-					W.Grip = 0;
+					W.Grip = W.Across = 0;
 					if (Deep < -0.02) { W.Slip[0] = W.Slip[1] = 0; }       // not when it only bounces
 				}
 				W.Pull += (W.Grip - W.Pull) * Dt / (Dt + 0.03);
@@ -889,6 +1207,15 @@ namespace TigerDrive
 				const FVec Total = N * Load + Grip;
 				const FVec Held = Turn.Unrotate(Hold);
 				Push({Total.X + Held.X, Total.Y + Held.Y, 0}, Foot);       // the arm carries it over; the vertical part goes through the bar
+				if (Book)
+				{
+					Note(FEnergy::Wheel, {N.X * Load, N.Y * Load, 0}, Foot);
+					Note(FEnergy::Wheel, Sd, I, N.Z * Load);
+					Note(FEnergy::Ground, {Grip.X, Grip.Y, 0}, Foot);
+					Note(FEnergy::Ground, Sd, I, Grip.Z);
+					Note(FEnergy::Soil, {Held.X, Held.Y, 0}, Foot);
+					Book->Held[FEnergy::Wheel] += Deep > 0 ? 0.5 * P.WheelStiffness * Deep * Deep : 0;
+				}
 
 				// torsion bar, stop, shock absorber
 				const double Angle = P.ArmAngle + (P.PivotX[Sd][I] < P.StationX[I] ? W.Arm : -W.Arm);
@@ -902,6 +1229,19 @@ namespace TigerDrive
 				}
 				Spring += W.Rise > P.MaxTravel[I] ? P.MaxStiffness * (W.Rise - P.MaxTravel[I]) : 0;
 				Push({PullX[I + 1], 0, Spring - Lift[I]}, Axle);
+				if (Book)
+				{
+					const double Turned = P.ArmAngle - Angle, Bar = (Preload[I] + P.BarRate[I] * Turned) / Lever;
+					const double Rub = P.ArmFriction * std::tanh(W.Rate / 0.02) + ((I == 0 || I == Stations - 1) && W.Rate < 0 ? P.DamperRebound * W.Rate : 0);
+					const double Parts[3] = {Bar, Rub, Spring - Bar - Rub};
+					const int To[3] = {FEnergy::Bar, FEnergy::Damper, FEnergy::Stop};
+					for (int K = 0; K < 3; ++K) { Note(To[K], {0, 0, Parts[K]}, Axle); Note(To[K], Sd, I, -Parts[K]); }
+					Note(FEnergy::Track, {PullX[I + 1], 0, -Lift[I]}, Axle);
+					Note(FEnergy::Track, Sd, I, PullZ[I + 1] + Lift[I]);
+					const double Bump = (I == 0 || I == Stations - 1) && W.Rise > P.BumpTravel ? W.Rise - P.BumpTravel : 0, Most = W.Rise > P.MaxTravel[I] ? W.Rise - P.MaxTravel[I] : 0;
+					Book->Held[FEnergy::Bar] += Preload[I] * Turned + 0.5 * P.BarRate[I] * Turned * Turned;
+					Book->Held[FEnergy::Stop] += 0.5 * P.BumpStiffness * Bump * Bump + 0.5 * P.MaxStiffness * Most * Most;
+				}
 
 				const FVec R = Axle - Centre;
 				const double Carrier = Acceleration.Z + SpinRate.X * R.Y - SpinRate.Y * R.X;
@@ -909,6 +1249,7 @@ namespace TigerDrive
 				W.Rate = Clamp(W.Rate, -15, 15);
 				const double Low = P.ArmLength * (std::sin(P.ArmAngle) - 0.95), High = P.ArmLength * (std::sin(P.ArmAngle) + 0.8);
 				W.Rise = Clamp(W.Rise + W.Rate * Dt, Low, High);
+				if ((W.Rise <= Low && W.Rate < 0) || (W.Rise >= High && W.Rate > 0)) { W.Rate = 0; }
 				const double Now = std::asin(Clamp(std::sin(P.ArmAngle) - W.Rise / P.ArmLength, -0.99, 0.99));
 				const double Lead = P.PivotX[Sd][I] < P.StationX[I] ? 1.0 : -1.0;
 				W.Arm = Lead * (Now - P.ArmAngle);
@@ -930,26 +1271,36 @@ namespace TigerDrive
 				const FVec Mid(Ex + (Road.AxleX - Ex) * T, Y, Ez + (Road.AxleZ - Ez) * T);
 				const double Radius = Er + (P.WheelZ - Er) * T;
 				FVec Normal, Point;
-				double Deep = Contact(Ground, Position + Turn.Rotate(Mid - Centre), Radius, 0.36, Normal, Point);
+				double Tilt = 0, Deep = -1;
+				bool bRough = false;
+				if (!bLies)
+				{
+					Deep = Contact(Ground, Position + Turn.Rotate(Mid - Centre), Radius, 0.36, K % 3 == 0 ? Radius : 0.36, Normal, Point, Tilt, bRough);
+					Deep -= bLeans ? Lean(Tilt, bRough) * Radius : 0;
+				}
 				int Soil = 0;
 				FVec Hold;
 				if (Deep <= 0)
 				{
+					NoseDeep[Sd][K] = 0;
 					NoseSink[Sd][K] = Ruts.Depth(Point.X, Point.Y);
 					NoseLoad[Sd][K] = 0;
 					Meet(Sd, 0, Stations + K, 0);
 					continue;
 				}
+				const double Sunk = NoseSink[Sd][K];
 				Deep -= Settle(Ground, Sd, Point, Heading, NoseLoad[Sd][K], Dt, NoseSink[Sd][K], Soil, Hold, Wheels[Sd][bFront ? 0 : Stations - 1].Picked);
+				const FVec N = Turn.Unrotate(Normal);
+				const FVec Foot = Mid - N * Radius;
+				const FVec V = At(Foot);
+				Deep = Pressed(NoseDeep[Sd][K], Deep, Dot(V, N) + (NoseSink[Sd][K] - Sunk) / Dt, Dt, !bRough ? Free : NoseLoad[Sd][K] < 0.1 * P.Mass * G ? Slow : 0);
+				NoseDeep[Sd][K] = Deep;
 				if (Deep <= 0)
 				{
 					NoseLoad[Sd][K] = 0;
 					Meet(Sd, 0, Stations + K, 0);
 					continue;
 				}
-				const FVec N = Turn.Unrotate(Normal);
-				const FVec Foot = Mid - N * Radius;
-				const FVec V = At(Foot);
 				Meet(Sd, bFront ? Stations : Stations + 1, Stations + K, -Dot(V, N));
 				double Load = P.BeltStiffness * Deep - P.BeltDamping * Dot(V, N);
 				Load = Load > 0 ? Load : 0;
@@ -962,12 +1313,22 @@ namespace TigerDrive
 				Traction[Sd] += Fa;
 				Carried[Sd] += Load;
 				Push(N * Load + Along * Fa + Across * Fb + Turn.Unrotate(Hold), Foot);
+				if (Book)
+				{
+					Note(FEnergy::End, N * Load, Foot);
+					Note(FEnergy::Ground, Along * Fa + Across * Fb, Foot);
+					Note(FEnergy::Soil, Turn.Unrotate(Hold), Foot);
+					Book->Held[FEnergy::End] += 0.5 * P.BeltStiffness * Deep * Deep;
+				}
 			}
 		}
+
+		Touch(Dt, In, Ground, Speed);
 
 		if (Length(In.GunForce) > 0)
 		{
 			Push(In.GunForce, In.GunPoint);
+			Note(FEnergy::Other, In.GunForce, In.GunPoint);
 		}
 
 		// The turret: what gravity and the motion of the hull do to a centre of gravity beside the axis. The
@@ -981,6 +1342,11 @@ namespace TigerDrive
 			TurretTorque = Turret.Step(P, Dt, Crank, In, Load);
 			Moment = Moment + Cross(Now - FVec(P.TurretOffset[0], P.TurretOffset[1], 0), Pull);
 			Moment.Z -= P.TurretInertia * (Turret.Rate - Was) / Dt;
+			if (Book)
+			{
+				Book->Did[FEnergy::Other].Moment = Book->Did[FEnergy::Other].Moment + Cross(Now - FVec(P.TurretOffset[0], P.TurretOffset[1], 0), Pull)
+					- FVec(0, 0, P.TurretInertia * (Turret.Rate - Was) / Dt);
+			}
 		}
 
 		Drivetrain(Dt, In, Carried);
@@ -999,6 +1365,8 @@ namespace TigerDrive
 			Q.Y + Q.W * Hy + Q.Z * Hx - Q.X * Hz, Q.Z + Q.W * Hz + Q.X * Hy - Q.Y * Hx};
 		const double L = std::sqrt(Turn.W * Turn.W + Turn.X * Turn.X + Turn.Y * Turn.Y + Turn.Z * Turn.Z);
 		Turn = {Turn.W / L, Turn.X / L, Turn.Y / L, Turn.Z / L};
+
+		if (Book) { Enter(Dt, Speed, WasSpin, WasRate, WasSide, Down); }
 
 		Shake = Shake + (Acceleration - Shake) * (Dt / (Dt + 0.003));
 		Slope += (Turn.Rotate({1, 0, 0}).Z - Slope) * Dt / 0.4;
@@ -1210,9 +1578,17 @@ namespace TigerDrive
 				for (int L = 0; L < 3; ++L) { W[L] += Back[K][L] * (Lambda[K] - Old); }
 			}
 		}
+		const double WasTurning = 0.5 * (P.EngineInertia * Crank * Crank + J(0, 0) * Side[0] * Side[0] + 2 * J(0, 1) * Side[0] * Side[1] + J(1, 1) * Side[1] * Side[1]);
+		const double Mid[3] = {0.5 * (Crank + (W[0] > 0 ? W[0] : 0)), 0.5 * (Side[0] + W[1]), 0.5 * (Side[1] + W[2])};
 		Crank = W[0] > 0 ? W[0] : 0;
 		Side[0] = W[1];
 		Side[1] = W[2];
+		if (Book)
+		{
+			Book->Turning = 0.5 * (P.EngineInertia * Crank * Crank + J(0, 0) * Side[0] * Side[0] + 2 * J(0, 1) * Side[0] * Side[1] + J(1, 1) * Side[1] * Side[1]);
+			Book->Engine += EngineTorque * Mid[0] * Dt;
+			Book->Drive += WasTurning - Book->Turning + (EngineTorque * Mid[0] - BeltRadius * (Traction[0] * Mid[1] + Traction[1] * Mid[2])) * Dt;
+		}
 	}
 
 	int FDrive::ChooseGear(int Gear, const FInput& In) const

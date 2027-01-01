@@ -26,7 +26,8 @@ extern "C" {
 
 #define TANKSND_SAMPLE_RATE 48000
 #define TANKSND_BLOCK 256
-#define TANKSND_API_VERSION 19  /* 19 (2026-12-31): the squeal comes and goes (data squeal.patch_*, no new function);
+#define TANKSND_API_VERSION 20  /* 20 (2027-01-01): the clutch of the cooling fans (tanksnd_vehicle_set_fans);
+                                 * 19 (2026-12-31): the squeal comes and goes (data squeal.patch_*, no new function);
                                  * 18 (2026-12-30): the squeal of the tracks (tanksnd_vehicle_set_squeal);
                                  * 17 (2026-12-30): slopes and hills between source and listener (tanksnd_*_set_terrain);
                                  * 16 (2026-12-30): the start by hand (tanksnd_vehicle_engine);
@@ -163,6 +164,13 @@ void tanksnd_drivetrain_request_gear(tanksnd_drivetrain* t, int gear);
  * same stage so the fan sound follows. Other values than 2 mean 1. */
 void tanksnd_drivetrain_set_fan_stage(tanksnd_drivetrain* t, int stage);
 int tanksnd_drivetrain_fan_stage(const tanksnd_drivetrain* t);   /* stage in use (after the last process) */
+/* API 20: the clutch of the cooling fans, 1 in (as it starts) / 0 out; threads and time as the stage, which it keeps. Out, their
+ * load leaves the crank as the lever moves (0.35 s) and they run down; in, it carries what the slipping clutch passes on until they turn with
+ * it, then their steady load. tanksnd_aux_input.fan_clutch needs the same value; its fans then have the same speed. */
+void tanksnd_drivetrain_set_fans(tanksnd_drivetrain* t, int on);
+int tanksnd_drivetrain_fans(const tanksnd_drivetrain* t);           /* after the last process */
+double tanksnd_drivetrain_fan_speed(const tanksnd_drivetrain* t);   /* rad/s, at the end of it */
+double tanksnd_drivetrain_fan_load(const tanksnd_drivetrain* t);    /* N m at the crank, there too */
 /* Runs one block of TANKSND_BLOCK samples. out: source_count arrays. */
 void tanksnd_drivetrain_process(tanksnd_drivetrain* t, const tanksnd_driver_input* in, float* const* out);
 /* API 7: the same behind a vehicle that the host moves. Crank and sprockets have these speeds at the
@@ -207,7 +215,7 @@ enum { TANKSND_AUX_FANS = 1, TANKSND_AUX_TRAVERSE = 2, TANKSND_AUX_GENERATOR = 4
 enum { TANKSND_PIN_RELEASE = 0, TANKSND_PIN_SNAP = 1 };
 typedef struct tanksnd_aux_input {
     const double* engine_rad_per_sec;   /* required: crank speed */
-    const double* fan_clutch[2];        /* 0..1 per side, NULL = engaged */
+    const double* fan_clutch[2];        /* per side and sample 0 out / 1 in, NULL = in */
     const double* pedal;                /* gunner's traverse pedal -1..1, smoothed (~0.05 s); NULL = 0 */
     const double* manual;               /* 1 = manual traverse; NULL = 0 */
     const double* hand_angle;           /* handwheel angle of the hand [rad]; NULL = 0 */
@@ -442,6 +450,12 @@ void tanksnd_vehicle_request_gear(tanksnd_vehicle* v, int gear);
 /* cooling fan stage 1 / 2: the crank load (drivetrain) and the fan sound (auxiliaries) together */
 void tanksnd_vehicle_set_fan_stage(tanksnd_vehicle* v, int stage);
 int tanksnd_vehicle_fan_stage(const tanksnd_vehicle* v);         /* since the last begin */
+/* API 20: the clutch of the cooling fans: 0 out, 1 in (at first). Load and sound together, both sides; the stage is kept and may be
+ * changed meanwhile. Out, the fans and their gears run down and are silent when they stand; in, the clutch slips until they turn
+ * with the engine again. Safe from any thread, from the next begin on. Never called: not one sample different. */
+void tanksnd_vehicle_set_fans(tanksnd_vehicle* v, int on);
+int tanksnd_vehicle_fans(const tanksnd_vehicle* v);              /* since the last begin */
+double tanksnd_vehicle_fan_speed(const tanksnd_vehicle* v, int side);     /* rad/s at the end of that block, 0 left, 1 right: for the eye */
 void tanksnd_vehicle_separate_auxiliaries(tanksnd_vehicle* v, int on);        /* default 0 */
 void tanksnd_vehicle_auxiliaries(tanksnd_vehicle* v, int frame);
 /* TANKSND_PROP_GROUND_*: tracks (grass and snow sound as soil there) and outdoor reflection */

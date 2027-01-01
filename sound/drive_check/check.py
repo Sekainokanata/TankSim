@@ -34,6 +34,7 @@ SCENES = {
              "t=13 steer=2 t=15 steer=0 gear=-2 t=18 gear=-3 t=21 end=1"),
     "squeal": ("flat", "squeal=dry gear=1 hold=1 t=0.5 hold=0 cruise=5 t=4 steer=2 t=8 steer=0 cruise=0 throttle=0 brake=0.3 t=11 end=1"),
     "plain": ("flat", "gear=1 hold=1 t=0.5 hold=0 cruise=5 t=4 steer=2 t=8 steer=0 cruise=0 throttle=0 brake=0.3 t=11 end=1"),      # the same without
+    "fans": ("flat", "gear=0 hold=1 throttle=0.3 fan=2 t=6 fan=0 t=18 fan=2 t=24 end=1"),
     "hill": ("hill:15", "view=far gear=0 hold=1 t=3 fire=1 t=6 end=1"),
     "open": ("flat", "view=far gear=0 hold=1 t=3 fire=1 t=6 end=1"),                 # the same without
     "slope": ("slope:15", START + "t=16 end=1"),
@@ -104,6 +105,16 @@ def main() -> int:
             on = 2.5 + np.argmax(np.abs(raw[i:]).max(1) > 5) / 48000
             check(10 < loud(3, 4) < 100 and 1.45 < on - 2 < 1.65,
                   f"impact: a high-explosive shell 512 m away is heard after {on - 2:.2f} s with {loud(3, 4):.0f} Pa; idling {loud(1, 2):.1f}, shot into the soil {loud(6, 7):.1f}")
+        elif name == "fans":
+            def tone(a: float, b: float) -> float:         # dB(A) is mostly the engine: only the blade passing of the fans
+                x, f0 = raw[int(a * 48000):int(b * 48000), 0], 8 * np.median(d["rpm"][(t > 5) & (t < 6)]) / 60 * 1.5 * 124 / 110 * 70 / 66
+                power, f = np.abs(np.fft.rfft(x * np.hanning(len(x)))) ** 2, np.fft.rfftfreq(len(x), 1 / 48000)
+                near, wide = np.abs(f - f0) < 6, (np.abs(f - f0) > 15) & (np.abs(f - f0) < 60)
+                return 10 * np.log10(power[near].max() / power[wide].mean())
+            at = [float(d["fans"][np.searchsorted(t, x)]) for x in (5.9, 6.5, 8, 17.5, 19, 23.5)]
+            check(at[0] > 0.97 > at[1] > at[2] > 0.05 > at[3] and at[3] < at[4] and at[5] > 0.97, "fans: share of their speed "
+                  + " ".join(f"{x:.2f}" for x in at) + " (in, 0.5, 2, 11.5 s after the clutch goes out, 1 and 5.5 s after it comes in)")
+            check(tone(3, 5.5) > tone(14, 17.5) + 6, f"fans: tone of the blades {tone(3, 5.5):.0f} dB over its surroundings, {tone(14, 17.5):.0f} with the clutch out")
         elif name == "start":
             def level(a: float, b: float) -> float:
                 return 10 * np.log10((raw[int(a * 48000):int(b * 48000)] ** 2).mean() / 4e-10 + 1e-9)
