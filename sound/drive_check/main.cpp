@@ -158,7 +158,8 @@ int main(int Argc, char** Argv)
 	std::vector<float> Wav, Played;
 	TankVehicleSound::FPlayback Playback;
 	Playback.bLiftQuiet = bLift;
-	const float FullScale = View == "driver" && Sound->HasInterior() ? 200.f : 50.f;      // of the level Tiger131
+	Playback.bInside = View == "driver" && Sound->HasInterior();
+	const float FullScale = Playback.bInside ? 200.f : 50.f;      // of the level Tiger131
 	FInput Input;
 	double Cruise = 0, Shift = 0, Since = 0, End = 1e9, Game = 0, Heard = 0;
 	double WasOff = 0;

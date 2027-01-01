@@ -206,6 +206,8 @@ struct Shot {
     std::array<double, 3> muzzle{}, bore{};
     int late = 0;                           // samples added to everything outside, see prepare
     float jet = 0;                          // gain of the gas jet towards the listener
+    struct Way { float gain = 1; int late = 0; };
+    std::array<Way, 8> in{};                // of GunData::openings, against the shot that was baked
     bool echoed = false;                    // the surroundings have got it
     struct Path {
         Handle<tanksnd_prop> prop;
@@ -417,8 +419,7 @@ struct tanksnd_vehicle {
     std::array<Frame::Mg, Frame::MGS> mgNow;
     Impacts impacts;                        // API 14
     std::array<Head::State, Impacts::SLOTS> impactHead;
-    std::array<double, 3> hatch{};          // where the sound of the outside comes in, vehicle frame
-    int hatchIndex = -1;                    // its point in the interior bank
+    std::array<double, 3> hatch{};          // where the sound of the outside is worked out, vehicle frame
     int waiting = 0;
     std::array<Hit, Frame::HITS> next{};
     std::vector<Echo::Bands> burstEnergy;   // of each ammunition, on the ground
@@ -894,7 +895,24 @@ struct tanksnd_vehicle {
         std::copy(f.pose, f.pose + 3, s.pose);
         s.turretDeg = f.shot.azimuth * 180 / PI;
         aim(gun->muzzle, f.shot.azimuth, f.shot.elevation, s.muzzle, s.bore);
+        for (size_t i = 0; i < gun->openings.size(); ++i) {
+            const GunData::Opening& o = gun->openings[i];
+            std::array<double, 3> at = o.pos, level, bore;
+            if (o.turret) {
+                const double ca = std::cos(f.shot.azimuth), sa = std::sin(f.shot.azimuth), x = at[0] - gun->turret[0], y = at[1] - gun->turret[1];
+                at[0] = gun->turret[0] + ca * x - sa * y; at[1] = gun->turret[1] + sa * x + ca * y;
+            }
+            aim(gun->muzzle, 0, 0, level, bore);
+            const auto now = blastAt(s.muzzle, s.bore, at, s.ammo), baked = blastAt(level, bore, o.pos, weapons.ammoIndex(gun->ammo));
+            s.in[i] = {float(now[0] / baked[0]), int(std::lround((now[1] - baked[1]) * FS))};
+        }
         for (auto& p : s.path) p.running = false;
+    }
+    std::array<double, 2> blastAt(const std::array<double, 3>& muzzle, const std::array<double, 3>& bore, const std::array<double, 3>& at, int ammo) const {
+        double ct, el, r;
+        weap::Weapons::directionTerms(muzzle, bore, at, ct, el, r);
+        const weap::BlastInfo b = weapons.muzzleEvent(weapons.energyBudget(ammo).E_blast, r, ct, el, weap::Weapons::BLAST);
+        return {b.peakPa, weapons.arrivalTime(r, b.Edir)};
     }
     void prepare(Shot& s, const tanksnd_vehicle_listener& L) {
         s.ready = true;
@@ -988,8 +1006,10 @@ struct tanksnd_vehicle {
             if (!s.on) continue;
             for (size_t i = 0; i < gunIndex.size(); ++i) {
                 if (gunIndex[i] < 0) continue;
+                Shot::Way w;
+                for (size_t o = 0; o < gun->openings.size(); ++o) if (gun->openings[o].signal == i) w = s.in[o];
                 gunDry.fill(0.f);
-                if (gun->add(gun->inside[i], s.t, 1.f, gunDry.data())) tanksnd_interior_add_input(interior, gunIndex[i], gunDry.data(), 1.f);
+                if (gun->add(gun->inside[i], s.t - w.late, w.gain, gunDry.data())) tanksnd_interior_add_input(interior, gunIndex[i], gunDry.data(), 1.f);
             }
         }
     }
@@ -1098,7 +1118,8 @@ struct tanksnd_vehicle {
             if (out) head.add(impactHead[size_t(i)], wet, (w[0] * L.left[0] + w[1] * L.left[1] + w[2] * L.left[2]) / r, ear);
             if (in) for (int k = 0; k < N; ++k) hatchDry[size_t(k)] += wet[k];
         });
-        if (in && hatchIndex >= 0) tanksnd_interior_add_input(interior, hatchIndex, hatchDry.data(), 1.f);
+        for (const auto& o : gun->openings)
+            if (in && gunIndex[o.signal] >= 0) tanksnd_interior_add_input(interior, gunIndex[o.signal], hatchDry.data(), 1.f);
     }
 
     void renderOutside(const Frame& f, const tanksnd_vehicle_listener& L) {
@@ -1234,7 +1255,6 @@ int tanksnd_vehicle_set_interior(tanksnd_vehicle* v, tanksnd_interior* L, const 
     }
     for (size_t i = 0; i < v->gunIndex.size(); ++i)
         v->gunIndex[i] = b ? tanksnd_interior_rep_for_source(b, v->gun->inside[i].name.c_str()) : -1;
-    v->hatchIndex = b ? tanksnd_interior_rep_for_source(b, "loader_hatch_aperture") : -1;
     for (MachineGun& g : v->mgs) for (size_t i = 0; i < g.index.size(); ++i)
         g.index[i] = b ? tanksnd_interior_rep_for_source(b, g.data->names[i].c_str()) : -1;
     v->interior = L;

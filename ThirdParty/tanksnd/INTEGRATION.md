@@ -444,3 +444,6 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   - 音は今ある音源(起動輪、誘導輪、転輪の前・中・後ろ)に足すので、置き場所は増えない。計算は両側で 1 ブロック約 0.5 ms。
   - `data/track.json` に `squeal` が増えた。ライブラリと data を同じコミットでそろえる(古い `track.json` では読み込みに失敗する)。`data/interior` は焼き直さなくてよい。
 - 2026-12-31(API 19): きしみが出たり消えたりする(`docs/hills_squeal_2026-12-30.md`)。呼び方は変わらない。`data/track.json` に `squeal.patch_*` が増えたので、ライブラリと一緒に入れ替える。
+- 2027-01-01(API は 19 のまま): 主砲の爆風が、閉めた車内へ 7 つのすき間から入る(`docs/gun_inside_2027-01-01.md`)。呼び方は変わらない。`data/gun_shot.json`・`gun_shot.i16`(LFS)を
+  ライブラリと一緒に入れ替える。`data/interior` に点が 6 つ要る: `python tools/bake_interior.py --add`(乗員 1 人・状態 1 つで約 2 分、ほとんどは音源の一覧作り)。
+  「these points are somewhere else now」と出て止まったら、全部を焼き直す。足すまでは、装填手のハッチからの分だけが鳴る。
