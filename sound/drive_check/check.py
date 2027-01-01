@@ -78,6 +78,7 @@ def main() -> int:
                       f"gun: played at {', '.join(f'{v:.0f}' for v in fall)} dBFS (to 50, 100, 200, 400 ms); the engine before it {db(-1, -0.1):.0f}")
             check(np.abs(played).max() < 0.85, f"gun: played with room for a mixer ({np.abs(played).max():.2f} of full scale)")
         elif name == "echo":
+            check(d["clutch"][(t > 1.5) & (t < 2.5)].min() > 0.99, "echo: in neutral the clutch is closed, the gearbox turns with the engine")
             on = int(np.argmax(np.abs(raw).max(1) > 300))
 
             def heard(x: np.ndarray, a: float, b: float) -> float:

@@ -457,3 +457,5 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   - `tanksnd_vehicle_fan_speed(v, 0|1)` は左・右のファンの今の速さ [rad/s]。見た目の回転はこれに合わせると、音と止まり方がそろう。
   - ホストに付いて走るとき(`tanksnd_vehicle_follow`)は、ファンの負荷はホストの燃料にもう入っているので、ライブラリは v1 の負荷に足さない。ホストは燃料の計算からファンの分を抜くだけでよい。
   - `data/auxiliary.json` と `data/drivetrain.json` に欄が増えた。ライブラリと data を同じコミットでそろえる(古い data では読み込みに失敗する)。`data/interior` は焼き直さなくてよい。
+- 2027-01-01(API は変わらない): 中立のとき `clutch_pedal` は 0 を渡す(変速中だけ 1)。1 を渡すと変速機の中が止まり、停車中の歯車の音が消える。`data/drivetrain.json` の推進軸の値も変わったので一緒に入れ替える
+  (`docs/idle_gearbox_2027-01-01.md`)。古い値のままだと、停車中の席が約 17 dB(A) 大きい。`data/interior` は焼き直さなくてよい。

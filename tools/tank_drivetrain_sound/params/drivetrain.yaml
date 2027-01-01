@@ -46,11 +46,11 @@ main_clutch:      # 多板(ライニング板と鋼板の交互)。2026-12-17 �
   bristle_stiffness: {value: 4.0e6, unit: N m/rad, status: estimated, source: "摩擦面の接触剛性(LuGre の σ0)。固着したクラッチは軸より十分硬いはず(軸 1.3e5 の 30 倍)。初版 4e5 では固着中に ±0.05 m/s の見かけの滑りが出て、軸系の共振も下がったので上げた。操向クラッチは ×20、ブレーキは ×10 を chain.py で掛ける"}
   case_transmission: {value: -20, unit: dB, status: provisional, source: "クラッチ板そのものの鳴りが変速機の箱の中から外へ出る割合(閉じた鋳物の箱の透過)。板の力は別に箱のモードも押す。2026-12-17 新設"}
 
-propshaft:        # エンジン → 変速機。自在継手 2 個、ゴム継手なし(2026-12-17 修正)
+propshaft:        # エンジン → 推進軸 → 砲塔の下の歯車箱を抜ける軸 → 推進軸 → 変速機。ゴム継手なし(2026-12-17 修正、2027-01-01 に実物の 2 本の軸へ)
   joints:           {value: "2 universal joints", unit: "", status: confirmed, source: "D 656/21 p.31『自在継手またはたわみ板継手』、p.148(本拠レビュー #8)。ゴム継手は入れない"}
-  stiffness:        {value: 1.84e5, unit: N m/rad, status: estimated, source: "鋼管 外径 100、内径 88 mm(推定): G·J/L = 80 GPa × 3.93e-6 m⁴ ÷ 1.7 m。長さは変速機の後端 X −0.87(CAD)とエンジン室の隔壁 約 X −2.92(docs/turret_findings_2026-12-22.md)の間 約 2.0 m から継手の分を引いた。2026-12-22、旧 1.26e5(2.5 m と仮定)。旧値のままだと、軽くなった歯車列とのねじり共振 79 Hz がアイドル 800 rpm の爆発 80 Hz に偶然重なる。今の値では 約 95 Hz"}
+  stiffness:        {value: 4.7e4, unit: N m/rad, status: estimated, source: "同じ推進軸 2 本と、その間の軸の直列(cad/params/propshaft.yaml、Heft 60 S.105・207-212)。推進軸 1 本 1.08e5: 管を除いた継手 2 個とスプライン 1.18e5(今の自在軸の型録 SPICER 687/688.40、継手の大きさが近い)+ 管 径 80・肉 9 mm の残り 0.16 m(G·J 2.06e5)。間の軸 径 70 mm 3.7e5。継手を 1 つ小さい型(0.78e5)とすると 3.3e4。変速機側とのねじり共振は 約 50 Hz で、アイドル 800 rpm の爆発 80 Hz より下。2027-01-01、旧 1.84e5(管 1 本と仮定、約 99 Hz)"}
   damping_ratio:    {value: 0.04, unit: "", status: estimated, source: "鋼の軸と自在継手 2 個"}
-  inertia:          {value: 0.12, unit: kg m2, status: estimated, source: "鋼管 約 35 kg、半径 47 mm と継手。半分ずつ両端に(エンジン側 DOF 0、変速機側 DOF 1)"}
+  inertia:          {value: 0.16, unit: kg m2, status: estimated, source: "推進軸 1 本 35 kg(Heft 60 S.105、確定)で 約 0.066、間の軸と継手の面 約 0.03。半分ずつ両端に(エンジン側 DOF 0、変速機側 DOF 1)。2027-01-01、旧 0.12(1 本と仮定)"}
   joint_angles_deg: {value: [3.0, 2.5], unit: deg, status: estimated, source: "前後の自在継手の折れ角。CAD ではクランク軸も変速機の入力軸も水平で平行なので、二つの角は本来等しく 2 次の揺れは打ち消し合う。差 0.5° はゴム支持のたわみと組立の誤差の分(仮定)で、揺れの振幅 |β1²−β2²|/4 = 0.21 mrad が残る。2026-12-22、旧 [4.0, 2.5](0.75 mrad)。旧値のままだと、全開の 2,740 rpm で 2 次 91 Hz がねじり共振 約 95 Hz に重なり、軸のトルクが ±1,000 N·m 揺れた"}
 
 aux_load:         # 補機がクランクから取る動力(2026-12-18 本拠レビュー v3「エンジンの負荷に補機の動力を足す」で新設)
