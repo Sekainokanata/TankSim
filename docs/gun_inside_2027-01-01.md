@@ -46,3 +46,6 @@
 
 - ctest 18 本、`sound/drive_check/check.py` 132 項目。`test_impact` に、車内の発砲の大きさと順序の検査を足した(`data/interior` がある所だけで動く)。
 - `--add` で足した物は、全部を焼き直した物とバイト単位で同じ。
+- Main-PC(2027-01-01、MSVC 14.50): `test_impact` 67 項目。操縦手の耳で 920 Pa、砲塔 180° で 260 Pa、薬莢 115 Pa。
+- Main-PC の `data/interior` は 12-23 の物で、履帯の誘導輪・転輪と車体機銃の 13 点の位置が古く、`--add` は止まった。全部を焼き直した(11.5 分、119 点)。
+  動いていない 100 点は前と同じ、動いた 13 点の差は 0.25 dB 以下。PyYAML が要る(`tools/_bemvenv` の Python を使った)。
