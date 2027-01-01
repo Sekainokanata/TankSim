@@ -177,7 +177,7 @@ struct Frame {
     std::vector<Buf> sig;                   // drivetrain, aux, track L, track R, engine (5), forces
     std::vector<float*> drv, aux, trk[2];   // the parts' output arrays, into sig
     std::array<double, BLOCK> omega{}, load{};
-    std::array<double, BLOCK> pedal{}, smoke{};                  // for the auxiliaries
+    std::array<double, BLOCK> pedal{}, smoke{}, fans{};          // for the auxiliaries
     int fanStage = 1;
     double pose[3] = {0, 0, 0}, turretDeg = 0;
     double accel[3] = {0, 0, 0};            // of the hull at the end of the block
@@ -749,6 +749,7 @@ struct tanksnd_vehicle {
         std::copy_n(tanksnd_drivetrain_engine_omega(drive.get()), N, f.omega.begin());
         std::copy_n(tanksnd_drivetrain_v1_load(drive.get()), N, f.load.begin());
         f.fanStage = tanksnd_drivetrain_fan_stage(drive.get());
+        f.fans.fill(tanksnd_drivetrain_fans(drive.get()));
         f.turretDeg = in.turret_azimuth * 180 / PI;
         if (!apart) auxiliaries(f);
         block.process(f.omega.data(), f.load.data(), f.sig[size_t(atEng) + 3].data());
@@ -794,6 +795,7 @@ struct tanksnd_vehicle {
         ai.engine_rad_per_sec = f.omega.data();
         ai.pedal = f.pedal.data();
         ai.smoke_fan = f.smoke.data();
+        ai.fan_clutch[0] = ai.fan_clutch[1] = f.fans.data();
         ai.turret_azimuth = f.turretDeg * PI / 180;
         if (tanksnd_aux_fan_stage(aux.get()) != f.fanStage) tanksnd_aux_set_fan_stage(aux.get(), f.fanStage);
         tanksnd_aux_process(aux.get(), &ai, f.aux.data());
@@ -1247,6 +1249,9 @@ void tanksnd_vehicle_set_fan_stage(tanksnd_vehicle* v, int stage) {
     tanksnd_drivetrain_set_fan_stage(v->drive.get(), stage);     // the fans take it from the frame
 }
 int tanksnd_vehicle_fan_stage(const tanksnd_vehicle* v) { return tanksnd_drivetrain_fan_stage(v->drive.get()); }
+void tanksnd_vehicle_set_fans(tanksnd_vehicle* v, int on) { tanksnd_drivetrain_set_fans(v->drive.get(), on); }      // the same way
+int tanksnd_vehicle_fans(const tanksnd_vehicle* v) { return tanksnd_drivetrain_fans(v->drive.get()); }
+double tanksnd_vehicle_fan_speed(const tanksnd_vehicle* v, int side) { return side == 0 || side == 1 ? tanksnd_drivetrain_fan_speed(v->drive.get()) : 0; }
 void tanksnd_vehicle_set_ground(tanksnd_vehicle* v, int ground) {
     v->ground = std::clamp(ground, 0, 5);
     for (auto& t : v->track) tanksnd_track_set_ground(t.get(), v->ground > 3 ? 2 : v->ground);

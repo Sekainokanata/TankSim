@@ -1,4 +1,4 @@
-"""Cooling fan stage switched while running (review v4, 2026-12-18): C++ vs Python and fan physics.
+"""Cooling fan stage and clutch switched while running (review v4, 2026-12-18; 2027-01-01): C++ vs Python and fan physics.
 
     python3 tools/check_fan_stage.py path/to/tanksnd_render
 
@@ -12,6 +12,8 @@
    lock again at the new drive speed (engine x flange x I_TAIL, within 0.5 %), and the fan
    outlet level over 4.5-6 s must be within 1.0 dB of the scene run in the new stage from the
    start (the outlet noise is random: same seed, other history).
+3. Drivetrain with the fans' clutch out from 2.0 to 6.0 s (--fans, Script.fans), the stage changed to 2
+   meanwhile, and idling: the same comparison as 1. (The fans themselves: compare_aux.py, fan_clutch_off_on.)
 Exit code 1 if anything is outside its tolerance.
 """
 import json
@@ -82,6 +84,26 @@ def drivetrain(exe):
     return bad
 
 
+def clutch(exe):
+    sc = dict(SC.SCENARIOS["05_idle_neutral"])
+    pre = sc.pop("pre")
+    sc.pop("note")
+    script = SC.shifted(pre, **sc)
+    script.fans, script.fan_stage = [(2.0, 0), (6.0, 1)], [(5.0, 2)]
+    tr, _ = SQ.simulate(script)
+    with tempfile.TemporaryDirectory() as d:
+        run(exe, "drivetrain", "05_idle_neutral", "--raw", d, "--fans", "2.0", "0", "6.0", "1", "--fan-switch", "5.0", "2")
+        w_c, T_c = f32(d, "trace_w0.f32"), f32(d, "v1_T_eng.f32")
+    w_p, T_p = tr["w0"][::TR_STEP][:len(w_c)], tr["T_eng"][:len(T_c)]
+    e = [float(np.max(np.abs(c[:len(p)] - p)) / np.max(np.abs(p))) for c, p in ((w_c, w_p), (T_c, T_p))]
+    mean = [float(np.mean(T_c[int(a * FS):int(b * FS)])) for a, b in ((1, 2), (4, 5), (len(T_c) / FS - 1, len(T_c) / FS))]
+    ok = max(e) <= REL_TOL and mean[0] - mean[1] > 4
+    print(f"drivetrain 05_idle_neutral, clutch of the fans out 2.0 to 6.0 s, stage 2 from 5.0 s: max relative difference C++ vs Python "
+          f"engine speed {e[0]:.2e}, T_eng {e[1]:.2e} (tol {REL_TOL:g}); T_eng {mean[0]:.1f} in, {mean[1]:.1f} out, "
+          f"{mean[2]:.1f} N m in again in stage 2  {'ok' if ok else 'FAIL'}")
+    return 0 if ok else 1
+
+
 def outlet_db(d, t0, t1):
     x = f32(d, "fan1_outlet.f32")[int(t0 * FS):int(t1 * FS)]
     return 10 * math.log10(float(np.mean(x * x)) / 4e-10)
@@ -127,7 +149,7 @@ def fans(exe):
 
 def main():
     exe = sys.argv[1]
-    bad = drivetrain(exe) + fans(exe)
+    bad = drivetrain(exe) + clutch(exe) + fans(exe)
     print("outside tolerance:", bad)
     return 1 if bad else 0
 

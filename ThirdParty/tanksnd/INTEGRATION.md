@@ -127,6 +127,10 @@ v1(PC の D:\TankSim、コミット ad936a4)の中身はクラウドから見え
   補機のクランクトルク(ファン 4 基の分)の係数が段 1 の 0.001026 から段 2 の 0.003463 N·m·s²(1.5³ = 3.375 倍)になる。
   初期値は段 1(`drivetrain.yaml` aux_load.fan_stage を焼いた値)。どのスレッドから呼んでもよく、次の `tanksnd_drivetrain_process` の頭で効く。
   今の段は `tanksnd_drivetrain_fan_stage`。**補機の `tanksnd_aux_set_fan_stage` にも同じ段を渡す**(音と負荷が別々の部品なので)。
+- 2027-01-01(API 20): 冷却ファンのクラッチ。`tanksnd_drivetrain_set_fans(t, 0|1)` で切る・つなぐ(初期値 1)。どのスレッドからでもよく、次の process の頭で効く。
+  切ると補機のクランクトルクのファンの分がレバーの動く 0.35 s で抜け、つなぐとファンが回転に追いつくまで滑りクラッチの伝えるトルクが掛かる。
+  今のファンの速さは `tanksnd_drivetrain_fan_speed`(rad/s)、クランクが受けるトルクは `tanksnd_drivetrain_fan_load`。
+  部品を別々に使うときは、補機の `fan_clutch`(毎標本)にも同じ 0/1 を渡す。車両まるごと(`tanksnd_vehicle_*`)なら `tanksnd_vehicle_set_fans` の 1 回で両方に届く。
 
 ### 補機
 - 入力: エンジン角速度 [rad/s](毎標本、必須)、左右のファンのクラッチ(0〜1、無ければつながった状態)、
@@ -338,7 +342,7 @@ tank_weapon_sound の blast.py・shock.py・dsp.bl_event・gunmech.recoil_sim �
   Steam Audio をまだ入れていないので仮に使う。
 - 車内: §10 の焼いた伝達関数。車体を伝わる力(エンジンと変速機の取付、腕の軸受、トーションバー、起動輪)と
   機関室の中のエンジン本体の音も入る。このために、履帯の接触力・取付の力・エンジンのトルクを C API に出した。
-- 冷却ファンの段は `tanksnd_vehicle_set_fan_stage` 1 回で、負荷と音の両方が替わる。
+- 冷却ファンの段は `tanksnd_vehicle_set_fan_stage`、クラッチの入・切は `tanksnd_vehicle_set_fans`(API 20)の 1 回で、負荷と音の両方が替わる。
 - 設定は `data/vehicle_mix.json`(`tools/bake_vehicle_mix.py`)。車内の yaml・座標・伝搬の設定・気筒の間隔などを変えたら焼き直す。
 - Python と違うところ: 車外の「機関室からの漏れ」に、代用の動弁の音の代わりにエンジン本体の音を入れた。砲手のペダルは 0.05 s でならす
   (Python の車内の場面は階段状なので、旋回の始めと終わりの砲塔の殻の音は Python のほうが 1.6〜4.4 dB 大きい)。
@@ -444,3 +448,9 @@ UE はコンソールの `TankSim.VehicleSound.Scene <場面のファイル>` �
   - 音は今ある音源(起動輪、誘導輪、転輪の前・中・後ろ)に足すので、置き場所は増えない。計算は両側で 1 ブロック約 0.5 ms。
   - `data/track.json` に `squeal` が増えた。ライブラリと data を同じコミットでそろえる(古い `track.json` では読み込みに失敗する)。`data/interior` は焼き直さなくてよい。
 - 2026-12-31(API 19): きしみが出たり消えたりする(`docs/hills_squeal_2026-12-30.md`)。呼び方は変わらない。`data/track.json` に `squeal.patch_*` が増えたので、ライブラリと一緒に入れ替える。
+- 2027-01-01(API 20): 冷却ファンのクラッチ(`tools/tank_aux_sound/作業メモ_2027-01-01_ファンのクラッチ.md`)。
+  - `tanksnd_vehicle_set_fans(v, 0|1)` で切る・つなぐ。何も呼ばなければつながったままで、1 標本も違わない。今の状態は `tanksnd_vehicle_fans(v)`。
+  - 切るとファンと、その歯車(かさ歯車も)が惰性で回って止まり、羽根の音・風の音・歯車の音が全部消える。つなぐと滑りクラッチがファンを回転まで連れて行く。
+  - `tanksnd_vehicle_fan_speed(v, 0|1)` は左・右のファンの今の速さ [rad/s]。見た目の回転はこれに合わせると、音と止まり方がそろう。
+  - ホストに付いて走るとき(`tanksnd_vehicle_follow`)は、ファンの負荷はホストの燃料にもう入っているので、ライブラリは v1 の負荷に足さない。ホストは燃料の計算からファンの分を抜くだけでよい。
+  - `data/auxiliary.json` と `data/drivetrain.json` に欄が増えた。ライブラリと data を同じコミットでそろえる(古い data では読み込みに失敗する)。`data/interior` は焼き直さなくてよい。

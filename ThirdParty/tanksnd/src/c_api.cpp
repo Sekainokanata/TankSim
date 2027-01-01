@@ -216,6 +216,10 @@ void tanksnd_drivetrain_source_position(int s, double xyz[3]) { dt::DrivetrainSo
 void tanksnd_drivetrain_request_gear(tanksnd_drivetrain* t, int g) { t->sim.requestGear(g); }
 void tanksnd_drivetrain_set_fan_stage(tanksnd_drivetrain* t, int stage) { if (t) t->sim.setFanStage(stage); }
 int tanksnd_drivetrain_fan_stage(const tanksnd_drivetrain* t) { return t ? t->sim.fanStage() : 0; }
+void tanksnd_drivetrain_set_fans(tanksnd_drivetrain* t, int on) { if (t) t->sim.setFans(on != 0); }
+int tanksnd_drivetrain_fans(const tanksnd_drivetrain* t) { return t && t->sim.fansIn(); }
+double tanksnd_drivetrain_fan_speed(const tanksnd_drivetrain* t) { return t ? t->sim.chain().fans().w : 0; }
+double tanksnd_drivetrain_fan_load(const tanksnd_drivetrain* t) { return t ? t->sim.chain().fanLoad() : 0; }
 void tanksnd_track_process_follow(tanksnd_track* t, const double* speed, const double* rise, const double* rate, const double* load,
                                   const double* stop_force, int jump, int n, float* const* out) {
     Suspension u;

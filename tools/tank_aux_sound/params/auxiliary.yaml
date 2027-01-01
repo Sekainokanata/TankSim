@@ -38,7 +38,7 @@ fan:
   distortion:       {value: [0.015, 0.006, 0.003, 0.0015, 0.0008, 0.0004], unit: "推力比", status: provisional, source: "羽根通過音の k 次 = k·B·Ω·T·σ_k / (4π c)。σ_k は流入のゆがみ(ラジエーター・支柱)。BPF の 1/3 オクターブで広帯域より 6〜10 dB 高く、高調波ほど下がる値に置いた(1 段目 3,000 rpm の 1 m で 1 次 96 dB、2 次 94 dB、3 次 91 dB)"}
   tone_jitter_depth: {value: 0.25, unit: "", status: provisional, source: "乱れによる羽根通過音の振幅のゆらぎ(8 Hz の低域雑音)"}
   tone_phase_jitter: {value: 0.15, unit: rad, status: provisional, source: "同、位相のゆらぎ"}
-  inertia:          {value: 0.07, unit: kg m2, status: estimated, source: "鋼板羽根 8 枚 + ハブ + 軸の一部、約 5 kg、回転半径 0.12 m"}
+  inertia:          {value: 0.07, unit: kg m2, status: estimated, source: "1 基。軽合金の鋳物(D 656/21 p.47、PDF p.84)。皿形のハブ(半径 127 mm、厚さ 6 mm)0.023 + 羽根 8 枚(95 × 130 × 6 mm)0.049 = 0.07。旧: 鋼板羽根 約 5 kg、回転半径 0.12 m でも同じ値"}
   # 経路(ファンの出口 = 丸い格子、入口 = ラジエーター + 吸気格子)
   split_outlet:     {value: 0.5, unit: "", status: estimated, source: "軸流ファンの音響パワーは上流と下流へほぼ半分ずつ"}
   radiator_il_lf:   {value: 2.0, unit: dB, status: estimated, source: "ラジエーターのコア(フィンの束)の低い音での挿入損失"}
@@ -48,8 +48,9 @@ fan:
   grille_open_area: {value: 0.18, unit: m2, status: estimated, source: "丸い格子 φ 約 0.55 m の開口率 75 %"}
   grille_bar:       {value: 0.006, unit: m, status: estimated, source: "格子の線・板の厚さ"}
   grille_K:         {value: -12.0, unit: dB, status: provisional, source: "格子の自己騒音 Lw = 10log(A) + 60log(V) + K(双極子、V⁶)"}
-  clutch_capacity:  {value: 140.0, unit: N m, status: estimated, source: "片側 2 基の滑りクラッチ。2 段目 3,000 rpm の空力トルク 2 × 45 N·m の 1.5 倍"}
-  clutch_ramp:      {value: 0.35, unit: s, status: estimated, source: "戦闘室からの入り切り(機械式のレバー)で押し付け力が変わる時間"}
+  clutch_capacity:  {value: 140.0, unit: N m, status: estimated, source: "片側 2 基分。2 段目 3,000 rpm の空力トルク 2 × 45 N·m の 1.5 倍。HL 230 はエンジンの 2 段変速機の中の遠心クラッチで、おもりの押し付け力がファンの特性に合い、決まったトルクを超えると滑る(D 656/21 p.9、PDF p.13)。つなぐ間の伝達トルクはこの値 ×(駆動側の回転 / 5,380 rpm)²。つながった後に滑る上限は、これまでどおりこの一定値"}
+  clutch_ramp:      {value: 0.35, unit: s, status: estimated, source: "戦闘室からの入り切り(棒のつなぎ = Gestänge、D 656/21 p.45、PDF p.82)で押し付け力が変わる時間。時間の記述は資料に無い"}
+  coast_torque:     {value: 1.5, unit: N m, status: estimated, source: "クラッチを切った後にファンを止める摩擦、片側 2 基分、ファンの軸で。玉軸受 約 10 個(0.02〜0.05 N·m ずつ)+ 油止めの輪 4 個(0.15〜0.3 N·m ずつ、ファンの輪は D 656/21 p.47)+ かさ歯車と油の攪拌 約 0.3 N·m = 1〜2 N·m。幅は 0.75〜3。つながっている間の分は drive_efficiency に入っている"}
   clutch_noise:     {value: 1.0e-8, unit: "-", status: provisional, source: "滑り中の摩擦音: 音響パワー = 係数 × 滑りの仕事率(乾式摩擦の音響効率を 1e-8 と仮定。35 kW の滑りで 1 m 約 74 dB)"}
   positions:        {value: "@engine_deck.fan_outlets", unit: m, status: estimated, source: "共通ファイル(= tank_hull_model/out/sources.json の fan_L_front, fan_L_rear, fan_R_front, fan_R_rear)。後部デッキの左右の冷却室、前後に 2 基、車体中心から ±1.151 m、高さはデッキ 1.78 m の 60 mm 上の 1.84 m。旧値は Z 1.95(デッキ高の推定 1.95 m、本拠レビュー #29 で 1.78 に訂正)。写真で要確認"}
   intake_positions: {value: "@auxiliary.fan_inlets", unit: m, status: estimated, source: "共通ファイル auxiliary.fan_inlets(冷却室の前寄りの吸気格子、左右 ±1.151、Z 1.84)。2026-12-17 から位置は共通ファイルだけで定義。写真で要確認"}

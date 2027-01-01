@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "tanksnd/dsp.hpp"
+#include "tanksnd/fan_clutch.hpp"
 #include "tanksnd/json.hpp"
 #include "tanksnd/pulse.hpp"
 #include "tanksnd/rng.hpp"
@@ -77,6 +78,10 @@ struct DrivetrainParams {
     // pBase holds the default stage's (review v4: the stage can be switched while running)
     double auxFanK[2] = {0, 0};
     int auxFanStageDefault = 1;
+    // their clutch (chain.fan_clutch): one side of the fans at rest, speed of their drive over the crank's by stage,
+    // and what the gears on the way let through
+    FanClutch auxFans;
+    double auxFanRatio[2] = {0, 0}, auxFanEfficiency = 1;
     std::vector<double> tqRpm, tqNm;
     std::array<double, 12> rngCyl{};
     double ratio[NGEAR] = {};
@@ -106,6 +111,12 @@ public:
     void setArrangement(int arr);              // chain.Chain.set_arrangement
     void setFanStage(int stage);               // chain.Chain.set_fan_stage (K_AUX_FAN only)
     int fanStage() const { return fanStage_; }
+    // The clutch of the cooling fans. While it takes them along or lets them go, the crank carries the torque that
+    // it passes on; else the steady load of the fans (after a change of the stage too), or none.
+    void setFans(bool in) { fansIn_ = in; }
+    bool fansIn() const { return fansIn_; }
+    const FanClutch& fans() const { return fans_; }        // one side; both do the same
+    double fanLoad() const;                    // N m at the crank
     void run(const double* c0, const double* c1, int n, ChainRecord& rec);
     // API 7: motion given from outside, from the next run on. Crank (rad/s) and the two sprockets
     // (rad/s, + = the way the gear drives) reach these speeds at the end of the run. The hull end
@@ -125,6 +136,8 @@ private:
     const DrivetrainParams* P_ = nullptr;
     int arr_ = 1;
     int fanStage_ = 1;
+    bool fansIn_ = true;
+    FanClutch fans_;
     bool follow_ = false;
     double fNow_[3] = {}, fTo_[3] = {};        // crank, hull end of the tracks as speed (m/s) and yaw rate (rad/s)
 };
@@ -187,6 +200,9 @@ public:
     // the next processBlock (review v4). Give AuxSound::setFanStage the same stage.
     void setFanStage(int stage) { pendingFan_.store(stage == 2 ? 2 : 1); }
     int fanStage() const { return ch_.fanStage(); }
+    // The clutch of the cooling fans in / out, as the stage. Give AuxInput::fanClutch the same.
+    void setFans(bool in) { pendingFansIn_.store(in ? 1 : 0); }
+    bool fansIn() const { return ch_.fansIn(); }
     const DrivetrainChain& chain() const { return ch_; }
     DrivetrainChain& chain() { return ch_; }
     int blockIndex() const { return b_; }
@@ -202,7 +218,7 @@ private:
     const DrivetrainParams* P_ = nullptr;
     DrivetrainChain ch_;
     bool following_ = false, mirrored_ = false;
-    std::atomic<int> pendingFan_{0};
+    std::atomic<int> pendingFan_{0}, pendingFansIn_{-1};
     St state_ = St::Idle;
     double tState_ = 0, hyd_ = 1, sync_ = 0, dogReq_ = 0, dogRel_ = 0;
     int gear_ = 0, target_ = 0;

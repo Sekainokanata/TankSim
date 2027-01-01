@@ -77,6 +77,14 @@ def v1_torque():
             "rpm": L(rpms), "load": L(loads), "nm": [L(r) for r in tq]}
 
 
+def fan_clutch():
+    """The clutch of the cooling fans (tank_aux_sound/auxsound/clutch.py), for tanksnd::FanClutch."""
+    C, A = CH.CLUTCH, CH._aux_module()
+    return {"j_side": float(C.J_SIDE), "capacity": float(A.P("fan", "clutch_capacity")), "ramp": float(A.P("fan", "clutch_ramp")),
+            "k_aero": float(A.K_AERO), "coast_torque": float(A.P("fan", "coast_torque")), "w_full": float(C.W_FULL),
+            "ratio_by_stage": [C.drive_ratio(1), C.drive_ratio(2)], "efficiency": float(A.ETA_DRIVE)}
+
+
 def main():
     raw = yaml.safe_load((DT / "params" / "drivetrain.yaml").read_text(encoding="utf-8"))
     names = [n for n in dir(CH) if n.startswith("K_") and isinstance(getattr(CH, n), int)]
@@ -90,6 +98,7 @@ def main():
     # the yaml default stage (aux_load.fan_stage)
     chain["aux_fan_k_by_stage"] = [CH.aux_load_coeffs(fan_stage=1)[0], CH.aux_load_coeffs(fan_stage=2)[0]]
     chain["aux_fan_stage_default"] = int(P("aux_load", "fan_stage"))
+    chain["aux_fan_clutch"] = fan_clutch()
     rng = np.random.default_rng(3)
     chain["rng_cyl"] = L(np.concatenate([rng.normal(0, 1, 6), rng.uniform(0, 2 * np.pi, 6)]))
     gearsets = {

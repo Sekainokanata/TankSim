@@ -56,7 +56,7 @@ propshaft:        # エンジン → 変速機。自在継手 2 個、ゴム継�
 aux_load:         # 補機がクランクから取る動力(2026-12-18 本拠レビュー v3「エンジンの負荷に補機の動力を足す」で新設)
   fan_stage:        {value: 1, unit: "", status: provisional, source: "冷却ファンの段(1 = 1:1、2 = 1:1.5)。tank_aux_sound の aux() の既定と同じ 1 段目。段は本拠の判断(動画)"}
   fan_clutch:       {value: [1.0, 1.0], unit: "", status: provisional, source: "左右の滑り継手(1 = つなぐ)。定常ではつないで滑らない(片側 2 基の空力トルクは 2 段目 3,000 rpm でも約 91 N·m で、容量 140 N·m より小さい)"}
-  model:            {value: "../tank_aux_sound/auxsound/load.py", unit: "", status: estimated, source: "値はすべて tank_aux_sound/params/auxiliary.yaml(座標スレッドが 2026-12-18 に作った load.py と同じ式、その INTERFACE.md 5.1)。ファン 1 基 Q·Δp/η = 7,636 W(ファン 3,587 rpm)× (n/n_ref)³、4 基、歯車 0.96。発電機は継電器が閉じている間(950 rpm で入り 855 rpm で切れる)700 / 0.60 = 1,167 W、開いている間は無負荷 60 W(2,000 rpm、回転に比例)。チェーンではクランクのトルク T_aux = 動力 / ω をエンジンのトルクから引き、T_eng(= v1 の負荷の元)は補機を含むエンジンの正味トルクになる。ファンの慣性と、継手が滑っている間の動力は入れていない"}
+  model:            {value: "../tank_aux_sound/auxsound/load.py", unit: "", status: estimated, source: "値はすべて tank_aux_sound/params/auxiliary.yaml(座標スレッドが 2026-12-18 に作った load.py と同じ式、その INTERFACE.md 5.1)。ファン 1 基 Q·Δp/η = 7,636 W(ファン 3,587 rpm)× (n/n_ref)³、4 基、歯車 0.96。発電機は継電器が閉じている間(950 rpm で入り 855 rpm で切れる)700 / 0.60 = 1,167 W、開いている間は無負荷 60 W(2,000 rpm、回転に比例)。チェーンではクランクのトルク T_aux = 動力 / ω をエンジンのトルクから引き、T_eng(= v1 の負荷の元)は補機を含むエンジンの正味トルクになる。2027-01-01 から、ファンのクラッチを切る・つなぐ間は auxsound/clutch.py の滑りのトルクを取る(ファンの慣性を含む)。段を走行中に替えたときと、つないだままの回転の変化では、ファンの慣性の分は入れていない"}
 
 engine_mount:     # 振動の絶縁はここ(推進軸ではない)。2026-12-17 新設
   type:             {value: "rubber mounts", unit: "", status: confirmed, source: "D 656/21 p.31 エンジンはゴムで支持(本拠レビュー #8)"}

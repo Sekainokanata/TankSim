@@ -21,9 +21,8 @@ Model (values in params/auxiliary.yaml, fan.* and generator.*):
                  n_fan = engine_rpm * ratio_flange[stage-1] * 124/110 * 70/66,
                  4 fans (2 per side clutch), engine side = P / drive_efficiency.
                  A side whose clutch is out (clutch[i] = 0) takes nothing.
-                 Steady state only: while a clutch slips (engaging), the
-                 engine sees clutch_capacity * w_drive on that side instead;
-                 fan.render returns the per-sample slip power for that case.
+                 Steady state only: while the clutch takes the fans along, the
+                 engine carries the torque that it passes on (clutch.py).
   generator:     relay closed (engine above cut_in_engine_rpm; opens again
                  below 0.9 x): electrical_power / efficiency;
                  relay open: no_load_power * engine_rpm / 2000.
@@ -42,6 +41,7 @@ I_TAIL = P("fan", "ratio_shaft_to_main") * P("fan", "ratio_main_to_fan")
 REF_RPM = P("fan", "ref_fan_rpm")
 P_REF = P("fan", "ref_flow") * P("fan", "ref_dp") / P("fan", "efficiency")   # W per fan
 assert abs(P_REF - P("fan", "shaft_power_ref")) < 1.0, "fan.shaft_power_ref out of step with ref_flow/ref_dp/efficiency"
+K_AERO = P_REF / (2 * math.pi * (REF_RPM / 60.0)) ** 3                           # N m s^2, torque of one fan = K w^2
 ETA_DRIVE = P("fan", "drive_efficiency")
 
 
