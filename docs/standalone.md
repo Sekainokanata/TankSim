@@ -112,6 +112,7 @@ Tunisia は何も変えない 16 回が 78.9〜79.5 fps(12.6 ms、GPU 10.3 ms)�
 | 高い視点: cloud shadow 12 steps、512 | 差なし | 0.20、0.81 | 遠くの地面の雲の影にも差は見えない |
 | 日が差す(雲なし)視点での together and no motion(低い視点、`sun` との差) | 約 0.26 | 0.31 | 草の影の形も濃さも同じ |
 
+- 「差は見えない」は、画像全体の差が、何も変えない 2 枚の差と同じくらいの大きさ(1.1〜2.4 段階)という意味。目で並べて見たのは、低い視点のまとめ、日の差す 2 組、高い視点の 512、`ground` と `instances`、走行の前後。
 - まとめの効きは、ほとんどが「no motion」(`r.Velocity.EnableVertexDeformation 0`)。動きの速さの描画が 0.95 ms 減り、その代わりに Prepass が 0.70 ms 増える。ほかの 3 つは合わせて 0.1 ms。
 - `MaxMaterialPositionInvalidationRange` はエンジンのソースにもない。草の影の揺れを近くだけにするなら、草の側に揺れを止める距離(`WorldPositionOffsetDisableDistance`)を入れて作り直すことになる。今は入れていない。
 
