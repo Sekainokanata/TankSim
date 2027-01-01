@@ -1,0 +1,128 @@
+Tunisia, 2035 x 711
+
+without any setting, one after the other:
+    78.9 fps   12.67 ms  game  4.99  render 12.67  gpu 10.33   last input 92 s ago
+    79.0 fps   12.67 ms  game  4.72  render 12.66  gpu 10.34   last input 111 s ago
+    79.1 fps   12.64 ms  game  4.81  render 12.63  gpu 10.32   last input 18 s ago
+    79.2 fps   12.63 ms  game  4.78  render 12.62  gpu 10.33   last input 37 s ago
+    79.0 fps   12.65 ms  game  4.78  render 12.65  gpu 10.33   last input 6 s ago
+    79.2 fps   12.62 ms  game  4.86  render 12.61  gpu 10.32   last input 25 s ago
+    79.1 fps   12.64 ms  game  4.65  render 12.63  gpu 10.32   last input 44 s ago
+    79.2 fps   12.63 ms  game  4.68  render 12.62  gpu 10.30   last input 13 s ago
+    79.0 fps   12.65 ms  game  4.72  render 12.65  gpu 10.34   last input 32 s ago
+    79.1 fps   12.64 ms  game  4.78  render 12.64  gpu 10.32   last input 1 s ago
+    79.2 fps   12.62 ms  game  4.63  render 12.61  gpu 10.31   last input 20 s ago
+    79.3 fps   12.61 ms  game  4.71  render 12.60  gpu 10.31   last input 39 s ago
+    78.9 fps   12.67 ms  game  4.78  render 12.66  gpu 10.34   last input 8 s ago
+    79.3 fps   12.61 ms  game  4.63  render 12.61  gpu 10.32   last input 27 s ago
+    79.3 fps   12.61 ms  game  4.90  render 12.60  gpu 10.31   last input 46 s ago
+    79.5 fps   12.58 ms  game  4.61  render 12.57  gpu 10.32   last input 15 s ago
+
+without any setting, mean, all rows of 0.05 ms and more, and the counts:
+          4.42  Exclusive/RenderThread/EventWait/Visibility
+          2.64  Exclusive/RenderThread/RenderOther
+          1.02  Exclusive/RenderThread/RenderThreadOther
+          0.95  Exclusive/RenderThread/PrepareDistanceFieldScene
+          0.66  Exclusive/RenderThread/RDG_CollectResources
+          0.45  Exclusive/RenderThread/RenderShadows
+          0.37  Exclusive/RenderThread/UpdatePrimitiveTransform
+          0.34  Exclusive/RenderThread/RDG
+          0.29  Exclusive/RenderThread/RenderLighting
+          0.22  Exclusive/RenderThread/RayTracing_FinishGatherInstances
+          0.21  Exclusive/RenderThread/RenderPostProcessing
+          0.15  Exclusive/RenderThread/RDG_Execute
+          0.13  Exclusive/RenderThread/InitViews_Scene
+          0.09  Exclusive/RenderThread/SkyAtmosphere
+          0.09  Exclusive/RenderThread/UpdateGPUScene
+          0.08  Exclusive/RenderThread/STAT_SkinningSceneExtension
+          0.07  Exclusive/RenderThread/ShadowInitDynamic
+          0.06  Exclusive/RenderThread/RenderBasePass
+          0.05  Exclusive/RenderThread/UploadDynamicPrimitiveShaderData
+          3.90  RHIThreadTime
+          7.87  Exclusive/GameThread/EventWait
+          2.44  Exclusive/GameThread/TickActors
+          0.33  Exclusive/GameThread/UI
+          0.27  Exclusive/GameThread/EndOfFrameUpdates
+          0.24  Exclusive/GameThread/Landscape
+          0.18  Exclusive/GameThread/DebugHUD
+          0.17  Exclusive/GameThread/ViewportMisc
+          0.15  Exclusive/GameThread/EventWait/EndPhysics
+          0.08  Exclusive/GameThread/PlayerControllerTick
+          0.08  Exclusive/GameThread/EngineTickMisc
+          0.07  Exclusive/GameThread/WorldTickMisc
+          0.06  Exclusive/GameThread/DeferredTickTime
+          0.05  Exclusive/GameThread/Tickables
+          0.35  Exclusive/AllWorkers/RenderShadows
+          0.18  Exclusive/AllWorkers/FPrimitiveSceneInfo_CacheRayTracingPrimitives_Merge
+          0.18  Exclusive/AllWorkers/FPrimitiveSceneInfo_CacheRayTracingPrimitives
+          0.14  Exclusive/AllWorkers/RenderPostProcessing
+          0.14  Exclusive/AllWorkers/FPrimitiveSceneInfo_UpdateCachedRayTracingData
+          0.14  Exclusive/AllWorkers/Physics
+          0.14  Exclusive/AllWorkers/RenderLighting
+          0.08  Exclusive/AllWorkers/Audio
+          0.08  Exclusive/AllWorkers/Slate
+          0.06  Exclusive/AllWorkers/ShadowInitDynamic
+     607388.00  GPUSceneInstanceCount
+      15578.88  GPUMem/SystemBudgetMB
+      15408.51  GPUMem/LocalBudgetMB
+       4473.53  GPUMem/LocalUsedMB
+         12.02  GPUMem/SystemUsedMB
+         10.32  GPUTime
+          2.21  GPU/ShadowDepths
+          1.77  GPU/Basepass
+          1.42  GPU/VolumetricCloudShadow
+          1.00  GPU/RenderVelocities
+          0.55  GPU/TemporalSuperResolution
+          0.52  GPU/RayTracingDynamicGeometry
+          0.33  GPU/ShadowProjection
+          0.29  GPU/VolumetricCloud
+          0.27  GPU/RayTracingScene
+          0.24  GPU/NaniteVisBuffer
+          0.17  GPU/Postprocessing
+          0.17  GPU/RenderDeferredLighting
+          0.16  GPU/Prepass
+          0.16  GPU/LumenReflections
+          0.14  GPU/Unaccounted
+          0.12  GPU/LumenSceneUpdate
+          0.11  GPU/NaniteBasePass
+          0.08  GPU/BeginOcclusionTests
+          0.08  GPU/SkyAtmosphereLUTs
+          0.07  GPU/TranslucentLighting
+          0.07  GPU/Lights
+        359.79  DrawCall/BeginOcclusionTests
+        167.93  DrawCall/Basepass
+        163.00  DrawCall/ShadowDepths
+         84.62  DrawCall/Prepass
+         83.31  DrawCall/RenderVelocities
+          6.00  DrawCall/Lights
+          3.00  DrawCall/DistanceFieldShadows
+          3.00  DrawCall/SlateUI
+          2.00  DrawCall/Translucency
+    3224730.79  RHI/PrimitivesDrawn
+        941.52  RHI/DrawCalls
+     601226.00  SceneCulling/NumStaticInstances
+       6155.00  SceneCulling/NumDynamicInstances
+       2080.00  SceneCulling/NumUpdatedInstances
+          0.20  SceneCulling/AllWorkers/PostSceneUpdate
+        202.31  RayTracingGeometry/TotalResidentSizeMB
+        200.51  RayTracingGeometry/RequestedSizeMB
+        197.60  RayTracingGeometry/ReferencedSizeMB
+         41.45  RayTracingGeometry/TotalAlwaysResidentSizeMB
+
+saved against the mean of the two measurements beside it, ms (+ = faster):
+                                 frame  render     gpu  spread   rows that changed most
+  hzb in place of queries        -0.24    4.68   -0.00    0.01   RenderThread/EventWait/Visibility +4.41, RenderThread/EventWait -3.14, RenderThread/RenderOther -1.69, GameThread/EventWait -0.18, RenderThread/PrepareDistanceFieldScene +0.17
+  no occlusion queries            0.16    5.23    0.09    0.03   RenderThread/EventWait -5.07, RenderThread/EventWait/Visibility +4.44, RenderThread/RenderOther +0.28, GameThread/TickActors +0.22, RenderThread/PrepareDistanceFieldScene +0.21
+  no queries within plants        0.14    0.14    0.07    0.00   GPU/BeginOcclusionTests +0.08, RenderThread/EventWait/Visibility +0.07, RenderThread/RenderOther +0.05
+  no grass for the rays           0.02    0.02    0.03    0.02   GameThread/EventWait +0.13   NOT SET: r.RayTracing.Geometry.LandscapeGrass stays 0
+  no distance fields             -0.01   -0.01    0.06    0.03   RenderThread/EventWait/Visibility +0.49, GameThread/EventWait +0.36, RenderThread/RenderOther -0.19, GameThread/TickActors -0.12, RenderThread/PrepareDistanceFieldScene -0.08
+  cloud shadow half size         -0.05   -0.05    0.01    0.02   GameThread/EventWait -0.16, RenderThread/EventWait/Visibility +0.09, GameThread/TickActors +0.07, RenderThread/RenderOther -0.07
+  no motion of plants             0.03    0.04   -0.01    0.01   
+  no motion of what bends         0.38    0.38    0.34    0.03   GPU/RenderVelocities +0.99, GPU/Prepass -0.71, RenderThread/EventWait/Visibility +0.53, GameThread/EventWait +0.49
+  plants culled whole             0.03    0.02    0.00    0.01   RenderThread/EventWait/Visibility -0.16, GameThread/EventWait -0.09, RenderThread/RenderOther +0.08
+  no async compute                0.36    0.36   -0.37    0.03   GPU/LumenScreenProbeGather -0.91, GPU/ShadowDepths +0.91, GPU/LumenSceneLighting -0.47, GPU/Unaccounted -0.19, GPU/Basepass +0.18
+  no plants                       2.78    2.78    3.12    0.01   GameThread/EventWait +3.07, RenderThread/EventWait/Visibility +2.89, GPU/ShadowDepths +1.58, GPU/RenderVelocities +0.99, GPU/Basepass +0.86
+  no landscape                    0.63    0.63    0.73    0.06   RenderThread/EventWait/Visibility +0.85, GameThread/EventWait +0.66, GPU/Basepass +0.44, RenderThread/RenderOther -0.12, GPU/Prepass +0.11
+  no clouds                       1.61    1.62    1.75    0.06   GameThread/EventWait +2.07, RenderThread/EventWait/Visibility +1.89, GPU/VolumetricCloudShadow +1.41, GPU/VolumetricCloud +0.29, GameThread/TickActors -0.17
+  no shadows                      1.45    1.45    1.56    0.00   GPU/ShadowDepths +2.21, GameThread/EventWait +1.40, GPU/RenderDeferredLighting -0.64, RenderThread/EventWait/Visibility +0.46, RenderThread/RenderShadows +0.45
+  half the pixels                 0.58    0.58    0.67    0.03   GameThread/EventWait +0.63, RenderThread/EventWait/Visibility +0.35, GPU/ShadowDepths +0.26, GPU/ShadowProjection +0.11, GPU/Basepass +0.11
