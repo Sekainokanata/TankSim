@@ -3,7 +3,7 @@
  "ammo": "Pzgr39",
  "fs": 48000,
  "leaves_s": 0.009,
- "samples": 2167805,
+ "samples": 2193957,
  "turret_axis": [
   -1.928,
   0.0
@@ -17,6 +17,71 @@
   3.146,
   0.0,
   2.195
+ ],
+ "openings": [
+  {
+   "name": "commander_hatch_aperture",
+   "pos": [
+    -2.348,
+    0.54,
+    2.87
+   ],
+   "turret": true
+  },
+  {
+   "name": "loader_hatch_aperture",
+   "pos": [
+    -2.028,
+    -0.65,
+    2.625
+   ],
+   "turret": true
+  },
+  {
+   "name": "driver_hatch_aperture",
+   "pos": [
+    -0.211,
+    0.9,
+    1.775
+   ],
+   "turret": false
+  },
+  {
+   "name": "radio_hatch_aperture",
+   "pos": [
+    -0.211,
+    -0.9,
+    1.775
+   ],
+   "turret": false
+  },
+  {
+   "name": "escape_hatch_aperture",
+   "pos": [
+    -2.7482,
+    -0.8202,
+    2.27
+   ],
+   "turret": true
+  },
+  {
+   "name": "ring_gap_aperture",
+   "pos": [
+    -1.928,
+    0.0,
+    1.8
+   ],
+   "turret": false
+  },
+  {
+   "name": "vision_slits_aperture",
+   "pos": [
+    0.262,
+    0.6,
+    1.55
+   ],
+   "turret": false
+  }
  ],
  "events_s": {
   "shot": 0.0,
@@ -138,16 +203,58 @@
    "scale": 0.0004634091241604392
   },
   {
+   "name": "commander_hatch_aperture",
+   "start": 994,
+   "at": 2161667,
+   "count": 4032,
+   "scale": 0.43523816640690693
+  },
+  {
    "name": "loader_hatch_aperture",
    "start": 951,
-   "at": 2161667,
-   "count": 2080,
-   "scale": 0.44455019163781734
+   "at": 2165699,
+   "count": 4032,
+   "scale": 0.47043697229406456
+  },
+  {
+   "name": "driver_hatch_aperture",
+   "start": 725,
+   "at": 2169731,
+   "count": 4034,
+   "scale": 0.9140902779444946
+  },
+  {
+   "name": "radio_hatch_aperture",
+   "start": 725,
+   "at": 2173765,
+   "count": 4034,
+   "scale": 0.9140902779444946
+  },
+  {
+   "name": "escape_hatch_aperture",
+   "start": 1047,
+   "at": 2177799,
+   "count": 4032,
+   "scale": 0.3933207551401053
+  },
+  {
+   "name": "ring_gap_aperture",
+   "start": 931,
+   "at": 2181831,
+   "count": 4033,
+   "scale": 0.4923472339326144
+  },
+  {
+   "name": "vision_slits_aperture",
+   "start": 665,
+   "at": 2185864,
+   "count": 4035,
+   "scale": 1.2059564696726182
   },
   {
    "name": "jet",
    "start": 432,
-   "at": 2163747,
+   "at": 2189899,
    "count": 4058,
    "scale": 0.4933617776312737
   }

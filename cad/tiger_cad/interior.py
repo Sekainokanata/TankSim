@@ -15,7 +15,7 @@ from __future__ import annotations
 from math import atan2, cos, degrees, hypot, radians, sin, sqrt
 
 import numpy as np
-from build123d import Axis, Box, Edge, Face, Plane, Pos, Rot, Solid, Sphere, Wire, extrude, fillet
+from build123d import Axis, Box, Compound, Edge, Face, Plane, Pos, Rot, Solid, Sphere, Text, Wire, extrude, fillet
 
 from . import hull as hu
 from . import layout as lo
@@ -25,9 +25,9 @@ from .hull import block, frame, mirrored, plan, put, rod, side, solid, spin
 from .params import load
 
 P = load("interior")
-PO, SI, MG, BL, GS, CS, LS, DS, RD, AM, BG, EL, IA, MA = (P[k] for k in (
+PO, SI, MG, BL, GS, CS, LS, DS, RD, AM, BG, EL, IA, MA, SB = (P[k] for k in (
     "pocket", "sight", "mg", "balancer", "gunner_seat", "commander_seat", "loader_seat", "driver_seat",
-    "round", "ammo", "bags", "electric", "idler_arm", "materials"))
+    "round", "ammo", "bags", "electric", "idler_arm", "materials", "spare_blocks"))
 AXIS_X = hu.TURRET.axis_x
 RING_Z = hu.O.deck_z + hu.TURRET.bottom_gap                 # w = 0 of the turret
 M_TURRET = tu.trans(AXIS_X, 0, RING_Z)
@@ -966,6 +966,51 @@ def turret_cables():
     return together(items)
 
 
+# ---- spare vision blocks behind the commander: X towards the wall, Y to the side, Z up, 0 in the middle of the back of the box ----
+
+def _stowage(k: int) -> np.ndarray:
+    """Place of the box in the turret: the back of its brackets touches the curved wall."""
+    a = 180.0 - SB.angle[k]
+    r = sqrt(WALL ** 2 - ((SB.bracket_pitch + SB.bracket_width) / 2) ** 2) - SB.bracket - GAP
+    return tu.trans(*polar(r, a), roof_low(tu.CU.u) - SB.drop) @ tu.rz(a)
+
+
+def block_box():
+    """Open box of sheet metal on its two brackets, with the bar that keeps the blocks in."""
+    w, h, d, t = SB.width / 2, SB.height / 2, SB.depth, SB.sheet
+    wide, thick = SB.bar
+    s = block((-d, 0), (-w, w), (-h, h)) - block((-d - 1, -t), (-w + t, w - t), (-h + t, h - t))
+    for k in (-1, 1):
+        y = k * SB.bracket_pitch / 2
+        b = (y - SB.bracket_width / 2, y + SB.bracket_width / 2)
+        s += block((0, 5), b, (-h - 6, h + 6)) + block((0, SB.bracket), b, (h + 1, h + 6)) + block((0, SB.bracket), b, (-h - 6, -h - 1))
+        for z in (-h + 13, h - 13):
+            s += rod((-t - 3, y, z), (1, y, z), 5)
+        # arms of the bar: from the bolt near the back down to the middle of the front
+        q = side([(-15, h - 24), (-15, h - 12), (-4, h - 12), (-4, h - 22), (-d + 8, -wide / 2), (-d - 6, -wide / 2), (-d - 6, wide / 2), (-d + 4, wide / 2)], *sorted((k * (w + 2), k * (w + 2 + thick))))
+        s += q + rod((-10, k * (w - 0.5), h - 17), (-10, k * (w + 9), h - 17), 5)
+    s += block((-d - 6, -d - 6 + thick), (-w - 2 - thick, w + 2 + thick), (-wide / 2, wide / 2))
+    return solid(s)
+
+
+def block_box_text():
+    """Black letters on the bar."""
+    m = frame((-SB.depth - 6 - 0.02, 0, -0.5), (-1, 0, 0), (0, -1, 0))
+    return Compound(children=[f for f in put(extrude(Text("2 Schutzgläser", font_size=9, font="DejaVu Sans").faces(), 0.3, dir=(0, 0, 1)), m).solids()])
+
+
+def _spares() -> list[np.ndarray]:
+    """The two blocks in a box (turret.vision_block: X outwards, long side Y), on end and head to tail."""
+    half, out = tu.VB.depth / 2, []
+    for k in (-1, 1):
+        x = np.array([-k, 0, 0.0])
+        m = np.eye(4)
+        m[:3, 0], m[:3, 1], m[:3, 2] = x, (0, 0, 1), np.cross(x, (0, 0, 1))
+        m[:3, 3] = np.array([-SB.sheet - 3.5 - half, k * SB.pair_pitch / 2, -SB.height / 2 + SB.sheet + GAP + tu.VB.width / 2]) + half * x
+        out.append(m)
+    return out
+
+
 # ---- batteries and lines in the hull (vehicle frame) ---------------------------------------------
 
 def battery_frame():
@@ -1097,6 +1142,8 @@ def build_parts():
         "belt_bag": (belt_bag, "machine gun", "canvas"), "bag_rail": (bag_rail, "machine gun", "ivory"),
         "board_frame": (board_frame, "electric", "ivory"), "board": (board, "electric", "black"), "board_gear": (board_gear, "electric", "grey"), "cable_box": (cable_box, "electric", "grey"),
         "smoke_box": (smoke_box, "electric", "black"), "lamp": (lamp, "electric", "grey"), "turret_cables": (turret_cables, "electric", "rubber"),
+        "block_box": (block_box, "vision blocks", "ivory"), "block_box_text": (block_box_text, "vision blocks", "rubber"),
+        "spare_block": (tu.vision_block, "vision blocks", "black"), "spare_glass": (tu.vision_glass, "vision blocks", "glass"),
         "battery_frame_L": (battery_frame, "electric", "steel_painted"), "battery_frame_R": (_right(battery_frame), "electric", "steel_painted"), "battery": (battery, "electric", "battery"),
         "hull_cables": (hull_cables, "electric", "rubber"),
         "idler_arm_L": (idler_arm, "idler", "outside"), "idler_arm_R": (_right(idler_arm), "idler", "outside"),
@@ -1116,7 +1163,7 @@ def build_parts():
 # Closed shells of thin sheet that are drawn solid have none; sheet parts are drawn with their thickness.
 DENSITY = {"wood": "wood_density", "leather": "soft_density", "canvas": "soft_density", "rubber": "rubber_density", "battery": "battery_density",
            "shot_ap": "shot_density", "shot_he": "shot_density", "case": "powder_density"}
-LIGHT = {"sight_head": 0.4, "sight_body": 0.4, "sight_mount": 1.0, "board_gear": 0.3, "cable_box": 0.3, "smoke_box": 0.3, "lamp": 0.3}
+LIGHT = {"sight_head": 0.4, "sight_body": 0.4, "sight_mount": 1.0, "board_gear": 0.3, "cable_box": 0.3, "smoke_box": 0.3, "lamp": 0.3, "spare_glass": 0.32}
 """Share of metal in parts whose hollow inside is not drawn."""
 
 
@@ -1167,6 +1214,10 @@ def assembly(elevation: float = 0.0) -> list[tuple[str, str, np.ndarray, str]]:
     out += [(f"belt_bag_{k + 1}", "belt_bag", M_TURRET @ _bag_at(k), "turret") for k in range(4)]
     out += [(f"smoke_box_{i + 1}", "smoke_box", M_TURRET @ _roof_frame(*q), "turret") for i, q in enumerate(SMOKE_BOX)]
     out += [(f"lamp_{i + 1}", "lamp", M_TURRET @ _roof_frame(*q), "turret") for i, q in enumerate(LAMPS)]
+    for k in range(2):
+        m = M_TURRET @ _stowage(k)
+        out += [(f"block_box_{k + 1}", "block_box", m, "turret"), (f"block_box_text_{k + 1}", "block_box_text", m, "turret")]
+        out += [(f"spare_{p}_{2 * k + i + 1}", f"spare_{p}", m @ q, "turret") for i, q in enumerate(_spares()) for p in ("block", "glass")]
     parts = build_parts()
     out += [(n, n, I4, "hull") for n in parts if n in HULL or n.startswith(("sponson_", "floor_rack"))]
     z = hu.BELLY_TOP + EL.frame_low + 5 + GAP

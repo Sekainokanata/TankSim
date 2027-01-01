@@ -1038,6 +1038,7 @@ void ATigerMechanism::StepControls(double Dt)
 	Seen.Steer = static_cast<int32>(Steer);                    // the wheel goes first, the clutches of the steering follow
 	Seen.bShifting = In.bShifting;
 	Seen.bRuns = bIgnition && StartClock < 0.0;
+	Seen.bStarts = StartClock >= 0.0;
 	Seen.Throttle = In.Throttle;
 	Seen.HandThrottle = bOnGround ? HandThrottle : 0.0;
 	Seen.Brake = In.Brake;

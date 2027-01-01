@@ -85,6 +85,33 @@ driver:
   floor_rear_x:    {value: -880, unit: mm, status: derived, source: "砲塔の下の床の前の縁"}
   floor_z:         {value: 790, unit: mm, status: estimated, source: "砲塔の下の床より低い(同)。工具箱が腕の軸受に当たらない高さ"}
 
+# ハッチの潜望鏡(左右とも)。視察口の盾を閉めると、操縦手はこれで外を見る。覆いの寸法と向きは hull.yaml の roof
+periscope:
+  prism:           {value: [146, 44], unit: mm, status: derived, source: "筒の幅(孔に入る寸法)と厚さ(同じ断面)"}
+  above:           {value: 59, unit: mm, status: confirmed, source: "ふたの上面から筒の上の端まで。覆いの天井(60)との間は 1(同)"}
+  below:           {value: 237, unit: mm, status: derived, source: "ふたの上面から筒の下の端まで(同じ断面の縮尺)"}
+  window:          {value: [134, 34], unit: mm, status: derived, source: "窓の幅と高さ。高さは B:Dragon-hull-periscopes の断面(覆いの内側 60 と比べた)。幅は縁 6 を引いた"}
+  holder:          {value: [62, 51, 113], unit: mm, status: derived, source: "受け具の厚さ、ふたの下への長さ、つばの幅(B:Hull-crew-hatches の断面)"}
+
+# 操縦手の潜望鏡 KFF 2(2本の筒)は Tiger 131 には付いていない。作りかけの車体だったので、孔は溶接でふさがれ、天井の取付板だけが残った(B:RFM-Kff2-panel、B:BT010-visor-holes)
+kff2:
+  spacing:         {value: 107, unit: mm, status: derived, source: "ふさいだ孔の間隔。Tiger 131 の写真で盾の幅(367)と比べて 106、模型の部品の写真で覆い全体の幅と比べて 109"}
+  above:           {value: 165, unit: mm, status: derived, source: "視察口の中心から孔の中心まで、板に沿って。写真で、溶接の下の半分が盾の上の縁に隠れる"}
+  weld:            {value: 53, unit: mm, status: derived, source: "溶接の跡の直径。同じ写真"}
+  plate_x:         {value: [22, 190], unit: mm, status: derived, source: "天井の取付板の後ろと前。B:RFM-Kff2-panel の、Tiger 131 を写した模型の天井(ハッチの間隔 1800 と比べた)。後ろはハッチの孔を避けた"}
+  plate_y:         {value: [97, 725], unit: mm, status: derived, source: "同 右と左"}
+  plate_thickness: {value: 8, unit: mm, status: estimated, source: "推定"}
+
+# 始動装置(気化器を濃くする)のレバー。操縦手の席の後ろ(D656/23 15 頁)。冷えたエンジンをかけるときに引き、回ったら戻す(同 44〜45 頁)
+starter:
+  x:               {value: -470, unit: mm, status: estimated, source: "軸。席の背(-341)の後ろで、左手が届く所。引く線(長さ 3150、Heft60 158頁)を左の壁に沿わせると、ここから隔壁までとエンジンまでの分に合う"}
+  z:               {value: 985, unit: mm, status: estimated, source: "同。後ろの床(842)の上"}
+  lever:           {value: 235, unit: mm, status: derived, source: "軸から握りの玉の中心まで。Heft60 Tafel 57 の 29・31 の比率(玉を径 32 とした)"}
+  knob:            {value: 32, unit: mm, status: estimated, source: "玉の径。DIN 99 の大きさの玉"}
+  bracket:         {value: [130, 50, 56], unit: mm, status: derived, source: "コの字の受け金の高さ、壁からの深さ、幅。同じ図の比率"}
+  throw:           {value: 35, unit: deg, status: estimated, source: "入れたときの角"}
+  cable:           {value: 9, unit: mm, status: estimated, source: "引く線(Telekinzug Nr. 4)の管の外径"}
+
 # 無線機(中隊の小隊長車なので Fu 5 と Fu 2: 送信機1、受信機2)
 radio:
   width:           {value: 312, unit: mm, status: confirmed, source: "10 W.S.c の箱(radiomuseum.org。TM-E 11-227 は 12 1/2 in)。受信機も同じ箱"}
@@ -122,6 +149,17 @@ hull_mg:
   pitch_up:        {value: 20, unit: deg, status: estimated, source: "上。同"}
   pitch_down:      {value: 7, unit: deg, status: estimated, source: "下。同"}
 
+# 車体の機銃の弾帯。左の袋の満ちた帯(150 発)がローラーを越えて銃に入り、空の帯と薬きょうは右の袋に落ちる。並べ方は砲塔の機銃の袋の枠(D656/22 16〜17 頁と Bild 30)と同じとみなした
+belt:
+  pitch:           {value: 15, unit: mm, status: estimated, source: "弾の間隔。金属の帯 Gurt 34"}
+  round:           {value: [80.5, 11.95, 8.2], unit: mm, status: confirmed, source: "7.92 × 57 の全長、薬きょうの根もとの径、弾の径"}
+  base_x:          {value: -450, unit: mm, status: derived, source: "薬きょうの底の、球の中心からの位置。銃の送り口(-438〜-380)に薬きょうの胴が合う"}
+  roller:          {value: [72, -2, 8], unit: mm, status: estimated, source: "ローラーの軸の、銃から左と上への距離、半径"}
+  bag_y:           {value: [76, 138], unit: mm, status: estimated, source: "左の袋。引き金の棒(47)と照準鏡(148 から)の間。厚さは張り出しの袋と同じ 62"}
+  bag_z:           {value: [-326, -112], unit: mm, status: estimated, source: "同 下と上"}
+  empty_y:         {value: [-100, 24], unit: mm, status: estimated, source: "右の袋。銃の下(薬きょうの出口)から右へ"}
+  empty_z:         {value: -230, unit: mm, status: estimated, source: "同 下の端"}
+
 # 無線手の張り出しの弾の袋(B:Radio-sponson-side-front、B:Radio-sponson-rear)
 bags:
   side_count:      {value: 8, unit: "-", status: confirmed, source: "側面の板"}
@@ -140,6 +178,8 @@ use:
   visor_rate:      {value: 540, unit: deg/s, status: estimated, source: "視察口の輪を回す速さ。毎秒 1.5 回転"}
   lever_time:      {value: 0.3, unit: s, status: estimated, source: "手ブレーキと左右のブレーキのレバーをいっぱいに引く時間"}
   hand_rate:       {value: 8, unit: 1/s, status: estimated, source: "変速と前後進のレバー。1秒に動かす段の数"}
+  choke_cold:      {value: 40, unit: "°C", status: estimated, source: "冷却水がこれより冷たいとき、始動装置のレバーを引いて始動する(D656/23 44 頁は「冷えたエンジン」とだけ書く)"}
+  choke_hold:      {value: 5, unit: s, status: estimated, source: "エンジンが回り出してからレバーを戻すまで"}
   needle_time:     {value: 0.25, unit: s, status: estimated, source: "針の遅れ"}
   oil_idle:        {value: [800, 2.0], unit: rpm / kg/cm2, status: estimated, source: "アイドルの油圧"}
   oil_run:         {value: [2000, 4.5], unit: rpm / kg/cm2, status: derived, source: "2000 rpm で 3.5 より上であること(D656/23 45 頁)。約 1 の余裕は推定"}

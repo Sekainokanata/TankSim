@@ -7,17 +7,17 @@ namespace TigerDrive
 {
 	namespace
 	{
-		enum EValue { WheelLarge, WheelSmall, WheelRate, FootTime, HandRate, NeedleTime, OilIdle, OilRun, OilMost, WaterWarm, WaterCooling, WaterAir, LeverTime, VisorRate, VisorLimits };
+		enum EValue { WheelLarge, WheelSmall, WheelRate, FootTime, HandRate, NeedleTime, OilIdle, OilRun, OilMost, WaterWarm, WaterCooling, WaterAir, LeverTime, VisorRate, VisorLimits, ChokeCold, ChokeHold };
 
 		double Held(double X, double Low, double High) { return X < Low ? Low : X > High ? High : X; }
 		double Toward(double X, double To, double Most) { return X + Held(To - X, -Most, Most); }
 	}
 
 	const char* const FControls::Names[Channels] = {"wheel", "pedal_brake", "pedal_clutch", "pedal_gas", "gear_select", "direction", "hand_gas",
-		"hand_brake", "lever_L", "lever_R", "visor_wheel", "needle_rev", "needle_speed", "needle_temp", "needle_oil"};
+		"hand_brake", "lever_L", "lever_R", "visor_wheel", "choke", "needle_rev", "needle_speed", "needle_temp", "needle_oil"};
 	const char* const FControls::ValueNames[Count] = {"wheel_large", "wheel_small", "wheel_rate", "foot_time", "hand_rate", "needle_time",
-		"oil_idle", "oil_run", "oil_most", "water", "water_cooling", "water_air", "lever_time", "visor_rate", "visor_limits"};
-	const int FControls::Sizes[Count] = {1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 2};
+		"oil_idle", "oil_run", "oil_most", "water", "water_cooling", "water_air", "lever_time", "visor_rate", "visor_limits", "choke_cold", "choke_hold"};
+	const int FControls::Sizes[Count] = {1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1};
 
 	bool FControls::Set(const char* Name, const double* Numbers, int Number)
 	{
@@ -71,6 +71,7 @@ namespace TigerDrive
 		{
 			Out[K] = Value[K];                                        // by Reach()
 		}
+		Out[Choke] = ChokeLeft > 0 ? 1 : 0;
 		Out[NeedleRev] = S.Rpm;
 		Out[NeedleSpeed] = std::fabs(S.Kmh);
 		Out[NeedleTemp] = S.bHeat ? S.Water : Water;
@@ -80,6 +81,7 @@ namespace TigerDrive
 	void FControls::Place(const FSeen& Seen)
 	{
 		Water = Values[WaterWarm][0];
+		ChokeLeft = 0;
 		double To[Channels];
 		Goals(Seen, To);
 		std::memcpy(Value, To, sizeof(To));
@@ -107,6 +109,15 @@ namespace TigerDrive
 		const bool bOn = Seen.Rpm > 300;
 		const double Goal = Values[bOn ? WaterWarm : WaterAir][0];
 		Water += (Goal - Water) * (1 - std::exp(-Dt / (Values[WaterCooling][0] * (bOn ? 0.1 : 1.0))));
+		// with a cold engine the lever of the starting device is pulled while the starter turns, and goes back soon after the engine runs
+		if (Seen.bStarts)
+		{
+			ChokeLeft = ChokeLeft > 0 || (Seen.bHeat ? Seen.Water : Water) < Values[ChokeCold][0] ? Values[ChokeHold][0] : 0;
+		}
+		else
+		{
+			ChokeLeft = Seen.bRuns && ChokeLeft > Dt ? ChokeLeft - Dt : 0;
+		}
 		double To[Channels];
 		Goals(Seen, To);
 		const double Foot = 1 - std::exp(-Dt / Values[FootTime][0]), Needle = 1 - std::exp(-Dt / Values[NeedleTime][0]);
@@ -115,6 +126,10 @@ namespace TigerDrive
 			if (K == Wheel)
 			{
 				Value[K] = Toward(Value[K], To[K], Values[WheelRate][0] * Dt);
+			}
+			else if (K == Choke)
+			{
+				Value[K] = Toward(Value[K], To[K], Dt / Values[LeverTime][0]);
 			}
 			else if (K == GearSelect || K == Direction)
 			{

@@ -22,6 +22,9 @@ struct GunData : BakedSignals {
     Json weapons;                                        // data/weapons.json, for weap::Weapons::load
     std::vector<Signal> inside;                          // by the source names of the interior bank
     Signal jet;                                          // Pa*m at 1 m, mean over the directions
+    struct Opening { size_t signal; std::array<double, 3> pos; bool turret; };     // where the blast comes in; in inside
+    std::vector<Opening> openings;
+    std::string ammo;                                    // that was fired for it
     double leaves = 0;                                   // s from the primer until the projectile leaves
     std::array<double, 3> trunnion{}, muzzle{};
     std::array<double, 2> turret{};

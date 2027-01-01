@@ -90,10 +90,10 @@ FITTING_MATERIAL = {"steel": "fitting", "wood": "wood", "rope": "rope", "tool": 
 INTERIOR_PART = {"tool_bin": "primer", "round_bin": "primer"}
 INTERIOR_MATERIAL = {"black": "enamel_black", "gun": "gunmetal", "ivory": "ivory", "grey": "seat_grey", "leather": "leather", "canvas": "canvas",
                      "steel": "machined", "rubber": "rubber", "wood": "wood", "case": "shell_case", "shot_ap": "shot_black", "shot_he": "shot_olive",
-                     "steel_painted": "primer", "battery": "engine_black", "outside": "fitting"}
+                     "steel_painted": "primer", "battery": "engine_black", "outside": "fitting", "glass": "glass"}
 # Controls, radio and hull machine gun: as inside, and the light faces of dials and plates, the armoured glass of the visor,
 # levers of blackened steel. The ball of the machine gun is painted with the hull.
-CONTROL_MATERIAL = INTERIOR_MATERIAL | {"marks": "dial_white", "glass": "glass", "steel_dark": "tool_steel"}
+CONTROL_MATERIAL = INTERIOR_MATERIAL | {"marks": "dial_white", "steel_dark": "tool_steel"}
 # Inside colours of the hull (mm): ivory in front of the firewall and above the floor of the sponsons, primer
 # elsewhere (D. Byrden in params/looks.yaml). The turret is ivory.
 INSIDE = {"firewall_x": -2932.0, "ivory_above_z": 1100.0}

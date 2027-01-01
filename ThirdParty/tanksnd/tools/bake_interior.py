@@ -3,6 +3,7 @@
     python3 tools/bake_interior.py                       all 5 crew, 3 hatch states
     python3 tools/bake_interior.py --crew driver commander
     python3 tools/bake_interior.py --states closed
+    python3 tools/bake_interior.py --add                 only the points a bank made before does not have yet
 
 Output in data/interior/:
     index.json                 representative points, which source uses which point, states, files
@@ -99,7 +100,20 @@ def source_list():
             out[s.name] = (s.name, s.kind, tuple(s.pos), s.panel, dict(s.meta or {}))
     for s in S.weapons(None, None, "closed"):
         out[s.name] = (s.name, s.kind, tuple(s.pos), s.panel, dict(s.meta or {}))
+    for s in openings(P):                               # all but the loader's hatch, which is there already
+        out.setdefault(s[0], s)
     return list(out.values())
+
+
+def openings(P):
+    """What the blast of the main gun comes in by with the hatches shut: (name, "aperture", pos, None, meta) each."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("vframe", PY_ROOT / "tank_common" / "vframe.py")
+    vf = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(vf)
+    muzzle, leak = tuple(vf.load().muzzle_position(0.0, 0.0)), P("closed_leak_radius")
+    return [(f"{k}_aperture", "aperture", tuple(o["pos"]), None,
+             {"opening": k, "radius": float(leak[k]) if k in leak else None, "toward": muzzle}) for k, o in P("openings").items()]
 
 
 def _ext_cell(name, pos):
@@ -222,6 +236,37 @@ def headset_block():
                "note": "isound.render.headset: y conv h (2 ms delay) + band-passed noise scaled to hiss_db (re 20 uPa, rms)"}
 
 
+def add(out):
+    """Append the missing points to every file of the bank in out; the others stay as they are."""
+    PA, R, S, P = isound()
+    idx = json.loads((out / "index.json").read_text(encoding="utf-8"))
+    if idx["points"] != "own":
+        raise SystemExit("--add: only for a bank with --points own")
+    have = {r["id"]: r for r in idx["reps"]}
+    reps = representatives(source_list(), own=True)
+    moved = [r.id for r in reps if r.id in have and r.json()["pos_m"] != have[r.id]["pos_m"]]
+    if moved:
+        raise SystemExit(f"--add: these points are somewhere else now, bake the whole bank: {moved}")
+    new = [r for r in reps if r.id not in have]
+    ears, size = ears_of(idx["crew"]), len(have) * 2 * PA.NFFT * 4
+    for st, hat in idx["states"].items():
+        I = PA.Interior(hat)
+        for c in idx["crew"]:
+            fn = idx["files"].get(f"{c}/{st}")
+            if not fn:
+                continue
+            h = np.array([[ir(I, r, hat, pe) for pe in ears[c]] for r in new], "<f4")
+            with open(out / fn, "r+b") as f:                 # what a broken run left behind the old points is overwritten
+                f.seek(size)
+                f.write(h.tobytes())
+                f.truncate()
+            print(st, c, flush=True)
+    idx["reps"] += [r.json() for r in new]
+    idx["source_to_rep"].update({r.id: r.id for r in new})
+    (out / "index.json").write_text(json.dumps(idx, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"{len(new)} points added: {', '.join(r.id for r in new)}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--crew", nargs="*", default=None)
@@ -229,10 +274,13 @@ def main():
     ap.add_argument("--out", default=str(HERE / "data" / "interior"))
     ap.add_argument("--points", choices=["grouped", "own"], default="own",
                     help="own: every source its own point (no grouping error, about 1.6x the convolutions)")
+    ap.add_argument("--add", action="store_true", help="keep the bank that is there and add the points it lacks")
     a = ap.parse_args()
     PA, R, S, P = isound()
     crew = a.crew or list(R.CREW)
     out = Path(a.out)
+    if a.add:
+        return add(out)
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     srcs = source_list()

@@ -183,6 +183,10 @@ VIEWS = {                                                     # eye, looking at,
     "radio": ((-330, -900, 1560), (-400, 0, 1380), 75, ("hullmg_",)),
     "operator_place": ((-900, -1500, 2100), (-50, -500, 1200), 50, ("upper_side_R", "lower_side_R", "sponson_floor_R", "splash", "hull_bag", "mg_toolbox", "bar_anchor_R")),
     "machine_gun": ((-900, 150, 1950), (0, -420, 1560), 38, ("radio", "receiver", "transmitter", "intercom", "antenna", "morse", "panel", "needle", "gearbox")),
+    "belt_feed": ((-420, 560, 1820), (-20, -400, 1560), 38, ("radio", "receiver", "transmitter", "intercom", "antenna", "morse", "panel", "needle", "gearbox", "driver_", "wheel_", "hand_", "converter", "kff_plate")),
+    "starting_lever": ((-150, 420, 1420), (-640, 900, 1110), 48, ("driver_seat", "driver_cushions", "panel", "arm_bearing", "gearbox")),
+    "hatch_periscope": ((-520, 300, 1400), (-90, 820, 1700), 42, ()),
+    "visor_outside": ((1500, 750, 2050), (350, 600, 1640), 26, ()),
     "machine_gun_outside": ((1500, -900, 1900), (330, -460, 1620), 25, ()),
 }
 

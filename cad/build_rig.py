@@ -880,6 +880,7 @@ def covers(rig: Rig) -> dict:
     shell = [n for n in fixed if n.startswith(tuple(f"hull_{s}" for s in skin)) or
              rig.inst[n]["node"] in ("Turret", "Turret_carried", "Hull_carried", "Drivetrain_cases")]
     shell += [n for n in rig.inst if n not in fixed and (rig.inst[n]["node"] == "Hull_carried" or n == "turret_cupola_hatch" or n in ct.SHIELDS)]      # the antenna, the hatch and the visor, which move
+    shell += [n for n in fixed if n.startswith(("ct_visor_welds", "ct_kff_plate", "ct_periscope"))]      # they hang on the front plate, the roof and the hatches
     return {"shell": shell, "fixed": fixed}
 
 

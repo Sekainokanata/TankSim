@@ -42,6 +42,45 @@ UnrealEditor.exe TankSim.uproject /Game/TankSim/Maps/Tunisia -game -TankBench -w
 
 `over_100_ms` が 0 なら、起動後の停止も含めて長い停止はない。
 
+## 何が重いかを測る
+`-TankTry=<ファイル>` を付けると、停車のまま、ファイルに書いた描画の設定を 1 つずつ切り替え、その前後の「何も変えない」測定と比べる(1 つ約 20 秒)。1 つ終わるごとに、内訳(CSV)、画像、`tries.jsonl` の 1 行を残すので、途中で終えても、そこまでは使える。設定は保存しない。書いた先に前の測定があると、何もせずに終わる。
+
+```
+game\Windows\TankSim.exe /Game/TankSim/Maps/Tunisia -TankTry=D:\TankSim\sim\standalone\try_tunisia.txt -TankTryOut=<新しいフォルダ> -windowed -ResX=2035 -ResY=711
+game\Windows\TankSim.exe /Game/TankSim/Maps/Tiger131 -TankTry=D:\TankSim\sim\standalone\try_nothing.txt -TankTryOut=<新しいフォルダ> -windowed -ResX=2035 -ResY=711
+python sim/standalone/parts.py <フォルダ>
+```
+
+`input_s_ago` は、最後にマウスかキーボードが使われてからの秒数。小さければ、だれかが使っていたので、その測定は比べない。
+
+ゲームはスクリーンセーバーを止めるため、起動から約 50 秒ごとに動かないマウスの入力を自分で送る(エンジンの `PreventScreenSaver`)。だから `input_s_ago` は
+人が触らなくても、最初の 1 回の後は 50 を超えず、小さい値がそれだけで「使用中」を意味しない。
+
+### 測った結果(2027-01-01、`f32c313` のパッケージ、2035×711、停車、操作なし)
+数値は `sim/standalone/ue_2027-01-01/`、画像は `docs/images/standalone_2027-01-01/`(元の大きさの jpg。png と CSV は PC)。
+
+Tunisia は何も変えない 16 回が 78.9〜79.5 fps(12.6 ms、GPU 10.3 ms)、Tiger131 は 126.3 fps(7.9 ms、GPU 3.8 ms)。前後の 2 回の差は 0.06 ms 以下。
+
+| 設定 | 減るフレーム時間 | GPU | 画像 |
+|---|---|---|---|
+| no motion of what bends | 0.38 ms | 0.34 | 差は見えない |
+| no async compute | 0.36 | -0.37 | 差は見えない |
+| no occlusion queries | 0.16 | 0.09 | 差は見えない |
+| no queries within plants | 0.14 | 0.07 | 差は見えない |
+| no distance fields、no motion of plants、plants culled whole、cloud shadow half size | ±0.05 | 0〜0.06 | 差は見えない |
+| no grass for the rays | 0.02 | 0.03 | 差は見えない。**設定が入らなかった**(もとから 0) |
+| hzb in place of queries | -0.24(遅くなる) | 0.00 | 差は見えない |
+| no plants | 2.78 | 3.12 | 変わる |
+| no clouds | 1.61 | 1.75 | 変わる(日が差す) |
+| no shadows | 1.45 | 1.56 | 差は見えない |
+| no landscape | 0.63 | 0.73 | 変わる |
+| half the pixels | 0.58 | 0.67 | 細かい所がぼける |
+
+- 「差は見えない」は、何も変えない 2 枚の違い(草の揺れ)より小さい。停車の 1 つの視点だけなので、走行中やほかの視点は見ていない。
+- 影を切っても変わらないのは、この視点で日が雲に隠れているから。日が差す所では変わるはず(雲を消した画像には影が出る)。
+- 停車のままの 5 分で、砲塔が少しずつ左へ回っていた(00 と 30 の画像で砲口が約 27 画素)。fps には響かない。
+- GPU の内訳は出た。大きい順に、影の深さ 2.2、基本の描画 1.8、雲の影 1.4、動きの速さ 1.0 ms。
+
 ## UE で確かめること(1〜6 とも見た。結果は `docs/batch_2026-12-31.md`)
 エンジンは PC の `D:\Epic Games\UE_5.9`。C++ は通常ビルド(新しいフォルダ `Standalone/`)。lib、材質、レベルの作り直しは不要。
 

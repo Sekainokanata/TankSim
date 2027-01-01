@@ -8,6 +8,11 @@
 // (sound/drive_check). A limiter with 2 ms of look-ahead keeps what is left of the peak below Top, which
 // leaves 1.6 dB for a mixer behind the game. Both ears get the same gain, so the direction stays.
 //
+// bInside: a shot heard inside with the hatches shut is only above the full scale for a few ms, as the blast comes
+// through the gaps, and what follows (the gun and the case ringing) is below it. Turned down for its peak, the
+// bang would come out 14 dB weaker and below the case that falls on the floor. So there the peaks alone are
+// rounded off, as the middle ear does it, and the rest keeps its level.
+//
 // bLiftQuiet (off): an idling engine is 30 dB and its starter 50 dB below driving, too little for headphones
 // in a room. Like an ear that gets used to a quiet place, the gain then goes up slowly, by half of what the
 // level of the last second is below -25 dB of the full scale, 24 dB at most, and down within a moment.
@@ -29,12 +34,17 @@ namespace TankVehicleSound
 		static constexpr double Rise = 0.001, Fall = 0.003; // s, of the level
 		static constexpr double Dull = -19.0, Awake = -6.0; // dB of the full scale: where the 3 to 1 begins after a shot, and before
 
-		bool bLiftQuiet = false;
+		bool bLiftQuiet = false, bInside = false;
 
 		/** One frame in (pressure over the full scale), one frame out, Ahead samples later. */
 		void Process(float& Left, float& Right)
 		{
 			Adapt(Left, Right);
+			if (bInside)
+			{
+				Left = Rounded(Left);
+				Right = Rounded(Right);
+			}
 			const float A = std::fmax(std::fabs(Left), std::fabs(Right));
 			// highest of the last Ahead + 1 samples: a falling list
 			while (Num > 0 && Peaks[(First + Num - 1) % Size].Level <= A)
@@ -61,6 +71,13 @@ namespace TankVehicleSound
 			++Time;
 			Left = L * Now;
 			Right = R * Now;
+		}
+
+		/** A sample with its peak rounded off below Top. */
+		static float Rounded(float X)
+		{
+			const float A = std::fabs(X);
+			return A <= Knee ? X : std::copysign(Knee + (Top - Knee) * std::tanh((A - Knee) / (Top - Knee)), X);
 		}
 
 		FPlayback()

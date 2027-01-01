@@ -22,7 +22,7 @@ def built() -> Path:
 
 def run(*states) -> list[dict]:
     text = "".join(f"value {k} {len(v)} {' '.join(map(repr, v))}\n" for k, v in VALUES.items())
-    rest = dict(gear=1, steer=0, shifting=0, runs=1, throttle=0, hand=0, brake=0, clutch=0, rpm=800, kmh=0, heat=0, water=0, oil=0, handbrake=0, lever_l=0, lever_r=0, visor=0)
+    rest = dict(gear=1, steer=0, shifting=0, runs=1, starts=0, throttle=0, hand=0, brake=0, clutch=0, rpm=800, kmh=0, heat=0, water=0, oil=0, handbrake=0, lever_l=0, lever_r=0, visor=0)
     for s in states:
         q = rest | s
         text += "run " + " ".join(str(q[k]) for k in ("seconds", *rest)) + "\n"
@@ -55,7 +55,11 @@ near(wide["visor_wheel"], VALUES["visor_limits"][1]); near(wide["open"], 1)
 # the heat from outside
 cold, = run(dict(seconds=3, rpm=1000, heat=1, water=25, oil=6.5))
 near(cold["needle_temp"], 25); near(cold["needle_oil"], 6.5)
-for q in (stands, goes, left, changes, back, off, cab, eased, shut, wide):          # within what the rig allows
+# the lever of the starting device: pulled for a cold engine only, back some seconds after it runs
+cranks, runs, done, warm = run(dict(seconds=2, runs=0, starts=1, rpm=120, heat=1, water=15), dict(seconds=VALUES["choke_hold"][0] - 1, rpm=900, heat=1, water=18), dict(seconds=3, rpm=900, heat=1, water=20),
+                               dict(seconds=2, runs=0, starts=1, rpm=120, heat=1, water=80))
+near(cranks["choke"], 1); near(runs["choke"], 1); near(done["choke"], 0); near(warm["choke"], 0)
+for q in (stands, goes, left, changes, back, off, cab, eased, shut, wide, cranks):          # within what the rig allows
     for k, v in q.items():
         if k == "open":
             continue

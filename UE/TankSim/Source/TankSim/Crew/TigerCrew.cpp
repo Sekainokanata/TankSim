@@ -55,7 +55,7 @@ public:
 		int32 Layer, const FWidgetStyle& Style, bool bParentEnabled) const override
 	{
 		const FSlateResourceHandle Handle = FSlateApplication::Get().GetRenderer()->GetResourceHandle(*FCoreStyle::Get().GetBrush("GenericWhiteBox"));
-		if (!State || !State->bPicture || !Handle.IsValid())
+		if (!State || (!State->bPicture && !State->bWindow) || !Handle.IsValid())
 		{
 			return Layer;
 		}
@@ -65,6 +65,20 @@ public:
 		Mesh.White = Proxy ? Proxy->StartUV + Proxy->SizeUV * 0.5f : FVector2f::ZeroVector;
 		const FVector2f Size(Geometry.GetLocalSize());
 		Mesh.Middle = Size * 0.5f;
+		if (State->bWindow)
+		{
+			const double Focal = 0.5 * Size.Y / State->Upright;
+			for (int32 R = 0; R < 3; ++R)                 // in the clear, in the dark, beyond the screen
+			{
+				const double Out01 = R == 0 ? -State->Blur : State->Blur;
+				const FVector2f At = R == 2 ? Size : To2(Focal * (State->Window[0] + Out01), Focal * (State->Window[1] + Out01));
+				const int32 First = Mesh.Verts.Num();
+				for (const FVector2f& Side : {FVector2f(-1, -1), FVector2f(1, -1), FVector2f(1, 1), FVector2f(-1, 1)}) { Mesh.Add(Mesh.Middle + At * Side, R == 0 ? 0.0 : 1.0); }
+				for (int32 K = 0; K < 4 && R > 0; ++K) { Mesh.Quad(First - 4 + K, First - 4 + (K + 1) % 4, First + (K + 1) % 4, First + K); }
+			}
+			FSlateDrawElement::MakeCustomVerts(Out, Layer, Handle, Mesh.Verts, Mesh.Indices, nullptr, 0, 0);
+			return Layer + 1;
+		}
 		const Sight::FSight& Large = State->Optic;
 		const Sight::FPicture& S = State->bBall ? static_cast<const Sight::FPicture&>(State->Ball) : Large;
 		const double Edge = Part(S, Large) * Size.Y;
@@ -243,6 +257,7 @@ bool FTigerCrew::Load(const Shot::FParams& Shots)
 	bGood = bGood && V.Has("ball.at", 3) && V.Has("ball.pupil", 1) && V.Has("ball.fastest", 1) && V.Has("ball.exposure", 1) && V.Has("radio.lamp_at", 3);
 	bGood = bGood && V.Has("sight.objective", 3) && V.Has("sight.hole_front", 4) && V.Has("sight.hole_rear", 1) && V.Has("sight.glare", 1);
 	bGood = bGood && V.Has("view.wide", 1) && V.Has("view.near", 1) && V.Has("view.hatch_time", 1) && V.Has("driver.lamp_at", 3) && V.Has("driver.slit", 2) && V.Has("driver.back", 3) && V.Has("driver.back_forward", 1) && V.Has("driver.back_exposure", 1)
+		&& V.Has("periscope.window", 2) && V.Has("periscope.blur", 1) && V.Has("periscope.wide", 1)
 		&& V.Has("view.slit_exposure", 1) && V.Has("view.lamps", 12);
 	if (bGood)
 	{
@@ -281,9 +296,12 @@ bool FTigerCrew::Load(const Shot::FParams& Shots)
 		Driver.bBack = true;
 		Driver.Back = FVector(B[0], B[1], B[2]);
 		Driver.BackForward = V.One("driver.back_forward");
+		for (size_t K = 0; K < 2; ++K) { Fresh->Window[K] = V.List("periscope.window")[K]; }
+		Fresh->Blur = V.One("periscope.blur");
+		Fresh->Upright = FMath::Tan(FMath::DegreesToRadians(0.5 * V.One("periscope.wide"))) * 9.0 / 16.0;
 		for (size_t K = 0; K < 2; ++K) { Driver.Slit[K] = V.List("driver.slit")[K]; }
 	}
-	static const char* const Names[] = {"", "", "gunner", "commander", "hatch", "loader", "driver", "", "radio"};
+	static const char* const Names[] = {"", "", "gunner", "commander", "hatch", "loader", "driver", "", "radio", "periscope"};
 	for (int32 K = static_cast<int32>(ETigerCrewView::Gunner); K < static_cast<int32>(ETigerCrewView::Count) && bGood; ++K)
 	{
 		if (!*Names[K])                               // a sight, not a seat
@@ -371,7 +389,7 @@ void FTigerCrew::Go(ETigerCrewView To)
 	Cam->PostProcessSettings = Look;
 	// A sight is scaled to the screen (Through) and needs the angle across as given, on every shape of screen.
 	// For the bare eye the engine keeps the angle upright (view.wide is the one across at 16:9), and a wider screen shows more at the sides.
-	Cam->bOverrideAspectRatioAxisConstraint = bSight;
+	Cam->bOverrideAspectRatioAxisConstraint = bSight || To == ETigerCrewView::Periscope;
 	Cam->AspectRatioAxisConstraint = AspectRatio_MaintainXFOV;
 	if (To == ETigerCrewView::None)
 	{
@@ -380,6 +398,7 @@ void FTigerCrew::Go(ETigerCrewView To)
 	Light(To);
 	Shown->bPicture = bSight;
 	Shown->bBall = To == ETigerCrewView::HullSight;
+	Shown->bWindow = To == ETigerCrewView::Periscope;
 	Shown->Text.Reset();
 	ShowCorner(To != ETigerCrewView::None);
 	const UWorld* World = Cam->GetWorld();
@@ -566,7 +585,16 @@ void FTigerCrew::Move(double Seconds, const FTigerGunPose& Gun, APlayerControlle
 	const FVector Pivot = S.bTurret ? Axis : FVector::ZeroVector;
 	const FQuat Look = Frame * FQuat(FVector::UpVector, -FMath::DegreesToRadians(Yaw)) * FQuat(FVector(0, 1, 0), -FMath::DegreesToRadians(Pitch));
 	Cam->SetWorldLocationAndRotation(Gun.Vehicle.TransformPosition(ToUE(Pivot) + Frame.RotateVector(ToUE(Eye - Pivot))), Gun.Vehicle.GetRotation() * Look);
-	Cam->SetFieldOfView(static_cast<float>(Wide));
+	if (Now == ETigerCrewView::Periscope)
+	{
+		const FVector2D Size = Screen();
+		Cam->SetFieldOfView(static_cast<float>(FMath::RadiansToDegrees(2.0 * FMath::Atan(Shown->Upright * Size.X / Size.Y))));
+		Shown->Text = FString::Printf(TEXT("Periscope in the driver's hatch: looks %.0f deg to the left\n"), Yaw) + Below;
+	}
+	else
+	{
+		Cam->SetFieldOfView(static_cast<float>(Wide));
+	}
 	for (int32 K = 0; K < Lamps.Num(); ++K)
 	{
 		if (Lamps[K].IsValid())

@@ -1,5 +1,5 @@
 // The eyes of the crew: the gunner at the sight TZF 9b (SightPicture.h) and beside it, the commander at the slits of the cupola
-// and with his head out of the hatch, the loader, the driver behind his visor, the radio operator at the sight KZF 2 of his machine gun and beside it.
+// and with his head out of the hatch, the loader, the driver behind his visor and at the periscope in his hatch, the radio operator at the sight KZF 2 of his machine gun and beside it.
 //
 // ATigerMechanism owns it, asks it where the camera is while one of these views is on, and turns the turret and the gun as
 // fast as the hands of the gunner do (Turn). The values come from Content/TankSim/Crew/crew.txt (cad/build_crew.py).
@@ -21,7 +21,7 @@ class UPointLightComponent;
 class UWorld;
 struct FMinimalViewInfo;
 
-enum class ETigerCrewView : uint8 { None, Sight, Gunner, Commander, Hatch, Loader, Driver, HullSight, Radio, Count };
+enum class ETigerCrewView : uint8 { None, Sight, Gunner, Commander, Hatch, Loader, Driver, HullSight, Radio, Periscope, Count };
 
 /** What the picture of the sight is drawn from. */
 struct FTigerSightState
@@ -30,6 +30,8 @@ struct FTigerSightState
 	Sight::FBallSight Ball;                       // of the machine gun in the front plate
 	double Turn = 0;                              // deg, of the range plate
 	bool bPicture = false, bBall = false;         // one of the sights is looked through, and which; otherwise only the text is there
+	bool bWindow = false;                         // a periscope without lenses: a hole in the dark
+	double Window[2] = {}, Blur = 0, Upright = 1;  // tangents: half of the hole to the side and up, half of its soft edge, half of the screen upright
 	FString Text;
 };
 
