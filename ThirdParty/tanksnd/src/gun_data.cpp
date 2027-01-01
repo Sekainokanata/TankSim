@@ -41,6 +41,13 @@ void GunData::load(const std::string& dir) {
     Json J;
     for (const Signal& s : read(dir + "/gun_shot", J)) if (s.name == "jet") jet = s; else inside.push_back(s);
     leaves = J["leaves_s"].num();
+    ammo = J["ammo"].str();
+    for (size_t i = 0; i < J["openings"].size(); ++i) {
+        const Json& o = J["openings"][i];
+        const size_t k = size_t(std::find_if(inside.begin(), inside.end(), [&](const Signal& s) { return s.name == o["name"].str(); }) - inside.begin());
+        if (k == inside.size()) throw std::runtime_error("gun_shot.json: no signal for " + o["name"].str());
+        openings.push_back({k, {o["pos"][0].num(), o["pos"][1].num(), o["pos"][2].num()}, o["turret"].boolean()});
+    }
     for (size_t i = 0; i < 3; ++i) { trunnion[i] = J["trunnion"][i].num(); muzzle[i] = J["muzzle"][i].num(); }
     for (size_t i = 0; i < 2; ++i) turret[i] = J["turret_axis"][i].num();
 }

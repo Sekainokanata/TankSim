@@ -210,6 +210,26 @@ int main() {
         CHECK(peakOf(belt, 7.1, 7.5) < 0.5 * peakOf(belt, 0.5, 1), "and is weaker than the shots");
         CHECK(peakOf(off, 4, 9.5) < 0.05 * peakOf(belt, 4, 9.5), "a change that is called off is silent");
         CHECK(peakOf(belt, 10.1, 11) > 0.5 * peakOf(belt, 0.5, 1), "with the new belt it fires");
+        // the main gun with the hatches shut: the blast comes through the gaps, far above the ringing of the gun after it
+        // and the case on the floor (1.5 s later), and weaker when the gun points to the rear
+        if (tanksnd_interior_rep_for_source(bank, "driver_hatch_aperture") < 0) {
+            REPORT("the blast inside is not checked: %s", "the bank is from before, tools/bake_interior.py --add");
+        } else {
+            double blast[2];
+            for (int k = 0; k < 2; ++k) {
+                tanksnd_interior* J = tanksnd_interior_create(bank, 0);
+                tanksnd_vehicle_shot shot{}; shot.ammo = "Pzgr39"; shot.turret_azimuth = k * 3.14159265358979;
+                const Heard x = listen(D, L, 2.5, [&](tanksnd_vehicle* V, int b) { if (b == 94) tanksnd_vehicle_fire(V, &shot); }, J, bank);
+                tanksnd_interior_destroy(J);
+                CHECK(x.allocs == 0, "no allocation while the gun fires");
+                const double from = 94.0 * BLOCK / FS, ringing = peakOf(x.l, from + 0.1, from + 0.9), floor = peakOf(x.l, from + 1.4, from + 1.7);
+                blast[k] = peakOf(x.l, from, from + 0.08);
+                REPORT("the main gun inside, turret at %d deg: blast %.0f Pa, then %.0f, the case on the floor %.0f", 180 * k, blast[k], ringing, floor);
+                CHECK(peakOf(x.l, from, from + 0.014) < 40, "only the gun itself before it can be there");
+                CHECK(blast[k] > 2 * ringing && blast[k] > 2 * floor, "the blast is louder than what follows");
+            }
+            CHECK(blast[0] > 500 && blast[0] < 2000 && blast[1] < 0.6 * blast[0], "level of the blast inside");
+        }
         tanksnd_interior_bank_free(bank);
     }
     tanksnd_data_free(D);
