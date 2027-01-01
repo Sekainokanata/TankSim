@@ -35,7 +35,7 @@ ELEVATIONS = (0.0, tu.EL.min, tu.EL.max)
 FINE = {"wood": 0.3, "rubber": 0.4, "case": 0.25}
 RGB = {"black": (0.16, 0.16, 0.17), "gun": (0.22, 0.23, 0.25), "ivory": (0.86, 0.82, 0.68), "grey": (0.36, 0.40, 0.43), "leather": (0.13, 0.11, 0.10), "canvas": (0.45, 0.42, 0.30),
        "steel": (0.62, 0.63, 0.65), "rubber": (0.10, 0.10, 0.10), "wood": (0.55, 0.40, 0.25), "case": (0.72, 0.56, 0.28), "shot_ap": (0.12, 0.12, 0.12), "shot_he": (0.50, 0.46, 0.24),
-       "steel_painted": (0.55, 0.30, 0.22), "battery": (0.14, 0.14, 0.15), "outside": (0.70, 0.60, 0.38)}
+       "steel_painted": (0.55, 0.30, 0.22), "battery": (0.14, 0.14, 0.15), "outside": (0.70, 0.60, 0.38), "glass": (0.55, 0.75, 0.75)}
 
 
 def make(job):
@@ -194,6 +194,10 @@ def previews(out_dir: Path, cache: Path, prev: Path) -> None:
     sc.render(pick(*up) + open_turret, prev / "turret_left.png", view=(-0.55, 0.9, 0.5), size=size)
     sc.render(pick(*up) + open_turret, prev / "turret_right.png", view=(-0.6, -0.9, 0.5), size=size)
     sc.render(pick(*up), prev / "turret_parts.png", view=(-0.8, 0.7, 0.5), size=size)
+    spare = [i for i in mine if i[0].startswith(("block_box", "spare_"))]
+    at = np.mean([np.array(i[1])[:3, 3] for i in spare], axis=0)
+    wall = [i for i in inner if i[0].split("/")[1] in ("turret_wall", "vision_block", "vision_frame", "vision_clamp")]
+    sc.render([i[:4] for i in spare] + wall, prev / "spare_glass.png", size=size, eye=tuple(at + [650, -420, 90]), focus=tuple(at), angle=42)
     sc.render(pick("hull"), prev / "hull_parts.png", view=(-0.8, 0.7, 0.8), size=size)
     lower = [i for i in plates if i[0].split("/")[1] not in ("roof", "upper_side_L", "lower_side_L", "sponson_floor_L")]
     sc.render(pick("hull", "idler") + near + lower, prev / "hull_open.png", view=(-0.35, 0.8, 0.75), size=size)

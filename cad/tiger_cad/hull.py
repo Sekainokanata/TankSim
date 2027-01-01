@@ -332,7 +332,9 @@ def crew_hatch():
     l, w, t, hp = RO.periscope_length, RO.periscope_width, RO.periscope_wall, RO.periscope_height
     box = block((-l / 2, l / 2), (-w / 2, w / 2), (h, h + hp))
     box -= block((-l / 2 + t, l / 2 - t), (-w, w), (h - 1, h + hp - t))
-    s += Rot(0, 0, -RO.periscope_angle) * Pos(RO.periscope_offset, 0, 0) * box
+    at = Rot(0, 0, -RO.periscope_angle) * Pos(RO.periscope_offset, 0, 0)
+    a, b = RO.periscope_slot
+    s = s + at * box - at * block((-a / 2, a / 2), (-b / 2, b / 2), (-1, h + 1))      # the periscope looks along its Y, outwards
     return solid(s.moved(Location((RO.hatch_x, RO.hatch_y, ROOF_LOW))))
 
 

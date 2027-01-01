@@ -97,6 +97,21 @@ radio.outside 0
 radio.lamp_at -0.25 -0.75 1.7
 radio.lamp 15 5000
 radio.white 5500
+periscope.frame 0
+periscope.pivot -0.0864459274 0.854007794 1.842
+periscope.forward 0
+periscope.stoop 0
+periscope.yaw 51 65
+periscope.pitch -3 3
+periscope.look 58 -1
+periscope.outside 0
+periscope.relief 0.1
+periscope.pupil 0.004
+periscope.wide 55
+periscope.lamp 0 5000
+periscope.white 6500
+periscope.window 0.227321429 0.0576785714
+periscope.blur 0.00678571429
 view.wide 80
 view.near 2
 view.hatch_time 1.2

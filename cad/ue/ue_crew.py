@@ -17,7 +17,7 @@ import unreal
 
 import ue_shots
 
-VIEWS = ("outside", "sight", "gunner", "commander", "hatch", "loader", "driver", "hull_sight", "radio")
+VIEWS = ("outside", "sight", "gunner", "commander", "hatch", "loader", "driver", "hull_sight", "radio", "periscope")
 # what tour() goes through: name of the picture, number of the view, and where to look if not straight on (deg to the right, up)
 TOUR = [(name, k, None) for k, name in enumerate(VIEWS) if k] + [("driver_wheel", 6, (0, -40)), ("driver_panel", 6, (75, -20)), ("driver_panel_right", 6, (118, -25)),
                                                                 ("driver_left", 6, (-70, -20)), ("commander_side", 3, (72, 0)), ("gunner_port", 2, (-80, -5)),

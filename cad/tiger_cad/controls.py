@@ -9,7 +9,7 @@ there and are estimated. `moves()` lists every joint with its axis, travel and c
 """
 from __future__ import annotations
 
-from math import acos, asin, cos, degrees, hypot, radians, sin
+from math import acos, asin, cos, degrees, hypot, radians, sin, sqrt
 
 import numpy as np
 from build123d import Axis, Box, Circle, Compound, Cylinder, Edge, Face, Plane, Pos, Rot, Solid, Sphere, Text, Vector, Wire, extrude, fillet
@@ -23,6 +23,7 @@ from .turret import trans
 
 P = load("controls")
 WH, PE, BK, GE, PA, DR, RA, MG, BA, USE = (P[k] for k in ("wheel", "pedals", "brakes", "gears", "panel", "driver", "radio", "hull_mg", "bags", "use"))
+PS, KF, CH, BE = (P[k] for k in ("periscope", "kff2", "starter", "belt"))
 GAP = 0.3
 I4 = np.eye(4)
 BOX_SIDE = 155.3                                            # left and right face of the gearbox case ...
@@ -661,17 +662,135 @@ def headset_box():
     return solid(s)
 
 
-def periscope():
-    """Prism block under the left hatch, with its two grips."""
-    m = trans(hu.RO.hatch_x, hu.RO.hatch_y, hu.ROOF_LOW + hu.RO.hatch_thickness - hu.PL.roof - GAP)
-    s = block((-34, 34), (-78, 78), (-16, 0)) + fillet(block((-30, 30), (-72, 72), (-140, -15)).edges().filter_by(Axis.X), 6)
-    s += block((-44, -29), (-62, 62), (-128, -58)) - block((-46, -38), (-54, 54), (-120, -66))
-    for k in (-1, 1):
-        s += rod((0, k * 71, -90), (0, k * 96, -90), 8) + rod((0, k * 92, -106), (0, k * 92, -74), 7)
-    turn = np.eye(4)
+def _periscope_frame() -> np.ndarray:
+    """X along the slot of the left hatch, towards its edge, Y the way the periscope looks, Z up; 0 on the lid."""
     a = radians(-hu.RO.periscope_angle)
+    turn = np.eye(4)
     turn[:2, :2] = [[cos(a), -sin(a)], [sin(a), cos(a)]]
-    return solid(put(s, m @ turn @ trans(hu.RO.periscope_offset, 0, 0)))
+    return trans(hu.RO.hatch_x, hu.RO.hatch_y, hu.ROOF_LOW + hu.RO.hatch_thickness) @ turn @ trans(hu.RO.periscope_offset, 0, 0)
+
+
+def _periscope_windows():
+    """(y of the face, sign of the way out, height of the middle): above towards the outside, below towards the driver."""
+    half, h = PS.prism[1] / 2, PS.window[1]
+    return (half, 1, PS.above - 5 - h / 2), (-half, -1, -PS.below + 5 + h / 2)
+
+
+def periscope():
+    """Periscope in the left hatch: case with a slanted mirror at either end, and its holder under the lid."""
+    w, d = PS.prism[0] / 2, PS.prism[1] / 2
+    up, low, lid = PS.above, -PS.below, -hu.PL.roof - GAP
+    c = 2 * d - 8
+    s = extrude(Plane.YZ * _polygon([(d, up), (d - 8, up), (-d, up - c), (-d, low), (-d + 8, low), (d, low + c)]), w, both=True)
+    for y, k, z in _periscope_windows():
+        s -= block((-PS.window[0] / 2, PS.window[0] / 2), (y - 4 * k, y + k), (z - PS.window[1] / 2, z + PS.window[1] / 2))
+    t, deep, flange = PS.holder
+    hold = block((-84, 84), (-flange / 2, flange / 2), (lid - 10, lid)) + block((-82, 82), (-t / 2, t / 2), (lid - deep + 13, lid - 9)) + fillet(block((-83, 83), (-t / 2 - 1, t / 2 + 1), (lid - deep - 1, lid - deep + 10)).edges().filter_by(Axis.Z), 4)
+    for x in (-66, 66):
+        for y in (-flange / 2 + 11, flange / 2 - 11):
+            hold += rod((x, y, lid - 17), (x, y, lid - 9), 8)
+    for k in (-1, 1):                                          # the two screws that clamp the case
+        hold += rod((k * 81, 0, lid - 24), (k * 92, 0, lid - 24), 11)
+    hold += rod((-30, -t / 2 - 10, lid - 32), (30, -t / 2 - 10, lid - 32), 5) + block((-30, -24), (-t / 2 - 10, -t / 2 + 1), (lid - 36, lid - 28)) + block((24, 30), (-t / 2 - 10, -t / 2 + 1), (lid - 36, lid - 28))
+    return solid(put(s + hold, _periscope_frame()))
+
+
+def periscope_glass():
+    """The two windows of the periscope."""
+    a, b = (v / 2 - 0.2 for v in PS.window)
+    return apart([put(block((-a, a), (y - 3.5 * k, y - 1.5 * k), (z - b, z + b)), _periscope_frame()) for y, k, z in _periscope_windows()])
+
+
+def periscope_sight() -> dict:
+    """For the picture through it (crew.yaml, build_crew.py): middle of the upper window and the way it looks, deg to the
+    left; tangents of the half field at an eye `relief` mm behind the lower window. The way through the glass
+    (index 1.52, the height between the windows and once the thickness) looks shorter by the index."""
+    m = _periscope_frame()
+    (y, _, z), (_, _, low) = _periscope_windows()
+    return {"at": [float(v) for v in (m @ [0, y, z, 1])[:3]], "yaw": 90.0 - hu.RO.periscope_angle, "way": (z - low + PS.prism[1]) / 1.52, "window": [v / 2 for v in PS.window]}
+
+
+def _polygon(points):
+    return Face(Wire.make_polygon([Vector(a, b, 0) for a, b in points], close=True))
+
+
+def visor_welds():
+    """The two holes for the driver's telescope KFF 2 above the visor, filled with weld."""
+    r = KF.weld / 2
+    bead = [(0, 0.05), (r, 0.05), (r - 1, 2.0), (r - 4, 3.4), (r - 7, 2.2), (r - 9, 1.6), (r - 11, 3.0), (r - 14, 4.0), (r - 17, 2.4), (r - 19, 1.8), (r - 21, 3.2), (0, 3.9)]
+    flush = [(0, 0.05), (r, 0.05), (r, 0.35), (0, 0.35)]        # ground off where the upper shield slides over them
+    top = hu.FF.visor_slit / 2 + hu.FF.visor_upper + shield_shift(VISOR[1])
+    low = block((-300, 300), (-300, top + 1), (0.35, 50))
+    return apart([put(Pos(k * KF.spacing / 2, KF.above, 0) * (spin(bead) + spin(flush)) - low, M_VISOR) for k in (-1, 1)])
+
+
+def kff_plate():
+    """Plate under the roof to which the telescope KFF 2 was to be screwed."""
+    (x0, x1), (y0, y1), z = KF.plate_x, KF.plate_y, hu.ROOF_LOW - GAP
+    s = block((x0, x1), (y0, y1), (z - KF.plate_thickness, z))
+    for x in (x0 + 24, x1 - 24):
+        for y in np.linspace(y0 + 40, y1 - 40, 3):
+            s -= rod((x, float(y), z - KF.plate_thickness - 1), (x, float(y), z - 1), 5)
+    return solid(s)
+
+
+# ---- lever of the starting device of the carburettors, on the side wall behind the driver's seat ----------------------
+
+CHOKE = np.array([CH.x, CH.z], float)
+CHOKE_Y = hu.LOWER_IN - CH.bracket[1] - 26.0                   # middle of the lever
+CHOKE_PIN = np.array([CH.x - 30.0, CH.z + 62.0])               # of the cable on the lever
+CHOKE_END = np.array([CH.x - 120.0, CH.z + 84.0])              # where its tube begins
+CHOKE_BULKHEAD = float(hu.FW.x_front)
+
+
+def choke_lever():
+    """Hand lever with its knob; the cable is hung in the ear behind it."""
+    x, z = CHOKE
+    y, r = CHOKE_Y, CH.knob / 2
+    top = np.array([x + 32.0, y - 14.0, z + sqrt(CH.lever ** 2 - 32.0 ** 2)])
+    s = rod((x, y - 9, z), (x, y + 22, z), 17) + side([(x - 17, z), (x + 17, z), (x + 17, z + 74), (x - 1, z + 74)], y - 4, y + 4)
+    s += rope([(x + 8, y, z + 58), (x + 12, y, z + 100), (x + 24, y - 8, z + 160), tuple(top)], 15) + Pos(*top) * Sphere(r)
+    s += side([(x - 4, z + 48), (x - 30, z + 53), (x - 39, z + 62), (x - 30, z + 71), (x - 2, z + 74)], y - 4, y + 4)
+    p = CHOKE_PIN
+    return solid(s - rod((x, y - 12, z), (x, y + 25, z), 9 + GAP) - rod((p[0], y - 9, p[1]), (p[0], y + 12, p[1]), 3.5 + GAP))
+
+
+def choke_bracket():
+    """Bent plate on the wall with the pin of the lever and the two notches it catches in."""
+    h, d, w = CH.bracket
+    x, z, wall = *CHOKE, hu.LOWER_IN - GAP
+    y = wall - d
+    s = block((x - w / 2, x + w / 2), (y, y + 6), (z - h / 2, z + h / 2))
+    for k in (-1, 1):
+        s += block((x - w / 2, x + w / 2), (y, wall), sorted((z + k * h / 2, z + k * (h / 2 - 6))))
+    s += rod((x, CHOKE_Y - 13, z), (x, y + 1, z), 9) + rod((x, CHOKE_Y - 18, z), (x, CHOKE_Y - 11, z), 14) + rod((x, y - 1.5, z), (x, y + 1, z), 24)
+    for dx, dz in ((-18, 44), (18, 44), (0, -44)):
+        s += rod((x + dx, y - 6, z + dz), (x + dx, y + 1, z + dz), 7)
+    return solid(s)
+
+
+def choke_rod():
+    """End of the cable, between the lever and its tube; it slides and swings with the lever."""
+    a, b = CHOKE_PIN, CHOKE_END
+    n = (b - a) / np.linalg.norm(b - a)
+    p = lambda s, v: (float(a[0] + s * n[0]), v, float(a[1] + s * n[1]))  # noqa: E731
+    y = CHOKE_Y
+    return solid(rod((a[0], y - 8, a[1]), (a[0], y + 11, a[1]), 3.5) + rod(p(0, y + 8), p(float(np.linalg.norm(b - a)) + 52, y + 8), 1.7) + rod((a[0], y + 5, a[1]), (a[0], y + 11, a[1]), 7))
+
+
+def choke_cable():
+    """Tube of the cable: along the wall above the racks to the bulkhead, and there to the middle, where it goes through to the engine."""
+    (x, z), y, wall = CHOKE_END, CHOKE_Y + 8, hu.LOWER_IN
+    n = (CHOKE_END - CHOKE_PIN) / np.linalg.norm(CHOKE_END - CHOKE_PIN)
+    r, bulk = CH.cable / 2, CHOKE_BULKHEAD
+    p = lambda s: (float(x + s * n[0]), y, float(z + s * n[1]))  # noqa: E731
+    line = [p(80), p(95), p(115), (x - 170, wall - 36, 1084), (x - 230, wall - 26, 1112), (x - 300, wall - 14, 1150), (x - 380, wall - 8, 1180), (-1040, wall - 8, 1190), (-1400, wall - 8, 1190), (-2150, wall - 8, 1190), (bulk + 170, wall - 8, 1192), (bulk + 80, wall - 40, 1215),
+            (bulk + 56, wall - 140, 1262), (bulk + 54, wall - 290, 1318), (bulk + 38, wall - 356, 1334), (bulk + 12, wall - 370, 1336)]
+    s = rope(line, CH.cable) + (rod(p(0), p(81), 6) + rod(p(0), p(22), 8) - rod(p(-5), p(77), 3.8))
+    s += rod((bulk + GAP, wall - 370, 1336), (bulk + 20, wall - 370, 1336), 11)
+    for cx in (-1080, -1450, -1900, -2400):                     # clips on the wall
+        s += block((cx - 8, cx + 8), (wall - 14, wall - GAP), (1188, 1211)) - rod((cx - 9, wall - 7, 1206), (cx + 9, wall - 7, 1206), 2.5)
+    return solid(s)
 
 
 # ---- radio set (x forward along the rack, y up, z towards the operator) ------------------------------------------
@@ -1017,10 +1136,83 @@ def hullmg_pads():
     return together([a, b])
 
 
+def _belt_path(back: bool) -> list[tuple[float, float]]:
+    """(y, z) of the rounds of the belt, or of the empty loops on the other side, one pitch apart. The full belt comes up out
+    of the left bag, over the roller and into the feed; the empty one leaves on the right and falls into the other bag."""
+    if back:
+        pts = [(-42, 5), (-54, 3), (-64, -8), (-67, -30), (-69, -70), (-68, -110)]
+    else:
+        y, z, r = BE.roller
+        r += BE.round[1] / 2 + 1.6
+        pts = [(43, 6), (54, 9)] + [(y + r * cos(radians(a)), z + r * sin(radians(a))) for a in (105, 75, 45, 20, 0)] + [(90, -40), (96, -80), (103, -125), (104, -140)]
+    w = smooth_line([(0.0, a, b) for a, b in pts])
+    n = int(w.length / BE.pitch)
+    return [(float(p.Y), float(p.Z)) for p in (w @ (k * BE.pitch / w.length) for k in range(n + 1))]
+
+
+def smooth_line(points):
+    return Edge.make_spline([Vector(*p) for p in points])
+
+
+def _in_bag() -> list[tuple[float, float]]:
+    """The upper folds of the belt that are seen in the open bag."""
+    y0, y1 = BE.bag_y
+    return [(y, z) for z in (BE.bag_z[1] - 48, BE.bag_z[1] - 62) for y in np.arange(y0 + 11, y1 - 9, BE.pitch - 1.5)]
+
+
+def hullmg_rounds():
+    """Cartridges of the belt, from the bag to the feed."""
+    length, base, bullet = BE.round
+    r, x = base / 2, BE.base_x
+    one = [(0, 0), (r, 0), (r, 1.2), (r - 0.7, 1.4), (r - 0.7, 3), (r, 3.6), (r - 0.5, 46), (bullet / 2 + 0.4, 50), (bullet / 2 + 0.4, 57), (bullet / 2, 57.1), (bullet / 2, 64), (bullet / 2 - 1.1, 72), (1.1, length - 0.6), (0, length)]
+    shape = Rot(0, 90, 0) * spin(one)
+    return apart([Pos(x, y, z) * shape for y, z in _belt_path(False) + _in_bag()])
+
+
+def hullmg_belt():
+    """Loops of the belt around the rounds and, on the right, without them; a strip holds each to the next."""
+    r, x = BE.round[1] / 2 + 0.15, BE.base_x + 8
+    ring = rod((0, 0, 0), (34, 0, 0), r + 0.9) - rod((-1, 0, 0), (35, 0, 0), r)
+    out = []
+    for path in (_belt_path(False), _belt_path(True)):
+        for k, (y, z) in enumerate(path):
+            q = Pos(x, y, z) * ring
+            if k + 1 < len(path):
+                d = np.array(path[k + 1]) - (y, z)
+                n = np.linalg.norm(d)
+                m = frame((x + 17, y, z), (1, 0, 0), (0, d[0] / n, d[1] / n))
+                q += put(block((r + 0.3, n - r - 1.2), (-0.5, 0.5), (-9, 9)), m)
+            out.append(q)
+    return apart(out)
+
+
 def hullmg_bag():
-    """Bag for the spent cases under the gun."""
-    b = fillet(block((-478, -366), (-32, 24), (-176, -34.6)).edges().filter_by(Axis.Z), 10)
+    """Bag under the gun for the spent cases, and beside it for the empty belt, open on top."""
+    (y0, y1), z0, x0, x1 = BE.empty_y, BE.empty_z, -478, -354
+    b = fillet(block((x0, x1), (y0, y1), (z0, -34.6)).edges().filter_by(Axis.Z), 10)
+    b -= block((x0 + 3, x1 - 3), (y0 + 3, y1 - 3), (z0 + 3, 0)) + block((x0 - 1, x1 + 1), (y0 - 1, -38), (-62, 0))
     return solid(b)
+
+
+def hullmg_feed_bag():
+    """Canvas bag with the full belt, open, its lid hanging down at the left."""
+    (y0, y1), (z0, z1), x0, x1 = BE.bag_y, BE.bag_z, BE.base_x - 15, BE.base_x + 95
+    b = fillet(block((x0, x1), (y0, y1), (z0, z1)).edges().filter_by(Axis.Z), 10) - block((x0 + 3, x1 - 3), (y0 + 3, y1 - 3), (z1 - 75, z1 + 1))
+    b += block((x0 + 6, x1 - 6), (y1 - 1, y1 + 3), (z1 - 92, z1 - 2)) + block((x0 - 1.5, x1 + 1.5), (y0 - 1.5, y0 + 1), (z1 - 120, z1 - 92))
+    for x in (x0 + 24, x1 - 24):
+        b += block((x - 9, x + 9), (y0 - 1.5, y0 + 1), (z0 + 20, z1 - 30))
+    return solid(b)
+
+
+def hullmg_bag_frame():
+    """What carries the full bag on the bar below the gun: two arms, a wire around the mouth, and the roller for the belt."""
+    (y0, y1), z1, x0, x1 = BE.bag_y, BE.bag_z[1], BE.base_x - 15, BE.base_x + 95
+    ry, rz, rr = BE.roller
+    s = bent([(x0 - 4, y0 - 4, z1 - 8), (x1 + 4, y0 - 4, z1 - 8), (x1 + 4, y1 + 6.5, z1 - 8), (x0 - 4, y1 + 6.5, z1 - 8), (x0 - 4, y0 - 4, z1 - 8)], 5)
+    for x in (x0 - 4, x1 + 4):
+        s += rod((x, TUBE_Y + 3, TUBE_Z), (x, y0 - 4, z1 - 8), 3.5) + block((x - 2.5, x + 2.5), (y0 - 8, y0), (z1 - 8, rz)) + rod((x - 2.5, ry, rz), (x + 2.5, ry, rz), 9)
+    s += rod((x0 - 4, ry, rz), (x1 + 4, ry, rz), rr)
+    return solid(s - rod((-172, TUBE_Y, TUBE_Z), (-400, TUBE_Y, TUBE_Z), 13 + GAP) - rod((-399.5, TUBE_Y, TUBE_Z), (-546, TUBE_Y, TUBE_Z), 17 + GAP))
 
 
 def hullmg_ring():
@@ -1108,6 +1300,10 @@ def build_parts():
         "visor_frame": (visor_frame, "visor", "ivory"), "visor_glass": (visor_glass, "visor", "glass"), "visor_drive": (visor_drive, "visor", "ivory"), "visor_wheel": (visor_wheel, "visor", "black"),
         "compass": (compass, "visor", "black"), "compass_card": (compass_card, "visor", "marks"),
         "periscope_L": (periscope, "visor", "black"), "periscope_R": (_right(periscope), "visor", "black"),
+        "periscope_glass_L": (periscope_glass, "visor", "glass"), "periscope_glass_R": (_right(periscope_glass), "visor", "glass"),
+        "visor_welds": (visor_welds, "visor", "outside"), "kff_plate": (kff_plate, "visor", "ivory"),
+        "choke_lever": (choke_lever, "starting lever", "black"), "choke_bracket": (choke_bracket, "starting lever", "ivory"),
+        "choke_rod": (choke_rod, "starting lever", "steel"), "choke_cable": (choke_cable, "starting lever", "steel_dark"),
         "driver_floor": (driver_floor, "floor", "steel_painted"), "headset_box": (headset_box, "floor", "ivory"),
         "radio_rack": (radio_rack, "radio", "ivory"), "radio_case": (radio_case, "radio", "grey"), "receiver_front": (receiver_front, "radio", "black"),
         "transmitter_front": (transmitter_front, "radio", "black"), "radio_dials": (radio_dials, "radio", "marks"), "radio_cover": (radio_cover, "radio", "grey"),
@@ -1117,6 +1313,8 @@ def build_parts():
         "operator_floor": (operator_floor, "seat", "grey"), "operator_cushion": (operator_cushion, "seat", "leather"), "operator_back": (operator_back, "seat", "leather"),
         "hullmg_ball": (hullmg_ball, "machine gun", "outside"), "hullmg_gun": (hullmg_gun, "machine gun", "gun"), "hullmg_sight": (hullmg_sight, "machine gun", "black"),
         "hullmg_eyecup": (hullmg_eyecup, "machine gun", "rubber"), "hullmg_frame": (hullmg_frame, "machine gun", "ivory"), "hullmg_pads": (hullmg_pads, "machine gun", "leather"),
+        "hullmg_rounds": (hullmg_rounds, "machine gun", "case"), "hullmg_belt": (hullmg_belt, "machine gun", "steel_dark"), "hullmg_feed_bag": (hullmg_feed_bag, "machine gun", "canvas"),
+        "hullmg_bag_frame": (hullmg_bag_frame, "machine gun", "ivory"),
         "hullmg_bag": (hullmg_bag, "machine gun", "canvas"), "hullmg_ring": (hullmg_ring, "machine gun", "ivory"),
         "splash_plates": (splash_plates, "machine gun", "ivory"), "mg_toolbox": (mg_toolbox, "machine gun", "grey"), "belt_bag": (it.belt_bag, "machine gun", "canvas"),
     }
@@ -1125,7 +1323,7 @@ def build_parts():
     return p
 
 
-LIGHT = {"radio_case": 0.0, "panel_gear": 0.4, "converter_large": 0.35, "converter_small": 0.35, "compass": 0.4, "hullmg_sight": 0.4, "periscope_L": 0.4, "periscope_R": 0.4,
+LIGHT = {"radio_case": 0.0, "panel_gear": 0.4, "converter_large": 0.35, "converter_small": 0.35, "compass": 0.4, "hullmg_sight": 0.4, "periscope_L": 0.4, "periscope_R": 0.4, "periscope_glass_L": 0.32, "periscope_glass_R": 0.32,
          "receiver_front": 0.4, "transmitter_front": 0.4, "radio_cover": 0.15, "intercom_box": 0.4, "antenna_box": 0.4, "panel": 0.5, "headset_box": 0.15, "mg_toolbox": 0.2, "belt_bag": 0.6}
 """Share of metal in parts whose hollow inside is not drawn."""
 
@@ -1152,10 +1350,10 @@ def shield_shift(wheel: float) -> float:
 
 VISOR = tuple((a - degrees(acos(1 - hu.FF.visor_slit / DR.shield_lift))) * 360 / DR.shield_cam for a in (0, 180))       # handwheel: closed, open
 LIMITS = {"wheel": (-WH.turn, WH.turn), "pedal_brake": (0, 1), "pedal_clutch": (0, 1), "pedal_gas": (0, 1), "lever_L": (0, 1), "lever_R": (0, 1), "hand_brake": (0, 1),
-          "gear_select": (0, 7), "direction": (-1, 1), "hand_gas": (0, 1), **{f"needle_{n}": tuple(map(float, r)) for n, r in RANGE.items()},
+          "gear_select": (0, 7), "direction": (-1, 1), "hand_gas": (0, 1), "choke": (0, 1), **{f"needle_{n}": tuple(map(float, r)) for n, r in RANGE.items()},
           "visor_wheel": VISOR, "hullmg_yaw": (-MG.yaw_right, MG.yaw_left), "hullmg_pitch": (-MG.pitch_down, MG.pitch_up)}
 """Channels, with what they may be: degrees, share of the travel, gear less one, or what the instrument shows."""
-MG_PARTS = ("hullmg_ball", "hullmg_gun", "hullmg_sight", "hullmg_eyecup", "hullmg_frame", "hullmg_pads", "hullmg_bag")
+MG_PARTS = ("hullmg_ball", "hullmg_gun", "hullmg_sight", "hullmg_eyecup", "hullmg_frame", "hullmg_pads", "hullmg_bag", "hullmg_rounds", "hullmg_belt", "hullmg_feed_bag", "hullmg_bag_frame")
 
 
 def linkage(pivot_a, pin_a, angle, pivot_b, pin_b):
@@ -1175,6 +1373,13 @@ def linkage(pivot_a, pin_a, angle, pivot_b, pin_b):
         less = lambda v, w: (bearing(v) - bearing(w) + 180) % 360 - 180  # noqa: E731
         return less(pin_b - pivot_b, b - pivot_b), a - pin_a, less(pin_b - pin_a, b - a)
     return (lambda x: solve(x)[0]), (lambda x: solve(x)[1][0]), (lambda x: solve(x)[1][1]), (lambda x: solve(x)[2])
+
+
+def _choke(x: float) -> tuple[float, float, float]:
+    """Shift in X and Z and turn of the end of the cable: its pin goes with the lever, and it points into its tube."""
+    a = about_y(CHOKE_PIN, CHOKE, CH.throw * x)
+    bearing = lambda v: degrees(np.arctan2(v[1], v[0]))  # noqa: E731
+    return float(a[0] - CHOKE_PIN[0]), float(a[1] - CHOKE_PIN[1]), bearing(CHOKE_END - CHOKE_PIN) - bearing(CHOKE_END - a)
 
 
 def moves() -> list[dict]:
@@ -1229,6 +1434,8 @@ def moves() -> list[dict]:
     add(["gear_lever"], "rotate", pt(DRUM), y, "gear_select", GE.step)
     add(["direction_lever"], "rotate", pt(DIRECTION), y, "direction", GE.direction_throw)
     add(["hand_gas_lever"], "rotate", pt(HAND_GAS), y, "hand_gas", 20.0)
+    add(["choke_lever"], "rotate", pt(CHOKE), y, "choke", CH.throw)
+    rod_(["choke_rod"], CHOKE_PIN, "choke", lambda x: _choke(x)[0], lambda x: _choke(x)[1], lambda x: _choke(x)[2])
     for n, (c, _) in DIALS.items():
         o = tuple(float(v) for v in (M_PANEL @ [*c, 0, 1])[:3])
         add([f"needle_{n}"], "rotate", o, -M_PANEL[:3, 2], f"needle_{n}", lambda v, n=n: dial_angle(n, v) - dial_angle(n, REST[n]), RANGE[n])

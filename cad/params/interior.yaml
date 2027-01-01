@@ -188,6 +188,20 @@ bags:
   height:          {value: 250, unit: mm, status: derived, source: "同"}
   depth:           {value: 62, unit: mm, status: estimated, source: "推定"}
 
+# 予備の厚いガラスの箱4つと、それを入れる収納箱2つ(車長の席の後ろの壁)
+spare_blocks:
+  angle:           {value: [21.0, 32.5], unit: deg, status: confirmed, source: "収納箱の中心。真後ろから左へ(B:Vision-block-stowage の上から見た図)"}
+  width:           {value: 165, unit: mm, status: confirmed, source: "収納箱の外側の幅(同)"}
+  height:          {value: 155, unit: mm, status: confirmed, source: "同 高さ"}
+  depth:           {value: 115, unit: mm, status: confirmed, source: "同 奥行き"}
+  drop:            {value: 130, unit: mm, status: confirmed, source: "天井の下面から箱の中央まで(同)"}
+  bracket:         {value: 50, unit: mm, status: confirmed, source: "壁から箱の裏まで。受け金2本(同)"}
+  bracket_pitch:   {value: 135, unit: mm, status: confirmed, source: "受け金とボルトの間隔(同)"}
+  bracket_width:   {value: 18, unit: mm, status: derived, source: "同図の縮尺(1.25 px/mm)"}
+  sheet:           {value: 1.0, unit: mm, status: derived, source: "箱の鋼板。1個 0.9 kg(Heft 60 Tafel 100 の 19、Behälter für Schutzgläser)から"}
+  bar:             {value: [13, 4], unit: mm, status: derived, source: "前を押さえる帯の幅と厚さ。同図の縮尺。「2 Schutzgläser」の字がある(同、Tiger 131 の写真)"}
+  pair_pitch:      {value: 77.5, unit: mm, status: derived, source: "箱の中の2個の中心の間。高さ 70 の箱と 85 のつばを前後逆に並べると、全体が 162.5 で、内側の幅 163 に合う"}
+
 # 電装
 electric:
   board_angle:     {value: 79, unit: deg, status: confirmed, source: "砲塔の配電盤の中心。9 時から前へ 11°(B:Turret-circuit-board)"}

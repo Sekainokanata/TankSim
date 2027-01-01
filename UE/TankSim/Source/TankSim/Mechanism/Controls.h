@@ -17,6 +17,7 @@ namespace TigerDrive
 		int Steer = 0;                       // 0 straight, 1 left large, 2 left small, 3 right large, 4 right small
 		bool bShifting = false;              // the gearbox opens the clutch by itself
 		bool bRuns = true;                   // the engine is on and not just starting
+		bool bStarts = false;                // the starter turns it
 		double Throttle = 0, HandThrottle = 0, Brake = 0;     // 0..1
 		double Clutch = 1;                   // 0 open .. 1 closed
 		double Rpm = 0;
@@ -36,7 +37,7 @@ namespace TigerDrive
 	class FControls
 	{
 	public:
-		enum EChannel { Wheel, PedalBrake, PedalClutch, PedalGas, GearSelect, Direction, HandGas, HandBrake, LeverLeft, LeverRight, VisorWheel, NeedleRev, NeedleSpeed, NeedleTemp, NeedleOil, Channels };
+		enum EChannel { Wheel, PedalBrake, PedalClutch, PedalGas, GearSelect, Direction, HandGas, HandBrake, LeverLeft, LeverRight, VisorWheel, Choke, NeedleRev, NeedleSpeed, NeedleTemp, NeedleOil, Channels };
 		/** Names in the rig file, in the order of EChannel. */
 		static const char* const Names[Channels];
 
@@ -52,18 +53,19 @@ namespace TigerDrive
 		/** Width of the slit between the shields: 0 closed .. 1 wide open. */
 		double VisorOpen() const;
 
-		double Value[Channels] = {};         // deg, 0..1, gear less one, -1..1, 0..1, deg, rpm, km/h, deg C, kg/cm2
+		double Value[Channels] = {};         // deg, 0..1, gear less one, -1..1, 0..1, deg, 0..1, rpm, km/h, deg C, kg/cm2
 
 		/** kg/cm2 at this speed of the engine. */
 		double OilPressure(double Rpm) const;
 
 	private:
 		void Goals(const FSeen& Seen, double (&Out)[Channels]) const;
-		static constexpr int Count = 15;
+		static constexpr int Count = 17;
 		static const char* const ValueNames[Count];
 		static const int Sizes[Count];
 		double Values[Count][2] = {};
 		bool bHas[Count] = {};
 		double Water = 0;
+		double ChokeLeft = 0;                // s, until the lever of the starting device goes back
 	};
 }

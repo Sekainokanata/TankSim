@@ -81,7 +81,8 @@ roof:
   periscope_height:         {value: 75, unit: mm, status: confirmed, source: "同"}
   periscope_wall:           {value: 15, unit: mm, status: confirmed, source: "同"}
   periscope_offset:         {value: 130, unit: mm, status: confirmed, source: "蓋の中心から(同)"}
-  periscope_angle:          {value: 32, unit: deg, status: derived, source: "前から内側へ振れた向き。B:FrontVentilator3 の画素計測"}
+  periscope_angle:          {value: 32, unit: deg, status: derived, source: "覆いの長い辺の向き。前から内側へ振れる。見る向きはこれに直角で、前から外側へ 58°。B:FrontVentilator3 の画素計測"}
+  periscope_slot:           {value: [151, 51], unit: mm, status: derived, source: "潜望鏡の筒を通すふたの孔。長さは Heft60 Tafel 76、幅は B:Hull-crew-hatches の断面の縮尺(1.194 px/mm)。見る向きは孔の長い辺に直角"}
   ventilator_x:             {value: 82, unit: mm, status: confirmed, source: "前部換気口の中心。旋回軸の 2010 前(B:FrontVentilator3、工場図の寸法)"}
   ventilator_y:             {value: -10, unit: mm, status: confirmed, source: "中心線の右 10(同)"}
   ventilator_cap_radius:    {value: 174.5, unit: mm, status: confirmed, source: "傘の直径 349(B:FrontVentilator1)"}

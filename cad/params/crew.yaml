@@ -126,6 +126,21 @@ radio:
   lamp_at:     {value: [-250, -750, 1700], unit: mm, status: estimated, source: "無線手のそばの灯の所。車両座標。灯の形はまだない"}
   lamp:        {value: [15, 5000], unit: lm K, status: estimated, source: "操縦手と同じ"}
   white:       {value: 5500, unit: K, status: estimated, source: "同"}
+# 左のハッチの潜望鏡。視察口の盾を閉めた操縦手の、外を見る手だて。窓の大きさと所は controls.yaml の periscope から build_crew.py が入れる
+periscope:
+  frame:       {value: 0, unit: 0 hull 1 turret, status: confirmed, source: "車体"}
+  pivot:       {value: [0, 0, 0], unit: mm, status: derived, source: "上の窓のすぐ前。build_crew.py が CAD から入れる"}
+  forward:     {value: 0, unit: mm, status: derived, source: "カメラは上の窓から動かさない。頭を動かすと、窓の見える所はそのままで景色だけが動く"}
+  stoop:       {value: 0, unit: mm, status: derived, source: "同"}
+  yaw:         {value: [-7, 7], unit: deg, status: derived, source: "筒の向き(前から左へ 58°)からの角。頭を左右へ動かしても、これより先は覆いの壁に隠れる(CAD の上で光の線を引いて確かめた)"}
+  pitch:       {value: [-3, 3], unit: deg, status: derived, source: "同 上下"}
+  look:        {value: [0, -1], unit: deg, status: estimated, source: "推定"}
+  outside:     {value: 0, unit: "", status: confirmed, source: "頭は車内"}
+  relief:      {value: 100, unit: mm, status: estimated, source: "目から下の窓まで"}
+  pupil:       {value: 4, unit: mm, status: estimated, source: "目のひとみの径。遠くを見るとき、窓の縁がこの分だけぼける"}
+  wide:        {value: 55, unit: deg, status: estimated, source: "16:9 の画面での横の角。窓に目を寄せているので、ほかの肉眼の視点(80)より狭くした"}
+  lamp:        {value: [0, 5000], unit: lm K, status: estimated, source: "画面に車内は写らない"}
+  white:       {value: 6500, unit: K, status: estimated, source: "外の光"}
 
 view:
   wide:        {value: 80, unit: deg, status: estimated, source: "肉眼の視点の、16:9 の画面での横の角(縦は 50.5°)。もっと横長の画面では、縦をそのままにして左右が広がる"}
