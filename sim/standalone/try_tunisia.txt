@@ -1,0 +1,18 @@
+# For -TankTry (UE/TankSim/Source/TankSim/Standalone/TankTry.h). <name> | <console variable> <value> ; ...
+# ---- what could stay: nothing or little to be seen is expected, still to be compared in pictures
+hzb in place of queries | r.HZBOcclusion 1
+no occlusion queries | r.AllowOcclusionQueries 0
+no queries within plants | r.AllowSubPrimitiveQueries 0
+no grass for the rays | r.RayTracing.Geometry.LandscapeGrass 0
+no distance fields | r.DistanceFieldShadowing 0 ; r.DistanceFieldAO 0
+cloud shadow half size | r.VolumetricCloud.ShadowMap.MaxResolution 1024
+no motion of plants | r.Velocity.EnableLandscapeGrass 0
+no motion of what bends | r.Velocity.EnableVertexDeformation 0
+plants culled whole | grass.CullSubsections 0
+no async compute | r.RDG.AsyncCompute 0
+# ---- how much a whole part costs: not to stay
+no plants | ShowFlag.InstancedGrass 0
+no landscape | ShowFlag.Landscape 0
+no clouds | r.VolumetricCloud 0
+no shadows | ShowFlag.DynamicShadows 0
+half the pixels | r.ScreenPercentage 70

@@ -42,6 +42,17 @@ UnrealEditor.exe TankSim.uproject /Game/TankSim/Maps/Tunisia -game -TankBench -w
 
 `over_100_ms` が 0 なら、起動後の停止も含めて長い停止はない。
 
+## 何が重いかを測る
+`-TankTry=<ファイル>` を付けると、停車のまま、ファイルに書いた描画の設定を 1 つずつ切り替え、その前後の「何も変えない」測定と比べる(1 つ約 20 秒)。1 つ終わるごとに、内訳(CSV)、画像、`tries.jsonl` の 1 行を残すので、途中で終えても、そこまでは使える。設定は保存しない。書いた先に前の測定があると、何もせずに終わる。
+
+```
+game\Windows\TankSim.exe /Game/TankSim/Maps/Tunisia -TankTry=D:\TankSim\sim\standalone\try_tunisia.txt -TankTryOut=<新しいフォルダ> -windowed -ResX=2035 -ResY=711
+game\Windows\TankSim.exe /Game/TankSim/Maps/Tiger131 -TankTry=D:\TankSim\sim\standalone\try_nothing.txt -TankTryOut=<新しいフォルダ> -windowed -ResX=2035 -ResY=711
+python sim/standalone/parts.py <フォルダ>
+```
+
+`input_s_ago` は、最後にマウスかキーボードが使われてからの秒数。小さければ、だれかが使っていたので、その測定は比べない。
+
 ## UE で確かめること(1〜6 とも見た。結果は `docs/batch_2026-12-31.md`)
 エンジンは PC の `D:\Epic Games\UE_5.9`。C++ は通常ビルド(新しいフォルダ `Standalone/`)。lib、材質、レベルの作り直しは不要。
 
