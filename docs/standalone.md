@@ -139,6 +139,20 @@ Tunisia は何も変えない 16 回が 78.9〜79.5 fps(12.6 ms、GPU 10.3 ms)�
 - **石**(`ue_tunisia.stones()`): 写真から作った石は 1 個 500〜2,500 三角形のまま 70〜400 m 先まで描いていた。遠くでは粗い形に替え、風で動かない石の影は毎コマ描き直さない。
 - まだ決めていないもの: 草の影を風で揺らさない(速くなる分を測ってから)。
 
+**測る前に UE 5.9 のソースとエディタで確かめたこと**(2027-01-01)
+- `r.VolumetricCloud.ShadowMap.MaxResolution` は既定 2,048。実際の大きさは min(512 × 太陽の `cloud_shadow_map_resolution_scale` 2.0, この値)なので、前は 1,024、今は 512。「前」に戻すには 2048 でよい。
+- `r.RayTracing.Geometry.Landscape.FractionalLODUpdateThreshold` はある(既定 0)。作り直す条件は `LandscapeRender.cpp` の 3,119〜3,141 行で、次のどれか: 細かさの段が変わった、高さの絵の段が変わった、細かさの差がしきい値を超えた、
+  **段が `LODsUpdateEveryFrame`(既定 0)以下**。だから、カメラの近くのいちばん細かい段(0)は、しきい値に関係なく毎コマ作り直す。それも止めるのは `LODsUpdateEveryFrame -1`。try_tunisia_3 に 1 行足した(ini には入れていない)。
+- `DetectTextureStreaming` は既定が 0 で、0 にしても何も変わらないので、try_tunisia_3 から外した。ほかの設定の名前は全部ソースにある。
+- **`foliage.ForceLOD 0` は「前の石」にならない**。LOD を固定すると、見えなくなる距離も効かなくなり、畑の作物が遠くまで濃く描かれる(下の画像の 3 段目)。`r.ForceLOD 0` は地面の細かさも変える。代わりに `foliage.LODDistanceScale 100` を使う。
+  2 段以上の形を持つのは石だけなので、変わるのは石だけ。
+- 走行の比較の「前」は `-ExecCmds="r.VolumetricCloud.ShadowMap.MaxResolution 2048,r.RayTracing.Geometry.Landscape.FractionalLODUpdateThreshold 0,foliage.LODDistanceScale 100"`。石の影を残す設定だけは、これでは戻らない(`-TankTry` の `plants.shadow stone auto` では戻る)。
+- 石の三角形: `stone_0`〜`2` は 500 / 124 / 64、`stone_3`、`4` は 2,500 / 500 / 124 / 64。いちばん粗い段は、頼んだ 40 前後でなく 64 で止まる。`stone_1` は土の粒にも使っている。
+- 石の見た目: 日の差す 4 つの視点(高さ 1.7〜8 m、2035×711)で、元の形だけの場合と並べた。画像の差は、何も変えない 2 枚の差(草の揺れ)と 0.1〜0.3 段階しか違わず、形が切り替わる所も分からない。
+  静止画で見たので、走っているときに切り替わる瞬間は見ていない。
+
+![上から、元の形の石、粗い形の石、foliage.ForceLOD 0](images/standalone_2027-01-01/stones_full_coarser_forcelod.jpg)
+
 `-TankBenchParts` を `-TankBench` に付けると、走行の内訳も `<ファイル>_drive.csv` に残す。`parts.py <a>.csv <b>.csv` で並べて見る。
 
 ## UE で確かめること(1〜6 とも見た。結果は `docs/batch_2026-12-31.md`)

@@ -1,11 +1,13 @@
 # For -TankTry (UE/TankSim/Source/TankSim/Standalone/TankTry.h), with the settings of WindowsEngine.ini and the coarser stones in place.
 # ---- each of the changes taken back: a minus is what it saves
+# The full stones by LODDistanceScale: with foliage.ForceLOD 0 no plant ends at its distance any more, and the crop gets denser.
 as before: cloud shadow | r.VolumetricCloud.ShadowMap.MaxResolution 2048
 as before: ground for the rays | r.RayTracing.Geometry.Landscape.FractionalLODUpdateThreshold 0
-as before: stones | r.ForceLOD 0 ; foliage.ForceLOD 0 ; plants.shadow stone auto
-as before: all | r.VolumetricCloud.ShadowMap.MaxResolution 2048 ; r.RayTracing.Geometry.Landscape.FractionalLODUpdateThreshold 0 ; r.ForceLOD 0 ; foliage.ForceLOD 0 ; plants.shadow stone auto
+as before: stones | foliage.LODDistanceScale 100 ; plants.shadow stone auto
+as before: all | r.VolumetricCloud.ShadowMap.MaxResolution 2048 ; r.RayTracing.Geometry.Landscape.FractionalLODUpdateThreshold 0 ; foliage.LODDistanceScale 100 ; plants.shadow stone auto
 # ---- what else is open
-ground for the rays, no streaming | r.RayTracing.Geometry.Landscape.DetectTextureStreaming 0
+# the finest parts of the ground, those around the camera, are made anew in every frame whatever the threshold says; -1 ends that
+ground for the rays, also the finest | r.RayTracing.Geometry.Landscape.LODsUpdateEveryFrame -1
 shadows of plants stay | plants.shadow crop rigid ; plants.shadow grass rigid ; plants.shadow flowers rigid ; plants.shadow bush rigid
 shadows of bushes stay | plants.shadow bush rigid
 bushes without shadow | plants.shadow bush off
@@ -24,5 +26,5 @@ no crop_far | plants.hide crop_far
 # ---- the stones in the sun, near and far, for the pictures
 view stones 2 8 1.2 20 -6
 sun | r.VolumetricCloud 0
-sun, as before: stones | r.VolumetricCloud 0 ; r.ForceLOD 0 ; foliage.ForceLOD 0 ; plants.shadow stone auto
+sun, as before: stones | r.VolumetricCloud 0 ; foliage.LODDistanceScale 100 ; plants.shadow stone auto
 sun, shadows of plants stay | r.VolumetricCloud 0 ; plants.shadow crop rigid ; plants.shadow grass rigid ; plants.shadow flowers rigid ; plants.shadow bush rigid
