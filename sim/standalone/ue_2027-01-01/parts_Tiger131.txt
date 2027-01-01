@@ -1,0 +1,86 @@
+Tiger131, 2035 x 711
+
+without any setting, one after the other:
+   126.3 fps    7.92 ms  game  4.14  render  7.91  gpu  3.80   last input 92 s ago
+
+without any setting, mean, all rows of 0.05 ms and more, and the counts:
+          2.58  Exclusive/RenderThread/RenderOther
+          0.90  Exclusive/RenderThread/PrepareDistanceFieldScene
+          0.88  Exclusive/RenderThread/RenderThreadOther
+          0.69  Exclusive/RenderThread/RDG_CollectResources
+          0.55  Exclusive/RenderThread/UpdatePrimitiveTransform
+          0.45  Exclusive/RenderThread/RenderShadows
+          0.36  Exclusive/RenderThread/RDG
+          0.30  Exclusive/RenderThread/RenderLighting
+          0.23  Exclusive/RenderThread/RenderPostProcessing
+          0.11  Exclusive/RenderThread/InitViews_Scene
+          0.10  Exclusive/RenderThread/UpdateGPUScene
+          0.09  Exclusive/RenderThread/RDG_Execute
+          0.08  Exclusive/RenderThread/STAT_SkinningSceneExtension
+          0.07  Exclusive/RenderThread/ShadowInitDynamic
+          0.07  Exclusive/RenderThread/SkyAtmosphere
+          0.06  Exclusive/RenderThread/RenderBasePass
+          3.23  RHIThreadTime
+          3.75  Exclusive/GameThread/EventWait
+          2.21  Exclusive/GameThread/TickActors
+          0.31  Exclusive/GameThread/UI
+          0.22  Exclusive/GameThread/EndOfFrameUpdates
+          0.18  Exclusive/GameThread/DebugHUD
+          0.17  Exclusive/GameThread/ViewportMisc
+          0.13  Exclusive/GameThread/EventWait/EndPhysics
+          0.10  Exclusive/GameThread/PlayerControllerTick
+          0.08  Exclusive/GameThread/EngineTickMisc
+          0.07  Exclusive/GameThread/WorldTickMisc
+          0.27  Exclusive/AllWorkers/RenderShadows
+          0.14  Exclusive/AllWorkers/RenderPostProcessing
+          0.14  Exclusive/AllWorkers/RenderLighting
+          0.13  Exclusive/AllWorkers/Physics
+          0.12  Exclusive/AllWorkers/FPrimitiveSceneInfo_CacheRayTracingPrimitives
+          0.09  Exclusive/AllWorkers/FPrimitiveSceneInfo_CacheRayTracingPrimitives_Merge
+          0.09  Exclusive/AllWorkers/Audio
+          0.07  Exclusive/AllWorkers/FPrimitiveSceneInfo_UpdateCachedRayTracingData
+          0.07  Exclusive/AllWorkers/Slate
+          0.06  Exclusive/AllWorkers/ShadowInitDynamic
+      15578.88  GPUMem/SystemBudgetMB
+      15408.51  GPUMem/LocalBudgetMB
+       6163.00  GPUSceneInstanceCount
+       3908.98  GPUMem/LocalUsedMB
+         10.97  GPUMem/SystemUsedMB
+          3.80  GPUTime
+          0.61  GPU/ShadowDepths
+          0.55  GPU/TemporalSuperResolution
+          0.35  GPU/RenderDeferredLighting
+          0.21  GPU/NaniteVisBuffer
+          0.20  GPU/ShadowProjection
+          0.19  GPU/RayTracingScene
+          0.17  GPU/LumenReflections
+          0.17  GPU/Postprocessing
+          0.16  GPU/Unaccounted
+          0.11  GPU/NaniteBasePass
+          0.10  GPU/Lights
+          0.09  GPU/LumenSceneUpdate
+          0.09  GPU/Basepass
+          0.07  GPU/TranslucentLighting
+          0.06  GPU/Translucency
+         12.98  DrawCall/ShadowDepths
+          9.07  DrawCall/BeginOcclusionTests
+          5.99  DrawCall/Basepass
+          5.99  DrawCall/Prepass
+          3.99  DrawCall/Lights
+          3.00  DrawCall/DistanceFieldShadows
+          3.00  DrawCall/Translucency
+          3.00  DrawCall/SlateUI
+      35176.22  RHI/PrimitivesDrawn
+        107.99  RHI/DrawCalls
+       6158.00  SceneCulling/NumDynamicInstances
+       2080.00  SceneCulling/NumUpdatedInstances
+        491.56  SceneCulling/NumRemovedInstances
+          1.00  SceneCulling/NumStaticInstances
+          0.30  SceneCulling/AllWorkers/PostSceneUpdate
+         21.09  RayTracingGeometry/TotalResidentSizeMB
+         19.03  RayTracingGeometry/RequestedSizeMB
+         17.46  RayTracingGeometry/ReferencedSizeMB
+          4.32  RayTracingGeometry/TotalAlwaysResidentSizeMB
+
+saved against the mean of the two measurements beside it, ms (+ = faster):
+                                 frame  render     gpu  spread   rows that changed most
