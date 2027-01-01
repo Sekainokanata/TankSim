@@ -1,0 +1,143 @@
+Tunisia_2, 2035 x 711
+
+without any setting, one after the other:
+    74.6 fps   13.40 ms  game  5.22  render 13.39  gpu 10.58   last input 29 s ago   view: usual
+    73.9 fps   13.53 ms  game  5.36  render 13.52  gpu 10.57   last input 48 s ago   view: usual
+    73.6 fps   13.58 ms  game  5.23  render 13.56  gpu 10.57   last input 18 s ago   view: usual
+    68.2 fps   14.66 ms  game  5.93  render 14.65  gpu 10.58   last input 37 s ago   view: usual
+    74.1 fps   13.49 ms  game  5.14  render 13.48  gpu 10.58   last input 6 s ago   view: usual
+    72.5 fps   13.79 ms  game  5.59  render 13.78  gpu 10.65   last input 25 s ago   view: usual
+    74.1 fps   13.50 ms  game  5.09  render 13.49  gpu 10.58   last input 5 s ago   view: usual
+    74.8 fps   13.37 ms  game  5.03  render 13.36  gpu 10.56   last input 13 s ago   view: usual
+    74.8 fps   13.37 ms  game  5.10  render 13.36  gpu 10.55   last input 32 s ago   view: usual
+    74.6 fps   13.41 ms  game  5.14  render 13.40  gpu 10.55   last input 1 s ago   view: usual
+    74.3 fps   13.47 ms  game  4.97  render 13.46  gpu 10.59   last input 20 s ago   view: usual
+    74.2 fps   13.47 ms  game  5.00  render 13.46  gpu 10.57   last input 39 s ago   view: usual
+    74.8 fps   13.37 ms  game  5.02  render 13.36  gpu 10.58   last input 8 s ago   view: usual
+    74.9 fps   13.35 ms  game  4.89  render 13.35  gpu 10.57   last input 27 s ago   view: usual
+    80.3 fps   12.45 ms  game  4.85  render 12.44  gpu  9.71   last input 44 s ago   view: low
+    80.5 fps   12.42 ms  game  4.83  render 12.40  gpu  9.70   last input 13 s ago   view: low
+    81.0 fps   12.34 ms  game  5.08  render 12.33  gpu  9.69   last input 32 s ago   view: low
+    80.8 fps   12.37 ms  game  5.20  render 12.37  gpu  9.69   last input 1 s ago   view: low
+    84.9 fps   11.78 ms  game  5.78  render 11.76  gpu  8.48   last input 0 s ago   view: high
+    88.2 fps   11.34 ms  game  5.29  render 11.33  gpu  8.46   last input 18 s ago   view: high
+    89.8 fps   11.14 ms  game  5.35  render 11.13  gpu  8.42   last input 0 s ago   view: high
+    88.9 fps   11.24 ms  game  5.33  render 11.23  gpu  8.48   last input 2 s ago   view: high
+    89.1 fps   11.23 ms  game  5.12  render 11.22  gpu  8.45   last input 18 s ago   view: high
+
+without any setting, view: usual, mean, all rows of 0.05 ms and more, and the counts:
+          3.94  Exclusive/RenderThread/EventWait/Visibility
+          3.08  Exclusive/RenderThread/RenderOther
+          1.24  Exclusive/RenderThread/RenderThreadOther
+          1.12  Exclusive/RenderThread/PrepareDistanceFieldScene
+          0.73  Exclusive/RenderThread/RDG_CollectResources
+          0.51  Exclusive/RenderThread/UpdatePrimitiveTransform
+          0.48  Exclusive/RenderThread/RenderShadows
+          0.40  Exclusive/RenderThread/RDG
+          0.32  Exclusive/RenderThread/RenderLighting
+          0.23  Exclusive/RenderThread/RayTracing_FinishGatherInstances
+          0.23  Exclusive/RenderThread/RenderPostProcessing
+          0.20  Exclusive/RenderThread/RDG_Execute
+          0.15  Exclusive/RenderThread/InitViews_Scene
+          0.11  Exclusive/RenderThread/UpdateGPUScene
+          0.10  Exclusive/RenderThread/SkyAtmosphere
+          0.09  Exclusive/RenderThread/STAT_SkinningSceneExtension
+          0.08  Exclusive/RenderThread/ShadowInitDynamic
+          0.07  Exclusive/RenderThread/RenderBasePass
+          0.06  Exclusive/RenderThread/UpdatePrimitiveInstances
+          0.05  Exclusive/RenderThread/UploadDynamicPrimitiveShaderData
+          4.19  RHIThreadTime
+          8.34  Exclusive/GameThread/EventWait
+          2.74  Exclusive/GameThread/TickActors
+          0.32  Exclusive/GameThread/UI
+          0.32  Exclusive/GameThread/EndOfFrameUpdates
+          0.26  Exclusive/GameThread/Landscape
+          0.19  Exclusive/GameThread/DebugHUD
+          0.19  Exclusive/GameThread/ViewportMisc
+          0.16  Exclusive/GameThread/EventWait/EndPhysics
+          0.09  Exclusive/GameThread/PlayerControllerTick
+          0.08  Exclusive/GameThread/EngineTickMisc
+          0.08  Exclusive/GameThread/WorldTickMisc
+          0.07  Exclusive/GameThread/Tickables
+          0.06  Exclusive/GameThread/DeferredTickTime
+          0.05  Exclusive/GameThread/Camera
+          0.05  Exclusive/GameThread/Effects
+          0.37  Exclusive/AllWorkers/RenderShadows
+          0.23  Exclusive/AllWorkers/FPrimitiveSceneInfo_CacheRayTracingPrimitives
+          0.20  Exclusive/AllWorkers/FPrimitiveSceneInfo_CacheRayTracingPrimitives_Merge
+          0.17  Exclusive/AllWorkers/FPrimitiveSceneInfo_UpdateCachedRayTracingData
+          0.15  Exclusive/AllWorkers/Physics
+          0.15  Exclusive/AllWorkers/RenderLighting
+          0.15  Exclusive/AllWorkers/RenderPostProcessing
+          0.09  Exclusive/AllWorkers/Slate
+          0.09  Exclusive/AllWorkers/Audio
+          0.06  Exclusive/AllWorkers/ShadowInitDynamic
+     607388.00  GPUSceneInstanceCount
+      15578.88  GPUMem/SystemBudgetMB
+      15408.51  GPUMem/LocalBudgetMB
+       4467.83  GPUMem/LocalUsedMB
+         11.50  GPUMem/SystemUsedMB
+         10.58  GPUTime
+          2.25  GPU/ShadowDepths
+          1.81  GPU/Basepass
+          1.43  GPU/VolumetricCloudShadow
+          0.96  GPU/RenderVelocities
+          0.56  GPU/TemporalSuperResolution
+          0.53  GPU/RayTracingDynamicGeometry
+          0.36  GPU/ShadowProjection
+          0.29  GPU/RayTracingScene
+          0.29  GPU/VolumetricCloud
+          0.24  GPU/NaniteVisBuffer
+          0.18  GPU/Postprocessing
+          0.17  GPU/RenderDeferredLighting
+          0.17  GPU/Unaccounted
+          0.16  GPU/Prepass
+          0.16  GPU/LumenReflections
+          0.12  GPU/LumenSceneUpdate
+          0.12  GPU/NaniteBasePass
+          0.09  GPU/BeginOcclusionTests
+          0.08  GPU/SkyAtmosphereLUTs
+          0.08  GPU/TranslucentLighting
+          0.07  GPU/Lights
+        359.92  DrawCall/BeginOcclusionTests
+        167.94  DrawCall/Basepass
+        163.04  DrawCall/ShadowDepths
+         84.70  DrawCall/Prepass
+         83.25  DrawCall/RenderVelocities
+          6.00  DrawCall/Lights
+          3.00  DrawCall/SlateUI
+          3.00  DrawCall/DistanceFieldShadows
+          2.00  DrawCall/Translucency
+    3228828.45  RHI/PrimitivesDrawn
+        941.68  RHI/DrawCalls
+     601226.00  SceneCulling/NumStaticInstances
+       6155.00  SceneCulling/NumDynamicInstances
+       2080.00  SceneCulling/NumUpdatedInstances
+          0.23  SceneCulling/AllWorkers/PostSceneUpdate
+        202.31  RayTracingGeometry/TotalResidentSizeMB
+        200.51  RayTracingGeometry/RequestedSizeMB
+        197.60  RayTracingGeometry/ReferencedSizeMB
+         41.45  RayTracingGeometry/TotalAlwaysResidentSizeMB
+
+saved against the mean of the two measurements beside it, ms (+ = faster):
+                                           frame  render     gpu  spread   rows that changed most
+  shadows sway until 15 m                   0.03    0.04   -0.00    0.14   RenderThread/EventWait/Visibility -0.17, RenderThread/RenderOther +0.08   NOT SET: r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange
+  shadows do not sway                       0.08    0.07   -0.03    0.05   RenderThread/EventWait/Visibility -0.14, RenderThread/RenderOther +0.06, GameThread/TickActors +0.06, GameThread/EventWait -0.06   NOT SET: r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange
+  no plants in coarse pages                 0.62    0.62   -0.01    1.08   RenderThread/EventWait/Visibility -0.52, RenderThread/RenderOther +0.35, GameThread/TickActors +0.27, RenderThread/RDG +0.18, GameThread/EventWait +0.17
+  cloud shadow 32 steps                     0.61    0.61    0.00    1.17   GameThread/EventWait +0.49, RenderThread/RenderOther +0.20, RenderThread/RDG +0.15, GameThread/TickActors +0.13, RenderThread/EventWait/Visibility -0.08
+  cloud shadow 12 steps                     0.54    0.54    0.37    0.31   GameThread/EventWait +0.46, GPU/VolumetricCloudShadow +0.34, RenderThread/RenderOther +0.18, RenderThread/RenderThreadOther +0.09, GameThread/TickActors +0.07
+  cloud shadow 512                          0.60    0.60    0.84    0.29   RenderThread/EventWait/Visibility +1.06, GPU/VolumetricCloudShadow +0.97, GameThread/EventWait +0.93, RenderThread/RenderOther -0.16, GameThread/TickActors -0.15
+  ground not for the rays                   0.76    0.77    0.71    0.13   GameThread/EventWait +0.75, RenderThread/EventWait/Visibility +0.67, GPU/RayTracingDynamicGeometry +0.53, RenderThread/RayTracing_FinishGatherInstances +0.19, RenderThread/RenderOther -0.10
+  instances not for the rays                0.13    0.13    0.09    0.00   RenderThread/EventWait/Visibility +0.19, GameThread/EventWait +0.18
+  together                                  0.11    0.11    0.07    0.04   RenderThread/EventWait/Visibility -0.13, GameThread/EventWait -0.12, RenderThread/RenderOther +0.08, GPU/BeginOcclusionTests +0.08   NOT SET: r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange
+  together and no motion                    0.53    0.53    0.45    0.06   GPU/RenderVelocities +0.95, GPU/Prepass -0.70, GameThread/EventWait +0.32, RenderThread/EventWait/Visibility +0.27, GameThread/TickActors +0.09   NOT SET: r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange
+  together, no motion, no async             0.93    0.93    0.08    0.00   GPU/LumenScreenProbeGather -0.95, GPU/RenderVelocities +0.95, GPU/ShadowDepths +0.92, GPU/Prepass -0.70, GameThread/EventWait +0.66   NOT SET: r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange
+  sun                                       1.80    1.81    1.76    0.10   RenderThread/EventWait/Visibility +2.04, GameThread/EventWait +1.94, GPU/VolumetricCloudShadow +1.43, GPU/VolumetricCloud +0.29, RenderThread/UpdatePrimitiveTransform -0.08
+  sun, shadows sway until 15 m              1.73    1.73    1.78    0.02   RenderThread/EventWait/Visibility +2.05, GameThread/EventWait +1.78, GPU/VolumetricCloudShadow +1.43, GPU/VolumetricCloud +0.29, RenderThread/UpdatePrimitiveTransform -0.11   NOT SET: r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange
+  low: together and no motion               0.38    0.37    0.38    0.03   GPU/RenderVelocities +0.79, GPU/Prepass -0.64, RenderThread/EventWait/Visibility +0.40, GameThread/EventWait +0.30, GPU/BeginOcclusionTests +0.10   NOT SET: r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange
+  low: sun                                  1.72    1.72    1.78    0.08   RenderThread/EventWait/Visibility +2.25, GameThread/EventWait +1.61, GPU/VolumetricCloudShadow +1.43, GPU/VolumetricCloud +0.31, GameThread/TickActors +0.17
+  low: sun, together and no motion          1.98    1.98    2.09    0.03   RenderThread/EventWait/Visibility +2.54, GameThread/EventWait +2.14, GPU/VolumetricCloudShadow +1.42, GPU/RenderVelocities +0.78, GPU/Prepass -0.64   NOT SET: r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange
+  high: cloud shadow 32 steps               0.17    0.17    0.01    0.43   GameThread/EventWait -0.30, GameThread/TickActors +0.27, RenderThread/EventWait/Visibility -0.23, RenderThread/RenderOther +0.14, RenderThread/RenderThreadOther +0.09
+  high: cloud shadow 12 steps              -0.18   -0.18    0.20    0.20   RenderThread/EventWait/Visibility +1.37, RenderThread/RenderOther -0.56, GameThread/TickActors -0.35, GPU/VolumetricCloudShadow +0.33, RenderThread/RenderThreadOther -0.33
+  high: cloud shadow 512                    0.06    0.06    0.81    0.10   RenderThread/EventWait/Visibility +1.62, GPU/VolumetricCloudShadow +0.96, GameThread/EventWait +0.85, RenderThread/RenderOther -0.50, GameThread/TickActors -0.35
+  high: together and no motion              0.27    0.27    0.28    0.02   GPU/RenderVelocities +0.54, GameThread/EventWait +0.39, GPU/Prepass -0.36, RenderThread/RenderThreadOther +0.10, RenderThread/RenderOther +0.09   NOT SET: r.Shadow.Virtual.Cache.MaxMaterialPositionInvalidationRange
