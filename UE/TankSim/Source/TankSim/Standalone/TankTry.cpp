@@ -3,8 +3,10 @@
 #include "../Mechanism/TigerMechanism.h"
 
 #include "Camera/CameraComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
@@ -22,6 +24,7 @@
 #include "ShaderPipelineCache.h"
 #include "TimerManager.h"
 #include "UnrealClient.h"
+#include "UObject/UObjectIterator.h"
 #if PLATFORM_WINDOWS
 #include "Windows/WindowsHWrapper.h"
 #endif
@@ -167,12 +170,50 @@ void UTankTry::Look()
 	Camera->SetWorldLocationAndRotation(Eye, FRotator(View.Pitch, Heading.Yaw + View.Yaw, 0.0));
 }
 
+bool UTankTry::SetPlants(const FString& What, const FString& Value)
+{
+	FString Start = Value, How;
+	Value.Split(TEXT(" "), &Start, &How);
+	int32 Found = 0;
+	for (TObjectIterator<UInstancedStaticMeshComponent> It; It; ++It)
+	{
+		UInstancedStaticMeshComponent* const Plants = *It;
+		if (Plants->GetWorld() != GetWorld() || !Plants->IsRegistered() || !Plants->GetStaticMesh() || !Plants->GetStaticMesh()->GetName().StartsWith(Start))
+		{
+			continue;
+		}
+		Changed.Add({Plants, Plants->IsVisible(), Plants->CastShadow != 0, static_cast<uint8>(Plants->ShadowCacheInvalidationBehavior)});
+		if (What == TEXT("plants.hide"))
+		{
+			Plants->SetVisibility(false);
+		}
+		else if (How == TEXT("off"))
+		{
+			Plants->SetCastShadow(false);
+		}
+		else
+		{
+			Plants->ShadowCacheInvalidationBehavior = How == TEXT("rigid") ? EShadowCacheInvalidationBehavior::Rigid : EShadowCacheInvalidationBehavior::Auto;
+			Plants->MarkRenderStateDirty();
+		}
+		++Found;
+	}
+	return Found > 0;
+}
+
 void UTankTry::Set(const FTry& Try)
 {
 	Unknown.Reset();
 	for (const TPair<FString, FString>& Pair : Try.Values)
 	{
-		if (IConsoleVariable* const Var = IConsoleManager::Get().FindConsoleVariable(*Pair.Key))
+		if (Pair.Key.StartsWith(TEXT("plants.")))
+		{
+			if (!SetPlants(Pair.Key, Pair.Value))
+			{
+				Unknown.Add(Pair.Key + TEXT(" ") + Pair.Value);
+			}
+		}
+		else if (IConsoleVariable* const Var = IConsoleManager::Get().FindConsoleVariable(*Pair.Key))
 		{
 			Were.Emplace(Pair.Key, Var->GetString());
 			Var->Set(*Pair.Value, ECVF_SetByConsole);
@@ -198,6 +239,17 @@ void UTankTry::Restore()
 		}
 	}
 	Were.Reset();
+	for (int32 K = Changed.Num() - 1; K >= 0; --K)             // the first state last
+	{
+		if (UInstancedStaticMeshComponent* const Plants = Changed[K].Plants.Get())
+		{
+			Plants->SetVisibility(Changed[K].bSeen);
+			Plants->SetCastShadow(Changed[K].bShadow);
+			Plants->ShadowCacheInvalidationBehavior = static_cast<EShadowCacheInvalidationBehavior>(Changed[K].Kept);
+			Plants->MarkRenderStateDirty();
+		}
+	}
+	Changed.Reset();
 }
 
 void UTankTry::Begin()

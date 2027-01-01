@@ -411,6 +411,46 @@ GROW = {
 }
 
 
+# the stones of the scans have 500 and 2,500 triangles and are seen until 70 and 400 m: share of the triangles, from this height on the picture (1: all of it)
+STONE_STEPS = {600: [(1.0, 1.0), (0.25, 0.035), (0.08, 0.012)], 10000: [(1.0, 1.0), (0.2, 0.08), (0.05, 0.025), (0.015, 0.008)]}
+
+
+def _still(v) -> None:
+    """A stone does not move in the wind: its shadow is kept, though its material (pressed down under the track) could move it."""
+    v.set_editor_property("shadow_cache_invalidation_behavior", unreal.ShadowCacheInvalidationBehavior.RIGID)
+
+
+def stones() -> dict:
+    """Coarser forms of the stones for far away, and shadows that are kept. assets() does it as well; this alone for a project that has them already."""
+    editor = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    kind = unreal.load_asset(f"{CONTENT}/Grass_Stones")
+    varieties, out = list(kind.get_editor_property("grass_varieties")), {}
+    for v in varieties:
+        _still(v)
+        mesh = v.get_editor_property("grass_mesh")
+        if mesh.get_name() in out:
+            continue
+        steps = next(s for most, s in sorted(STONE_STEPS.items()) if mesh.get_num_triangles(0) <= most)
+        options = unreal.StaticMeshReductionOptions()
+        options.set_editor_property("auto_compute_lod_screen_size", False)
+        rows = []
+        for share, size in steps:
+            row = unreal.StaticMeshReductionSettings()
+            row.set_editor_property("percent_triangles", share)
+            row.set_editor_property("screen_size", size)
+            rows.append(row)
+        options.set_editor_property("reduction_settings", rows)
+        if editor.set_lods(mesh, options) != len(steps):
+            raise RuntimeError(f"{mesh.get_name()}: the coarser forms could not be made")
+        _assets.save_loaded_asset(mesh)
+        out[mesh.get_name()] = [mesh.get_num_triangles(k) for k in range(len(steps))]
+    kind.set_editor_property("grass_varieties", varieties)
+    _assets.save_loaded_asset(kind)
+    unreal.SystemLibrary.execute_console_command(None, "grass.FlushCache")
+    unreal.log(f"[tunisia] triangles of the stones: {out}")
+    return out
+
+
 def _grass(meshes: dict, only=tuple(GROW)) -> dict:
     out = {}
     for name, rows in GROW.items():
@@ -440,6 +480,8 @@ def _grass(meshes: dict, only=tuple(GROW)) -> dict:
                                    "receives_decals": False, "affect_distance_field_lighting": False,
                                    "instance_world_position_offset_disable_distance": 0}.items():
                     v.set_editor_property(key, value)
+                if name == "Stones":
+                    _still(v)
                 varieties.append(v)
         kind.set_editor_property("grass_varieties", varieties)
         _assets.save_asset(path)
@@ -522,6 +564,7 @@ def assets(new: bool = False) -> dict:
         meshes[key] = _mesh(file, looks[photos[file.stem]] if file.stem in photos else plants.get(family, stone))
     out = {"land": _ground("M_Land", tex, half, False, tiles, _grass(meshes)), "tile": _ground("M_LandTile", tex, half, True, prints=print_textures()),
            "near": _outside("M_OutsideNear", tex["outside_near"], tex), "far": _outside("M_OutsideFar", tex["outside_far"], tex)}
+    stones()
     unreal.log(f"[tunisia] {len(tex)} pictures, {len(meshes)} plants and stones")
     return out
 

@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformMisc.h"
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
@@ -20,6 +21,7 @@
 #include "RHI.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include "ShaderPipelineCache.h"
 #include "UnrealClient.h"
 
@@ -166,6 +168,25 @@ void UTankStandalone::Bench()
 	{
 		FastestKmh[Now] = FMath::Max(FastestKmh[Now], static_cast<double>(Tiger->GetSpeedKmh()));
 	}
+#if CSV_PROFILER
+	// what a frame is made of while driving: sim/standalone/parts.py <file>.csv. It ends early, as the file is written in the frames after that
+	const double ToCome = Now == UE_ARRAY_COUNT(BenchParts) - 1 ? BenchParts[Now].Seconds - (Time - PartStart) : 0.0;
+	if (!bCapture && ToCome > 10.0 && FParse::Param(FCommandLine::Get(), TEXT("TankBenchParts")) && FParse::Value(FCommandLine::Get(), TEXT("TankBenchOut="), File))
+	{
+		if (IConsoleVariable* const Card = IConsoleManager::Get().FindConsoleVariable(TEXT("r.GPUCsvStatsEnabled")))
+		{
+			Card->Set(1, ECVF_SetByConsole);
+		}
+		File = FPaths::ConvertRelativePathToFull(File);
+		FCsvProfiler::Get()->BeginCapture(-1, FPaths::GetPath(File), FPaths::GetBaseFilename(File) + TEXT("_drive.csv"));
+		bCapture = true;
+	}
+	else if (bCapture && ToCome < 5.0)
+	{
+		FCsvProfiler::Get()->EndCapture();
+		bCapture = false;
+	}
+#endif
 	if (Time - PartStart < BenchParts[Now].Seconds)
 	{
 		return;

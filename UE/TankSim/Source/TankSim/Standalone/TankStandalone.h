@@ -7,6 +7,7 @@
 // waits until all shaders are ready, stands, then drives straight on at full throttle; the frame times go to
 // Saved/Bench/<level>.json, or to the file of -TankBenchOut=<file>, and the game closes. Keys and mouse are not needed.
 // With -TankBenchPictures also a picture every 12 s, beside the file of -TankBenchOut.
+// With -TankBenchParts also a file of the CSV profiler for the drive, <file>_drive.csv.
 
 #pragma once
 
@@ -40,6 +41,7 @@ private:
 	bool bLeft = false;
 	bool bBench = false;
 	bool bPictures = false;
+	bool bCapture = false;
 	int32 Now = INDEX_NONE;                   // part of the measurement
 	double PartStart = 0, Before = 0;         // s
 	double Waited = 0;                        // s

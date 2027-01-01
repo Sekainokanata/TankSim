@@ -1,6 +1,7 @@
 """What each setting saves, from a folder of -TankTry (UE/TankSim/Source/TankSim/Standalone/TankTry.h).
 
     python sim/standalone/parts.py <folder>          writes <folder>/parts.txt as well; also for a run that was broken off
+    python sim/standalone/parts.py <a>.csv <b>.csv   files of -TankBenchParts beside each other, rows of 0.05 ms and more
 """
 from __future__ import annotations
 
@@ -26,6 +27,16 @@ def means(file: Path) -> dict[str, float]:
         if values and name:
             out[name] = sum(values) / len(data)
     return out
+
+
+def beside(files: list[Path]) -> str:
+    got = [means(f) for f in files]
+    lines = ["".join(f"{f.stem[-22:]:>24}" for f in files)]
+    for start in ("FrameTime", "GameThreadTime", "RenderThreadTime", "RHIThreadTime", "GPUTime", "Exclusive/RenderThread", "Exclusive/GameThread", "GPU/"):
+        names = {n for g in got for n in g if n.startswith(start) and max(g.get(n, 0) for g in got) >= 0.05}
+        for n in sorted(names, key=lambda n: -got[0].get(n, 0)):
+            lines.append("".join(f"{g.get(n, 0):24.2f}" for g in got) + f"   {n}")
+    return "\n".join(lines) + "\n"
 
 
 def main(folder: Path) -> str:
@@ -70,4 +81,5 @@ def main(folder: Path) -> str:
 
 
 if __name__ == "__main__":
-    print(main(Path(sys.argv[1])))
+    given = [Path(a) for a in sys.argv[1:]]
+    print(main(given[0]) if given[0].is_dir() else beside(given))

@@ -4,6 +4,8 @@
 // settings of the file are tried one after the other, each between two measurements without any. A line of the file:
 //   <name> | <console variable> <value> ; <console variable> <value>
 // A line "view <name> <ahead> <right> <up> <yaw> <pitch>" moves the camera for all that follows: m and deg from the usual camera, up from the ground.
+// Plants by the name of their mesh, in place of a console variable: "plants.hide <start of the name>", "plants.shadow <start of the name> rigid|auto|off";
+// rigid: the kept shadow is not drawn anew for the wind.
 // Each measurement leaves a file of the CSV profiler, a picture and a line of JSON in the folder of -TankTryOut=<folder> (or Saved/Bench/try_<level>) as
 // soon as it is done, so that what was measured stays when somebody needs the computer. Then the game closes. sim/standalone/parts.py reads the folder.
 
@@ -14,6 +16,7 @@
 #include "TankTry.generated.h"
 
 class UCameraComponent;
+class UInstancedStaticMeshComponent;
 
 UCLASS()
 class UTankTry : public UTickableWorldSubsystem
@@ -43,7 +46,15 @@ private:
 	};
 	enum class EStep { Off, Wait, Settle, Measure, Picture };
 
+	struct FTryPlants
+	{
+		TWeakObjectPtr<UInstancedStaticMeshComponent> Plants;
+		bool bSeen = true, bShadow = true;
+		uint8 Kept = 0;                           // EShadowCacheInvalidationBehavior
+	};
+
 	void Look();
+	bool SetPlants(const FString& What, const FString& Value);
 	void Begin();
 	void Set(const FTry& Try);
 	void Restore();
@@ -53,6 +64,7 @@ private:
 	TArray<FTryView> Views;
 	FTransform Usual;                         // the camera when the measurement began
 	TArray<TPair<FString, FString>> Were;     // the values before, to put back
+	TArray<FTryPlants> Changed;               // as they were
 	TArray<FString> Unknown;                  // variables that this engine does not have
 	FString Folder;
 	EStep Step = EStep::Off;
