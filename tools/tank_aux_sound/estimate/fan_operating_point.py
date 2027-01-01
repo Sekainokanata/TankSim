@@ -18,7 +18,8 @@ heat = 480e3 + 60e3          # coolant + oil, W (estimate)
 dT = 32.0
 m = heat / (1005 * dT)
 Q_tot = m / RHO
-print(f"heat {heat / 1e3:.0f} kW, air {m:.1f} kg/s = {Q_tot:.1f} m3/s total, {Q_tot / 4:.2f} m3/s per fan")
+print(f"before 2027-01-01, from the heat: {heat / 1e3:.0f} kW, air {m:.1f} kg/s = {Q_tot:.1f} m3/s total, {Q_tot / 4:.2f} m3/s per fan; "
+      f"now {P('fan', 'ref_flow')} m3/s (cad/tiger_cad/engine_heat.py fan_point)")
 n = P("fan", "ref_fan_rpm") / 60
 U = math.pi * D * n
 Q, dp, eta = P("fan", "ref_flow"), P("fan", "ref_dp"), P("fan", "efficiency")

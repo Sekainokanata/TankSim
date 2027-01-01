@@ -27,9 +27,9 @@ fan:
   gear_teeth_fan:   {value: [35, 33], unit: "", status: estimated, source: "66:70 を約分した 33:35 を歯数と仮定。駆動系スレッドの傘歯車 33:35 と同じ比"}
   # 作動点(ファン 3,580 rpm のとき)。相似則で Q ∝ n、Δp ∝ n²
   ref_fan_rpm:      {value: 3587.0, unit: rpm, status: estimated, source: "1 段目でエンジン 3,000 rpm"}
-  ref_flow:         {value: 3.5, unit: m3/s, status: estimated, source: "放熱 約 540 kW(冷却水 480 kW + 油 60 kW、700 PS のガソリン機関で放熱 ≈ 軸出力と仮定)を 4 基、空気の温度上昇 32 K で割った値。estimate/fan_operating_point.py"}
-  ref_dp:           {value: 1200.0, unit: Pa, status: estimated, source: "ラジエーター・格子・導風路の圧損。流量係数 0.31、圧力係数(ρU² 基準)0.14 で普通の軸流ファンの範囲。同スクリプト"}
-  efficiency:       {value: 0.55, unit: "", status: estimated, source: "1940 年代の板金羽根の軸流ファン。軸動力 1 基 7.6 kW(1 段目、3,000 rpm)"}
+  ref_flow:         {value: 2.54, unit: m3/s, status: derived, source: "1 基。走りの計算のファンの特性と空気の通り道の抵抗の釣り合い(cad/tiger_cad/engine_heat.py の fan_point、1 段目 3,000 rpm、外気 20 °C で 2.542 m³/s)。2026-12-31 のエンジンの熱の計算にそろえた。旧 3.5 は放熱 540 kW を空気の温度上昇 32 K で割った値"}
+  ref_dp:           {value: 1340.0, unit: Pa, status: derived, source: "同じ釣り合いの圧力上昇 1,340 Pa。流量係数 0.22、圧力係数(ρU² 基準)0.16 で普通の軸流ファンの範囲(estimate/fan_operating_point.py)。旧 1,200"}
+  efficiency:       {value: 0.55, unit: "", status: estimated, source: "1940 年代の板金羽根の軸流ファン。軸動力 1 基 6.2 kW(1 段目、3,000 rpm)"}
   # 広帯域音(ファンの相似則、VDI 2081 / VDI 3731 の比音響パワー)
   Lws:              {value: 38.0, unit: dB, status: provisional, source: "比音響パワーレベル Lw = Lws + 10log(Q/1 m³/s) + 20log(Δp/1 Pa)。軸流ファンの代表値 35〜40 dB の中ほど。最適点を外れると上がる"}
   broadband_peak_ratio: {value: 0.6, unit: "× BPF", status: provisional, source: "広帯域の山の位置。軸流ファンの 1/1 オクターブの相対スペクトル(VDI 3731)の形を対数の放物線で近似"}
@@ -48,7 +48,7 @@ fan:
   grille_open_area: {value: 0.18, unit: m2, status: estimated, source: "丸い格子 φ 約 0.55 m の開口率 75 %"}
   grille_bar:       {value: 0.006, unit: m, status: estimated, source: "格子の線・板の厚さ"}
   grille_K:         {value: -12.0, unit: dB, status: provisional, source: "格子の自己騒音 Lw = 10log(A) + 60log(V) + K(双極子、V⁶)"}
-  clutch_capacity:  {value: 140.0, unit: N m, status: estimated, source: "片側 2 基分。2 段目 3,000 rpm の空力トルク 2 × 45 N·m の 1.5 倍。HL 230 はエンジンの 2 段変速機の中の遠心クラッチで、おもりの押し付け力がファンの特性に合い、決まったトルクを超えると滑る(D 656/21 p.9、PDF p.13)。つなぐ間の伝達トルクはこの値 ×(駆動側の回転 / 5,380 rpm)²。つながった後に滑る上限は、これまでどおりこの一定値"}
+  clutch_capacity:  {value: 111.0, unit: N m, status: estimated, source: "片側 2 基分。2 段目 3,000 rpm の空力トルク 2 × 37.1 N·m の 1.5 倍(旧 140 は 2 × 46 N·m の 1.5 倍)。HL 230 はエンジンの 2 段変速機の中の遠心クラッチで、おもりの押し付け力がファンの特性に合い、決まったトルクを超えると滑る(D 656/21 p.9、PDF p.13)。つなぐ間の伝達トルクはこの値 ×(駆動側の回転 / 5,380 rpm)²。つながった後に滑る上限は、これまでどおりこの一定値"}
   clutch_ramp:      {value: 0.35, unit: s, status: estimated, source: "戦闘室からの入り切り(棒のつなぎ = Gestänge、D 656/21 p.45、PDF p.82)で押し付け力が変わる時間。時間の記述は資料に無い"}
   coast_torque:     {value: 1.5, unit: N m, status: estimated, source: "クラッチを切った後にファンを止める摩擦、片側 2 基分、ファンの軸で。玉軸受 約 10 個(0.02〜0.05 N·m ずつ)+ 油止めの輪 4 個(0.15〜0.3 N·m ずつ、ファンの輪は D 656/21 p.47)+ かさ歯車と油の攪拌 約 0.3 N·m = 1〜2 N·m。幅は 0.75〜3。つながっている間の分は drive_efficiency に入っている"}
   clutch_noise:     {value: 1.0e-8, unit: "-", status: provisional, source: "滑り中の摩擦音: 音響パワー = 係数 × 滑りの仕事率(乾式摩擦の音響効率を 1e-8 と仮定。35 kW の滑りで 1 m 約 74 dB)"}
@@ -59,7 +59,7 @@ fan:
   gear_dyn_fraction: {value: 0.05, unit: "", status: provisional, source: "噛み合いの動的な力 = 静的な歯の荷重の 5 %(良好なかさ歯車の動荷重分)。初版の 剛性 × TE は 1 m で 114 dB、10 % でも 90 dB でファン本体より大きく不自然だった"}
   gear_stiffness:   {value: 3.0e+8, unit: N/m, status: estimated, source: "14 N/(μm·mm) × 歯幅 約 25 mm × 0.85"}
   # エンジンの負荷(2026-12-18、本拠レビュー v3: 駆動系スレッドが v1 の負荷に足す)。読み方は auxsound/load.py
-  shaft_power_ref:  {value: 7636.0, unit: W, status: estimated, source: "1 基の空力の軸動力 = ref_flow × ref_dp / efficiency(ファン ref_fan_rpm = 3,587 rpm、1 段目・エンジン 3,000 rpm)。相似則でファン回転の 3 乗。値そのものは fan.py の K_AERO と同じ式から出る(ここは確認用の写し、load.py は ref_flow などから計算し直して一致を確かめる)"}
+  shaft_power_ref:  {value: 6188.0, unit: W, status: estimated, source: "1 基の空力の軸動力 = ref_flow × ref_dp / efficiency(ファン ref_fan_rpm = 3,587 rpm、1 段目・エンジン 3,000 rpm)。相似則でファン回転の 3 乗。値そのものは fan.py の K_AERO と同じ式から出る(ここは確認用の写し、load.py は ref_flow などから計算し直して一致を確かめる)"}
   drive_efficiency: {value: 0.96, unit: "", status: estimated, source: "フランジ → ファンの 2 段の歯車(傘歯車 + 平歯車、各 0.98)。エンジンが出す動力 = ファンの軸動力 / この値"}
 
 # ---------------------------------------------------------------- 砲塔旋回(油圧)
