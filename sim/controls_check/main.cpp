@@ -1,4 +1,4 @@
-// Reads "value name n numbers", then "run seconds gear steer shifting runs throttle hand brake clutch rpm kmh heat water oil
+// Reads "value name n numbers", then "run seconds gear steer shifting runs starts throttle hand brake clutch rpm kmh heat water oil
 // handbrake lever_l lever_r visor" lines;
 // prints the channels after each run. check.py feeds it.
 #include "Controls.h"
@@ -38,7 +38,7 @@ int main()
 			return 1;
 		}
 		double Seconds = 0;
-		std::cin >> Seconds >> S.Gear >> S.Steer >> S.bShifting >> S.bRuns >> S.Throttle >> S.HandThrottle >> S.Brake >> S.Clutch >> S.Rpm >> S.Kmh
+		std::cin >> Seconds >> S.Gear >> S.Steer >> S.bShifting >> S.bRuns >> S.bStarts >> S.Throttle >> S.HandThrottle >> S.Brake >> S.Clutch >> S.Rpm >> S.Kmh
 			>> S.bHeat >> S.Water >> S.Oil >> H.bHandBrake >> H.Lever[0] >> H.Lever[1] >> H.Visor;
 		if (!bPlaced)
 		{

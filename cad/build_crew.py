@@ -6,7 +6,7 @@ and sim/sight_check read it. Angles in deg, sight picture in mil (6400 to the tu
 """
 from __future__ import annotations
 
-from math import cos, radians
+from math import cos, radians, sin
 from pathlib import Path
 
 import yaml
@@ -15,7 +15,7 @@ from tiger_cad import params
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "UE" / "TankSim" / "Content" / "TankSim" / "Crew" / "crew.txt"
-VIEWS = ("gunner", "commander", "hatch", "loader", "driver", "radio")
+VIEWS = ("gunner", "commander", "hatch", "loader", "driver", "radio", "periscope")
 
 
 def port_x() -> float:
@@ -42,10 +42,27 @@ def ball_sight() -> list[str]:
     return [f"ball.at {m(at['ball'])}", f"ball.objective {m([a - b for a, b in zip(at['objective'], at['ball'])])}"]
 
 
+def periscope(data: dict) -> dict:
+    """The entries of the periscope in the driver's hatch with what the CAD says: where its upper window is and which way it looks;
+    half the window to the side and up, and half the blur of its edge, as tangents."""
+    from tiger_cad import controls
+    at = controls.periscope_sight()
+    d = dict(data)
+    way = data["relief"]["value"] + at["way"]
+    entry = lambda v, unit="": {"value": v, "unit": unit}  # noqa: E731
+    d["pivot"] = entry([at["at"][0] + 5 * cos(radians(at["yaw"])), at["at"][1] + 5 * sin(radians(at["yaw"])), at["at"][2]], "mm")
+    d["yaw"] = entry([at["yaw"] + v for v in data["yaw"]["value"]])
+    d["look"] = entry([at["yaw"] + data["look"]["value"][0], data["look"]["value"][1]])
+    d["window"] = entry([v / way for v in at["window"]])
+    d["blur"] = entry(data["pupil"]["value"] / 2 / way)
+    return d
+
+
 def lines(data: dict) -> list[str]:
     out = []
     turret = params.load("turret")
     base = turret["placement"].axis_x, turret["placement"].hull_deck_z + turret["placement"].bottom_gap
+    data = data | {"periscope": periscope(data["periscope"])}
     for group, entries in data.items():
         for name, entry in entries.items():
             v = entry["value"] if isinstance(entry["value"], list) else [entry["value"]]
